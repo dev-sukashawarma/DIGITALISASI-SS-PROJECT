@@ -43,6 +43,8 @@ import { cariTukarBahan, isKelipatanKemasan } from '@/lib/stok/diagnosaSelisih'
 import { INFLOW_TIPE, klasifikasiMutasi } from '@/lib/stok/klasifikasiMutasi'
 import { gabungPosisiOutlet, saldoAwalOutlet, type PosisiOutletBahan } from '@/lib/stok/rekonsiliasiOutlet'
 import { serapLapisan, type BarisLapisan } from '@/lib/stok/lapisanAwalFifo'
+import { fetchAllPagesKeyset, type Arah } from '@/lib/stok/jurnal/keyset'
+import { wajib } from '@/lib/stok/jurnal/galat'
 
 /** Kunci pasangan (outlet, bahan). UUID tak memuat '|', jadi aman dipisah. */
 const kunciOB = (outletId: string, bahanId: string) => `${outletId}|${bahanId}`
@@ -58,18 +60,14 @@ function makeServiceClient() {
  * PostgREST memotong tiap request di max-rows server (1000) TANPA error --
  * query yang melampauinya diam-diam kehilangan sisa barisnya. Ambil per
  * halaman sampai habis. `build` wajib membuat query BARU tiap panggilan dan
- * sudah memuat ORDER BY yang unik (mis. created_at + id): tanpa urutan unik,
- * batas halaman tidak stabil dan baris bisa dobel/terlewat.
+ * sudah memuat ORDER BY pada `kolom` (kolom terakhir unik, mis. created_at + id).
+ *
+ * Keyset, bukan OFFSET: OFFSET memindai ulang semua baris sebelumnya tiap
+ * halaman (halaman ke-450 ledger November 16,9 dtk vs 2,4 ms) -- lihat
+ * lib/stok/jurnal/keyset. Kolom kursor wajib ikut di-select.
  */
-async function fetchAllPages<T>(build: () => any, pageSize = 1000): Promise<T[]> {
-  const all: T[] = []
-  for (let from = 0; ; from += pageSize) {
-    const { data, error } = await build().range(from, from + pageSize - 1)
-    if (error) throw error
-    const rows = (data ?? []) as T[]
-    all.push(...rows)
-    if (rows.length < pageSize) return all
-  }
+function fetchAllPages<T>(build: () => any, kolom: string[], arah: Arah = 'asc'): Promise<T[]> {
+  return fetchAllPagesKeyset<T>(build, kolom, arah)
 }
 
 async function getAuthedClient() {
@@ -146,15 +144,23 @@ async function fetchItemSuratJalan(
 ): Promise<Map<string, (ItemSuratJalan & { vendor_id: string | null })[]>> {
   const grup = new Map<string, (ItemSuratJalan & { vendor_id: string | null })[]>()
   for (let i = 0; i < sjIds.length; i += 200) {
+    // Harga surat jalan menentukan Rupiah: gagal muat = galat, bukan angka keliru.
+    let data: any[]
     try {
-      const data = await fetchAllPages<any>(() =>
-        supabase
-          .from('surat_jalan_item')
-          .select('surat_jalan_id, bahan_baku_id, vendor_id, harga_snapshot, qty_dikirim, qty_terima')
-          .in('surat_jalan_id', sjIds.slice(i, i + 200))
-          .in('bahan_baku_id', bahanIds)
-          .order('id', { ascending: true })
+      data = await fetchAllPages<any>(
+        () =>
+          supabase
+            .from('surat_jalan_item')
+            .select('id, surat_jalan_id, bahan_baku_id, vendor_id, harga_snapshot, qty_dikirim, qty_terima')
+            .in('surat_jalan_id', sjIds.slice(i, i + 200))
+            .in('bahan_baku_id', bahanIds)
+            .order('id', { ascending: true }),
+        ['id']
       )
+    } catch (e: any) {
+      throw new Error(`Gagal memuat item surat jalan: ${e?.message ?? e}`)
+    }
+    {
       for (const x of data) {
         const k = `${x.surat_jalan_id}_${x.bahan_baku_id}`
         const list = grup.get(k) || []
@@ -167,8 +173,6 @@ async function fetchItemSuratJalan(
         })
         grup.set(k, list)
       }
-    } catch (e) {
-      console.warn('Gagal memuat item surat jalan:', e)
     }
   }
   return grup
@@ -222,10 +226,12 @@ async function resolveVendorNames(
       // 200 surat jalan x ~30 baris bahan bisa > 1000 baris -> berhalaman, urut id.
       try {
         const rows = await fetchAllPages<any>(() => {
-          let q = supabase.from(table).select(selectCols).in(filterCol, chunk)
+          // Kursor keyset butuh `id` di hasil.
+          const cols = /(^|,\s*)id(\s*,|$)/.test(selectCols) ? selectCols : `id, ${selectCols}`
+          let q = supabase.from(table).select(cols).in(filterCol, chunk)
           if (notNullCol) q = q.not(notNullCol, 'is', null)
           return q.order('id', { ascending: true })
-        })
+        }, ['id'])
         out.push(...rows)
       } catch (e) {
         // Nama vendor hanya label; galat tidak boleh menggagalkan laporan (perilaku lama).
@@ -323,32 +329,38 @@ async function fetchPriorInflows(
   }
 
   const batasBawah = new Date(Date.parse(rentangAwal.start) - PRIOR_INFLOW_LOOKBACK_HARI * 86400000).toISOString()
-  const PAGE = 1000
-  for (let hal = 0; hal < PRIOR_INFLOW_MAX_HALAMAN; hal++) {
-    let q = supabase
-      .from('ledger_stok')
-      .select('id, outlet_id, bahan_baku_id, tipe, qty, created_at, ref_shipment_id, ref_terima_vendor_id, ref_po_id')
-      .lt('created_at', startIso)
-      .gte('created_at', batasBawah)
-      .gt('qty', 0)
-      .in('tipe', INFLOW_TIPE)
-    q = Array.isArray(outletId) ? q.in('outlet_id', outletId) : q.eq('outlet_id', outletId)
-    if (bahanIds) q = q.in('bahan_baku_id', bahanIds)
-    const { data, error } = await q
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .range(hal * PAGE, hal * PAGE + PAGE - 1)
-    if (error) {
-      console.warn('Gagal memuat lapisan saldo awal FIFO:', error)
-      break
-    }
-    const rows = (data || []) as any[]
-    const baris = rows.filter(sebelumAwal).map((r) => {
-      const n = opts.normalisasi ? opts.normalisasi(r) : r
-      return { kunci: opts.kunci(n), qty: Number(n.qty), vendor: null as string | null, asal: r }
-    })
-    const cukup = serapLapisan(sisa, baris, terpakai)
-    if (cukup || rows.length < PAGE) break
+  // Terbaru dulu; berhenti begitu saldo awal tiap kunci tertutup. Gagal muat =
+  // galat (lapisan ini menentukan nilai Rupiah), bukan lapisan terpotong diam-diam.
+  try {
+    await fetchAllPagesKeyset<any>(
+      () => {
+        let q = supabase
+          .from('ledger_stok')
+          .select('id, outlet_id, bahan_baku_id, tipe, qty, created_at, ref_shipment_id, ref_terima_vendor_id, ref_po_id')
+          .lt('created_at', startIso)
+          .gte('created_at', batasBawah)
+          .gt('qty', 0)
+          .in('tipe', INFLOW_TIPE)
+        q = Array.isArray(outletId) ? q.in('outlet_id', outletId) : q.eq('outlet_id', outletId)
+        if (bahanIds) q = q.in('bahan_baku_id', bahanIds)
+        return q.order('created_at', { ascending: false }).order('id', { ascending: false })
+      },
+      ['created_at', 'id'],
+      'desc',
+      1000,
+      {
+        maksHalaman: PRIOR_INFLOW_MAX_HALAMAN,
+        setelahHalaman: (rows) => {
+          const baris = rows.filter(sebelumAwal).map((r) => {
+            const n = opts.normalisasi ? opts.normalisasi(r) : r
+            return { kunci: opts.kunci(n), qty: Number(n.qty), vendor: null as string | null, asal: r }
+          })
+          return serapLapisan(sisa, baris, terpakai)
+        },
+      }
+    )
+  } catch (e: any) {
+    throw new Error(`Gagal memuat lapisan saldo awal FIFO: ${e?.message ?? e}`)
   }
 
   const dipakai = [...terpakai.values()].flat()
@@ -361,7 +373,14 @@ async function fetchPriorInflows(
     out.set(
       k,
       // b.qty sudah satuan kecil (dinormalisasi) -> harga per satuan kecil dari nilai dokumen.
-      list.map((b) => ({ qty: b.qty, vendor: vendorOf(b.asal), harga: hargaKecilDariNilai(nilaiOf(b.asal), b.qty) }))
+      list.map((b) => ({
+        qty: b.qty,
+        vendor: vendorOf(b.asal),
+        harga: hargaKecilDariNilai(nilaiOf(b.asal), b.qty),
+        created_at: b.asal.created_at,
+        outlet_id: b.asal.outlet_id,
+        bahan_baku_id: b.asal.bahan_baku_id,
+      }))
     )
   }
   return out
@@ -387,13 +406,15 @@ async function resolveMenuTerjual(
     const chunk = orderIds.slice(i, i + 200)
     // 200 order bisa > 1000 item (paket/order besar) -> berhalaman, urut id.
     try {
-      const rows = await fetchAllPages<any>(() =>
-        supabase
-          .from('order_items')
-          .select('order_id, menu_item_id, menu_item_name, quantity')
-          .in('order_id', chunk)
-          .not('menu_item_id', 'is', null)
-          .order('id', { ascending: true })
+      const rows = await fetchAllPages<any>(
+        () =>
+          supabase
+            .from('order_items')
+            .select('id, order_id, menu_item_id, menu_item_name, quantity')
+            .in('order_id', chunk)
+            .not('menu_item_id', 'is', null)
+            .order('id', { ascending: true }),
+        ['id']
       )
       items.push(...rows)
     } catch (e) {
@@ -805,24 +826,21 @@ export async function fetchMultiOutletOverview(): Promise<OutletOverviewItem[]> 
   // 1.000 baris → ditarik habis per halaman dengan urutan unik (id).
   const fetchAllOpnameItems = async (): Promise<{ data: any[] }> => {
     if (latestOpnameIds.length === 0) return { data: [] }
-    const PAGE_SIZE = 1000
-    let all: any[] = []
-    let fromRow = 0
-    while (true) {
-      const { data: rows, error: itemErr } = await supabase
-        .from('opname_item')
-        .select('opname_id, bahan_baku_id, selisih, flagged')
-        .in('opname_id', latestOpnameIds)
-        .order('id')
-        .range(fromRow, fromRow + PAGE_SIZE - 1)
-      // Galat diabaikan seperti sebelumnya (dulu itemsRes.error tak dicek).
-      if (itemErr) break
-      const pageRows = rows ?? []
-      all = all.concat(pageRows)
-      if (pageRows.length < PAGE_SIZE) break
-      fromRow += PAGE_SIZE
+    // Selisih Rp di daftar sesi dihitung dari item ini: gagal muat = galat, bukan Rp 0.
+    try {
+      const all = await fetchAllPages<any>(
+        () =>
+          supabase
+            .from('opname_item')
+            .select('id, opname_id, bahan_baku_id, selisih, flagged')
+            .in('opname_id', latestOpnameIds)
+            .order('id'),
+        ['id']
+      )
+      return { data: all }
+    } catch (e: any) {
+      throw new Error(`Gagal memuat item opname terakhir: ${e?.message ?? e}`)
     }
-    return { data: all }
   }
 
   // 2. Fetch master bahan, harga, dan item opname
@@ -831,6 +849,8 @@ export async function fetchMultiOutletOverview(): Promise<OutletOverviewItem[]> 
     supabase.from('bahan_baku_harga').select('bahan_baku_id, harga_beli'),
     fetchAllOpnameItems(),
   ])
+  wajib(bahanRes, 'master bahan baku')
+  wajib(hargaRes, 'harga bahan baku')
 
   const bahanMap = new Map((bahanRes.data || []).map((b) => [b.id, b]))
   const hargaMap = new Map((hargaRes.data || []).map((h) => [h.bahan_baku_id, h.harga_beli || 0]))
@@ -957,19 +977,23 @@ async function ambilWaktuTutupBanyak(
   const ids = [...new Set(opnames.map((o) => o.id))]
   for (let i = 0; i < ids.length; i += 100) {
     const chunk = ids.slice(i, i + 100)
+    // Waktu tutup = batas jendela periode (menentukan qty): gagal muat = galat.
+    let rows: any[]
     try {
-      const rows = await fetchAllPages<any>(() =>
-        supabase
-          .from('ledger_stok')
-          .select('id, ref_opname_id, created_at')
-          .in('ref_opname_id', chunk)
-          .order('created_at', { ascending: true })
-          .order('id', { ascending: true })
+      rows = await fetchAllPages<any>(
+        () =>
+          supabase
+            .from('ledger_stok')
+            .select('id, ref_opname_id, created_at')
+            .in('ref_opname_id', chunk)
+            .order('created_at', { ascending: true })
+            .order('id', { ascending: true }),
+        ['created_at', 'id']
       )
-      for (const r of rows) if (!pertama.has(r.ref_opname_id)) pertama.set(r.ref_opname_id, r.created_at)
-    } catch (e) {
-      console.warn('Gagal memuat waktu tutup opname:', e)
+    } catch (e: any) {
+      throw new Error(`Gagal memuat waktu tutup opname: ${e?.message ?? e}`)
     }
+    for (const r of rows) if (!pertama.has(r.ref_opname_id)) pertama.set(r.ref_opname_id, r.created_at)
   }
   const out = new Map<string, string>()
   for (const o of opnames) out.set(o.id, pilihWaktuTutupOpname(o, pertama.get(o.id)))
@@ -1084,10 +1108,13 @@ export async function fetchReconciliationSnapshot(
     endIso = await ambilWaktuTutupOpname(supabase, curOpname)
 
     // Ambil item opname terpilih
-    const { data: curItems } = await supabase
-      .from('opname_item')
-      .select('bahan_baku_id, qty_fisik, qty_system, selisih')
-      .eq('opname_id', curOpname.id)
+    const curItems = wajib(
+      await supabase
+        .from('opname_item')
+        .select('bahan_baku_id, qty_fisik, qty_system, selisih')
+        .eq('opname_id', curOpname.id),
+      'item opname terpilih'
+    )
 
     for (const item of curItems || []) {
       fisikPenutupOB.set(
@@ -1098,14 +1125,17 @@ export async function fetchReconciliationSnapshot(
 
     // Cari opname sebelumnya sebelum opname terpilih yang waktu tutupnya
     // benar-benar lebih awal dari endIso (lewati draf lama yang baru difinalisasi belakangan).
-    const { data: prevOpnameList } = await supabase
-      .from('opname')
-      .select('id, tanggal, tipe, status, notes, created_at, updated_at, finalized_at, approved_at, outlet_staff!opname_created_by_fkey(name)')
-      .eq('outlet_id', outletId)
-      .eq('status', 'finalized')
-      .lt('created_at', curOpname.created_at)
-      .order('created_at', { ascending: false })
-      .limit(15)
+    const prevOpnameList = wajib(
+      await supabase
+        .from('opname')
+        .select('id, tanggal, tipe, status, notes, created_at, updated_at, finalized_at, approved_at, outlet_staff!opname_created_by_fkey(name)')
+        .eq('outlet_id', outletId)
+        .eq('status', 'finalized')
+        .lt('created_at', curOpname.created_at)
+        .order('created_at', { ascending: false })
+        .limit(15),
+      'opname sebelumnya'
+    )
 
     const prevValid = await pilihOpnameSebelumValid(supabase, prevOpnameList || [], endIso)
     if (prevValid) {
@@ -1125,10 +1155,10 @@ export async function fetchReconciliationSnapshot(
       startIso = prevValid.waktuTutup
 
       // Ambil item opname sebelumnya sebagai baseline Saldo Awal
-      const { data: prevItems } = await supabase
-        .from('opname_item')
-        .select('bahan_baku_id, qty_fisik')
-        .eq('opname_id', prev.id)
+      const prevItems = wajib(
+        await supabase.from('opname_item').select('bahan_baku_id, qty_fisik').eq('opname_id', prev.id),
+        'item opname sebelumnya'
+      )
 
       for (const item of prevItems || []) {
         if (item.qty_fisik !== null && item.qty_fisik !== undefined) {
@@ -1167,16 +1197,18 @@ export async function fetchReconciliationSnapshot(
     let kandidat: any[]
     try {
       // Satu kueri untuk semua outlet (dulu 2 kueri per outlet).
-      kandidat = await fetchAllPages<any>(() =>
-        supabase
-          .from('opname')
-          .select('id, outlet_id, tanggal, tipe, status, notes, created_at, updated_at, finalized_at, approved_at, outlet_staff!opname_created_by_fkey(name)')
-          .in('outlet_id', targetOutletIds)
-          .eq('status', 'finalized')
-          .gte('created_at', batasMundurIso)
-          .lte('created_at', batasHariWIB(eDate).akhirIso)
-          .order('created_at', { ascending: true })
-          .order('id', { ascending: true })
+      kandidat = await fetchAllPages<any>(
+        () =>
+          supabase
+            .from('opname')
+            .select('id, outlet_id, tanggal, tipe, status, notes, created_at, updated_at, finalized_at, approved_at, outlet_staff!opname_created_by_fkey(name)')
+            .in('outlet_id', targetOutletIds)
+            .eq('status', 'finalized')
+            .gte('created_at', batasMundurIso)
+            .lte('created_at', batasHariWIB(eDate).akhirIso)
+            .order('created_at', { ascending: true })
+            .order('id', { ascending: true }),
+        ['created_at', 'id']
       )
     } catch (e: any) {
       throw new Error(`Gagal memuat opname rentang: ${e?.message ?? e}`)
@@ -1225,18 +1257,20 @@ export async function fetchReconciliationSnapshot(
         for (let i = 0; i < opnameIds.length; i += 100) {
           const chunk = opnameIds.slice(i, i + 100)
           items.push(
-            ...(await fetchAllPages<any>(() =>
-              supabase
-                .from('opname_item')
-                .select('id, opname_id, bahan_baku_id, qty_fisik, qty_system')
-                .in('opname_id', chunk)
-                .order('id')
+            ...(await fetchAllPages<any>(
+              () =>
+                supabase
+                  .from('opname_item')
+                  .select('id, opname_id, bahan_baku_id, qty_fisik, qty_system')
+                  .in('opname_id', chunk)
+                  .order('id'),
+              ['id']
             ))
           )
         }
-      } catch (e) {
-        console.warn('Gagal memuat item opname rentang:', e)
-        items = []
+      } catch (e: any) {
+        // Item opname = saldo awal & stok fisik: gagal muat = galat, bukan baseline kosong.
+        throw new Error(`Gagal memuat item opname rentang: ${e?.message ?? e}`)
       }
       for (const item of items) {
         const r = peranOpname.get(item.opname_id)
@@ -1276,9 +1310,10 @@ export async function fetchReconciliationSnapshot(
     .in('status', ['dikirim', 'in_transit', 'menunggu_verifikasi'])
     .lte('created_at', endIso)
 
-  const { data: pendingSjList } = isAll
-    ? await pendingSjQuery.in('outlet_id', targetOutletIds)
-    : await pendingSjQuery.eq('outlet_id', outletId)
+  const pendingSjList = wajib(
+    isAll ? await pendingSjQuery.in('outlet_id', targetOutletIds) : await pendingSjQuery.eq('outlet_id', outletId),
+    'surat jalan menggantung'
+  )
 
   const pendingSjCount = pendingSjList?.length || 0
 
@@ -1293,6 +1328,8 @@ export async function fetchReconciliationSnapshot(
     supabase
       .from('bahan_baku_harga')
       .select('bahan_baku_id, harga_beli, kemasan_qty'),
+    // Skala satuan per outlet menentukan qty (x faktor): gagal muat = galat, bukan
+    // diam-diam menganggap semua outlet berskala kecil.
     fetchAllPages<any>(() => {
       const q = supabase
         .from('stok_balance')
@@ -1301,8 +1338,12 @@ export async function fetchReconciliationSnapshot(
         .order('outlet_id', { ascending: true })
         .order('bahan_baku_id', { ascending: true })
       return isAll ? q.in('outlet_id', targetOutletIds) : q.eq('outlet_id', outletId)
-    }).catch(() => [] as any[]),
+    }, ['outlet_id', 'bahan_baku_id']).catch((e: any) => {
+      throw new Error(`Gagal memuat skala satuan stok outlet: ${e?.message ?? e}`)
+    }),
   ])
+  wajib(bahanRes, 'master bahan baku')
+  wajib(hargaRes, 'harga bahan baku')
 
   const hargaMap = new Map((hargaRes.data || []).map((h) => [h.bahan_baku_id, h]))
   const notGramSet = new Set<string>(
@@ -1354,7 +1395,7 @@ export async function fetchReconciliationSnapshot(
       return terapkanJendela(q)
         .order('created_at', { ascending: true })
         .order('id', { ascending: true })
-    })
+    }, ['created_at', 'id'])
   } catch (e: any) {
     throw new Error(`Gagal memuat mutasi ledger: ${e?.message ?? e}`)
   }
@@ -1381,7 +1422,8 @@ export async function fetchReconciliationSnapshot(
             .eq('status', 'APPROVED')
         )
           .order('created_at', { ascending: true })
-          .order('id', { ascending: true })
+          .order('id', { ascending: true }),
+        ['created_at', 'id']
       )
       for (const w of wasteReports || []) {
         const f = faktorPenuhMap.get(w.bahan_baku_id) || 1
@@ -1389,8 +1431,9 @@ export async function fetchReconciliationSnapshot(
         const k = kunciOB(w.outlet_id, w.bahan_baku_id)
         approvedWasteOB.set(k, (approvedWasteOB.get(k) || 0) + qKecil)
       }
-    } catch (e) {
-      console.warn('Gagal memuat laporan waste rekonsiliasi:', e)
+    } catch (e: any) {
+      // Waste = kolom Waste: gagal muat = galat, bukan waste 0.
+      throw new Error(`Gagal memuat laporan waste rekonsiliasi: ${e?.message ?? e}`)
     }
   }
 
@@ -1416,7 +1459,7 @@ export async function fetchReconciliationSnapshot(
         if (satuJendela) q = q.or(`created_at.lt."${startIso}",created_at.gt."${endIso}"`)
         q = q.order('created_at', { ascending: true }).order('id', { ascending: true })
         return isAll ? q.in('outlet_id', targetOutletIds) : q.eq('outlet_id', outletId)
-      })
+      }, ['created_at', 'id'])
       orderRowsLuar.push(...fetchedChunk.filter((r) => !idBarisPeriode.has(r.id)).map(normalizeLedgerRow))
     }
   } catch (e: any) {
@@ -1557,13 +1600,13 @@ export async function fetchReconciliationSnapshot(
     ordersData = await fetchAllPages<any>(() => {
       const q = supabase
         .from('orders')
-        .select('id, outlet_id, total_amount, discount_amount, promo_subsidy')
+        .select('id, outlet_id, created_at, total_amount, discount_amount, promo_subsidy')
         .eq('status', 'completed')
       // Omzet ikut jendela per outlet agar sejalan dengan pemakaian.
       return terapkanJendela(q)
         .order('created_at', { ascending: true })
         .order('id', { ascending: true })
-    })
+    }, ['created_at', 'id'])
   } catch (e: any) {
     throw new Error(`Gagal memuat penjualan: ${e?.message ?? e}`)
   }
@@ -1589,12 +1632,14 @@ export async function fetchReconciliationSnapshot(
       // 200 order bisa > 1000 item (order besar/paket) -> tetap berhalaman.
       let oiList: any[]
       try {
-        oiList = await fetchAllPages<any>(() =>
-          supabase
-            .from('order_items')
-            .select('order_id, menu_item_id, menu_item_name, quantity, subtotal')
-            .in('order_id', chunk)
-            .order('id', { ascending: true })
+        oiList = await fetchAllPages<any>(
+          () =>
+            supabase
+              .from('order_items')
+              .select('id, order_id, menu_item_id, menu_item_name, quantity, subtotal')
+              .in('order_id', chunk)
+              .order('id', { ascending: true }),
+          ['id']
         )
       } catch (e: any) {
         throw new Error(`Gagal memuat item penjualan: ${e?.message ?? e}`)
@@ -2004,30 +2049,41 @@ export async function fetchReconciliationSnapshot(
         const j = jendelaOutlet.get(oId)
         const batasAwal = j?.start ?? startIso
         const belumKetemu = new Set(bahanSet)
-        const PAGE = 1000
-        for (let hal = 0; hal < 6 && belumKetemu.size > 0; hal++) {
-          const { data, error } = await supabase
-            .from('ledger_stok')
-            .select('id, bahan_baku_id, saldo_sesudah, created_at')
-            .eq('outlet_id', oId)
-            .in('bahan_baku_id', [...belumKetemu])
-            .lt('created_at', batasAwal)
-            .order('created_at', { ascending: false })
-            .order('id', { ascending: false })
-            .range(hal * PAGE, hal * PAGE + PAGE - 1)
-          if (error || !data || data.length === 0) break
-          for (const row of data as any[]) {
-            if (!belumKetemu.has(row.bahan_baku_id)) continue
-            if (row.saldo_sesudah === null || row.saldo_sesudah === undefined) continue
-            let val = Number(row.saldo_sesudah)
-            if (notGramSet.has(`${oId}_${row.bahan_baku_id}`)) {
-              const f = faktorPenuhMap.get(row.bahan_baku_id) || 1
-              if (f > 1) val = val * f
+        // Saldo terakhir sebelum jendela = saldo awal fallback: gagal muat = galat.
+        try {
+          await fetchAllPagesKeyset<any>(
+            () =>
+              supabase
+                .from('ledger_stok')
+                .select('id, bahan_baku_id, saldo_sesudah, created_at')
+                .eq('outlet_id', oId)
+                .in('bahan_baku_id', [...belumKetemu])
+                .lt('created_at', batasAwal)
+                .order('created_at', { ascending: false })
+                .order('id', { ascending: false }),
+            ['created_at', 'id'],
+            'desc',
+            1000,
+            {
+              maksHalaman: 6,
+              setelahHalaman: (data) => {
+                for (const row of data) {
+                  if (!belumKetemu.has(row.bahan_baku_id)) continue
+                  if (row.saldo_sesudah === null || row.saldo_sesudah === undefined) continue
+                  let val = Number(row.saldo_sesudah)
+                  if (notGramSet.has(`${oId}_${row.bahan_baku_id}`)) {
+                    const f = faktorPenuhMap.get(row.bahan_baku_id) || 1
+                    if (f > 1) val = val * f
+                  }
+                  saldoLedgerSebelumOB.set(kunciOB(oId, row.bahan_baku_id), val)
+                  belumKetemu.delete(row.bahan_baku_id)
+                }
+                return belumKetemu.size === 0
+              },
             }
-            saldoLedgerSebelumOB.set(kunciOB(oId, row.bahan_baku_id), val)
-            belumKetemu.delete(row.bahan_baku_id)
-          }
-          if (data.length < PAGE) break
+          )
+        } catch (e: any) {
+          throw new Error(`Gagal memuat saldo sebelum periode: ${e?.message ?? e}`)
         }
       })
     )
@@ -2428,6 +2484,9 @@ export async function fetchItemTransactionLedger(
           .eq('outlet_id', outletId)
     ),
   ])
+  wajib(bahanRes, 'bahan baku timeline')
+  wajib(hargaRes, 'harga bahan timeline')
+  wajib(balanceScaleRes, 'skala satuan stok timeline')
 
   const bahan = bahanRes.data
   const kemasanQty =
@@ -2475,7 +2534,7 @@ export async function fetchItemTransactionLedger(
 
   let rawRows: any[]
   try {
-    rawRows = await fetchAllPages<any>(buildTimelineQuery)
+    rawRows = await fetchAllPages<any>(buildTimelineQuery, ['created_at', 'id'])
   } catch (e: any) {
     throw new Error(`Gagal memuat timeline mutasi: ${e?.message ?? e}`)
   }

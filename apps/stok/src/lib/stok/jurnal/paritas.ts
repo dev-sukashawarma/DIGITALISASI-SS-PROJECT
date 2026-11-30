@@ -63,7 +63,15 @@ export function bedaQty(lama: ReconciliationSnapshotResponse, baru: Reconciliati
       continue
     }
     for (const f of FIELD_QTY) {
-      for (const d of bedaPenuh((a as any)[f], (b as any)[f], `${id}.${f}`)) out.push(d)
+      let va = (a as any)[f]
+      let vb = (b as any)[f]
+      if (f === 'diagnostics') {
+        // NOMINAL_EKSTREM ditentukan oleh Rupiah selisih -> sah berubah saat harga diganti.
+        const tanpaNominal = (d: any[] | undefined) => (d ?? []).filter((x) => x?.type !== 'NOMINAL_EKSTREM')
+        va = tanpaNominal(va)
+        vb = tanpaNominal(vb)
+      }
+      for (const d of bedaPenuh(va, vb, `${id}.${f}`)) out.push(d)
     }
   }
   for (const id of pBaru.keys()) if (!pLama.has(id)) out.push(`${id}: tambahan`)

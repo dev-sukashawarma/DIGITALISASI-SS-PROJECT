@@ -44,6 +44,15 @@ describe('bedaQty', () => {
     expect(bedaQty(lama, baru)).toEqual(['B2: hilang', 'B3: tambahan'])
   })
 
+  it('mengabaikan diagnosa NOMINAL_EKSTREM (berbasis Rupiah) tetapi tidak diagnosa lain', () => {
+    const ekstrem = { type: 'NOMINAL_EKSTREM', severity: 'danger', message: 'Surplus Rp 53.500' }
+    const skala = { type: 'ANOMALI_SKALA', severity: 'danger', message: 'Selisih pas +1 Pack' }
+    expect(bedaQty(snap([item({ diagnostics: [skala, ekstrem] })]), snap([item({ diagnostics: [skala] })]))).toEqual([])
+    expect(bedaQty(snap([item({ diagnostics: [skala] })]), snap([item({ diagnostics: [] })]))).toEqual([
+      `B1.diagnostics[0]: ${JSON.stringify(skala)} -> undefined`,
+    ])
+  })
+
   it('melaporkan perubahan omzet di totals', () => {
     expect(bedaQty(snap([item()]), snap([item()], { omzet_rp: 101 }))).toEqual(['totals.omzet_rp: 100 -> 101'])
   })

@@ -5,6 +5,10 @@ export interface FifoLayerIn {
   vendor: string | null
   /** Harga barang masuk per SATUAN KECIL (dari nilai dokumen surat jalan); null = tidak diketahui. */
   harga?: number | null
+  /** Waktu baris ledger barang masuk (untuk harga cadangan per tanggal). */
+  created_at?: string
+  outlet_id?: string
+  bahan_baku_id?: string
 }
 
 export interface FifoWindowRow {

@@ -27,8 +27,10 @@ describe('exportReconciliationToPdf', () => {
       audit_note: 'Audit normal',
       totals: {
         total_awal_rp: 500000,
+        total_masuk_rp: 210000,
         total_masuk_rp_master: 200000,
-        total_masuk_rp_riil: 200000,
+        total_pakai_rp_master: 290000,
+        perkiraan_bahan_count: 0,
         total_pakai_rp: 300000,
         total_waste_rp: 20000,
         total_sistem_rp: 380000,
@@ -69,8 +71,11 @@ describe('exportReconciliationToPdf', () => {
           stok_fisik_qty: 7000,
           selisih_qty: -600,
           saldo_awal_rp: 500000,
+          masuk_rp: 210000,
           masuk_rp_master: 200000,
-          masuk_rp_riil: 200000,
+          pakai_rp_master: 290000,
+          harga_perkiraan_qty: 500,
+          harga_lapisan_kecil: 50,
           pakai_rp: 300000,
           waste_rp: 20000,
           mutasi_lain_rp: 0,
@@ -140,5 +145,13 @@ describe('exportReconciliationToPdf', () => {
 
     // Call exportReconciliationToPdf
     await expect(exportReconciliationToPdf(mockData)).resolves.not.toThrow()
+  })
+})
+
+describe('namaItemPdf', () => {
+  it('memberi tanda * pada bahan yang sebagian nilainya harga perkiraan', async () => {
+    const { namaItemPdf } = await import('./exportJurnalMutasiPdf')
+    expect(namaItemPdf({ nama: 'SAPI', harga_perkiraan_qty: 3 } as any)).toBe('SAPI *')
+    expect(namaItemPdf({ nama: 'SAPI', harga_perkiraan_qty: 0 } as any)).toBe('SAPI')
   })
 })

@@ -36,6 +36,17 @@ describe.skipIf(!MODE)('paritas Jurnal Rekonsiliasi', () => {
     Object.assign(process.env, parseEnv(fs.readFileSync('.env.local', 'utf8')))
   }
 
+  it('ringkasan semua cabang berjalan dan Rp selisih berupa angka', async () => {
+    const { fetchMultiOutletOverview } = await import('@/app/actions/jurnalMutasi')
+    const t0 = Date.now()
+    const hasil = await fetchMultiOutletOverview()
+    console.log(`[paritas] ringkasan-cabang: ${Date.now() - t0} ms, ${hasil.length} outlet`)
+    for (const o of hasil) {
+      if (!o.last_opname) continue
+      expect(Number.isFinite(o.last_opname.total_selisih_rp)).toBe(true)
+    }
+  }, 5 * 60_000)
+
   for (const s of SAMPEL) {
     it(s.nama, async () => {
       const { fetchReconciliationSnapshot, fetchItemTransactionLedger } = await import('@/app/actions/jurnalMutasi')

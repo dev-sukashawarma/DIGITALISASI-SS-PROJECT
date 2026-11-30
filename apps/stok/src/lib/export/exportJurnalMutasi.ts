@@ -1,6 +1,11 @@
 import * as XLSX from 'xlsx'
 import type { DailySummaryCardEntry, ReconciliationSnapshotResponse } from '@/app/actions/jurnalMutasi'
 
+/** Catatan bahan yang sebagian nilainya tanpa harga surat jalan (dinilai harga kiriman terakhir). */
+function catatanHarga(item: { harga_perkiraan_qty?: number }): string {
+  return (item.harga_perkiraan_qty ?? 0) > 0 ? 'Harga perkiraan (sebagian stok tanpa harga surat jalan)' : '-'
+}
+
 function escapeCsv(value: any): string {
   if (value === null || value === undefined) return '""'
   const str = String(value).replace(/"/g, '""')
@@ -61,9 +66,9 @@ export function buildSummaryCardsRows(data: ReconciliationSnapshotResponse): Sum
     omzetNoteParts.push(`diskon Rp ${totals.potongan_rp.toLocaleString('id-ID')}`)
   }
 
-  const pakaiNoteParts = ['Serapan Resep BOM · harga master']
-  if (totals.total_pakai_rp_riil !== undefined && totals.total_pakai_rp_riil !== totals.total_pakai_rp) {
-    pakaiNoteParts.push(`Riil (harga SJ): -Rp ${totals.total_pakai_rp_riil.toLocaleString('id-ID')}`)
+  const pakaiNoteParts = ['Serapan Resep BOM · harga surat jalan (FIFO)']
+  if (totals.perkiraan_bahan_count > 0) {
+    pakaiNoteParts.push(`${totals.perkiraan_bahan_count} bahan harga perkiraan`)
   }
 
   const rows: SummaryCardExportRow[] = [
@@ -85,8 +90,8 @@ export function buildSummaryCardsRows(data: ReconciliationSnapshotResponse): Sum
   rows.push(
     {
       kartu: isAll ? 'Masuk (Inbound)' : '2. Masuk (Inbound)',
-      nilai_rp: totals.total_masuk_rp_master,
-      keterangan: 'Kiriman & Pembelian',
+      nilai_rp: totals.total_masuk_rp,
+      keterangan: 'Kiriman & Pembelian · harga surat jalan',
     },
     {
       kartu: isAll ? 'Pemakaian POS' : '3. Pemakaian Menu',
@@ -205,7 +210,7 @@ function buildDailyBreakdownTable(
         'Potongan / Diskon (Rp)',
         'Masuk / Inbound (Rp)',
         'Pemakaian POS (Rp)',
-        'Pemakaian Riil SJ (Rp)',
+        'Pemakaian Master Hari Ini (Rp)',
         'Waste (Rp)',
       ]
     : [
@@ -216,7 +221,7 @@ function buildDailyBreakdownTable(
         '1. Saldo Awal (Rp)',
         '2. Masuk / Inbound (Rp)',
         '3. Pemakaian Menu (Rp)',
-        'Pemakaian Riil SJ (Rp)',
+        'Pemakaian Master Hari Ini (Rp)',
         '4. Waste / Rusak (Rp)',
         '5. Seharusnya Ada (Rp)',
         '6. Hasil Hitung Opname (Rp)',
@@ -230,9 +235,9 @@ function buildDailyBreakdownTable(
           totals.omzet_rp,
           totals.order_count,
           totals.potongan_rp,
-          totals.total_masuk_rp_master,
+          totals.total_masuk_rp,
           totals.total_pakai_rp,
-          totals.total_pakai_rp_riil ?? totals.total_pakai_rp,
+          totals.total_pakai_rp_master,
           totals.total_waste_rp,
         ]
       : [
@@ -241,9 +246,9 @@ function buildDailyBreakdownTable(
           totals.order_count,
           totals.potongan_rp,
           totals.total_awal_rp,
-          totals.total_masuk_rp_master,
+          totals.total_masuk_rp,
           totals.total_pakai_rp,
-          totals.total_pakai_rp_riil ?? totals.total_pakai_rp,
+          totals.total_pakai_rp_master,
           totals.total_waste_rp,
           totals.total_sistem_rp,
           totals.total_fisik_rp,
@@ -335,14 +340,14 @@ export function exportReconciliationToCsv(data: ReconciliationSnapshotResponse) 
   lines.push('RINGKASAN VALUASI PERSEDIAAN (RUPIAH)')
   if (isAll) {
     lines.push(
-      ['Total Masuk (Master)', 'Total Masuk (Riil)', 'Total Pemakaian POS', 'Total Waste']
+      ['Total Masuk', 'Total Masuk (Master Hari Ini)', 'Total Pemakaian POS', 'Total Waste']
         .map(escapeCsv)
         .join(';')
     )
     lines.push(
       [
+        totals.total_masuk_rp,
         totals.total_masuk_rp_master,
-        totals.total_masuk_rp_riil,
         totals.total_pakai_rp,
         totals.total_waste_rp,
       ]
@@ -353,8 +358,8 @@ export function exportReconciliationToCsv(data: ReconciliationSnapshotResponse) 
     lines.push(
       [
         'Total Nilai Awal',
-        'Total Masuk (Master)',
-        'Total Masuk (Riil)',
+        'Total Masuk',
+        'Total Masuk (Master Hari Ini)',
         'Total Pemakaian Jual',
         'Total Waste',
         'Total Sistem',
@@ -371,8 +376,8 @@ export function exportReconciliationToCsv(data: ReconciliationSnapshotResponse) 
     lines.push(
       [
         totals.total_awal_rp,
+        totals.total_masuk_rp,
         totals.total_masuk_rp_master,
-        totals.total_masuk_rp_riil,
         totals.total_pakai_rp,
         totals.total_waste_rp,
         totals.total_sistem_rp,
@@ -397,14 +402,16 @@ export function exportReconciliationToCsv(data: ReconciliationSnapshotResponse) 
         'Kategori',
         'Satuan Dasar',
         'Kemasan / Satuan Kecil',
-        'Harga Master (Rp)',
+        'Harga Master Hari Ini (Rp)',
         'Masuk (Qty)',
-        'Masuk Rp (Master)',
-        'Masuk Rp (Riil)',
+        'Masuk (Rp)',
+        'Masuk Rp (Master Hari Ini)',
         'Pemakaian POS (Qty)',
         'Pemakaian POS (Rp)',
+        'Pemakaian Rp (Master Hari Ini)',
         'Waste (Qty)',
         'Waste (Rp)',
+        'Catatan Harga',
       ]
     : [
         'No',
@@ -412,14 +419,15 @@ export function exportReconciliationToCsv(data: ReconciliationSnapshotResponse) 
         'Kategori',
         'Satuan Dasar',
         'Kemasan / Satuan Kecil',
-        'Harga Master (Rp)',
+        'Harga Master Hari Ini (Rp)',
         'Saldo Awal (Qty)',
         'Saldo Awal (Rp)',
         'Masuk (Qty)',
-        'Masuk Rp (Master)',
-        'Masuk Rp (Riil)',
+        'Masuk (Rp)',
+        'Masuk Rp (Master Hari Ini)',
         'Pemakaian POS (Qty)',
         'Pemakaian POS (Rp)',
+        'Pemakaian Rp (Master Hari Ini)',
         'Waste (Qty)',
         'Waste (Rp)',
         'Mutasi Lain (Qty)',
@@ -431,6 +439,7 @@ export function exportReconciliationToCsv(data: ReconciliationSnapshotResponse) 
         'Selisih (Qty)',
         'Selisih (Rp)',
         'Diagnostik / Anomali',
+        'Catatan Harga',
       ]
   lines.push(tableHeaders.map(escapeCsv).join(';'))
 
@@ -449,12 +458,14 @@ export function exportReconciliationToCsv(data: ReconciliationSnapshotResponse) 
         kemasanDesc,
         item.harga_beli_master,
         item.masuk_qty,
+        item.masuk_rp,
         item.masuk_rp_master,
-        item.masuk_rp_riil ?? item.masuk_rp_master,
         item.pakai_qty,
         item.pakai_rp,
+        item.pakai_rp_master,
         item.waste_qty,
         item.waste_rp,
+        catatanHarga(item),
       ]
       lines.push(row.map(escapeCsv).join(';'))
       return
@@ -472,10 +483,11 @@ export function exportReconciliationToCsv(data: ReconciliationSnapshotResponse) 
       item.saldo_awal_qty,
       item.saldo_awal_rp,
       item.masuk_qty,
+      item.masuk_rp,
       item.masuk_rp_master,
-      item.masuk_rp_riil ?? item.masuk_rp_master,
       item.pakai_qty,
       item.pakai_rp,
+      item.pakai_rp_master,
       item.waste_qty,
       item.waste_rp,
       item.mutasi_lain_qty,
@@ -487,6 +499,7 @@ export function exportReconciliationToCsv(data: ReconciliationSnapshotResponse) 
       item.selisih_qty,
       item.selisih_rp,
       diagMsg || 'Normal',
+      catatanHarga(item),
     ]
 
     lines.push(row.map(escapeCsv).join(';'))

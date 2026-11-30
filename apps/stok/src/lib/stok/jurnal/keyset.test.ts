@@ -35,6 +35,8 @@ function klienPalsu(rows: { created_at: string; id: string }[]) {
         filter = f
         return q
       },
+      gte: () => q,
+      lte: () => q,
       limit: (n: number) => {
         lim = n
         return q
@@ -91,6 +93,59 @@ describe('fetchAllPagesKeyset', () => {
     const hasil = await fetchAllPagesKeyset<any>(build, ['created_at', 'id'], 'asc', 1000, { maksHalaman: 2 })
     expect(hasil.length).toBe(2000)
     expect(panggilan.length).toBe(2)
+  })
+
+  it('halaman lanjutan memasang batas kolom pertama agar indeks terpakai', async () => {
+    const batas: string[] = []
+    let halaman = 0
+    const build = () => {
+      const q: any = {
+        or: () => q,
+        gte: (k: string, v: string) => (batas.push(`gte ${k} ${v}`), q),
+        lte: (k: string, v: string) => (batas.push(`lte ${k} ${v}`), q),
+        limit: () => q,
+        // Halaman pertama 1 baris, berikutnya kosong (batas panggilan agar uji tak menggantung).
+        then: (res: any) =>
+          Promise.resolve({ data: halaman++ % 2 === 0 ? [{ created_at: 'T1', id: 'a' }] : [], error: null }).then(res),
+      }
+      return q
+    }
+    await fetchAllPagesKeyset<any>(build, ['created_at', 'id'], 'asc', 1)
+    expect(batas).toEqual(['gte created_at T1'])
+    batas.length = 0
+    await fetchAllPagesKeyset<any>(build, ['created_at', 'id'], 'desc', 1)
+    expect(batas).toEqual(['lte created_at T1'])
+  })
+
+  it('mengulang halaman yang kena statement timeout, lalu menyerah dengan galat', async () => {
+    let gagal = 2
+    const build = () => {
+      const q: any = {
+        limit: () => q,
+        then: (res: any) =>
+          Promise.resolve(
+            gagal-- > 0 ? { data: null, error: { code: '57014', message: 'canceling statement due to statement timeout' } } : { data: [{ id: 'x' }], error: null }
+          ).then(res),
+      }
+      return q
+    }
+    expect(await fetchAllPagesKeyset<any>(build, ['id'], 'asc', 1000)).toEqual([{ id: 'x' }])
+
+    gagal = 99
+    await expect(fetchAllPagesKeyset<any>(build, ['id'], 'asc', 1000)).rejects.toMatchObject({ code: '57014' })
+  })
+
+  it('galat selain timeout tidak diulang', async () => {
+    let panggil = 0
+    const build = () => {
+      const q: any = {
+        limit: () => q,
+        then: (res: any) => (panggil++, Promise.resolve({ data: null, error: { code: '42P01', message: 'x' } }).then(res)),
+      }
+      return q
+    }
+    await expect(fetchAllPagesKeyset<any>(build, ['id'], 'asc', 1000)).rejects.toMatchObject({ code: '42P01' })
+    expect(panggil).toBe(1)
   })
 
   it('kursor memakai string mikrodetik apa adanya', async () => {

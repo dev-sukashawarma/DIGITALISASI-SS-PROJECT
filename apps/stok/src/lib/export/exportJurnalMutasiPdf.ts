@@ -44,6 +44,11 @@ function formatQty(qty: number, item: any): string {
  * Halaman 1: Tabel Utama Mutasi (Saldo Awal, Masuk, Pakai, Waste, Sistem, Fisik, Selisih) + Tanda Tangan
  * Halaman 2+: Lampiran Rincian Pemakaian Bahan Baku per Menu POS yang terjual
  */
+/** Nama bahan di PDF; tanda * = sebagian nilainya harga perkiraan (tanpa harga surat jalan). */
+export function namaItemPdf(item: { nama: string; harga_perkiraan_qty?: number }): string {
+  return (item.harga_perkiraan_qty ?? 0) > 0 ? `${item.nama} *` : item.nama
+}
+
 export async function exportReconciliationToPdf(data: ReconciliationSnapshotResponse) {
   const { jsPDF } = await import('jspdf')
   const autoTable = (await import('jspdf-autotable')).default
@@ -186,10 +191,10 @@ export async function exportReconciliationToPdf(data: ReconciliationSnapshotResp
     if (isAll) {
       tableBody.push([
         ++no,
-        item.nama,
+        namaItemPdf(item),
         item.satuan,
         formatQty(item.masuk_qty, item),
-        formatRp(item.masuk_rp_master),
+        formatRp(item.masuk_rp),
         formatQty(item.pakai_qty, item),
         formatRp(item.pakai_rp),
         formatQty(item.waste_qty, item),
@@ -214,7 +219,7 @@ export async function exportReconciliationToPdf(data: ReconciliationSnapshotResp
 
       tableBody.push([
         ++no,
-        item.nama,
+        namaItemPdf(item),
         item.satuan,
         formatQty(item.saldo_awal_qty, item),
         formatQty(item.masuk_qty, item),
@@ -242,7 +247,7 @@ export async function exportReconciliationToPdf(data: ReconciliationSnapshotResp
             'TOTAL NOMINAL',
             '',
             '',
-            formatRp(data.totals.total_masuk_rp_master),
+            formatRp(data.totals.total_masuk_rp),
             '',
             formatRp(data.totals.total_pakai_rp),
             '',
@@ -253,7 +258,7 @@ export async function exportReconciliationToPdf(data: ReconciliationSnapshotResp
             'TOTAL NOMINAL',
             '',
             formatRp(data.totals.total_awal_rp),
-            formatRp(data.totals.total_masuk_rp_master),
+            formatRp(data.totals.total_masuk_rp),
             formatRp(data.totals.total_pakai_rp),
             formatRp(data.totals.total_waste_rp),
             formatRp(data.totals.total_sistem_rp),
@@ -361,10 +366,22 @@ export async function exportReconciliationToPdf(data: ReconciliationSnapshotResp
     const sisaPakai = t.total_pakai_rp
     const selisihResep = sisaPakai - t.teoritis_pakai_rp
     let yE = (doc as any).lastAutoTable.finalY + 6
-    if (yE + 42 > pageHeight) {
+    if (yE + 48 > pageHeight) {
       doc.addPage()
       yE = 16
     }
+    // Nilai Rupiah = harga surat jalan (FIFO), terkunci; * = sebagian tanpa harga surat jalan.
+    doc.setFont('helvetica', 'italic')
+    doc.setFontSize(7.5)
+    doc.setTextColor(120, 90, 60)
+    doc.text(
+      t.perkiraan_bahan_count > 0
+        ? `Nilai Rupiah memakai harga surat jalan (FIFO). * ${t.perkiraan_bahan_count} bahan sebagian dinilai harga kiriman terakhir (harga perkiraan).`
+        : 'Nilai Rupiah memakai harga surat jalan (FIFO).',
+      margin,
+      yE
+    )
+    yE += 5
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(9)
     doc.setTextColor(64, 10, 7)

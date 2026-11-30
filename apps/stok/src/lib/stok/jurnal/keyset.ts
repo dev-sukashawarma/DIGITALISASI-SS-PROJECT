@@ -50,9 +50,22 @@ export async function fetchAllPagesKeyset<T>(
   const all: T[] = []
   let kursor: (string | number)[] | null = null
   for (let hal = 0; hal < maksHalaman; hal++) {
-    let q = build()
-    if (kursor) q = q.or(filterSetelah(kolom, kursor, arah))
-    const { data, error } = await q.limit(pageSize)
+    const ambil = () => {
+      let q = build()
+      if (kursor) {
+        q = q.or(filterSetelah(kolom, kursor, arah))
+        // Batas sederhana kolom pertama: `.or()` saja tidak bisa dipakai planner
+        // sebagai rentang indeks, sehingga tiap halaman memindai ulang dari awal.
+        q = arah === 'asc' ? q.gte(kolom[0], kursor[0]) : q.lte(kolom[0], kursor[0])
+      }
+      return q.limit(pageSize)
+    }
+    let { data, error } = await ambil()
+    // Statement timeout (57014) saat cache DB dingin bersifat sementara: ulangi halaman
+    // yang sama paling banyak 2x. Galat lain / timeout berulang tetap dilempar.
+    for (let ulang = 0; error?.code === '57014' && ulang < 2; ulang++) {
+      ;({ data, error } = await ambil())
+    }
     if (error) throw error
     const rows = (data ?? []) as T[]
     all.push(...rows)

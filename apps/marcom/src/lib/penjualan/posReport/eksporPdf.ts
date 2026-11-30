@@ -348,6 +348,7 @@ export function susunPdfLaporan(
         else if (c.section === 'body') c.cell.styles.halign = 'right'
         if (c.section !== 'body') return
         const m = top[c.row.index]
+        if (c.column.index === 1 && m.menu.startsWith('[BOGO]')) c.cell.styles.textColor = rgb(WARNA.oranye)
         if (c.column.index === 8) warnaAngka(c.cell, m.gp, false)
         if (c.column.index === 9) warnaAngka(c.cell, rasio(m.gp, m.gross), true)
       },
@@ -362,14 +363,187 @@ export function susunPdfLaporan(
   const catatan = [
     'Gross Revenue = nilai kotor pesanan selesai sebelum diskon & potongan (sama dengan kartu di layar Rangkuman Penjualan).',
     'Potongan Merchant = diskon offline + promo Food Apps yang ditanggung merchant.',
-    'COGS = HPP resep yang berlaku pada tanggal pesanan x qty (outlet mitra +10%). Gross Profit = Gross Revenue - (COGS + Potongan).',
-    'Rincian per item membagi omzet & potongan setiap pesanan secara proporsional ke item di dalamnya.',
+    'COGS = HPP resep yang berlaku pada tanggal pesanan x qty (outlet mitra +overhead 12% mulai 1 Nov 2026). Gross Profit = Gross Revenue - (COGS + Potongan).',
+    'Rincian per item membagi omzet & potongan setiap pesanan secara proporsional ke item di dalamnya. Item porsi gratis promo ditandai [BOGO].',
   ]
   y = pastikanRuang(y, 6 + catatan.length * 4.2)
   doc.setFillColor(...rgb(WARNA.krem))
   doc.roundedRect(M, y - 1, LK, 4 + catatan.length * 4.2, 1.5, 1.5, 'F')
   teks('KETERANGAN', M + 3, y + 2.6, { size: 6.8, bold: true, warna: rgb(WARNA.primary) })
   catatan.forEach((c, i) => teks(`-  ${c}`, M + 24, y + 2.6 + i * 4.2, { size: 6.8, warna: rgb(WARNA.teksPudar), maxW: LK - 27 }))
+
+  // ── Rekap Promo Buy 1 Get 1 (muncul otomatis bila periode ada BOGO) ────────
+  if (data.bogo && data.bogo.total.trx > 0) {
+    const bogo = data.bogo
+    const bt = bogo.total
+    const menuGratisLabel = bogo.rewardMenus.length > 0 ? bogo.rewardMenus.join(', ') : 'Porsi Gratis BOGO'
+    let yb = halamanBaru()
+    yb = judulBagian(
+      'Rekap Promo Buy 1 Get 1 (BOGO)',
+      yb + 2,
+      `Porsi gratis: ${menuGratisLabel} (Rp 0)  ·  ${bt.outletCount} outlet aktif`
+    )
+
+    // Strip ringkasan 4 metrik BOGO
+    const bogoStat: [string, string, string, string][] = [
+      ['TRANSAKSI BOGO', `${angka(bt.trx)} transaksi`, `${angka(bogo.subtotalInternal.trx)} Internal · ${angka(bogo.subtotalMitra.trx)} Mitra`, WARNA.primary],
+      ['MENU DIBELI (PEMICU)', `${angka(bt.menuDibeli)} pcs`, 'Menu makanan utama (tanpa add-on/minuman)', WARNA.gross],
+      ['TOTAL PORSI GRATIS', `${angka(bt.porsiGratis)} pcs`, `${angka(bogo.subtotalInternal.porsiGratis)} Internal · ${angka(bogo.subtotalMitra.porsiGratis)} Mitra`, WARNA.oranye],
+      ['TOTAL HPP PORSI GRATIS', rupiah(bt.hppGratis), 'Internal (HPP dasar) · Mitra (+overhead 12%)', WARNA.cogs],
+    ]
+    const lebarB = (LK - 3 * 3.5) / 4
+    bogoStat.forEach(([label, nilai, sub, warna], i) => {
+      const x = M + i * (lebarB + 3.5)
+      doc.setFillColor(...rgb(WARNA.krem))
+      doc.setDrawColor(...rgb(WARNA.garis))
+      doc.setLineWidth(0.2)
+      doc.roundedRect(x, yb + 1, lebarB, 17, 1.8, 1.8, 'FD')
+      doc.setFillColor(...rgb(warna))
+      doc.rect(x, yb + 3.2, 1.2, 12.6, 'F')
+      teks(label, x + 4, yb + 6, { size: 6.2, bold: true, warna: rgb(WARNA.teksPudar) })
+      teks(nilai, x + 4, yb + 11.4, { size: 10.6, bold: true, warna: rgb(warna), maxW: lebarB - 6 })
+      teks(sub, x + 4, yb + 15.6, { size: 6.1, warna: rgb(WARNA.teksPudar), maxW: lebarB - 6 })
+    })
+    yb += 23
+
+    const renderTabelBogo = (
+      judul: string,
+      ket: string,
+      kolomOutlet: string,
+      kolomHpp: string,
+      rows: typeof bogo.internal,
+      sub: typeof bogo.subtotalInternal,
+      labelSubtotal: string
+    ) => {
+      yb = pastikanRuang(yb, 28)
+      yb = judulBagian(judul, yb, ket)
+      autoTable(doc, {
+        ...dasarTabel,
+        startY: yb,
+        head: [['#', kolomOutlet, 'Transaksi', 'Menu Dibeli', 'Porsi Gratis', 'Omzet Order BOGO', kolomHpp, 'Jam (WIB)']],
+        body: rows.map((r, i) => [
+          i + 1,
+          aman(`${r.nama}${r.strukSusulanCount > 0 ? ' *' : ''}`),
+          angka(r.trx),
+          `${angka(r.menuDibeli)} pcs`,
+          `${angka(r.porsiGratis)} pcs`,
+          rupiah(r.omzet),
+          rupiah(r.hppGratis),
+          r.jamPertama && r.jamTerakhir ? `${r.jamPertama}-${r.jamTerakhir}` : '-',
+        ]),
+        foot: [[
+          '', labelSubtotal, angka(sub.trx), `${angka(sub.menuDibeli)} pcs`, `${angka(sub.porsiGratis)} pcs`,
+          rupiah(sub.omzet), rupiah(sub.hppGratis), '-',
+        ]],
+        columnStyles: {
+          0: { cellWidth: 8, halign: 'center', textColor: rgb(WARNA.teksPudar) },
+          1: { cellWidth: 'auto', halign: 'left', fontStyle: 'bold' },
+          2: { cellWidth: 22, halign: 'right' },
+          3: { cellWidth: 26, halign: 'right' },
+          4: { cellWidth: 26, halign: 'right', fontStyle: 'bold', textColor: rgb(WARNA.oranye) },
+          5: { cellWidth: 36, halign: 'right' },
+          6: { cellWidth: 38, halign: 'right', fontStyle: 'bold' },
+          7: { cellWidth: 24, halign: 'center', textColor: rgb(WARNA.teksPudar) },
+        },
+        didParseCell: (c: any) => {
+          if (c.section === 'head') {
+            if (c.column.index === 0 || c.column.index === 7) c.cell.styles.halign = 'center'
+            else if (c.column.index === 1) c.cell.styles.halign = 'left'
+          }
+          if (c.section === 'foot') {
+            if (c.column.index === 1) c.cell.styles.halign = 'left'
+            if (c.column.index === 7) c.cell.styles.halign = 'center'
+          }
+        },
+      })
+      yb = akhirTabel() + 7
+    }
+
+    if (bogo.internal.length > 0) {
+      const hppUnitInt = bogo.subtotalInternal.porsiGratis > 0
+        ? Math.round(bogo.subtotalInternal.hppGratis / bogo.subtotalInternal.porsiGratis)
+        : 0
+      renderTabelBogo(
+        `1. Outlet Internal (${bogo.internal.length} Outlet)`,
+        hppUnitInt > 0 ? `HPP Internal rata-rata: ${rupiah(hppUnitInt)} / pcs` : 'HPP Internal',
+        'Outlet Internal',
+        'HPP Porsi Gratis',
+        bogo.internal,
+        bogo.subtotalInternal,
+        `SUBTOTAL INTERNAL (${bogo.internal.length} Outlet)`
+      )
+    }
+
+    if (bogo.mitra.length > 0) {
+      const hppUnitMitra = bogo.subtotalMitra.porsiGratis > 0
+        ? Math.round(bogo.subtotalMitra.hppGratis / bogo.subtotalMitra.porsiGratis)
+        : 0
+      renderTabelBogo(
+        `${bogo.internal.length > 0 ? '2' : '1'}. Outlet Mitra (${bogo.mitra.length} Outlet)`,
+        hppUnitMitra > 0
+          ? `HPP Mitra (+overhead 12% di Mitra): ${rupiah(hppUnitMitra)} / pcs`
+          : 'HPP Mitra (+overhead 12% di Mitra)',
+        'Outlet Mitra',
+        'HPP Mitra (+overhead 12%)',
+        bogo.mitra,
+        bogo.subtotalMitra,
+        `SUBTOTAL MITRA (${bogo.mitra.length} Outlet)`
+      )
+    }
+
+    if (bogo.internal.length > 0 && bogo.mitra.length > 0) {
+      yb = pastikanRuang(yb, 28)
+      yb = judulBagian('Ringkasan Total BOGO (Internal vs Mitra)', yb)
+      autoTable(doc, {
+        ...dasarTabel,
+        startY: yb,
+        head: [['Grup Outlet', 'Outlet', 'Transaksi', 'Menu Dibeli', 'Porsi Gratis', 'Omzet Order BOGO', 'Total HPP Porsi Gratis']],
+        body: [
+          ['Outlet Internal', angka(bogo.subtotalInternal.outletCount), angka(bogo.subtotalInternal.trx), `${angka(bogo.subtotalInternal.menuDibeli)} pcs`, `${angka(bogo.subtotalInternal.porsiGratis)} pcs`, rupiah(bogo.subtotalInternal.omzet), rupiah(bogo.subtotalInternal.hppGratis)],
+          ['Outlet Mitra (+overhead 12% di Mitra)', angka(bogo.subtotalMitra.outletCount), angka(bogo.subtotalMitra.trx), `${angka(bogo.subtotalMitra.menuDibeli)} pcs`, `${angka(bogo.subtotalMitra.porsiGratis)} pcs`, rupiah(bogo.subtotalMitra.omzet), rupiah(bogo.subtotalMitra.hppGratis)],
+        ],
+        foot: [[
+          'TOTAL BOGO', angka(bt.outletCount), angka(bt.trx), `${angka(bt.menuDibeli)} pcs`, `${angka(bt.porsiGratis)} pcs`,
+          rupiah(bt.omzet), rupiah(bt.hppGratis),
+        ]],
+        columnStyles: {
+          0: { cellWidth: 'auto', halign: 'left', fontStyle: 'bold' },
+          1: { cellWidth: 18, halign: 'center' },
+          2: { cellWidth: 24, halign: 'right' },
+          3: { cellWidth: 28, halign: 'right' },
+          4: { cellWidth: 28, halign: 'right', fontStyle: 'bold', textColor: rgb(WARNA.oranye) },
+          5: { cellWidth: 38, halign: 'right' },
+          6: { cellWidth: 40, halign: 'right', fontStyle: 'bold' },
+        },
+        didParseCell: (c: any) => {
+          if (c.section === 'head' && c.column.index === 0) c.cell.styles.halign = 'left'
+          if (c.section === 'head' && c.column.index === 1) c.cell.styles.halign = 'center'
+          if (c.section === 'foot' && c.column.index === 0) c.cell.styles.halign = 'left'
+          if (c.section === 'foot' && c.column.index === 1) c.cell.styles.halign = 'center'
+        },
+      })
+      yb = akhirTabel() + 6
+    }
+
+    const susulanOutlets = [...bogo.internal, ...bogo.mitra].filter(r => r.strukSusulanCount > 0)
+    const catatanBogo: string[] = [
+      'HPP Porsi Gratis mengikuti HPP berlaku pada tanggal transaksi; khusus Outlet Mitra sudah termasuk overhead 12% di Mitra (mulai 1 Nov 2026).',
+      'Menu Dibeli hanya menghitung menu makanan pemicu promo BOGO (add-on/topping & minuman tidak dihitung karena tidak menambah porsi gratis).',
+    ]
+    if (susulanOutlets.length > 0) {
+      const daftarSusulan = susulanOutlets
+        .map(r => `${r.nama} (${r.strukSusulanCount} struk / ${r.strukSusulanQty} pcs)`)
+        .join(', ')
+      catatanBogo.push(`Tanda (*) menunjukkan ada struk susulan Rp 0 terpisah dari struk pembelian: ${daftarSusulan}.`)
+    }
+    yb = pastikanRuang(yb, 6 + catatanBogo.length * 4.5)
+    doc.setFillColor(...rgb(WARNA.krem))
+    doc.roundedRect(M, yb - 1, LK, 4 + catatanBogo.length * 4.5, 1.5, 1.5, 'F')
+    doc.setFillColor(...rgb(WARNA.oranye))
+    doc.rect(M, yb - 1, 1.4, 4 + catatanBogo.length * 4.5, 'F')
+    teks('NOTES BOGO', M + 3.5, yb + 2.6, { size: 6.8, bold: true, warna: rgb(WARNA.primary) })
+    catatanBogo.forEach((c, i) => teks(`-  ${c}`, M + 25, yb + 2.6 + i * 4.5, { size: 6.8, warna: rgb(WARNA.teksPudar), maxW: LK - 28 }))
+  }
 
   // ── Rincian per outlet (satu bagian per outlet, mulai halaman baru) ────────
   data.outlets.forEach((o, peringkat) => {
@@ -413,7 +587,7 @@ export function susunPdfLaporan(
     })
     yo += 25
 
-    type Baris = { jenis: 'grup' | 'item' | 'sub'; warna: string; nilai?: number; gp?: number; gross?: number; zebra?: boolean }
+    type Baris = { jenis: 'grup' | 'item' | 'sub'; warna: string; nilai?: number; gp?: number; gross?: number; zebra?: boolean; isBogo?: boolean }
     const meta: Baris[] = []
     const body: any[] = []
     const itemOutlet = data.items.filter(i => i.outletId === o.id)
@@ -430,7 +604,7 @@ export function susunPdfLaporan(
         styles: { halign: 'left', fontStyle: 'bold', textColor: rgb(warna), fillColor: tint(warna, 0.1), cellPadding: { top: 1.9, bottom: 1.9, left: 6, right: 2 } },
       }])
       itemOutlet.filter(i => i.channel === ch.channel).forEach((it, idx) => {
-        meta.push({ jenis: 'item', warna, nilai: rasio(it.gross, o.gross), gp: it.gp, gross: it.gross, zebra: idx % 2 === 1 })
+        meta.push({ jenis: 'item', warna, nilai: rasio(it.gross, o.gross), gp: it.gp, gross: it.gross, zebra: idx % 2 === 1, isBogo: it.menu.startsWith('[BOGO]') })
         body.push([
           aman(it.menu), angka(it.qty), angka(rasio(it.gross, it.qty)), angka(rasio(it.cogs, it.qty)), angka(it.gross),
           angka(it.potongan), angka(it.cogs), angka(it.gp), persen(rasio(it.gp, it.gross)), persen(rasio(it.gross, o.gross)),
@@ -479,6 +653,10 @@ export function susunPdfLaporan(
           c.cell.styles.lineColor = tint(b.warna, 0.45)
         } else if (b.zebra) {
           c.cell.styles.fillColor = rgb(WARNA.krem)
+        }
+        if (b.jenis === 'item' && b.isBogo && c.column.index === 0) {
+          c.cell.styles.textColor = rgb(WARNA.oranye)
+          c.cell.styles.fontStyle = 'bold'
         }
         if (c.column.index === 7) warnaAngka(c.cell, b.gp ?? 0, false)
         if (c.column.index === 8) warnaAngka(c.cell, rasio(b.gp ?? 0, b.gross ?? 0), true)

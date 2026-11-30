@@ -1,5 +1,5 @@
 import { buildMenuMaps, buildPenerapHpp, computeAnalytics } from '@/lib/posReport/compute'
-import { type Angka, computeExportReport, klasifikasiChannel, labelMetodeBayar } from '@/lib/posReport/ekspor'
+import { type Angka, computeExportReport, formatExportItemName, klasifikasiChannel, labelMetodeBayar } from '@/lib/posReport/ekspor'
 
 const AYAM = 'menu-ayam'
 const SAPI = 'menu-sapi'
@@ -140,5 +140,96 @@ describe('computeExportReport', () => {
     expect(labelMetodeBayar(null)).toBe('Lainnya')
     expect(labelMetodeBayar('f3305089-b9e4-4b92-95da-14bf6e7fb6d5')).toBe('TikTok Seller')
     expect(klasifikasiChannel(order({ outlet: 'o1', at: '2026-09-01T00:00:00Z', total: 1, items: [] })).channel).toBe('POS Kasir')
+  })
+
+  it('tidak mengisi bogo bila periode tidak memiliki transaksi BOGO', () => {
+    const { ekspor } = hitung(['all'])
+    expect(ekspor.bogo).toBeUndefined()
+  })
+
+  it('menghitung rekap BOGO terpisah Internal vs Mitra (+overhead 12%), mengecualikan add-on/minuman, dan menandai [BOGO]', () => {
+    expect(formatExportItemName('Original Sapi Reguler', true)).toBe('[BOGO] Original Sapi Reguler')
+    expect(formatExportItemName('Original Sapi Reguler (BOGO)', true)).toBe('[BOGO] Original Sapi Reguler')
+    expect(formatExportItemName('Original Sapi Reguler', false)).toBe('Original Sapi Reguler')
+
+    const bogoMenus = [
+      { id: 'm-sapi-reg', name: 'Original Sapi Reguler', hpp_override: 7894, channel_hpp: {}, is_package: false, categories: { name: 'Shawarma' } },
+      { id: 'm-addon', name: 'Extra Kentang', hpp_override: 3850, channel_hpp: {}, is_package: false, categories: { name: 'ADD-ON' } },
+      { id: 'm-drink', name: 'Ice Tea', hpp_override: 3000, channel_hpp: {}, is_package: false, categories: { name: 'Suka Drink' } },
+    ]
+    const bogoRiwayat = [
+      { menu_item_id: 'm-sapi-reg', kunci: 'hpp_override', nilai: 7894, berlaku_mulai: '2026-11-01' },
+    ]
+    const penerapHpp = buildPenerapHpp(bogoMenus, bogoRiwayat)
+    const { menuItemByNameMap, menuItemByIdMap } = buildMenuMaps(bogoMenus)
+
+    const bogoOrders = [
+      // Internal: beli 1 Sapi Reguler + 1 Extra Kentang + 1 Ice Tea -> dapat 1 porsi gratis Sapi Reguler
+      {
+        id: 'b-int-1', order_number: 101, status: 'completed', payment_method: 'qris',
+        total_amount: 42000, discount_amount: 0, promo_subsidy: 0, created_at: '2026-11-28T04:00:00Z',
+        outlet_id: 'o1', channel: null, sales_source: 'pos_kasir', customer_name: 'Pelanggan 1', is_endorse: false,
+        order_items: [
+          { id: 'bi1', menu_item_id: 'm-sapi-reg', menu_item_name: 'Original Sapi Reguler', quantity: 1, unit_price: 25000, subtotal: 25000 },
+          { id: 'bi2', menu_item_id: 'm-addon', menu_item_name: 'Extra Kentang', quantity: 1, unit_price: 9000, subtotal: 9000 },
+          { id: 'bi3', menu_item_id: 'm-drink', menu_item_name: 'Ice Tea', quantity: 1, unit_price: 8000, subtotal: 8000 },
+          { id: 'bi4', menu_item_id: 'm-sapi-reg', menu_item_name: 'Original Sapi Reguler', quantity: 1, unit_price: 0, subtotal: 0, is_promo_reward: true },
+        ],
+      },
+      // Mitra: beli 2 Sapi Reguler -> dapat 2 porsi gratis Sapi Reguler (+overhead 12% di Mitra = Rp 8.841/pcs)
+      {
+        id: 'b-mit-1', order_number: 102, status: 'completed', payment_method: 'cash',
+        total_amount: 50000, discount_amount: 0, promo_subsidy: 0, created_at: '2026-11-28T05:30:00Z',
+        outlet_id: 'o2', channel: null, sales_source: 'pos_kasir', customer_name: 'Pelanggan 2', is_endorse: false,
+        order_items: [
+          { id: 'bm1', menu_item_id: 'm-sapi-reg', menu_item_name: 'Original Sapi Reguler', quantity: 2, unit_price: 25000, subtotal: 50000 },
+          { id: 'bm2', menu_item_id: 'm-sapi-reg', menu_item_name: 'Original Sapi Reguler', quantity: 2, unit_price: 0, subtotal: 0, is_promo_reward: true },
+        ],
+      },
+      // Mitra: struk susulan Rp 0 (hanya porsi gratis tanpa menu berbayar)
+      {
+        id: 'b-mit-2', order_number: 103, status: 'completed', payment_method: 'cash',
+        total_amount: 0, discount_amount: 0, promo_subsidy: 0, created_at: '2026-11-28T07:15:00Z',
+        outlet_id: 'o2', channel: null, sales_source: 'pos_kasir', customer_name: 'Pelanggan 3', is_endorse: false,
+        order_items: [
+          { id: 'bm3', menu_item_id: 'm-sapi-reg', menu_item_name: 'Original Sapi Reguler', quantity: 1, unit_price: 0, subtotal: 0, is_promo_reward: true },
+        ],
+      },
+    ] as any[]
+
+    const analytics = computeAnalytics({
+      orders: bogoOrders, shifts: [], selectedChannels: ['all'], menuItemByNameMap, menuItemByIdMap,
+      penerapHpp, settlements: [], isSSOnlineSelected: false, outlets,
+    })
+    const ekspor = computeExportReport({
+      orders: bogoOrders, selectedChannels: ['all'], outlets, penerapHpp, isSSOnlineSelected: false,
+      periode: { from: '2026-11-28', to: '2026-11-28' },
+    })
+
+    expect(ekspor.total.gross).toBeCloseTo(analytics.grossRevenue, 2)
+    expect(ekspor.total.cogs).toBeCloseTo(analytics.totalHPP, 2)
+
+    // Item [BOGO] terpisah dari item berbayar di menu & items
+    expect(ekspor.menu.find(m => m.menu === '[BOGO] Original Sapi Reguler')?.qty).toBe(4)
+    expect(ekspor.menu.find(m => m.menu === 'Original Sapi Reguler')?.qty).toBe(3)
+
+    // Rekap BOGO terpisah Internal vs Mitra
+    expect(ekspor.bogo).toBeDefined()
+    const b = ekspor.bogo!
+    expect(b.rewardMenus).toEqual(['Original Sapi Reguler'])
+    expect(b.internal).toHaveLength(1)
+    expect(b.mitra).toHaveLength(1)
+
+    // Internal: menuDibeli = 1 (Extra Kentang & Ice Tea tidak dihitung), HPP = 7.894
+    expect(b.internal[0]).toMatchObject({
+      id: 'o1', tipe: 'Internal', trx: 1, menuDibeli: 1, porsiGratis: 1, omzet: 42000, hppGratis: 7894, strukSusulanCount: 0,
+    })
+    // Mitra: 2 trx (1 normal + 1 susulan Rp 0), menuDibeli = 2, porsiGratis = 3, HPP = 3 * Math.round(7894 * 1.12) = 26.523
+    expect(b.mitra[0]).toMatchObject({
+      id: 'o2', tipe: 'Mitra', trx: 2, menuDibeli: 2, porsiGratis: 3, omzet: 50000, hppGratis: 3 * 8841, strukSusulanCount: 1, strukSusulanQty: 1,
+    })
+    expect(b.total).toMatchObject({
+      outletCount: 2, trx: 3, menuDibeli: 3, porsiGratis: 4, omzet: 92000, hppGratis: 7894 + 3 * 8841,
+    })
   })
 })

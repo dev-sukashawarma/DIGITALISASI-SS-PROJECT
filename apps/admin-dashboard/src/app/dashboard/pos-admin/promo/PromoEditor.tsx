@@ -6,6 +6,7 @@ import { CurrencyInput } from '@suka/design-system'
 import { DateTimeField, Segmented, Stepper, Switch, TimeInput } from '@/components/ui/controls'
 import { formatWib, fromWibInputValue, toWibInputValue, WIB_LABEL } from '@/lib/timezone'
 import { getPromoStatus } from '@/lib/promoSchedule'
+import { nonMainShawarmaMenuIds } from '@/lib/promoEligibility'
 import PromoDailyScheduleEditor from './PromoDailyScheduleEditor'
 import { MenuExclusionPicker, MenuThumb, OutletQuotaEditor, OutletScopeBadge, OutletScopePicker, RewardMenuPicker, StatusBadge, promoRule, rupiah } from './promoParts'
 import type { MenuItem, Outlet, OutletPromo, PromoField } from './promoTypes'
@@ -150,6 +151,11 @@ export default function PromoEditor({
 }) {
   const isGlobal = promo.scope === 'global'
   const isBxgy = promo.discount_type === 'buy_one_get_one'
+  const isAccumulativeGlobalBxgy = isGlobal && isBxgy && Boolean(promo.is_accumulative)
+  const lockedExcludedIds = isAccumulativeGlobalBxgy ? nonMainShawarmaMenuIds(menuItems) : []
+  const effectiveExcludedIds = Array.from(
+    new Set([...(Array.isArray(promo.excluded_menu_item_ids) ? promo.excluded_menu_item_ids : []), ...lockedExcludedIds]),
+  )
   const reward = menuItems.find(m => m.id === rewardId)
   const rule = promoRule(promo, reward?.name || 'menu gratis')
   const today = mounted ? toWibInputValue(new Date(now).toISOString()).slice(0, 10) : undefined
@@ -253,7 +259,9 @@ export default function PromoEditor({
               <p className="flex items-start gap-1.5 text-xs text-slate-500">
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 {promo.is_accumulative
-                  ? `Menu gratis otomatis masuk keranjang kasir seharga Rp 0 dan bertambah sesuai kelipatan beli (contoh: beli ${(promo.buy_quantity ?? 1) * 3} gratis ${(promo.get_quantity ?? 1) * 3}). Tidak digabung promo lain.`
+                  ? isGlobal
+                    ? `Menu gratis otomatis masuk keranjang kasir seharga Rp 0 dan bertambah sesuai kelipatan beli menu utama Shawarma (contoh: beli ${(promo.buy_quantity ?? 1) * 3} gratis ${(promo.get_quantity ?? 1) * 3}). ADD-ON, Topping, Suka Drink, Paket/Combo, Chick N Chips, dan menu Rp 0 otomatis tidak dihitung.`
+                    : `Menu gratis otomatis masuk keranjang kasir seharga Rp 0 dan bertambah sesuai kelipatan beli (contoh: beli ${(promo.buy_quantity ?? 1) * 3} gratis ${(promo.get_quantity ?? 1) * 3}). Tidak digabung promo lain.`
                   : 'Menu gratis otomatis masuk keranjang kasir seharga Rp 0. Maksimal sekali per transaksi, tidak digabung promo lain. Kalau menu gratis sedang habis, promo tidak berlaku.'}
               </p>
             </div>
@@ -278,11 +286,22 @@ export default function PromoEditor({
         <OutletScopePicker outlets={outlets} selectedIds={outletIds} onChange={ids => onChange('outlet_ids', ids)} takenBy={takenOutlets} />
       </Section>
 
-      {isGlobal && !isBxgy && (
-        <Section icon={<Ban className="h-4 w-4" />} title="Menu yang dikecualikan" hint="Menu ini tidak mendapat diskon. Kalau menu tersebut punya promo per menu, promo itulah yang dipakai.">
+      {isGlobal && (
+        <Section
+          icon={<Ban className="h-4 w-4" />}
+          title="Menu yang dikecualikan"
+          hint={
+            isAccumulativeGlobalBxgy
+              ? 'Untuk B1G1 kelipatan, hanya menu utama Shawarma yang dihitung. ADD-ON, Topping, Suka Drink, Combo/Bundling, Chick N Chips, dan menu Rp 0 otomatis dikunci di luar promo. Anda masih bisa mengecualikan menu Shawarma tertentu bila perlu.'
+              : isBxgy
+                ? 'Menu yang dipilih di sini tidak ikut memicu promo Beli X Gratis Y.'
+                : 'Menu ini tidak mendapat diskon. Kalau menu tersebut punya promo per menu, promo itulah yang dipakai.'
+          }
+        >
           <MenuExclusionPicker
             menuItems={menuItems}
-            selectedIds={Array.isArray(promo.excluded_menu_item_ids) ? promo.excluded_menu_item_ids : []}
+            selectedIds={effectiveExcludedIds}
+            lockedIds={lockedExcludedIds}
             onChange={ids => onChange('excluded_menu_item_ids', ids)}
           />
         </Section>

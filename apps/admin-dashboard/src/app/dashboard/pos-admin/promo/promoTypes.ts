@@ -8,6 +8,8 @@ export type MenuItem = {
   image_url?: string | null
   outlet_id?: string | null
   is_package?: boolean | null
+  category_id?: string | null
+  category_name?: string | null
 }
 
 export type Outlet = {

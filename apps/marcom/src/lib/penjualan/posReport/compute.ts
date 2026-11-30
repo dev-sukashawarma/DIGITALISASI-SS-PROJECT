@@ -424,6 +424,7 @@ export function formatBestSellerItemName(
     is_endorse?: boolean | null
   },
   resolvedSourceKey?: string,
+  isPromoReward?: boolean,
 ): string {
   let clean = cleanItemName(rawItemName).trim().replace(/\s+/g, ' ')
   if (!clean) clean = 'ITEM'
@@ -443,8 +444,14 @@ export function formatBestSellerItemName(
     if (stripped) clean = stripped
   }
 
+  if (isPromoReward) {
+    const strippedBogo = clean.replace(/^\[BOGO\]\s*/i, '').replace(/\s*\(BOGO\)\s*$/i, '').trim()
+    if (strippedBogo) clean = strippedBogo
+  }
+
   const upper = clean.toUpperCase()
-  return code ? `[${code}] ${upper}` : upper
+  const withCode = code ? `[${code}] ${upper}` : upper
+  return isPromoReward ? `[BOGO] ${withCode}` : withCode
 }
 
 export function isChannelSelected(target: string, order: any, src: string) {
@@ -536,7 +543,7 @@ export function computeAnalytics({
   let buyOneGetOneGiftUnits = 0
   let totalHPP = 0
   const paymentBreakdown: Record<string, { count: number; revenue: number }> = {}
-  const itemMap: Record<string, { name: string; qty: number; revenue: number }> = {}
+  const itemMap: Record<string, { name: string; qty: number; revenue: number; isBogo?: boolean }> = {}
   const itemPdfMap: Record<string, { name: string; channel: string; qty: number; revenue: number }> = {}
   let mainFoodQty = 0
   let addOnsQty = 0
@@ -617,10 +624,13 @@ export function computeAnalytics({
         const hpp = getItemHpp(menuItem, outletType, oi.menu_item_name, pHpp.byName, orderChannel, oi.menu_item_id, pHpp.byId, o.outlet_id, orderTglWib)
         orderHpp += hpp * oi.quantity
 
-        const bestSellerName = formatBestSellerItemName(oi.menu_item_name, o, resolvedSource.key)
+        const isReward = Boolean(oi.is_promo_reward)
+        const bestSellerName = formatBestSellerItemName(oi.menu_item_name, o, resolvedSource.key, isReward)
         let im = itemMap[bestSellerName]
         if (!im) {
-          im = { name: bestSellerName, qty: 0, revenue: 0 }
+          im = isReward
+            ? { name: bestSellerName, qty: 0, revenue: 0, isBogo: true }
+            : { name: bestSellerName, qty: 0, revenue: 0 }
           itemMap[bestSellerName] = im
         }
         im.qty += oi.quantity
@@ -886,7 +896,7 @@ export function computeItemBreakdown(
   outlets: { id: string; type?: string | null }[],
   penerapHpp: { untuk(tgl: string): any }
 ) {
-  const map = new Map<string, { name: string; groupLabel: string; qty: number; grossRevenue: number; netRevenue: number; hppPerUnit: number; totalHpp: number }>()
+  const map = new Map<string, { name: string; groupLabel: string; qty: number; grossRevenue: number; netRevenue: number; hppPerUnit: number; totalHpp: number; isBogo?: boolean }>()
   const outletTypeMap = new Map<string, string>()
   for (let i = 0; i < outlets.length; i++) {
     outletTypeMap.set(outlets[i].id, outlets[i].type || 'outlet')
@@ -926,20 +936,26 @@ export function computeItemBreakdown(
     for (let j = 0; j < items.length; j++) {
       const item = items[j]
       const cleanName = cleanItemName(item.menu_item_name)
-      const key = `${cleanName}-${groupLabel}`
+      const isBogo = Boolean(item.is_promo_reward)
+      const baseClean = isBogo
+        ? cleanName.replace(/^\[BOGO\]\s*/i, '').replace(/\s*\(BOGO\)\s*$/i, '').trim() || cleanName
+        : cleanName
+      const displayName = isBogo ? `[BOGO] ${baseClean}` : cleanName
+      const key = `${displayName}-${groupLabel}`
       const menuItem = pHpp.terapkan(item.menu_items) || (item.menu_item_id ? pHpp.byId.get(item.menu_item_id) : null) || pHpp.byName.get(cleanName)
       const hppPerUnit = getItemHpp(menuItem, outletType, item.menu_item_name, pHpp.byName, orderChannel, item.menu_item_id, pHpp.byId, order.outlet_id, orderTglWib)
 
       let existing = map.get(key)
       if (!existing) {
         existing = {
-          name: cleanName,
+          name: displayName,
           groupLabel,
           qty: 0,
           grossRevenue: 0,
           netRevenue: 0,
           hppPerUnit,
-          totalHpp: 0
+          totalHpp: 0,
+          ...(isBogo ? { isBogo: true } : {}),
         }
         map.set(key, existing)
       }

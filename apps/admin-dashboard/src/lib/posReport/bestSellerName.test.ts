@@ -16,7 +16,7 @@ function buatOrder(
     sales_source?: string | null
     customer_name?: string | null
     is_endorse?: boolean
-    items: Array<{ id?: string; menu_item_id?: string | null; name: string; qty: number; subtotal: number }>
+    items: Array<{ id?: string; menu_item_id?: string | null; name: string; qty: number; subtotal: number; is_promo_reward?: boolean }>
   },
 ): OrderRow {
   const total = opts.items.reduce((s, i) => s + i.subtotal, 0)
@@ -39,6 +39,7 @@ function buatOrder(
       quantity: it.qty,
       unit_price: it.qty > 0 ? it.subtotal / it.qty : 0,
       subtotal: it.subtotal,
+      ...(it.is_promo_reward ? { is_promo_reward: true } : {}),
     })),
   }
 }
@@ -216,5 +217,61 @@ describe('formatBestSellerItemName & bestSellers ("Item Yang Terjual")', () => {
     const breakdown = computeItemBreakdown(orders, outlets, penerapHpp)
     expect(breakdown.some(b => b.groupLabel === 'FOOD APPS')).toBe(true)
     expect(breakdown.some(b => b.groupLabel === 'TIKTOK')).toBe(true)
+  })
+
+  it('memberi flag [BOGO] & isBogo: true untuk item is_promo_reward dan memisahkannya dari item berbayar', () => {
+    expect(
+      formatBestSellerItemName('Original Sapi Reguler', { outlet_id: 'out-1', channel: 'pos_kasir', sales_source: 'pos_kasir' }, undefined, true),
+    ).toBe('[BOGO] ORIGINAL SAPI REGULER')
+
+    expect(
+      formatBestSellerItemName('Original Sapi Reguler (BOGO)', { outlet_id: 'out-1', channel: 'pos_kasir', sales_source: 'pos_kasir' }, undefined, true),
+    ).toBe('[BOGO] ORIGINAL SAPI REGULER')
+
+    const menus = [
+      { id: 'm-sapi-reg', name: 'Original Sapi Reguler', hpp_override: 7894, channel_hpp: {}, is_available: true, categories: { name: 'Shawarma' } },
+    ]
+    const riwayat = [
+      { menu_item_id: 'm-sapi-reg', kunci: 'hpp_override', nilai: 7894, berlaku_mulai: '2026-11-01' },
+    ]
+    const { menuItemByNameMap, menuItemByIdMap } = buildMenuMaps(menus)
+    const penerapHpp = buildPenerapHpp(menus, riwayat)
+    const outlets = [{ id: 'out-1', type: 'internal' }]
+
+    const orders: OrderRow[] = [
+      buatOrder('o-bogo', {
+        channel: 'pos_kasir',
+        sales_source: 'pos_kasir',
+        items: [
+          { menu_item_id: 'm-sapi-reg', name: 'Original Sapi Reguler', qty: 2, subtotal: 50000 },
+          { menu_item_id: 'm-sapi-reg', name: 'Original Sapi Reguler', qty: 2, subtotal: 0, is_promo_reward: true },
+        ],
+      }),
+    ]
+
+    const analytics = computeAnalytics({
+      orders,
+      shifts: [],
+      selectedChannels: ['all'],
+      menuItemByNameMap,
+      menuItemByIdMap,
+      penerapHpp,
+      settlements: [],
+      isSSOnlineSelected: false,
+      outlets,
+    })
+
+    expect(analytics.bestSellers).toEqual([
+      { name: 'ORIGINAL SAPI REGULER', qty: 2, revenue: 50000 },
+      { name: '[BOGO] ORIGINAL SAPI REGULER', qty: 2, revenue: 0, isBogo: true },
+    ])
+    expect(analytics.totalHPP).toBe(4 * 7894)
+
+    const breakdown = computeItemBreakdown(orders, outlets, penerapHpp)
+    expect(breakdown).toEqual([
+      expect.objectContaining({ name: 'Original Sapi Reguler', groupLabel: 'OFFLINE', qty: 2, grossRevenue: 50000, totalHpp: 2 * 7894 }),
+      expect.objectContaining({ name: '[BOGO] Original Sapi Reguler', groupLabel: 'OFFLINE', qty: 2, grossRevenue: 0, totalHpp: 2 * 7894, isBogo: true }),
+    ])
+    expect((breakdown[0] as any).isBogo).toBeUndefined()
   })
 })

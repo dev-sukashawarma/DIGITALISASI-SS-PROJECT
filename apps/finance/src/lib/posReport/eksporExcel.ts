@@ -339,9 +339,9 @@ function sheetRingkasan(wb: any, data: PosExportReport, sub: string, daftarSheet
   const catatan = [
     'Gross Revenue = nilai kotor pesanan selesai sebelum diskon & potongan (sama dengan kartu di layar).',
     'Potongan Merchant = diskon offline + promo Food Apps yang ditanggung merchant.',
-    'Total COGS = HPP resep yang berlaku pada tanggal pesanan × qty (outlet mitra +10%).',
+    'Total COGS = HPP resep yang berlaku pada tanggal pesanan × qty (outlet mitra +overhead 12% mulai 1 Nov 2026).',
     'Gross Profit = Gross Revenue − (Total COGS + Potongan Merchant). Margin GP = Gross Profit ÷ Gross Revenue.',
-    'Rincian per item membagi omzet & potongan pesanan secara proporsional ke tiap item.',
+    'Rincian per item membagi omzet & potongan pesanan secara proporsional ke tiap item. Item porsi gratis promo ditandai [BOGO].',
   ]
   catatan.forEach(teks => {
     blok('A', 'J', r, `•  ${teks}`, { font: { name: 'Calibri', size: 9, color: { argb: argb(WARNA.teksPudar) } }, alignment: { vertical: 'middle', wrapText: true } })
@@ -481,7 +481,9 @@ export function susunWorkbookLaporan(
     kontribusi: rasio(r.gross, t.gross),
   })
 
+  const hasBogo = Boolean(data.bogo && data.bogo.total.trx > 0)
   const SHEET = ['Per Outlet', 'Outlet x Channel', 'Detail Item', 'Menu Terlaris']
+  if (hasBogo) SHEET.push('Rekap BOGO')
   if (histori) SHEET.push('Histori Transaksi')
   sheetRingkasan(wb, data, sub, SHEET)
 
@@ -546,6 +548,44 @@ export function susunWorkbookLaporan(
     ],
     baris: data.menu.map((m, i) => ({ no: i + 1, ...m, ...lengkapi(m), harga: rasio(m.gross, m.qty) })),
   })
+
+  if (hasBogo && data.bogo) {
+    const bogoRows = [...data.bogo.internal, ...data.bogo.mitra]
+    const rewardLabel = data.bogo.rewardMenus.length > 0 ? data.bogo.rewardMenus.join(', ') : 'Porsi Gratis BOGO'
+    sheetTabel(wb, 'Rekap BOGO', {
+      judul: `REKAP PROMO BUY 1 GET 1 (${rewardLabel.toUpperCase()})`,
+      sub,
+      beku: 3,
+      tab: WARNA.oranye,
+      tips: 'Internal memakai HPP dasar; Mitra sudah termasuk overhead 12% di Mitra (mulai 1 Nov 2026). Menu Dibeli tidak menghitung add-on/minuman.',
+      kolom: [
+        { key: 'no', header: 'No', width: 6, jenis: 'angka', align: 'center' },
+        { key: 'nama', header: 'Outlet', width: 32, jenis: 'teks', total: 'judul' },
+        { key: 'tipe', header: 'Tipe', width: 11, jenis: 'teks', tipeOutlet: true },
+        { key: 'trx', header: 'Transaksi BOGO', width: 14, jenis: 'angka', total: 'sum' },
+        { key: 'menuDibeli', header: 'Menu Dibeli (pcs)', width: 15, jenis: 'angka', total: 'sum' },
+        { key: 'porsiGratis', header: 'Porsi Gratis (pcs)', width: 15, jenis: 'angka', total: 'sum' },
+        { key: 'omzet', header: 'Omzet Order BOGO', width: 18, jenis: 'rp', total: 'sum', skala: 'omzet' },
+        { key: 'hppGratis', header: 'HPP Porsi Gratis (Outlet)', width: 20, jenis: 'rp', total: 'sum' },
+        { key: 'jam', header: 'Jam (WIB)', width: 15, jenis: 'teks', align: 'center' },
+        { key: 'catatan', header: 'Catatan', width: 32, jenis: 'teks', wrap: true },
+      ],
+      baris: bogoRows.map((r, i) => ({
+        no: i + 1,
+        nama: r.nama,
+        tipe: r.tipe,
+        trx: r.trx,
+        menuDibeli: r.menuDibeli,
+        porsiGratis: r.porsiGratis,
+        omzet: r.omzet,
+        hppGratis: r.hppGratis,
+        jam: r.jamPertama && r.jamTerakhir ? `${r.jamPertama}-${r.jamTerakhir}` : '-',
+        catatan: r.strukSusulanCount > 0
+          ? `Termasuk ${r.strukSusulanCount} struk susulan Rp 0 (${r.strukSusulanQty} pcs)`
+          : (r.tipe === 'Mitra' ? 'HPP Mitra (+overhead 12%)' : 'HPP Internal'),
+      })),
+    })
+  }
 
   if (histori) {
     tambahSheetHistoriTransaksi(wb, histori, sub)

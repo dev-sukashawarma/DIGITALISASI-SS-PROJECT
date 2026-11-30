@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useRef, useState, useEffect } from 'react'
-import { Check, ChevronDown, Copy, Search, Store, UtensilsCrossed, X } from 'lucide-react'
+import { Check, ChevronDown, Copy, Lock, Search, Store, UtensilsCrossed, X } from 'lucide-react'
 import { CheckMark } from '@/components/ui/controls'
 import { isRewardEligible } from '@/lib/promoReward'
 import { STATUS_LABEL, type PromoStatus } from '@/lib/promoSchedule'
@@ -588,29 +588,55 @@ export function OutletQuotaEditor({
 export function MenuExclusionPicker({
   menuItems,
   selectedIds,
+  lockedIds = [],
   onChange,
 }: {
   menuItems: MenuItem[]
   selectedIds: string[]
+  /** Menu yang wajib dikecualikan otomatis (tidak bisa dibuka centangnya). */
+  lockedIds?: string[]
   onChange: (ids: string[]) => void
 }) {
   const [query, setQuery] = useState('')
   const keyword = query.trim().toLowerCase()
-  const visible = keyword ? menuItems.filter(m => m.name.toLowerCase().includes(keyword)) : menuItems
+  const lockedSet = useMemo(() => new Set(lockedIds), [lockedIds])
   const allIds = menuItems.map(m => m.id)
-  const selected = menuItems.filter(m => selectedIds.includes(m.id))
+  const effectiveSelectedSet = useMemo(() => new Set([...selectedIds, ...lockedIds]), [selectedIds, lockedIds])
+  const optionalSelected = menuItems.filter(m => effectiveSelectedSet.has(m.id) && !lockedSet.has(m.id))
+  const visible = useMemo(() => {
+    const filtered = keyword
+      ? menuItems.filter(
+          m =>
+            m.name.toLowerCase().includes(keyword) ||
+            (m.category_name || '').toLowerCase().includes(keyword),
+        )
+      : menuItems
+    // Menu utama (yang bisa diatur admin) tampil lebih dulu daripada menu terkunci otomatis.
+    return [...filtered].sort((a, b) => Number(lockedSet.has(a.id)) - Number(lockedSet.has(b.id)))
+  }, [menuItems, keyword, lockedSet])
 
   const toggle = (id: string) => {
-    const next = selectedIds.includes(id) ? selectedIds.filter(x => x !== id) : [...selectedIds, id]
+    if (lockedSet.has(id)) return
+    const next = effectiveSelectedSet.has(id)
+      ? Array.from(effectiveSelectedSet).filter(x => x !== id)
+      : [...Array.from(effectiveSelectedSet), id]
     // Urutan disamakan dengan daftar menu supaya hasil simpan stabil.
     onChange(allIds.filter(x => next.includes(x)))
   }
 
   return (
     <div className="space-y-3">
-      {selected.length > 0 && (
+      {lockedSet.size > 0 && (
+        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-900">
+          <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
+          <span>
+            <strong>{lockedSet.size} menu non-Shawarma utama</strong> (ADD-ON, Topping, Suka Drink, Combo/Bundling, Chick N Chips, dan menu Rp 0) dikecualikan otomatis.
+          </span>
+        </div>
+      )}
+      {optionalSelected.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          {selected.map(m => (
+          {optionalSelected.map(m => (
             <span key={m.id} className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 py-0.5 pl-0.5 pr-1.5 text-xs font-semibold text-rose-700">
               <MenuThumb menu={m} size={20} className="h-5 w-5 rounded-full" />
               {m.name}
@@ -619,8 +645,12 @@ export function MenuExclusionPicker({
               </button>
             </span>
           ))}
-          <button type="button" onClick={() => onChange([])} className="cursor-pointer px-1 text-xs font-bold text-slate-500 hover:text-slate-800">
-            Kosongkan
+          <button
+            type="button"
+            onClick={() => onChange(allIds.filter(id => lockedSet.has(id)))}
+            className="cursor-pointer px-1 text-xs font-bold text-slate-500 hover:text-slate-800"
+          >
+            Kosongkan tambahan
           </button>
         </div>
       )}
@@ -629,7 +659,7 @@ export function MenuExclusionPicker({
         <input
           value={query}
           onChange={e => setQuery(e.target.value)}
-          placeholder="Cari menu untuk dikecualikan..."
+          placeholder="Cari menu atau kategori untuk dikecualikan..."
           aria-label="Cari menu untuk dikecualikan"
           className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm font-medium text-slate-900 outline-none focus:border-suka-orange focus:ring-2 focus:ring-suka-orange/15"
         />
@@ -639,20 +669,42 @@ export function MenuExclusionPicker({
           <p className="px-3 py-4 text-xs font-medium text-slate-500">Menu tidak ditemukan.</p>
         ) : (
           visible.map(m => {
-            const active = selectedIds.includes(m.id)
+            const locked = lockedSet.has(m.id)
+            const active = effectiveSelectedSet.has(m.id)
             return (
               <button
                 key={m.id}
                 type="button"
                 role="checkbox"
                 aria-checked={active}
+                aria-disabled={locked}
+                disabled={locked}
                 onClick={() => toggle(m.id)}
-                className={`flex w-full cursor-pointer items-center gap-3 rounded-lg p-1.5 pr-3 text-left transition-colors ${active ? 'bg-rose-50' : 'hover:bg-slate-50'}`}
+                className={`flex w-full items-center gap-3 rounded-lg p-1.5 pr-3 text-left transition-colors ${
+                  locked
+                    ? 'cursor-not-allowed bg-slate-50 opacity-75'
+                    : active
+                      ? 'cursor-pointer bg-rose-50'
+                      : 'cursor-pointer hover:bg-slate-50'
+                }`}
               >
                 <CheckMark checked={active} />
                 <MenuThumb menu={m} size={32} className="h-8 w-8 shrink-0 rounded-md" />
-                <span className={`min-w-0 flex-1 truncate text-sm font-semibold ${active ? 'text-rose-700 line-through decoration-rose-300' : 'text-slate-700'}`}>{m.name}</span>
-                <span className="shrink-0 text-xs font-medium text-slate-400">{rupiah(m.price)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className={`block truncate text-sm font-semibold ${active ? 'text-rose-700 line-through decoration-rose-300' : 'text-slate-700'}`}>
+                    {m.name}
+                  </span>
+                  {m.category_name && (
+                    <span className="block truncate text-[11px] font-medium text-slate-400">{m.category_name}</span>
+                  )}
+                </span>
+                {locked ? (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-200/80 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                    <Lock className="h-2.5 w-2.5" /> Otomatis
+                  </span>
+                ) : (
+                  <span className="shrink-0 text-xs font-medium text-slate-400">{rupiah(m.price)}</span>
+                )}
               </button>
             )
           })

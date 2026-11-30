@@ -116,4 +116,54 @@ describe('berkas ekspor', () => {
     expect(sheetHistori.autoFilter).toBe(`A5:Q${5 + histori.rows.length}`)
     if (keluar) writeFileSync(join(keluar, 'laporan.xlsx'), Buffer.from(await wb.xlsx.writeBuffer()))
   })
+
+  it('menyertakan halaman & sheet Rekap BOGO secara otomatis saat periode memiliki transaksi BOGO', () => {
+    const bogoOrderInternal = {
+      id: 'bogo-int', order_number: 99001, status: 'completed', payment_method: 'qris',
+      total_amount: 25000, discount_amount: 0, promo_subsidy: 0, created_at: '2026-11-28T05:00:00Z',
+      outlet_id: 'o0', channel: null, sales_source: 'pos_kasir', customer_name: 'Pelanggan BOGO',
+      cashier_name: null, external_order_id: null, is_endorse: false,
+      order_items: [
+        { id: 'bi-1', menu_item_id: 'm3', menu_item_name: 'Original Sapi Reguler', quantity: 1, unit_price: 25000, subtotal: 25000, package_choices: null },
+        { id: 'bi-2', menu_item_id: 'm3', menu_item_name: 'Original Sapi Reguler', quantity: 1, unit_price: 0, subtotal: 0, is_promo_reward: true, package_choices: null },
+      ],
+    }
+    const bogoOrderMitra = {
+      id: 'bogo-mit', order_number: 99002, status: 'completed', payment_method: 'cash',
+      total_amount: 50000, discount_amount: 0, promo_subsidy: 0, created_at: '2026-11-28T06:00:00Z',
+      outlet_id: 'o11', channel: null, sales_source: 'pos_kasir', customer_name: 'Pelanggan BOGO Mitra',
+      cashier_name: null, external_order_id: null, is_endorse: false,
+      order_items: [
+        { id: 'bm-1', menu_item_id: 'm3', menu_item_name: 'Original Sapi Reguler', quantity: 2, unit_price: 25000, subtotal: 50000, package_choices: null },
+        { id: 'bm-2', menu_item_id: 'm3', menu_item_name: 'Original Sapi Reguler', quantity: 2, unit_price: 0, subtotal: 0, is_promo_reward: true, package_choices: null },
+      ],
+    }
+    const dataDenganBogo = computeExportReport({
+      orders: [bogoOrderInternal, bogoOrderMitra] as any[],
+      selectedChannels: ['all'],
+      outlets,
+      penerapHpp: buildPenerapHpp(menus, []),
+      isSSOnlineSelected: false,
+      periode: { from: '2026-11-28', to: '2026-11-28' },
+    })
+
+    expect(dataDenganBogo.bogo?.total.porsiGratis).toBe(3)
+
+    const pdfDenganBogo = susunPdfLaporan(jsPDF, autoTable, dataDenganBogo, ctx)
+    // Halaman 1 (ringkasan) + Halaman Rekap BOGO + 2 halaman per outlet >= 4 halaman
+    expect(pdfDenganBogo.internal.getNumberOfPages()).toBeGreaterThanOrEqual(4)
+
+    const wbDenganBogo = susunWorkbookLaporan(ExcelJS, dataDenganBogo, ctx)
+    expect(wbDenganBogo.worksheets.map((w: any) => w.name)).toEqual([
+      'Ringkasan',
+      'Per Outlet',
+      'Outlet x Channel',
+      'Detail Item',
+      'Menu Terlaris',
+      'Rekap BOGO',
+    ])
+    const wsBogo = wbDenganBogo.getWorksheet('Rekap BOGO')
+    const totalPorsiGratis = wsBogo.getRow(4).getCell(6).value as any
+    expect(totalPorsiGratis.result).toBe(3)
+  })
 })

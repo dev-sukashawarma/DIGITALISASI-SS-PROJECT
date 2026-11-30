@@ -9,6 +9,7 @@ import { Switch } from '@/components/ui/controls'
 import { WIB_LABEL } from '@/lib/timezone'
 import { getPromoStatus, validateSchedule } from '@/lib/promoSchedule'
 import { findPromoOutletOverlaps, promoOutletKey, resolvePromoOutletIds } from '@/lib/promoOutlets'
+import { enforceGlobalPromoExclusions } from '@/lib/promoEligibility'
 import { legacyRewardMenuId } from '@/lib/promoReward'
 import { savePromosAction } from './actions'
 import PromoEditor, { PromoTicket } from './PromoEditor'
@@ -147,7 +148,7 @@ export default function PromoView({ initialMenuItems, initialOutlets, initialPro
       syncedOutletLimits = nextMap
     }
 
-    return {
+    const draft: OutletPromo = {
       ...base,
       ...(syncedOutletLimits !== base.outlet_usage_limits ? { outlet_usage_limits: syncedOutletLimits } : {}),
       [field]: value,
@@ -157,13 +158,21 @@ export default function PromoView({ initialMenuItems, initialOutlets, initialPro
             min_purchase: null,
             apply_to_food_apps: false,
             sync_to_order_online: false,
-            excluded_menu_item_ids: [],
             buy_quantity: base.buy_quantity ?? 1,
             get_quantity: base.get_quantity ?? 1,
             quota_scope: base.quota_scope ?? 'per_outlet',
           }
         : {}),
     }
+
+    if (
+      draft.scope === 'global' &&
+      (field === 'discount_type' || field === 'is_accumulative' || field === 'excluded_menu_item_ids')
+    ) {
+      draft.excluded_menu_item_ids = enforceGlobalPromoExclusions(draft, menuItems)
+    }
+
+    return draft
   }
 
   /** Ubah satu promo; promo rancangan yang belum ada di state dibuat saat itu juga. */

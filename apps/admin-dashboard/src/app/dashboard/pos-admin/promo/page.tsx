@@ -2,6 +2,7 @@ import { cookies } from 'next/headers'
 import { createSupabaseServerClient } from '@suka/auth'
 import { createOrderOnlineAdminClient } from '@/lib/supabase/order-online-client'
 import { groupPromoRows } from '@/lib/promoOutlets'
+import { extractCategoryName } from '@/lib/promoEligibility'
 import PromoView from './PromoView'
 import type { PemakaianMap, RiwayatRow } from '@/lib/promoRiwayat'
 import type { RiwayatData } from './promoTypes'
@@ -24,7 +25,11 @@ export default async function AdminPromoPage() {
 
   // Fetch data in parallel
   const [menuRes, outletsRes, ooPromosRes] = await Promise.all([
-    supabase.from('menu_items').select('id, name, price, image_url, outlet_id, is_package').eq('is_available', true).order('sort_order'),
+    supabase
+      .from('menu_items')
+      .select('id, name, price, image_url, outlet_id, is_package, category_id, categories(name)')
+      .eq('is_available', true)
+      .order('sort_order'),
     supabase.from('outlets').select('id, name').eq('is_active', true).order('name'),
     orderOnline
       ? (async () => {
@@ -38,7 +43,16 @@ export default async function AdminPromoPage() {
       : Promise.resolve({ data: [] })
   ])
 
-  const initialMenuItems = menuRes.data || []
+  const initialMenuItems = (menuRes.data || []).map((item: any) => ({
+    id: item.id,
+    name: item.name,
+    price: item.price,
+    image_url: item.image_url,
+    outlet_id: item.outlet_id,
+    is_package: item.is_package,
+    category_id: item.category_id,
+    category_name: extractCategoryName(item),
+  }))
   const initialOutlets = outletsRes.data || []
   const ooPromos = ooPromosRes.data || []
 

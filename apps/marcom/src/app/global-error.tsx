@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { isStaleDeploymentError } from '@/lib/stale-deployment'
 
 /**
  * Jaring terakhir. `app/error.tsx` TIDAK menangkap error yang dilempar oleh
@@ -16,9 +17,19 @@ export default function GlobalError({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  const isStaleDeploy = isStaleDeploymentError(error)
+
   useEffect(() => {
     console.error('Global application error:', error)
   }, [error])
+
+  const handleReload = () => {
+    if (isStaleDeploy) {
+      window.location.reload()
+      return
+    }
+    reset()
+  }
 
   return (
     <html lang="id">
@@ -48,13 +59,15 @@ export default function GlobalError({
           }}
         >
           <h2 style={{ fontSize: 20, fontWeight: 800, margin: '0 0 8px' }}>
-            Terjadi Kesalahan Server
+            {isStaleDeploy ? 'Aplikasi Baru Saja Diperbarui' : 'Terjadi Kesalahan Server'}
           </h2>
           <p style={{ fontSize: 13, color: '#78716c', margin: '0 0 12px' }}>
-            {error.message ||
-              'Aplikasi mengalami kendala saat memuat data. Silakan muat ulang.'}
+            {isStaleDeploy
+              ? 'Versi halaman di tab ini sudah kedaluwarsa karena ada pembaruan sistem. Klik muat ulang untuk memakai versi terbaru.'
+              : error.message ||
+                'Aplikasi mengalami kendala saat memuat data. Silakan muat ulang.'}
           </p>
-          {error.digest && (
+          {!isStaleDeploy && error.digest && (
             <p
               style={{
                 fontSize: 11,
@@ -73,7 +86,7 @@ export default function GlobalError({
           )}
           <div>
             <button
-              onClick={() => reset()}
+              onClick={handleReload}
               style={{
                 padding: '10px 20px',
                 borderRadius: 12,

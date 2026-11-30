@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useTransition, useMemo } from 'react'
+import React, { useState, useMemo } from 'react'
 import {
   DollarSign,
   TrendingDown,
@@ -17,26 +17,16 @@ import {
   ExternalLink,
   Receipt,
   FileText,
-  Filter,
   Layers,
   Sparkles,
-  ArrowUpDown,
   RotateCw,
   UtensilsCrossed,
   Camera,
   Loader2,
-  UploadCloud,
   X,
 } from 'lucide-react'
-import {
-  getOpexData,
-  createMarcomExpense,
-  updateOpexItem,
-  deleteMarcomExpense,
-  mintaLinkUnggahNotaOpex,
-} from '@/app/actions/opex'
 import { createClient } from '@/lib/supabase/client'
-import { unggahLangsung } from '@/lib/upload'
+import { unggahLangsung, type LinkUnggah, type PermintaanLink } from '@/lib/upload'
 import {
   type OpexSummary,
   type OpexItem,
@@ -47,6 +37,33 @@ import {
   parseReceiptUrls,
   serializeReceiptUrls,
 } from '@/lib/opex-constants'
+import { CustomSelect, type CustomSelectOption } from '@/components/ui/CustomSelect'
+import { CustomDatePicker, getLocalTodayIso } from '@/components/ui/CustomDatePicker'
+
+async function readJsonSafe<T>(res: Response): Promise<T | null> {
+  try {
+    return (await res.json()) as T
+  } catch {
+    return null
+  }
+}
+
+async function mintaLinkUnggahNotaViaApi(permintaan: PermintaanLink): Promise<LinkUnggah> {
+  const res = await fetch('/api/opex/upload-url', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify(permintaan),
+  })
+  const data = await readJsonSafe<LinkUnggah>(res)
+  if (!data) {
+    if (res.status === 401) {
+      return { ok: false, pesan: 'Sesi login berakhir. Silakan muat ulang halaman lalu login kembali.' }
+    }
+    return { ok: false, pesan: 'Gagal menyiapkan unggahan bukti nota. Coba lagi.' }
+  }
+  return data
+}
 
 interface OpexViewProps {
   initialSummary: OpexSummary
@@ -66,8 +83,10 @@ export default function OpexView({ initialSummary, outlets, userRole }: OpexView
   const [outletFilter, setOutletFilter] = useState<string>('ALL')
   const [sourceFilter, setSourceFilter] = useState<'ALL' | 'ENDORSEMENT' | 'HPP_MENU' | 'ADS' | 'MANUAL'>('ALL')
   const [searchTerm, setSearchTerm] = useState('')
-  const [isPending, startTransition] = useTransition()
+  const [isLoadingData, setIsLoadingData] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [bannerMessage, setBannerMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const isPending = isLoadingData || isSubmitting
 
   // Modal States
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -89,6 +108,61 @@ export default function OpexView({ initialSummary, outlets, userRole }: OpexView
   const [showManualUrlInput, setShowManualUrlInput] = useState(false)
   const [previewReceiptsModal, setPreviewReceiptsModal] = useState<{ title: string; urls: string[] } | null>(null)
 
+  const monthOptions = useMemo<CustomSelectOption[]>(
+    () => MONTH_NAMES.map((name, idx) => ({ value: String(idx + 1), label: name })),
+    []
+  )
+
+  const yearOptions = useMemo<CustomSelectOption[]>(
+    () => [2025, 2026, 2027].map((yr) => ({ value: String(yr), label: String(yr) })),
+    []
+  )
+
+  const outletFilterOptions = useMemo<CustomSelectOption[]>(
+    () => [
+      { value: 'ALL', label: 'Semua Alokasi' },
+      { value: 'GLOBAL', label: 'Kantor Pusat / Global' },
+      ...outlets.map((o) => ({
+        value: o.id,
+        label: `${o.name}${o.isActive === false ? ' (Nonaktif)' : ''}`,
+      })),
+    ],
+    [outlets]
+  )
+
+  const modalOutletOptions = useMemo<CustomSelectOption[]>(
+    () => [
+      { value: 'GLOBAL', label: 'Kantor Pusat / Pengeluaran Global' },
+      ...outlets
+        .filter((o) => o.isActive !== false || o.id === formOutletId)
+        .sort((a, b) => a.name.localeCompare(b.name, 'id'))
+        .map((o) => ({
+          value: o.id,
+          label: o.name,
+        })),
+    ],
+    [outlets, formOutletId]
+  )
+
+  const categoryOptions = useMemo<CustomSelectOption[]>(
+    () =>
+      Object.entries(MARCOM_EXPENSE_CATEGORIES).map(([val, label]) => ({
+        value: val,
+        label,
+      })),
+    []
+  )
+
+  const paymentSourceOptions = useMemo<CustomSelectOption[]>(
+    () => [
+      { value: 'transfer_pusat', label: 'Transfer Kantor Pusat' },
+      { value: 'petty_cash', label: 'Kas Operasional / Petty Cash' },
+      { value: 'reimburse', label: 'Reimburse Karyawan' },
+      { value: SUMBER_DANA_RAB, label: labelSumberDana(SUMBER_DANA_RAB) },
+    ],
+    []
+  )
+
   const handleReceiptFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || [])
     if (files.length === 0) return
@@ -109,19 +183,20 @@ export default function OpexView({ initialSummary, outlets, userRole }: OpexView
         if (files.length > 1) {
           setUploadProgressText(`Mengunggah nota ${i + 1} dari ${files.length}...`)
         }
-        // Unggah langsung ke Supabase Storage via signed URL (tidak lewat server aplikasi / Cloudflare WAF)
+        // Unggah langsung ke Supabase Storage via signed URL dari API stabil (kebal redeploy)
         const hasil = await unggahLangsung({
           supabase,
           file,
-          mintaLink: mintaLinkUnggahNotaOpex,
+          mintaLink: mintaLinkUnggahNotaViaApi,
         })
         newUrls.push(hasil.url)
       }
       if (newUrls.length > 0) {
         setFormReceiptUrls((prev) => [...prev, ...newUrls])
       }
-    } catch (err: any) {
-      setFormError(err?.message || 'Gagal mengunggah foto nota')
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengunggah foto nota'
+      setFormError(msg)
     } finally {
       setIsUploadingPhoto(false)
       setUploadProgressText('')
@@ -147,31 +222,50 @@ export default function OpexView({ initialSummary, outlets, userRole }: OpexView
     return `${sign}Rp ${formatted}`
   }
 
-  const loadData = (m: number, y: number, out: string) => {
-    startTransition(async () => {
-      try {
-        const res = await getOpexData(m, y, out)
-        setSummary(res)
-      } catch (err: any) {
-        setBannerMessage({ type: 'error', text: err?.message || 'Gagal memuat data OPEX' })
+  const loadData = async (m: number, y: number, out: string) => {
+    setIsLoadingData(true)
+    try {
+      const params = new URLSearchParams({
+        month: String(m),
+        year: String(y),
+        outlet: out,
+      })
+      const response = await fetch(`/api/opex?${params.toString()}`, {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+      })
+      const data = await readJsonSafe<OpexSummary & { error?: string }>(response)
+      if (!response.ok || !data || data.error) {
+        const msg =
+          response.status === 401
+            ? 'Sesi login berakhir. Silakan muat ulang halaman untuk masuk kembali.'
+            : data?.error || 'Gagal memuat data OPEX'
+        setBannerMessage({ type: 'error', text: msg })
+        return
       }
-    })
+      setSummary(data)
+    } catch {
+      setBannerMessage({ type: 'error', text: 'Gagal terhubung ke server untuk memuat data OPEX.' })
+    } finally {
+      setIsLoadingData(false)
+    }
   }
 
   const handlePeriodChange = (m: number, y: number) => {
     setSelectedMonth(m)
     setSelectedYear(y)
-    loadData(m, y, outletFilter)
+    void loadData(m, y, outletFilter)
   }
 
   const handleOutletFilterChange = (out: string) => {
     setOutletFilter(out)
-    loadData(selectedMonth, selectedYear, out)
+    void loadData(selectedMonth, selectedYear, out)
   }
 
   const handleOpenAdd = () => {
     setEditingItem(null)
-    setFormDate(new Date().toISOString().split('T')[0])
+    setFormDate(getLocalTodayIso())
     setFormOutletId('GLOBAL')
     setFormCategory('CETAK_BRANDING')
     setFormAmount('')
@@ -208,6 +302,11 @@ export default function OpexView({ initialSummary, outlets, userRole }: OpexView
     e.preventDefault()
     setFormError('')
 
+    if (!formDate) {
+      setFormError('Tanggal pengeluaran wajib dipilih.')
+      return
+    }
+
     const serializedReceiptUrl = serializeReceiptUrls(formReceiptUrls)
 
     const payload: Record<string, string | null> = editingItem
@@ -234,45 +333,70 @@ export default function OpexView({ initialSummary, outlets, userRole }: OpexView
           receiptUrl: serializedReceiptUrl,
         }
 
-    startTransition(async () => {
-      try {
-        const res = editingItem
-          ? await updateOpexItem({}, payload)
-          : await createMarcomExpense({}, payload)
+    setIsSubmitting(true)
+    try {
+      const response = await fetch('/api/opex', {
+        method: editingItem ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(payload),
+      })
 
-        if (res?.error) {
-          setFormError(res.error)
-        } else {
-          setIsModalOpen(false)
-          setBannerMessage({
-            type: 'success',
-            text: editingItem
-              ? 'Perubahan pengeluaran berhasil disimpan dan disinkronkan ke Finance!'
-              : 'Pengeluaran baru berhasil dicatat dan disinkronkan ke Finance!',
-          })
-          loadData(selectedMonth, selectedYear, outletFilter)
-        }
-      } catch (err: any) {
-        setFormError(err?.message || 'Gagal menyimpan pengeluaran. Coba lagi atau muat ulang halaman.')
+      const res = await readJsonSafe<{ success?: boolean; error?: string }>(response)
+      if (!response.ok || res?.error) {
+        const msg =
+          response.status === 401
+            ? 'Sesi login berakhir. Silakan muat ulang halaman lalu login kembali.'
+            : res?.error || 'Gagal menyimpan pengeluaran. Coba lagi.'
+        setFormError(msg)
+        return
       }
-    })
+
+      setIsModalOpen(false)
+      setBannerMessage({
+        type: 'success',
+        text: editingItem
+          ? 'Perubahan pengeluaran berhasil disimpan dan disinkronkan ke Finance!'
+          : 'Pengeluaran baru berhasil dicatat dan disinkronkan ke Finance!',
+      })
+      void loadData(selectedMonth, selectedYear, outletFilter)
+    } catch {
+      setFormError('Gagal terhubung ke server saat menyimpan pengeluaran. Periksa koneksi lalu coba lagi.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const handleDeleteExpense = async () => {
     if (!deleteConfirmItem) return
-    startTransition(async () => {
-      const res = await deleteMarcomExpense(deleteConfirmItem.sourceId)
-      if (res?.error) {
-        setBannerMessage({ type: 'error', text: res.error })
-      } else {
-        setBannerMessage({
-          type: 'success',
-          text: 'Pengeluaran berhasil dihapus dari Marcom dan Finance.',
-        })
-        setDeleteConfirmItem(null)
-        loadData(selectedMonth, selectedYear, outletFilter)
+    setIsSubmitting(true)
+    try {
+      const params = new URLSearchParams({ id: deleteConfirmItem.sourceId })
+      const response = await fetch(`/api/opex?${params.toString()}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+      })
+      const res = await readJsonSafe<{ success?: boolean; error?: string }>(response)
+      if (!response.ok || res?.error) {
+        const msg =
+          response.status === 401
+            ? 'Sesi login berakhir. Silakan muat ulang halaman lalu login kembali.'
+            : res?.error || 'Gagal menghapus pengeluaran.'
+        setBannerMessage({ type: 'error', text: msg })
+        return
       }
-    })
+
+      setBannerMessage({
+        type: 'success',
+        text: 'Pengeluaran berhasil dihapus dari Marcom dan Finance.',
+      })
+      setDeleteConfirmItem(null)
+      void loadData(selectedMonth, selectedYear, outletFilter)
+    } catch {
+      setBannerMessage({ type: 'error', text: 'Gagal terhubung ke server saat menghapus pengeluaran.' })
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   // Filter items based on source and search query
@@ -350,57 +474,47 @@ export default function OpexView({ initialSummary, outlets, userRole }: OpexView
       {/* Header Filter & Actions */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white p-4 rounded-2xl border border-[#EFE8DE] shadow-xs">
         {/* Periode Selector */}
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5 bg-[#FAF8F5] px-3 py-1.5 rounded-xl border border-[#EFE8DE]">
-            <Calendar className="w-4 h-4 text-[#D9480F]" />
-            <select
-              value={selectedMonth}
-              onChange={(e) => handlePeriodChange(parseInt(e.target.value, 10), selectedYear)}
-              className="bg-transparent text-xs font-bold text-stone-800 focus:outline-none cursor-pointer"
-            >
-              {MONTH_NAMES.map((name, idx) => (
-                <option key={idx + 1} value={idx + 1}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <select
-              value={selectedYear}
-              onChange={(e) => handlePeriodChange(selectedMonth, parseInt(e.target.value, 10))}
-              className="bg-transparent text-xs font-bold text-stone-800 focus:outline-none cursor-pointer border-l border-[#EFE8DE] pl-2"
-            >
-              {[2025, 2026, 2027].map((yr) => (
-                <option key={yr} value={yr}>
-                  {yr}
-                </option>
-              ))}
-            </select>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-1.5">
+            <CustomSelect
+              value={String(selectedMonth)}
+              options={monthOptions}
+              onChange={(val) => handlePeriodChange(Number.parseInt(val, 10), selectedYear)}
+              size="sm"
+              icon={<Calendar className="w-3.5 h-3.5 text-[#D9480F]" />}
+              className="min-w-[126px]"
+              ariaLabel="Pilih bulan periode"
+            />
+            <CustomSelect
+              value={String(selectedYear)}
+              options={yearOptions}
+              onChange={(val) => handlePeriodChange(selectedMonth, Number.parseInt(val, 10))}
+              size="sm"
+              className="min-w-[82px]"
+              ariaLabel="Pilih tahun periode"
+            />
           </div>
 
           {/* Filter Cabang Outlet */}
-          <div className="flex items-center gap-1.5 bg-[#FAF8F5] px-3 py-1.5 rounded-xl border border-[#EFE8DE]">
-            <Store className="w-4 h-4 text-stone-500" />
-            <select
-              value={outletFilter}
-              onChange={(e) => handleOutletFilterChange(e.target.value)}
-              className="bg-transparent text-xs font-medium text-stone-700 focus:outline-none cursor-pointer max-w-[170px]"
-            >
-              <option value="ALL">Semua Alokasi</option>
-              <option value="GLOBAL">Kantor Pusat / Global</option>
-              {outlets.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name}{o.isActive === false ? ' (Nonaktif)' : ''}
-                </option>
-              ))}
-            </select>
-          </div>
+          <CustomSelect
+            value={outletFilter}
+            options={outletFilterOptions}
+            onChange={(val) => handleOutletFilterChange(val)}
+            size="sm"
+            searchable
+            searchPlaceholder="Cari outlet..."
+            icon={<Store className="w-3.5 h-3.5 text-stone-500" />}
+            className="min-w-[180px] max-w-[220px]"
+            menuMinWidth={220}
+            ariaLabel="Filter cabang outlet"
+          />
 
           <button
             type="button"
-            onClick={() => loadData(selectedMonth, selectedYear, outletFilter)}
+            onClick={() => void loadData(selectedMonth, selectedYear, outletFilter)}
             disabled={isPending}
             title="Refresh Data"
-            className="p-2 rounded-xl bg-[#FAF8F5] hover:bg-stone-100 text-stone-600 border border-[#EFE8DE] transition-colors"
+            className="p-2 rounded-xl bg-[#FAF8F5] hover:bg-stone-100 text-stone-600 border border-[#EFE8DE] transition-colors cursor-pointer"
           >
             <RotateCw className={`w-3.5 h-3.5 ${isPending ? 'animate-spin text-[#D9480F]' : ''}`} />
           </button>
@@ -607,14 +721,24 @@ export default function OpexView({ initialSummary, outlets, userRole }: OpexView
 
           {/* Search Box */}
           <div className="relative w-full sm:w-72">
-            <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Cari deskripsi, kategori, outlet..."
-              className="w-full pl-9 pr-3 py-1.5 text-xs border border-[#EFE8DE] rounded-xl bg-white focus:outline-none focus:border-[#D9480F]"
+              className="w-full pl-9 pr-8 py-1.5 text-xs border border-[#EFE8DE] rounded-xl bg-white focus:outline-none focus:border-[#D9480F]"
             />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 cursor-pointer"
+                aria-label="Hapus pencarian"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -800,9 +924,10 @@ export default function OpexView({ initialSummary, outlets, userRole }: OpexView
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="text-stone-400 hover:text-stone-600 p-1 rounded-lg cursor-pointer"
+                className="text-stone-400 hover:text-stone-600 hover:bg-stone-100 p-1.5 rounded-lg cursor-pointer transition-colors"
+                aria-label="Tutup modal"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -861,12 +986,10 @@ export default function OpexView({ initialSummary, outlets, userRole }: OpexView
                   <label className="block font-semibold text-stone-700 mb-1">
                     Tanggal Pengeluaran *
                   </label>
-                  <input
-                    type="date"
-                    required
+                  <CustomDatePicker
                     value={formDate}
-                    onChange={(e) => setFormDate(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#EFE8DE] rounded-xl bg-white focus:outline-none focus:border-[#D9480F]"
+                    onChange={setFormDate}
+                    ariaLabel="Tanggal Pengeluaran"
                   />
                 </div>
 
@@ -882,21 +1005,14 @@ export default function OpexView({ initialSummary, outlets, userRole }: OpexView
                       className="w-full px-3 py-2 border border-[#EFE8DE] rounded-xl bg-stone-100 text-stone-600 cursor-not-allowed font-medium"
                     />
                   ) : (
-                    <select
+                    <CustomSelect
                       value={formOutletId}
-                      onChange={(e) => setFormOutletId(e.target.value)}
-                      className="w-full px-3 py-2 border border-[#EFE8DE] rounded-xl bg-white focus:outline-none focus:border-[#D9480F]"
-                    >
-                      <option value="GLOBAL">Kantor Pusat / Pengeluaran Global</option>
-                      {outlets
-                        .filter((o) => o.isActive !== false || o.id === formOutletId)
-                        .sort((a, b) => a.name.localeCompare(b.name, 'id'))
-                        .map((o) => (
-                          <option key={o.id} value={o.id}>
-                            {o.name}
-                          </option>
-                        ))}
-                    </select>
+                      options={modalOutletOptions}
+                      onChange={setFormOutletId}
+                      searchable
+                      searchPlaceholder="Cari outlet..."
+                      ariaLabel="Alokasi Outlet atau Pusat"
+                    />
                   )}
                 </div>
               </div>
@@ -915,17 +1031,12 @@ export default function OpexView({ initialSummary, outlets, userRole }: OpexView
                       className="w-full px-3 py-2 border border-[#EFE8DE] rounded-xl bg-stone-100 text-stone-600 cursor-not-allowed font-medium"
                     />
                   ) : (
-                    <select
+                    <CustomSelect
                       value={formCategory}
-                      onChange={(e) => setFormCategory(e.target.value)}
-                      className="w-full px-3 py-2 border border-[#EFE8DE] rounded-xl bg-white focus:outline-none focus:border-[#D9480F]"
-                    >
-                      {Object.entries(MARCOM_EXPENSE_CATEGORIES).map(([val, label]) => (
-                        <option key={val} value={val}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
+                      options={categoryOptions}
+                      onChange={setFormCategory}
+                      ariaLabel="Kategori Pengeluaran"
+                    />
                   )}
                 </div>
 
@@ -945,16 +1056,12 @@ export default function OpexView({ initialSummary, outlets, userRole }: OpexView
                       className="w-full px-3 py-2 border border-[#EFE8DE] rounded-xl bg-stone-100 text-stone-600 cursor-not-allowed font-medium capitalize"
                     />
                   ) : (
-                    <select
+                    <CustomSelect
                       value={formPaymentSource}
-                      onChange={(e) => setFormPaymentSource(e.target.value)}
-                      className="w-full px-3 py-2 border border-[#EFE8DE] rounded-xl bg-white focus:outline-none focus:border-[#D9480F]"
-                    >
-                      <option value="transfer_pusat">Transfer Kantor Pusat</option>
-                      <option value="petty_cash">Kas Operasional / Petty Cash</option>
-                      <option value="reimburse">Reimburse Karyawan</option>
-                      <option value={SUMBER_DANA_RAB}>{labelSumberDana(SUMBER_DANA_RAB)}</option>
-                    </select>
+                      options={paymentSourceOptions}
+                      onChange={setFormPaymentSource}
+                      ariaLabel="Sumber Dana atau Pembayaran"
+                    />
                   )}
                   {isSumberDanaRab(formPaymentSource) && (!editingItem || editingItem.source === 'MANUAL') && (
                     <p className="mt-1 text-[11px] text-sky-800 bg-sky-50 border border-sky-200/80 rounded-lg px-2 py-1">

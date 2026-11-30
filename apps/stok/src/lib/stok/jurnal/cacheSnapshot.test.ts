@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { bolehDiCache, tanggalJendela, kunciCacheJurnal, kunciGenerasiOpname } from './cacheSnapshot'
+import { bolehDiCache, tanggalJendela, kunciCacheJurnal, kunciGenerasiOpname, jamCache } from './cacheSnapshot'
 
 // "Sekarang" = 30 Nov 2026 10:00 WIB
 const SEKARANG = new Date('2026-11-30T03:00:00Z')
@@ -48,13 +48,19 @@ describe('kunciGenerasiOpname', () => {
 
 describe('kunciCacheJurnal', () => {
   it('berubah bila generasi berubah', () => {
-    const a = kunciCacheJurnal('o1', { mode: 'opname_session', opnameId: 'x' }, '0.0', 'abc')
-    const b = kunciCacheJurnal('o1', { mode: 'opname_session', opnameId: 'x' }, '1.0', 'abc')
+    const a = kunciCacheJurnal('o1', { mode: 'opname_session', opnameId: 'x' }, '0.0', 'abc', 7)
+    const b = kunciCacheJurnal('o1', { mode: 'opname_session', opnameId: 'x' }, '1.0', 'abc', 7)
     expect(a).not.toEqual(b)
+  })
+  it('berubah tiap jam: entri kedaluwarsa tak pernah dibaca lagi (bukan stale-while-revalidate)', () => {
+    const p = { mode: 'date_range' as const, startDate: '2026-11-20', endDate: '2026-11-22' }
+    expect(kunciCacheJurnal('ALL', p, '0', 'abc', 7)).not.toEqual(kunciCacheJurnal('ALL', p, '0', 'abc', 8))
+    expect(jamCache(new Date('2026-11-30T03:59:00Z'))).toBe(jamCache(new Date('2026-11-30T03:00:00Z')))
+    expect(jamCache(new Date('2026-11-30T04:00:00Z'))).toBe(jamCache(new Date('2026-11-30T03:00:00Z')) + 1)
   })
   it('berubah bila sidik jari kode berubah, sama bila semua sama', () => {
     const p = { mode: 'date_range' as const, startDate: '2026-11-20', endDate: '2026-11-22' }
-    expect(kunciCacheJurnal('ALL', p, '0', 'abc')).toEqual(kunciCacheJurnal('ALL', p, '0', 'abc'))
-    expect(kunciCacheJurnal('ALL', p, '0', 'abc')).not.toEqual(kunciCacheJurnal('ALL', p, '0', 'abd'))
+    expect(kunciCacheJurnal('ALL', p, '0', 'abc', 7)).toEqual(kunciCacheJurnal('ALL', p, '0', 'abc', 7))
+    expect(kunciCacheJurnal('ALL', p, '0', 'abc', 7)).not.toEqual(kunciCacheJurnal('ALL', p, '0', 'abd', 7))
   })
 })

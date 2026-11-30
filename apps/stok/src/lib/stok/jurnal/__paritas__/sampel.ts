@@ -27,3 +27,8 @@ export const SAMPEL: SampelJurnal[] = [
   { nama: 'empang-rentang-16-22', outletId: '550e8400-e29b-41d4-a716-446655440002', params: { mode: 'date_range', startDate: '2026-11-16', endDate: '2026-11-22' } },
   { nama: 'semua-outlet-20-22', outletId: 'ALL', params: { mode: 'date_range', startDate: '2026-11-20', endDate: '2026-11-22' } },
 ]
+
+/** Hanya untuk mengukur waktu (JURNAL_PARITAS=ukur), tanpa rekaman pembanding. */
+export const SAMPEL_UKUR: SampelJurnal[] = [
+  { nama: 'semua-outlet-16-22', outletId: 'ALL', params: { mode: 'date_range', startDate: '2026-11-16', endDate: '2026-11-22' } },
+]

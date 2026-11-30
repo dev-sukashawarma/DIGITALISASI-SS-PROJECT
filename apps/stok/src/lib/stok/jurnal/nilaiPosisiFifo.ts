@@ -16,6 +16,8 @@ export interface Lapisan {
   qty: number
   /** Harga per satuan kecil; null = tidak diketahui (dinilai harga cadangan). */
   hargaKecil: number | null
+  /** Harga ada tetapi bukan harga terkunci (mis. master hari ini) -> dihitung perkiraan. */
+  perkiraan?: boolean
 }
 
 export interface PosisiFifoInput {
@@ -63,7 +65,10 @@ export function nilaiPosisiFifo(p: PosisiFifoInput): PosisiFifoNilai {
 
   /** Harga sebuah lapisan; harga tak diketahui dinilai cadangan dan dicatat perkiraan. */
   const hargaDari = (l: Lapisan): number => {
-    if (l.hargaKecil !== null && l.hargaKecil > 0) return l.hargaKecil
+    if (l.hargaKecil !== null && l.hargaKecil > 0) {
+      if (l.perkiraan) perkiraanQty += l.qty
+      return l.hargaKecil
+    }
     perkiraanQty += l.qty
     return cadangan
   }
@@ -79,7 +84,7 @@ export function nilaiPosisiFifo(p: PosisiFifoInput): PosisiFifoNilai {
       if (sisa <= EPS) break
       const ambil = Math.min(l.qty, sisa)
       if (ambil <= EPS) continue
-      awal.unshift({ qty: ambil, harga: hargaDari({ qty: ambil, hargaKecil: l.hargaKecil }) })
+      awal.unshift({ qty: ambil, harga: hargaDari({ qty: ambil, hargaKecil: l.hargaKecil, perkiraan: l.perkiraan }) })
       sisa -= ambil
     }
     if (sisa > EPS) {

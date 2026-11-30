@@ -27,28 +27,53 @@ export interface BarisMasuk {
   hargaSjKecil: number | null
 }
 
-/**
- * Lapisan barang masuk, urut seperti `baris`. Harga = harga surat jalan bila
- * wajar terhadap harga efektif tanggal baris itu (rasio <= 3x), selain itu harga
- * efektif tanggal itu, selain itu null (dinilai cadangan & ditandai perkiraan).
- */
-export function susunLapisanMasuk(baris: BarisMasuk[], hargaEfektif: Map<string, number | null>): Lapisan[] {
-  return baris.map((b) => {
-    const efektif = hargaEfektif.get(kunciHarga(b.outlet_id, b.bahan_baku_id, tanggalWib(b.created_at))) ?? null
-    const sj = hargaKecilWajar(b.hargaSjKecil, efektif ?? 0)
-    return { qty: b.qty, hargaKecil: sj ?? (efektif !== null && efektif > 0 ? efektif : null) }
-  })
+/** Harga acuan per satuan kecil; `perkiraan` = bukan harga terkunci (mis. master hari ini). */
+export interface HargaAcuan {
+  harga: number | null
+  perkiraan: boolean
 }
 
 /**
- * Harga cadangan per satuan kecil. Harga efektif (kiriman terakhir) dibagi
- * faktor satuan HARI INI oleh DB, jadi salah untuk bahan yang ganti satuan
- * sesudah kirimannya; bila tak wajar terhadap master hari ini (>3x), pakai master.
+ * Lapisan barang masuk, urut seperti `baris`. Harga = harga surat jalan bila
+ * wajar terhadap harga efektif tanggal baris itu (rasio <= 3x), selain itu harga
+ * efektif tanggal itu (membawa status perkiraannya), selain itu null.
  */
-export function hargaCadanganKecil(efektifKecil: number | null, masterKecil: number): number | null {
+export function susunLapisanMasuk(baris: BarisMasuk[], hargaEfektif: Map<string, HargaAcuan>): Lapisan[] {
+  return baris.map((b) => {
+    const acuan = hargaEfektif.get(kunciHarga(b.outlet_id, b.bahan_baku_id, tanggalWib(b.created_at)))
+    const efektif = acuan?.harga ?? null
+    const sj = hargaKecilWajar(b.hargaSjKecil, efektif ?? 0)
+    if (sj !== null) return { qty: b.qty, hargaKecil: sj }
+    if (efektif !== null && efektif > 0) {
+      return acuan?.perkiraan ? { qty: b.qty, hargaKecil: efektif, perkiraan: true } : { qty: b.qty, hargaKecil: efektif }
+    }
+    return { qty: b.qty, hargaKecil: null }
+  })
+}
+
+/** Sumber harga_bahan_efektif yang TIDAK terkunci (ikut berubah oleh PO berikutnya / tak ada). */
+const SUMBER_TIDAK_TERKUNCI = new Set(['master_sekarang', 'tidak_ada'])
+
+/**
+ * Penolakan drop-ship hanya mengurangi barang masuk yang SUDAH tercatat di periode
+ * (sisi qty menjepit ke 0); sisi Rupiah wajib memakai jumlah yang sama.
+ */
+export function kurangiTolak(masukSaatIni: number, tolak: number): { masuk: number; diterapkan: number } {
+  const diterapkan = Math.min(Math.max(masukSaatIni, 0), Math.max(tolak, 0))
+  return { masuk: masukSaatIni - diterapkan, diterapkan }
+}
+
+/**
+ * Harga cadangan per satuan kecil dari harga_bahan_efektif. Harga efektif dibagi
+ * faktor satuan HARI INI oleh DB, jadi salah untuk bahan yang ganti satuan sesudah
+ * kirimannya; bila tak wajar terhadap master hari ini (>3x), pakai master. Harga
+ * yang berasal dari master hari ini (sumber master_sekarang, atau jatuh ke master)
+ * tidak terkunci -> `perkiraan`.
+ */
+export function hargaCadanganKecil(efektifKecil: number | null, sumber: string | null, masterKecil: number): HargaAcuan {
   const wajar = hargaKecilWajar(efektifKecil, masterKecil)
-  if (wajar !== null) return wajar
-  return masterKecil > 0 ? masterKecil : null
+  if (wajar !== null) return { harga: wajar, perkiraan: sumber === null || SUMBER_TIDAK_TERKUNCI.has(sumber) }
+  return { harga: masterKecil > 0 ? masterKecil : null, perkiraan: true }
 }
 
 export interface GabunganNilai {

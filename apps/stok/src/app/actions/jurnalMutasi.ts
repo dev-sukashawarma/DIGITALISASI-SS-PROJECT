@@ -54,7 +54,9 @@ import {
   kunciHarga,
   susunLapisanMasuk,
   tanggalWib,
+  kurangiTolak,
   type BarisMasuk,
+  type HargaAcuan,
 } from '@/lib/stok/jurnal/lapisanJurnal'
 import { serapLapisan, type BarisLapisan } from '@/lib/stok/lapisanAwalFifo'
 import { fetchAllPagesKeyset, type Arah } from '@/lib/stok/jurnal/keyset'
@@ -63,6 +65,7 @@ import { bumpDayGenerations, daysGeneration } from '@/lib/server/dayGenerations'
 import {
   bolehDiCache,
   geserTanggal,
+  jamCache,
   kunciCacheJurnal,
   kunciGenerasi,
   kunciGenerasiOpname,
@@ -159,6 +162,37 @@ function isRetailSalesOutlet(outlet: { name: string; type?: string | null }): bo
   if (t && NON_RETAIL_TYPES.has(t)) return false
   if (NON_RETAIL_NAME_RE.test(outlet.name || '')) return false
   return true
+}
+
+interface KunciEfektif {
+  outlet_id: string
+  bahan_baku_id: string
+  tanggal: string
+}
+interface BarisEfektif extends KunciEfektif {
+  harga_kecil: number | string | null
+  sumber_harga: string | null
+}
+
+/**
+ * harga_bahan_efektif_banyak untuk banyak kunci: potongan 500 dijalankan paralel
+ * (maks 4 sekaligus). Gagal = galat (harga menentukan Rupiah).
+ */
+async function ambilHargaEfektif(
+  supabase: ReturnType<typeof makeServiceClient>,
+  kunci: KunciEfektif[],
+  konteks: string
+): Promise<BarisEfektif[]> {
+  const potongan: KunciEfektif[][] = []
+  for (let i = 0; i < kunci.length; i += 500) potongan.push(kunci.slice(i, i + 500))
+  const hasil: BarisEfektif[] = []
+  for (let i = 0; i < potongan.length; i += 4) {
+    const gelombang = await Promise.all(
+      potongan.slice(i, i + 4).map(async (p) => wajib(await supabase.rpc('harga_bahan_efektif_banyak', { p_kunci: p }), konteks) as BarisEfektif[])
+    )
+    for (const g of gelombang) hasil.push(...(g || []))
+  }
+  return hasil
 }
 
 /** Baris surat_jalan_item per kunci `${surat_jalan_id}_${bahan_baku_id}`. */
@@ -916,22 +950,15 @@ export async function fetchMultiOutletOverview(): Promise<OutletOverviewItem[]> 
         })
       }
     }
-    const semua = [...kunci.values()]
-    for (let i = 0; i < semua.length; i += 500) {
-      const hasil = wajib(
-        await supabase.rpc('harga_bahan_efektif_banyak', { p_kunci: semua.slice(i, i + 500) }),
-        'harga efektif ringkasan cabang'
-      ) as { outlet_id: string; bahan_baku_id: string; tanggal: string; harga_kecil: number | string | null }[]
-      for (const h of hasil || []) {
-        const b = bahanMap.get(h.bahan_baku_id)
-        const kemasan = Number(b?.faktor_tampilan) || 1
-        const master = hargaMap.get(h.bahan_baku_id) || 0
-        const efektif = Number(h.harga_kecil) > 0 ? Number(h.harga_kecil) : null
-        hargaSelisihOB.set(
-          kunciHarga(h.outlet_id, h.bahan_baku_id, String(h.tanggal).slice(0, 10)),
-          hargaCadanganKecil(efektif, kemasan > 0 ? master / kemasan : master)
-        )
-      }
+    for (const h of await ambilHargaEfektif(supabase, [...kunci.values()], 'harga efektif ringkasan cabang')) {
+      const b = bahanMap.get(h.bahan_baku_id)
+      const kemasan = Number(b?.faktor_tampilan) || 1
+      const master = hargaMap.get(h.bahan_baku_id) || 0
+      const efektif = Number(h.harga_kecil) > 0 ? Number(h.harga_kecil) : null
+      hargaSelisihOB.set(
+        kunciHarga(h.outlet_id, h.bahan_baku_id, String(h.tanggal).slice(0, 10)),
+        hargaCadanganKecil(efektif, h.sumber_harga, kemasan > 0 ? master / kemasan : master).harga
+      )
     }
   }
 
@@ -1139,7 +1166,7 @@ export async function fetchReconciliationSnapshot(
   const rentang = await rentangCacheJurnal(makeServiceClient(), params)
   if (!rentang || !bolehDiCache([rentang.akhirIso])) return hitung()
   const lingkup = aksesOutlet ? aksesOutlet.map((o) => o.id).sort().join(',') : outletId
-  return unstable_cache(hitung, kunciCacheJurnal(lingkup, params, daysGeneration(rentang.generasi), SIDIK_JARI_JURNAL()), {
+  return unstable_cache(hitung, kunciCacheJurnal(lingkup, params, daysGeneration(rentang.generasi), SIDIK_JARI_JURNAL(), jamCache()), {
     revalidate: 3600,
     tags: ['jurnal-rekonsiliasi'],
   })()
@@ -1152,6 +1179,8 @@ export async function segarkanJurnalRekonsiliasi(outletId: string, params: Param
   if (rentang) bumpDayGenerations(rentang.generasi)
 }
 
+/** Naikkan bila aturan normalisasi skala / bentuk hasil berubah tanpa menyentuh fungsi di sidik jari. */
+const normalisasiSkalaVersi = 'v1'
 let sidikJariJurnal: string | null = null
 /** Sidik jari kode penentu isi cache: kode berubah = cache lama tak terpakai. */
 function SIDIK_JARI_JURNAL(): string {
@@ -1166,7 +1195,23 @@ function SIDIK_JARI_JURNAL(): string {
     klasifikasiMutasi,
     gabungPosisiOutlet,
     pemakaianPosPerBahan,
-    fetchAllPagesKeyset
+    fetchAllPagesKeyset,
+    kurangiTolak,
+    ambilHargaEfektif,
+    attributeFifo,
+    hargaKecilWajar,
+    hargaKecilDariNilai,
+    nilaiDokumenSuratJalan,
+    saldoAwalOutlet,
+    stokSistemOutlet,
+    serapLapisan,
+    isRetailSalesOutlet,
+    pilihOpnameRentang,
+    susunJendelaOutlet,
+    pilihOpnameSebelumValid,
+    ambilWaktuTutupOpname,
+    isMutasiOrder,
+    normalisasiSkalaVersi
   )
   return sidikJariJurnal
 }
@@ -2078,8 +2123,10 @@ async function hitungSnapshotRekonsiliasi(
       case 'tolak_vendor': {
         // Koreksi / penolakan terima vendor drop-ship mengurangi masukQty yang sebelumnya tercatat
         const deductQty = Math.abs(rawQty)
-        agg.masukQty = Math.max(0, agg.masukQty - deductQty)
-        tolakOB.set(k, (tolakOB.get(k) || 0) + deductQty)
+        // Qty & Rupiah memakai jumlah penolakan yang SAMA (dijepit ke masuk yang sudah tercatat).
+        const tolak = kurangiTolak(agg.masukQty, deductQty)
+        agg.masukQty = tolak.masuk
+        tolakOB.set(k, (tolakOB.get(k) || 0) + tolak.diterapkan)
 
         const vNama = vendorOf(row as any) || 'Vendor tidak tercatat'
         const vm = vendorMasukByBahan.get(row.bahan_baku_id)
@@ -2286,22 +2333,14 @@ async function hitungSnapshotRekonsiliasi(
   }
   for (const [bId, list] of posisiPerBahan) for (const { oId } of list) tambahKunci(oId, bId, akhirJendelaWib(oId))
 
-  const hargaEfektifOB = new Map<string, number | null>()
-  {
-    const semuaKunci = [...kunciEfektif.values()]
-    for (let i = 0; i < semuaKunci.length; i += 500) {
-      const rows = wajib(
-        await supabase.rpc('harga_bahan_efektif_banyak', { p_kunci: semuaKunci.slice(i, i + 500) }),
-        'harga efektif bahan'
-      ) as { outlet_id: string; bahan_baku_id: string; tanggal: string; harga_kecil: number | string | null }[]
-      for (const r of rows || []) {
-        const efektif = Number(r.harga_kecil) > 0 ? Number(r.harga_kecil) : null
-        hargaEfektifOB.set(
-          kunciHarga(r.outlet_id, r.bahan_baku_id, String(r.tanggal).slice(0, 10)),
-          hargaCadanganKecil(efektif, masterKecilOf(r.bahan_baku_id))
-        )
-      }
-    }
+  // Harga acuan per (outlet, bahan, tanggal) + status perkiraan (sumber master hari ini).
+  const hargaEfektifOB = new Map<string, HargaAcuan>()
+  for (const r of await ambilHargaEfektif(supabase, [...kunciEfektif.values()], 'harga efektif bahan')) {
+    const efektif = Number(r.harga_kecil) > 0 ? Number(r.harga_kecil) : null
+    hargaEfektifOB.set(
+      kunciHarga(r.outlet_id, r.bahan_baku_id, String(r.tanggal).slice(0, 10)),
+      hargaCadanganKecil(efektif, r.sumber_harga, masterKecilOf(r.bahan_baku_id))
+    )
   }
 
   const nilaiPerBahan = new Map<string, ReturnType<typeof jumlahkanNilaiPosisi>>()
@@ -2317,7 +2356,7 @@ async function hitungSnapshotRekonsiliasi(
               lapisanAwalTerbaruDulu: susunLapisanMasuk(barisAwalOB.get(k) || [], hargaEfektifOB),
               lapisanMasuk: susunLapisanMasuk(masukBarisOB.get(k) || [], hargaEfektifOB),
               tolakQty: tolakOB.get(k) || 0,
-              hargaCadangan: hargaEfektifOB.get(kunciHarga(oId, bId, akhirJendelaWib(oId))) ?? null,
+              hargaCadangan: hargaEfektifOB.get(kunciHarga(oId, bId, akhirJendelaWib(oId)))?.harga ?? null,
             }),
             stokSistemQty: stokSistemOutlet(p),
           }
@@ -2896,19 +2935,12 @@ export async function fetchItemTransactionLedger(
     }
     for (const r of rows || []) tambah(r.outlet_id || outletId, r.created_at)
     for (const l of priorByBahan.get(bahanBakuId) || []) if (l.created_at) tambah(l.outlet_id || outletId, l.created_at)
-    const semua = [...kunci.values()]
-    for (let i = 0; i < semua.length; i += 500) {
-      const hasil = wajib(
-        await supabase.rpc('harga_bahan_efektif_banyak', { p_kunci: semua.slice(i, i + 500) }),
-        'harga efektif timeline'
-      ) as { outlet_id: string; tanggal: string; harga_kecil: number | string | null }[]
-      for (const h of hasil || []) {
-        const efektif = Number(h.harga_kecil) > 0 ? Number(h.harga_kecil) : null
-        hargaEfektifTl.set(
-          kunciHarga(h.outlet_id, bahanBakuId, String(h.tanggal).slice(0, 10)),
-          hargaCadanganKecil(efektif, unitPrice)
-        )
-      }
+    for (const h of await ambilHargaEfektif(supabase, [...kunci.values()], 'harga efektif timeline')) {
+      const efektif = Number(h.harga_kecil) > 0 ? Number(h.harga_kecil) : null
+      hargaEfektifTl.set(
+        kunciHarga(h.outlet_id, bahanBakuId, String(h.tanggal).slice(0, 10)),
+        hargaCadanganKecil(efektif, h.sumber_harga, unitPrice).harga
+      )
     }
   }
 

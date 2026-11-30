@@ -43,9 +43,19 @@ export function kunciGenerasiOpname(tanggal: string): string[] {
   return [geserTanggal(tanggal, -1), tanggal].map(kunciGenerasi)
 }
 
-/** Kunci cache: berubah bila outlet, parameter, generasi tanggal, atau kode berubah. */
-export function kunciCacheJurnal(outletId: string, params: object, generasi: string, sidikJari: string): string[] {
-  return ['jurnal-snapshot-v1', sidikJari, outletId, JSON.stringify(params), generasi]
+/**
+ * Nomor jam (epoch / 1 jam). Ikut kunci cache: unstable_cache bersifat
+ * stale-while-revalidate -- entri kedaluwarsa masih disajikan sekali, berapa pun
+ * umurnya. Dengan nomor jam di kunci, entri jam lalu tak pernah dibaca lagi, jadi
+ * hasil paling basi = umur di dalam jam berjalan.
+ */
+export function jamCache(sekarang: Date = new Date()): number {
+  return Math.floor(sekarang.getTime() / 3_600_000)
+}
+
+/** Kunci cache: berubah bila outlet, parameter, generasi tanggal, kode, atau jam berubah. */
+export function kunciCacheJurnal(outletId: string, params: object, generasi: string, sidikJari: string, jam: number): string[] {
+  return ['jurnal-snapshot-v2', sidikJari, outletId, JSON.stringify(params), generasi, String(jam)]
 }
 
 /** Sidik jari pendek dari kode yang menentukan isi cache (FNV-1a 32-bit). */

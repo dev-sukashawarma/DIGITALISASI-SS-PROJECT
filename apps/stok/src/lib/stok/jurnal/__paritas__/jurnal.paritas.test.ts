@@ -12,7 +12,7 @@ import fs from 'fs'
 import path from 'path'
 import { parseEnv } from 'util'
 import { describe, it, expect, vi } from 'vitest'
-import { SAMPEL } from './sampel'
+import { SAMPEL, SAMPEL_UKUR } from './sampel'
 import { bedaPenuh, bedaQty, kartuTakSeimbang } from '../paritas'
 
 const MODE = process.env.JURNAL_PARITAS
@@ -46,6 +46,20 @@ describe.skipIf(!MODE)('paritas Jurnal Rekonsiliasi', () => {
       expect(Number.isFinite(o.last_opname.total_selisih_rp)).toBe(true)
     }
   }, 5 * 60_000)
+
+  // Mode ukur: hanya catat waktu sampel berat, tanpa pembanding.
+  if (MODE === 'ukur') {
+    for (const s of SAMPEL_UKUR) {
+      it(`ukur ${s.nama}`, async () => {
+        const { fetchReconciliationSnapshot } = await import('@/app/actions/jurnalMutasi')
+        const t0 = Date.now()
+        const snap = await fetchReconciliationSnapshot(s.outletId, s.params)
+        console.log(`[ukur] ${s.nama}: ${Date.now() - t0} ms, ${snap.items.length} item, perkiraan ${snap.totals.perkiraan_bahan_count}`)
+        expect(snap.items.map(kartuTakSeimbang).filter(Boolean)).toEqual([])
+      }, 30 * 60_000)
+    }
+    return
+  }
 
   for (const s of SAMPEL) {
     it(s.nama, async () => {

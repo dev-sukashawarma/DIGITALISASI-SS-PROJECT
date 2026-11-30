@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { tanggalWib, kunciHarga, susunLapisanMasuk, hargaCadanganKecil, jumlahkanNilaiPosisi } from './lapisanJurnal'
+import { tanggalWib, kunciHarga, susunLapisanMasuk, hargaCadanganKecil, jumlahkanNilaiPosisi, kurangiTolak } from './lapisanJurnal'
 import { nilaiPosisiFifo } from './nilaiPosisiFifo'
 
 const O = 'outlet-1'
@@ -12,9 +12,9 @@ describe('tanggalWib', () => {
 })
 
 describe('susunLapisanMasuk', () => {
-  const efektif = new Map<string, number | null>([
-    [kunciHarga(O, B, '2026-11-20'), 100],
-    [kunciHarga(O, B, '2026-11-21'), 110],
+  const efektif = new Map([
+    [kunciHarga(O, B, '2026-11-20'), { harga: 100, perkiraan: false }],
+    [kunciHarga(O, B, '2026-11-21'), { harga: 110, perkiraan: false }],
   ])
 
   it('harga surat jalan yang wajar dipakai apa adanya', () => {
@@ -43,22 +43,48 @@ describe('susunLapisanMasuk', () => {
     const hargaKecil = 96000 / 48
     const l = susunLapisanMasuk(
       [{ qty: 48, created_at: '2026-11-20T03:00:00+00:00', outlet_id: O, bahan_baku_id: B, hargaSjKecil: hargaKecil }],
-      new Map([[kunciHarga(O, B, '2026-11-20'), 2100]])
+      new Map([[kunciHarga(O, B, '2026-11-20'), { harga: 2100, perkiraan: false }]])
     )
     expect(l[0].qty * (l[0].hargaKecil as number)).toBe(96000)
   })
 })
 
 describe('hargaCadanganKecil', () => {
-  it('harga efektif wajar dipakai', () => {
-    expect(hargaCadanganKecil(95, 100)).toBe(95)
+  it('harga kiriman wajar dipakai dan tidak berstatus perkiraan', () => {
+    expect(hargaCadanganKecil(95, 'kiriman', 100)).toEqual({ harga: 95, perkiraan: false })
   })
-  it('harga efektif tak wajar (satuan berubah) jatuh ke master hari ini', () => {
-    expect(hargaCadanganKecil(395000, 45)).toBe(45)
+  it('terkunci: hasil harga kiriman tidak bergantung harga master hari ini', () => {
+    expect(hargaCadanganKecil(95, 'kiriman', 100)).toEqual(hargaCadanganKecil(95, 'kiriman', 120))
+    expect(hargaCadanganKecil(95, 'master_historis', 100)).toEqual(hargaCadanganKecil(95, 'master_historis', 80))
   })
-  it('tanpa harga efektif memakai master hari ini, tanpa keduanya null', () => {
-    expect(hargaCadanganKecil(null, 45)).toBe(45)
-    expect(hargaCadanganKecil(null, 0)).toBeNull()
+  it('sumber master_sekarang = harga master hari ini -> perkiraan', () => {
+    expect(hargaCadanganKecil(100, 'master_sekarang', 100)).toEqual({ harga: 100, perkiraan: true })
+  })
+  it('harga efektif tak wajar (satuan berubah) jatuh ke master hari ini dan perkiraan', () => {
+    expect(hargaCadanganKecil(395000, 'kiriman', 45)).toEqual({ harga: 45, perkiraan: true })
+  })
+  it('tanpa harga efektif memakai master hari ini (perkiraan), tanpa keduanya null', () => {
+    expect(hargaCadanganKecil(null, 'tidak_ada', 45)).toEqual({ harga: 45, perkiraan: true })
+    expect(hargaCadanganKecil(null, 'tidak_ada', 0)).toEqual({ harga: null, perkiraan: true })
+  })
+})
+
+describe('kurangiTolak', () => {
+  it('penolakan tidak boleh melebihi barang masuk yang sudah tercatat', () => {
+    expect(kurangiTolak(0, 5)).toEqual({ masuk: 0, diterapkan: 0 })
+    expect(kurangiTolak(10, 4)).toEqual({ masuk: 6, diterapkan: 4 })
+    expect(kurangiTolak(3, 5)).toEqual({ masuk: 0, diterapkan: 3 })
+  })
+})
+
+describe('lapisan dari harga perkiraan', () => {
+  it('baris tanpa SJ yang harganya master hari ini ditandai perkiraan', () => {
+    const peta = new Map([[kunciHarga(O, B, '2026-11-20'), { harga: 100, perkiraan: true }]])
+    const l = susunLapisanMasuk([{ qty: 2, created_at: '2026-11-20T03:00:00+00:00', outlet_id: O, bahan_baku_id: B, hargaSjKecil: null }], peta)
+    expect(l).toEqual([{ qty: 2, hargaKecil: 100, perkiraan: true }])
+    const r = nilaiPosisiFifo({ saldoAwal: 0, masuk: 2, pakai: 0, waste: 0, mutasiLain: 0, fisik: null, lapisanAwalTerbaruDulu: [], lapisanMasuk: l, tolakQty: 0, hargaCadangan: 100 })
+    expect(r.masukRp).toBe(200)
+    expect(r.perkiraanQty).toBe(2)
   })
 })
 

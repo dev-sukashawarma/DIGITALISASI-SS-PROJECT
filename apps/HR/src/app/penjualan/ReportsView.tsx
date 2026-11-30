@@ -475,7 +475,7 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
   // Ekspor PDF & Excel: data per outlet × channel × menu dihitung di server
   // (lib/posReport/ekspor, rumus sama dengan kartu KPI) dan baru diminta saat
   // tombol ditekan. Pustaka PDF/Excel dimuat dinamis agar halaman tetap ringan.
-  const [exporting, setExporting] = useState<null | 'pdf' | 'excel' | 'historyPdf'>(null)
+  const [exporting, setExporting] = useState<null | 'pdf' | 'excel' | 'historyPdf' | 'historyExcel'>(null)
 
   const exportChannelLabel = () => {
     if (selectedChannels.includes('all')) return isSSOnlineSelected ? 'Semua Platform' : 'Semua Channel'
@@ -488,18 +488,33 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
     if (!reportRequest || exporting) return
     setExporting(jenis)
     try {
-      const data = await getPosReportExport(reportRequest)
-      if (!data || data.total.trx === 0) {
-        alert('Tidak ada transaksi selesai pada filter ini.')
-        return
-      }
       const ctx = { cabang: selectedOutletName, channel: exportChannelLabel() }
       if (jenis === 'pdf') {
+        const data = await getPosReportExport(reportRequest)
+        if (!data || data.total.trx === 0) {
+          alert('Tidak ada transaksi selesai pada filter ini.')
+          return
+        }
         const { buatPdfLaporan } = await import('@/lib/posReport/eksporPdf')
         await buatPdfLaporan(data, ctx)
       } else {
+        const [data, histori] = await Promise.all([
+          getPosReportExport(reportRequest),
+          getPosTransactionHistoryExport({
+            ...reportRequest,
+            paymentMethod: 'all',
+            receiptFilter: 'all',
+            xenditFilter: 'all',
+            search: '',
+            exportMode: 'excel',
+          }),
+        ])
+        if (!data || data.total.trx === 0) {
+          alert('Tidak ada transaksi selesai pada filter ini.')
+          return
+        }
         const { buatExcelLaporan } = await import('@/lib/posReport/eksporExcel')
-        await buatExcelLaporan(data, ctx)
+        await buatExcelLaporan(data, ctx, histori)
       }
     } catch (err) {
       console.error('export error:', err)
@@ -509,12 +524,16 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
     }
   }
 
-  const downloadHistoryPdf = async () => {
+  const downloadHistory = async (jenis: 'pdf' | 'excel') => {
     if (!reportRequest || exporting) return
-    setExporting('historyPdf')
+    setExporting(jenis === 'pdf' ? 'historyPdf' : 'historyExcel')
     try {
       const activeSearch = searchQuery.trim()
-      const data = await getPosTransactionHistoryExport({ ...reportRequest, search: activeSearch })
+      const data = await getPosTransactionHistoryExport({
+        ...reportRequest,
+        search: activeSearch,
+        exportMode: jenis,
+      })
       if (!data || data.totalMatching === 0) {
         alert('Tidak ada transaksi yang cocok dengan filter ini.')
         return
@@ -523,18 +542,24 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
         selectedPaymentMethod === 'all'
           ? 'Semua Metode Bayar'
           : availablePaymentMethods.find((m) => m.key === selectedPaymentMethod)?.label || selectedPaymentMethod.toUpperCase()
-      const { buatPdfHistoriTransaksi } = await import('@/lib/posReport/eksporHistoriPdf')
-      await buatPdfHistoriTransaksi(data, {
+      const ctx = {
         cabang: selectedOutletName,
         channel: exportChannelLabel(),
         paymentLabel,
         receiptLabel: isSSOnlineSelected ? '-' : RECEIPT_FILTER_LABEL[selectedReceiptFilter],
         search: activeSearch,
         multiOutlet: selectedOutlets.includes('all') || selectedOutlets.length > 1,
-      })
+      }
+      if (jenis === 'pdf') {
+        const { buatPdfHistoriTransaksi } = await import('@/lib/posReport/eksporHistoriPdf')
+        await buatPdfHistoriTransaksi(data, ctx)
+      } else {
+        const { buatExcelHistoriTransaksi } = await import('@/lib/posReport/eksporExcel')
+        await buatExcelHistoriTransaksi(data, ctx)
+      }
     } catch (err) {
-      console.error('history pdf export error:', err)
-      alert('Gagal menyiapkan PDF histori transaksi. Coba lagi sebentar.')
+      console.error(`history ${jenis} export error:`, err)
+      alert(`Gagal menyiapkan ${jenis === 'pdf' ? 'PDF' : 'Excel'} histori transaksi. Coba lagi sebentar.`)
     } finally {
       setExporting(null)
     }
@@ -635,7 +660,7 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
                   onClick={() => downloadExport('excel')}
                   disabled={!hasOrders || !!exporting}
                   className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold transition-all shadow-sm shadow-emerald-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                  title="Unduh Excel (.xlsx): per outlet, channel, menu & harian — berwarna, bisa difilter"
+                  title="Unduh Excel (.xlsx): ringkasan, per outlet, channel, menu & histori detail transaksi — berwarna, bisa difilter"
                 >
                   {exporting === 'excel' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileSpreadsheet className="w-4 h-4" />}
                   <span>{exporting === 'excel' ? 'Menyiapkan…' : 'Excel'}</span>
@@ -1055,6 +1080,8 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
                     const maxQty = analytics.bestSellers[0].qty
                     const pct = (item.qty / maxQty) * 100
                     const medals = ['🥇', '🥈', '🥉']
+                    const isBogo = Boolean((item as any).isBogo) || item.name.startsWith('[BOGO] ')
+                    const displayName = isBogo ? item.name.replace(/^\[BOGO\]\s*/i, '') : item.name
                     return (
                       <div key={item.name} className="group">
                         <div className="flex items-center gap-3 mb-1.5">
@@ -1062,8 +1089,15 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
                             {idx < 3 ? medals[idx] : <span className="text-gray-400 font-bold text-xs">#{idx + 1}</span>}
                           </span>
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between">
-                              <p className="text-sm font-semibold text-gray-800 truncate uppercase">{item.name}</p>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                {isBogo && (
+                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold tracking-wide bg-orange-100 text-orange-800 border border-orange-200 flex-shrink-0">
+                                    BOGO
+                                  </span>
+                                )}
+                                <p className="text-sm font-semibold text-gray-800 truncate uppercase">{displayName}</p>
+                              </div>
                               <div className="flex items-center gap-3 flex-shrink-0 ml-2">
                                 <span className="text-xs text-gray-500 font-medium">{item.qty} terjual</span>
                                 <span className="text-xs font-bold text-gray-900">{formatRupiah(item.revenue)}</span>
@@ -1071,7 +1105,7 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
                             </div>
                             <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden mt-1">
                               <div
-                                className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-400 transition-all duration-500"
+                                className={`h-full rounded-full bg-gradient-to-r ${isBogo ? 'from-orange-500 to-rose-400' : 'from-amber-400 to-orange-400'} transition-all duration-500`}
                                 style={{ width: `${pct}%` }}
                               />
                             </div>
@@ -1247,10 +1281,21 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
                   />
                 </div>
 
-                {/* Tombol Export PDF Histori Transaksi Detail */}
+                {/* Tombol Export Excel & PDF Histori Transaksi Detail */}
                 <button
                   type="button"
-                  onClick={downloadHistoryPdf}
+                  onClick={() => downloadHistory('excel')}
+                  disabled={filteredTableCount === 0 || !!exporting}
+                  title="Unduh Excel (.xlsx) Histori Transaksi Detail sesuai filter aktif"
+                  className="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-bold transition-all shadow-sm shadow-emerald-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0"
+                >
+                  {exporting === 'historyExcel' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileSpreadsheet className="w-4 h-4" />}
+                  <span>{exporting === 'historyExcel' ? 'Menyiapkan…' : 'Export Excel'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => downloadHistory('pdf')}
                   disabled={filteredTableCount === 0 || !!exporting}
                   title="Unduh PDF Histori Transaksi Detail sesuai filter aktif"
                   className="flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded-xl text-sm font-bold transition-all shadow-sm shadow-rose-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0"
@@ -1665,10 +1710,19 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
                     </tr>
                   ) : (
                     paginatedItemBreakdown.map((item, idx) => {
+                      const isBogo = Boolean((item as any).isBogo) || item.name.startsWith('[BOGO] ')
+                      const displayName = isBogo ? item.name.replace(/^\[BOGO\]\s*/i, '') : item.name
                       return (
                         <tr key={idx} className="hover:bg-amber-50/50 transition-colors">
                           <td className="px-5 py-4 font-bold text-gray-900 uppercase">
-                            {item.groupLabel} {item.name}
+                            <span className="inline-flex items-center gap-1.5 flex-wrap">
+                              {isBogo && (
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold tracking-wide bg-orange-100 text-orange-800 border border-orange-200">
+                                  BOGO
+                                </span>
+                              )}
+                              <span>{item.groupLabel} {displayName}</span>
+                            </span>
                           </td>
                           <td className="px-5 py-4 uppercase text-gray-500 font-bold text-xs">
                             {item.groupLabel}

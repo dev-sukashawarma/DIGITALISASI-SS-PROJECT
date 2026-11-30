@@ -79,6 +79,39 @@ export interface EksporPembayaran {
   nominal: number
 }
 
+export interface EksporBogoOutlet {
+  id: string
+  nama: string
+  tipe: string
+  trx: number
+  menuDibeli: number
+  porsiGratis: number
+  omzet: number
+  hppGratis: number
+  jamPertama: string
+  jamTerakhir: string
+  strukSusulanCount: number
+  strukSusulanQty: number
+}
+
+export interface EksporBogoSummary {
+  outletCount: number
+  trx: number
+  menuDibeli: number
+  porsiGratis: number
+  omzet: number
+  hppGratis: number
+}
+
+export interface EksporBogoReport {
+  total: EksporBogoSummary
+  internal: EksporBogoOutlet[]
+  mitra: EksporBogoOutlet[]
+  subtotalInternal: EksporBogoSummary
+  subtotalMitra: EksporBogoSummary
+  rewardMenus: string[]
+}
+
 export interface PosExportReport {
   periode: { from: string; to: string }
   total: Angka & { batal: number; subsidi: number; outletCount: number }
@@ -89,6 +122,44 @@ export interface PosExportReport {
   harian: EksporHarian[]
   menu: EksporMenu[]
   pembayaran: EksporPembayaran[]
+  /** Terisi otomatis jika periode mengandung transaksi BOGO (`is_promo_reward = true`). */
+  bogo?: EksporBogoReport
+}
+
+/** Format nama item ekspor PDF/Excel: item reward BOGO diberi flag `[BOGO]`. */
+export function formatExportItemName(rawName: string, isPromoReward?: boolean): string {
+  const clean = cleanItemName(rawName).trim().replace(/\s+/g, ' ')
+  if (!isPromoReward) return clean
+  const base = clean.replace(/^\[BOGO\]\s*/i, '').replace(/\s*\(BOGO\)\s*$/i, '').trim()
+  return `[BOGO] ${base || clean}`
+}
+
+const FMT_JAM_WIB = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Jakarta',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+})
+
+function jamWib(iso: string): string {
+  try {
+    const d = new Date(iso)
+    if (Number.isNaN(d.getTime())) return ''
+    return FMT_JAM_WIB.format(d).replace(/\./g, ':')
+  } catch {
+    return ''
+  }
+}
+
+const NON_BOGO_TRIGGER_CATEGORIES = new Set(['topping', 'add-on', 'suka drink'])
+
+function isAddonOrDrinkForBogo(menuItem: any, rawName: string): boolean {
+  if (rawName.includes('|PARENT|')) return true
+  const catRel = menuItem?.categories
+  const catName = String(Array.isArray(catRel) ? catRel[0]?.name : catRel?.name || '').trim().toLowerCase()
+  if (catName && NON_BOGO_TRIGGER_CATEGORIES.has(catName)) return true
+  const lower = cleanItemName(rawName).trim().toLowerCase()
+  return lower.startsWith('extra ') || lower.endsWith(' sauce')
 }
 
 export const SS_ONLINE_ID = 'ss-online'
@@ -191,6 +262,8 @@ export function computeExportReport(params: {
   const harianAgg = new Map<string, EksporHarian>()
   const menuAgg = new Map<string, EksporMenu & { outlets: Set<string> }>()
   const bayarAgg = new Map<string, EksporPembayaran>()
+  const bogoOutletAgg = new Map<string, EksporBogoOutlet>()
+  const bogoRewardMenus = new Set<string>()
 
   const ambilOutlet = (id: string) => {
     let a = outletAgg.get(id)
@@ -271,12 +344,65 @@ export function computeExportReport(params: {
     }
 
     if (items.length > 0) {
+      let bogoFreeQty = 0
+      let bogoFreeHpp = 0
+      let bogoPaidFoodQty = 0
+      let paidAnyQty = 0
+
       items.forEach((oi, idx) => {
-        const menuItem = pHpp.terapkan(oi.menu_items) || (oi.menu_item_id ? pHpp.byId.get(oi.menu_item_id) : null) || pHpp.byName.get(cleanItemName(oi.menu_item_name))
+        const cleanName = cleanItemName(oi.menu_item_name)
+        const menuItem = pHpp.terapkan(oi.menu_items) || (oi.menu_item_id ? pHpp.byId.get(oi.menu_item_id) : null) || pHpp.byName.get(cleanName)
         const hpp = getItemHpp(menuItem, outletType, oi.menu_item_name, pHpp.byName, orderChannel, oi.menu_item_id, pHpp.byId, o.outlet_id, tgl)
         const qty = Number(oi.quantity) || 0
-        catatItem(cleanItemName(oi.menu_item_name), qty, shares[idx] * orderGross, shares[idx] * orderPotongan, hpp * qty)
+        const isReward = Boolean(oi.is_promo_reward)
+        catatItem(formatExportItemName(oi.menu_item_name, isReward), qty, shares[idx] * orderGross, shares[idx] * orderPotongan, hpp * qty)
+
+        if (isReward && qty > 0) {
+          bogoFreeQty += qty
+          bogoFreeHpp += hpp * qty
+          bogoRewardMenus.add(cleanName.replace(/^\[BOGO\]\s*/i, '').replace(/\s*\(BOGO\)\s*$/i, '').trim())
+        } else if (Number(oi.unit_price || 0) > 0 && qty > 0) {
+          paidAnyQty += qty
+          if (!isAddonOrDrinkForBogo(menuItem, oi.menu_item_name)) {
+            bogoPaidFoodQty += qty
+          }
+        }
       })
+
+      if (bogoFreeQty > 0) {
+        let bRow = bogoOutletAgg.get(o.outlet_id)
+        const jam = jamWib(o.created_at)
+        if (!bRow) {
+          bRow = {
+            id: o.outlet_id,
+            nama: outlet.nama,
+            tipe: outlet.tipe,
+            trx: 0,
+            menuDibeli: 0,
+            porsiGratis: 0,
+            omzet: 0,
+            hppGratis: 0,
+            jamPertama: jam,
+            jamTerakhir: jam,
+            strukSusulanCount: 0,
+            strukSusulanQty: 0,
+          }
+          bogoOutletAgg.set(o.outlet_id, bRow)
+        }
+        bRow.trx += 1
+        bRow.menuDibeli += bogoPaidFoodQty
+        bRow.porsiGratis += bogoFreeQty
+        bRow.omzet += Number(o.total_amount) || 0
+        bRow.hppGratis += bogoFreeHpp
+        if (jam) {
+          if (!bRow.jamPertama || jam < bRow.jamPertama) bRow.jamPertama = jam
+          if (!bRow.jamTerakhir || jam > bRow.jamTerakhir) bRow.jamTerakhir = jam
+        }
+        if (paidAnyQty === 0) {
+          bRow.strukSusulanCount += 1
+          bRow.strukSusulanQty += bogoFreeQty
+        }
+      }
     } else if (orderGross > 0 || orderPotongan > 0) {
       catatItem(TANPA_RINCIAN, 0, orderGross, orderPotongan, 0)
     }
@@ -301,6 +427,36 @@ export function computeExportReport(params: {
 
   total.outletCount = outletList.length
 
+  let bogo: EksporBogoReport | undefined
+  if (bogoOutletAgg.size > 0) {
+    const sortBogo = (a: EksporBogoOutlet, b: EksporBogoOutlet) =>
+      b.porsiGratis - a.porsiGratis || a.nama.localeCompare(b.nama)
+    const bulatkanBogo = (b: EksporBogoOutlet): EksporBogoOutlet => ({
+      ...b,
+      omzet: r2(b.omzet),
+      hppGratis: r2(b.hppGratis),
+    })
+    const allBogo = [...bogoOutletAgg.values()].map(bulatkanBogo)
+    const internal = allBogo.filter(b => b.tipe !== 'Mitra').sort(sortBogo)
+    const mitra = allBogo.filter(b => b.tipe === 'Mitra').sort(sortBogo)
+    const sumBogo = (rows: EksporBogoOutlet[]): EksporBogoSummary => ({
+      outletCount: rows.length,
+      trx: rows.reduce((s, r) => s + r.trx, 0),
+      menuDibeli: rows.reduce((s, r) => s + r.menuDibeli, 0),
+      porsiGratis: rows.reduce((s, r) => s + r.porsiGratis, 0),
+      omzet: r2(rows.reduce((s, r) => s + r.omzet, 0)),
+      hppGratis: r2(rows.reduce((s, r) => s + r.hppGratis, 0)),
+    })
+    bogo = {
+      total: sumBogo(allBogo),
+      internal,
+      mitra,
+      subtotalInternal: sumBogo(internal),
+      subtotalMitra: sumBogo(mitra),
+      rewardMenus: [...bogoRewardMenus].filter(Boolean).sort(),
+    }
+  }
+
   return {
     periode,
     total: bulatkan(total),
@@ -313,5 +469,6 @@ export function computeExportReport(params: {
       .map(({ outlets: s, ...m }) => bulatkan({ ...m, outletCount: s.size }))
       .sort((a, b) => b.qty - a.qty || b.gross - a.gross),
     pembayaran: [...bayarAgg.values()].sort((a, b) => b.nominal - a.nominal).map(bulatkan),
+    ...(bogo ? { bogo } : {}),
   }
 }

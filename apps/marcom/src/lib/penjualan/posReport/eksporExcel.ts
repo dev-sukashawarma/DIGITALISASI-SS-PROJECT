@@ -84,6 +84,10 @@ export async function buatExcelLaporan(data: PosExportReport, ctx: KonteksEkspor
     Math.round(totalBayar),
     '100.0%',
   ])
+  ringkasanRows.push([])
+  ringkasanRows.push(['KETERANGAN'])
+  ringkasanRows.push(['Total COGS = HPP resep yang berlaku pada tanggal pesanan x qty (outlet mitra +overhead 12% mulai 1 Nov 2026).'])
+  ringkasanRows.push(['Item porsi gratis promo ditandai [BOGO].'])
 
   const wsRingkasan = XLSX.utils.aoa_to_sheet(ringkasanRows)
   setColumnWidths(wsRingkasan, [28, 16, 14, 14, 18, 18, 18, 18, 12, 12])
@@ -209,6 +213,50 @@ export async function buatExcelLaporan(data: PosExportReport, ctx: KonteksEkspor
   const wsMenu = XLSX.utils.aoa_to_sheet(menuRows)
   setColumnWidths(wsMenu, [10, 36, 16, 13, 14, 18, 18, 18, 18, 12, 12])
   XLSX.utils.book_append_sheet(wb, wsMenu, 'Menu Terlaris')
+
+  // 6. Sheet Rekap BOGO (muncul otomatis bila periode ada transaksi BOGO)
+  if (data.bogo && data.bogo.total.trx > 0) {
+    const bogoRowsList = [...data.bogo.internal, ...data.bogo.mitra]
+    const rewardLabel = data.bogo.rewardMenus.length > 0 ? data.bogo.rewardMenus.join(', ') : 'Porsi Gratis BOGO'
+    const bogoRows: any[][] = [
+      [`REKAP PROMO BUY 1 GET 1 (${rewardLabel.toUpperCase()})`],
+      [sub],
+      ['Internal memakai HPP dasar; Mitra sudah termasuk overhead 12% di Mitra (mulai 1 Nov 2026). Menu Dibeli tidak menghitung add-on/minuman.'],
+      [
+        'No', 'Outlet', 'Tipe', 'Transaksi BOGO', 'Menu Dibeli (pcs)', 'Porsi Gratis (pcs)',
+        'Omzet Order BOGO', 'HPP Porsi Gratis (Outlet)', 'Jam (WIB)', 'Catatan',
+      ],
+      ...bogoRowsList.map((r, i) => [
+        i + 1,
+        r.nama,
+        r.tipe,
+        r.trx,
+        r.menuDibeli,
+        r.porsiGratis,
+        Math.round(r.omzet),
+        Math.round(r.hppGratis),
+        r.jamPertama && r.jamTerakhir ? `${r.jamPertama}-${r.jamTerakhir}` : '-',
+        r.strukSusulanCount > 0
+          ? `Termasuk ${r.strukSusulanCount} struk susulan Rp 0 (${r.strukSusulanQty} pcs)`
+          : (r.tipe === 'Mitra' ? 'HPP Mitra (+overhead 12%)' : 'HPP Internal'),
+      ]),
+      [
+        '',
+        'TOTAL BOGO',
+        `${data.bogo.total.outletCount} Outlet`,
+        data.bogo.total.trx,
+        data.bogo.total.menuDibeli,
+        data.bogo.total.porsiGratis,
+        Math.round(data.bogo.total.omzet),
+        Math.round(data.bogo.total.hppGratis),
+        '-',
+        '',
+      ],
+    ]
+    const wsBogo = XLSX.utils.aoa_to_sheet(bogoRows)
+    setColumnWidths(wsBogo, [6, 32, 12, 14, 16, 16, 18, 22, 15, 34])
+    XLSX.utils.book_append_sheet(wb, wsBogo, 'Rekap BOGO')
+  }
 
   const arrayBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' })
   unduhBlob(

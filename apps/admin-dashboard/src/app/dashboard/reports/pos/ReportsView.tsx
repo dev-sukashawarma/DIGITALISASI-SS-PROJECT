@@ -1076,6 +1076,8 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
                     const maxQty = analytics.bestSellers[0].qty
                     const pct = (item.qty / maxQty) * 100
                     const medals = ['🥇', '🥈', '🥉']
+                    const isBogo = Boolean((item as any).isBogo) || item.name.startsWith('[BOGO] ')
+                    const displayName = isBogo ? item.name.replace(/^\[BOGO\]\s*/i, '') : item.name
                     return (
                       <div key={item.name} className="group">
                         <div className="flex items-center gap-3 mb-1.5">
@@ -1083,8 +1085,15 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
                             {idx < 3 ? medals[idx] : <span className="text-gray-400 font-bold text-xs">#{idx + 1}</span>}
                           </span>
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between">
-                              <p className="text-sm font-semibold text-gray-800 truncate uppercase">{item.name}</p>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                {isBogo && (
+                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold tracking-wide bg-orange-100 text-orange-800 border border-orange-200 flex-shrink-0">
+                                    BOGO
+                                  </span>
+                                )}
+                                <p className="text-sm font-semibold text-gray-800 truncate uppercase">{displayName}</p>
+                              </div>
                               <div className="flex items-center gap-3 flex-shrink-0 ml-2">
                                 <span className="text-xs text-gray-500 font-medium">{item.qty} terjual</span>
                                 <span className="text-xs font-bold text-gray-900">{formatRupiah(item.revenue)}</span>
@@ -1092,7 +1101,7 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
                             </div>
                             <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden mt-1">
                               <div
-                                className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-400 transition-all duration-500"
+                                className={`h-full rounded-full bg-gradient-to-r ${isBogo ? 'from-orange-500 to-rose-400' : 'from-amber-400 to-orange-400'} transition-all duration-500`}
                                 style={{ width: `${pct}%` }}
                               />
                             </div>
@@ -1697,10 +1706,19 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
                     </tr>
                   ) : (
                     paginatedItemBreakdown.map((item, idx) => {
+                      const isBogo = Boolean((item as any).isBogo) || item.name.startsWith('[BOGO] ')
+                      const displayName = isBogo ? item.name.replace(/^\[BOGO\]\s*/i, '') : item.name
                       return (
                         <tr key={idx} className="hover:bg-amber-50/50 transition-colors">
                           <td className="px-5 py-4 font-bold text-gray-900 uppercase">
-                            {item.groupLabel} {item.name}
+                            <span className="inline-flex items-center gap-1.5 flex-wrap">
+                              {isBogo && (
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold tracking-wide bg-orange-100 text-orange-800 border border-orange-200">
+                                  BOGO
+                                </span>
+                              )}
+                              <span>{item.groupLabel} {displayName}</span>
+                            </span>
                           </td>
                           <td className="px-5 py-4 uppercase text-gray-500 font-bold text-xs">
                             {item.groupLabel}

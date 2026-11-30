@@ -5,6 +5,7 @@ import { createOrderOnlineAdminClient } from '@/lib/supabase/order-online-client
 import { getPromoStatus, validateSchedule } from '@/lib/promoSchedule'
 import { findPromoOutletOverlaps, isRowAssigned, normalizeQuotaLimit, promoOutletKey, resolveOutletUsageLimit, resolvePromoOutletIds } from '@/lib/promoOutlets'
 import { resolveRewardMenuForOutlet, LEGACY_REWARD_MENU_NAME } from '@/lib/promoReward'
+import { enforceGlobalPromoExclusions } from '@/lib/promoEligibility'
 import crypto from 'crypto'
 
 /**
@@ -40,7 +41,7 @@ export async function savePromosAction(
   // tiap outlet menerima menu_id yang ada di katalog POS-nya, bukan state browser.
   const { data: availableMenuItems, error: menuError } = await supabase
     .from('menu_items')
-    .select('id, outlet_id, name, is_package')
+    .select('id, outlet_id, name, price, is_package, categories(name)')
     .eq('is_available', true)
 
   if (menuError) return { success: false, error: menuError.message || JSON.stringify(menuError) }
@@ -56,17 +57,12 @@ export async function savePromosAction(
     return name ? `${base} "${name}"` : base
   }
 
-  // Pengecualian menu hanya bermakna untuk promo global persentase/nominal.
-  // Id disaring ke katalog menu yang benar-benar ada supaya kolom uuid[] di DB
-  // tidak menolak input sampah, dan supaya menu yang sudah dihapus tidak
-  // terus terbawa. Urutan mengikuti katalog agar hasil simpan stabil.
-  const knownMenuIds = Array.from(new Set<string>((availableMenuItems || []).map((item: any) => String(item.id))))
-  const sanitizeExcludedMenuIds = (p: any): string[] => {
-    if (p.scope !== 'global' || p.discount_type === 'buy_one_get_one') return []
-    const raw = Array.isArray(p.excluded_menu_item_ids) ? p.excluded_menu_item_ids : []
-    const wanted = new Set(raw.map((id: unknown) => String(id)))
-    return knownMenuIds.filter(id => wanted.has(id))
-  }
+  // Pengecualian menu berlaku untuk seluruh promo global (persentase, nominal,
+  // maupun Buy X Get Y). Khusus Buy X Get Y kelipatan (`is_accumulative = true`),
+  // seluruh menu non-Shawarma utama (ADD-ON, Topping, Suka Drink, Combo/Bundling,
+  // Chick N Chips, dan menu Rp 0) wajib otomatis dikecualikan agar tidak bocor.
+  const sanitizeExcludedMenuIds = (p: any): string[] =>
+    enforceGlobalPromoExclusions(p, (availableMenuItems || []) as any[])
 
   // Outlet tujuan tiap promo, diindeks per posisi — beberapa promo bisa
   // berbagi kunci (scope, menu). Daftar yang tidak diisi tetap berarti "semua

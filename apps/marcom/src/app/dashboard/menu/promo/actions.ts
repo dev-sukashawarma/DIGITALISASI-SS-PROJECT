@@ -22,7 +22,7 @@ export async function savePromosAction(
   // Ambil data menu aktif untuk validasi reward BxGy dan pengecualian
   const { data: availableMenuItems, error: menuError } = await supabase
     .from('menu_items')
-    .select('id, outlet_id, name')
+    .select('id, outlet_id, name, price, is_package, categories(name)')
     .eq('is_available', true)
 
   if (menuError) return { success: false, error: menuError.message || JSON.stringify(menuError) }
@@ -39,11 +39,23 @@ export async function savePromosAction(
 
   const promoKey = (p: any) => promoOutletKey(p)
 
+  const isMainShawarma = (item: any): boolean => {
+    if (item.is_package || Number(item.price ?? 0) <= 0) return false
+    const rel = item.categories
+    const cat = String(Array.isArray(rel) ? rel[0]?.name : rel?.name || '').trim().toLowerCase()
+    return cat.includes('shawarma') || cat === 'suka suka'
+  }
   const knownMenuIds = Array.from(new Set<string>((availableMenuItems || []).map((item: any) => String(item.id))))
+  const nonMainShawarmaIds = Array.from(
+    new Set<string>((availableMenuItems || []).filter((item: any) => !isMainShawarma(item)).map((item: any) => String(item.id))),
+  )
   const sanitizeExcludedMenuIds = (p: any): string[] => {
-    if (p.scope !== 'global' || p.discount_type === 'buy_one_get_one') return []
+    if (p.scope !== 'global') return []
     const raw = Array.isArray(p.excluded_menu_item_ids) ? p.excluded_menu_item_ids : []
     const wanted = new Set(raw.map((id: unknown) => String(id)))
+    if (p.discount_type === 'buy_one_get_one' && Boolean(p.is_accumulative)) {
+      for (const id of nonMainShawarmaIds) wanted.add(id)
+    }
     return knownMenuIds.filter((id) => wanted.has(id))
   }
 

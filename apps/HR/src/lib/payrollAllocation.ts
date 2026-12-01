@@ -110,19 +110,23 @@ export interface SplitPayrollBreakdownItem {
   company_name: string
   percentage: number
   amount: number
+  basicAmount: number
+  routineAmount: number
+  salesBonusAmount: number
   label: string
 }
 
 /**
- * Membagi THP per PT dengan mendukung override PT khusus untuk Uang Makan (`meal`)
- * dan Potongan Kasbon (`kasbon`). Jika tidak ada override komponen, hasilnya identik
- * dengan `splitPayrollAmount(breakdown.takeHomePay, allocations)`.
+ * Membagi THP, Gapok, Gaji Rutin (tanpa Sales Bonus), dan Sales Bonus per PT
+ * dengan mendukung override PT khusus untuk Uang Makan (`meal`) dan Potongan Kasbon (`kasbon`).
  */
 export function splitPayrollBreakdown(
   breakdown: {
     takeHomePay: number
     mealAllowance: number
     cashAdvanceDeduction: number
+    basicSalary?: number
+    salesBonus?: number
   },
   allocations: PayrollAllocation[],
 ): SplitPayrollBreakdownItem[] {
@@ -130,14 +134,33 @@ export function splitPayrollBreakdown(
   const main = getMainPayrollAllocations(normalized)
   const mealCompany = getComponentAllocationCompany(normalized, 'meal')
   const kasbonCompany = getComponentAllocationCompany(normalized, 'kasbon')
+  const basicSalary = Math.max(0, Number(breakdown.basicSalary) || 0)
+  const salesBonus = Math.max(0, Number(breakdown.salesBonus) || 0)
+
+  const basicByCompany = new Map<string, number>()
+  for (const item of splitPayrollAmount(basicSalary, main)) {
+    basicByCompany.set(item.company_name.toLocaleLowerCase('id-ID'), item.amount)
+  }
+  const salesBonusByCompany = new Map<string, number>()
+  for (const item of splitPayrollAmount(salesBonus, main)) {
+    salesBonusByCompany.set(item.company_name.toLocaleLowerCase('id-ID'), item.amount)
+  }
 
   if (!mealCompany && !kasbonCompany) {
-    return splitPayrollAmount(breakdown.takeHomePay, main).map((item) => ({
-      company_name: item.company_name,
-      percentage: item.percentage,
-      amount: item.amount,
-      label: `${item.percentage}%`,
-    }))
+    return splitPayrollAmount(breakdown.takeHomePay, main).map((item) => {
+      const key = item.company_name.toLocaleLowerCase('id-ID')
+      const bAmt = basicByCompany.get(key) ?? 0
+      const sbAmt = salesBonusByCompany.get(key) ?? 0
+      return {
+        company_name: item.company_name,
+        percentage: item.percentage,
+        amount: item.amount,
+        basicAmount: bAmt,
+        salesBonusAmount: sbAmt,
+        routineAmount: item.amount - sbAmt,
+        label: `${item.percentage}%`,
+      }
+    })
   }
 
   const mealAmt = mealCompany ? Math.max(0, Number(breakdown.mealAllowance) || 0) : 0
@@ -179,6 +202,9 @@ export function splitPayrollBreakdown(
   return Array.from(byCompany.values())
     .filter((item) => item.percentage > 0 || item.amount !== 0)
     .map((item) => {
+      const key = item.company_name.toLocaleLowerCase('id-ID')
+      const bAmt = basicByCompany.get(key) ?? 0
+      const sbAmt = salesBonusByCompany.get(key) ?? 0
       const tags: string[] = []
       if (item.percentage > 0) tags.push(`${item.percentage}%`)
       if (item.hasMeal) tags.push('Uang Makan')
@@ -187,6 +213,9 @@ export function splitPayrollBreakdown(
         company_name: item.company_name,
         percentage: item.percentage,
         amount: item.amount,
+        basicAmount: bAmt,
+        salesBonusAmount: sbAmt,
+        routineAmount: item.amount - sbAmt,
         label: tags.join(' + '),
       }
     })

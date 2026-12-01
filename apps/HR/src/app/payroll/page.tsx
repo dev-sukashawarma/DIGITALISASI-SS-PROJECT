@@ -177,6 +177,9 @@ export default function PayrollPage() {
   const summaryTotals = useMemo(() => {
     let totalGajiPokok = 0
     let totalBonus = 0
+    let totalSalesBonus = 0
+    let totalOvertime = 0
+    let totalGajiRutin = 0
     let totalKeseluruhan = 0
     let totalKasbon = 0
     let draftCount = 0
@@ -186,6 +189,9 @@ export default function PayrollPage() {
       totalGajiPokok += b.basicSalary
       const bonus = (b.overtime + b.salesBonus) > 0 ? (b.overtime + b.salesBonus) : (Number(r.bonus) || 0)
       totalBonus += bonus
+      totalSalesBonus += b.salesBonus
+      totalOvertime += b.overtime
+      totalGajiRutin += b.takeHomePay - b.salesBonus
       totalKeseluruhan += b.takeHomePay
       totalKasbon += b.cashAdvanceDeduction
       if (r.status === 'draft') draftCount++
@@ -194,6 +200,9 @@ export default function PayrollPage() {
     return {
       totalGajiPokok,
       totalBonus,
+      totalSalesBonus,
+      totalOvertime,
+      totalGajiRutin,
       totalKeseluruhan,
       totalKasbon,
       draftCount,
@@ -202,7 +211,17 @@ export default function PayrollPage() {
   }, [filteredPayrollData])
 
   const companyPayrollSummary = useMemo(() => {
-    const totals = new Map<string, { companyName: string; amount: number; staffCount: number }>()
+    const totals = new Map<
+      string,
+      {
+        companyName: string
+        basicAmount: number
+        routineAmount: number
+        salesBonusAmount: number
+        amount: number
+        staffCount: number
+      }
+    >()
     let zeroThpCount = 0
     const zeroThpStaffNames = new Set<string>()
     const splitStaffNames = new Set<string>()
@@ -229,7 +248,17 @@ export default function PayrollPage() {
 
       splitItems.forEach((item) => {
         const companyKey = item.company_name.toLocaleLowerCase('id-ID')
-        const current = totals.get(companyKey) || { companyName: item.company_name, amount: 0, staffCount: 0 }
+        const current = totals.get(companyKey) || {
+          companyName: item.company_name,
+          basicAmount: 0,
+          routineAmount: 0,
+          salesBonusAmount: 0,
+          amount: 0,
+          staffCount: 0,
+        }
+        current.basicAmount += item.basicAmount
+        current.routineAmount += item.routineAmount
+        current.salesBonusAmount += item.salesBonusAmount
         current.amount += item.amount
         if (item.amount !== 0) current.staffCount += 1
         totals.set(companyKey, current)
@@ -252,6 +281,13 @@ export default function PayrollPage() {
   }, [filteredPayrollData])
 
   const companyPayrollTotals = companyPayrollSummary.companyPayrollTotals
+  const selectedCompanyTotals = useMemo(() => {
+    if (!selectedCompany) return null
+    const found = companyPayrollTotals.find(
+      ([, t]) => t.companyName.toLowerCase() === selectedCompany.toLowerCase()
+    )
+    return found ? found[1] : null
+  }, [selectedCompany, companyPayrollTotals])
 
   const hasSlips = payrollData.length > 0
   const isAllFinalized = hasSlips && payrollData.every((r) => r.status === 'finalized')
@@ -665,36 +701,48 @@ export default function PayrollPage() {
                   <Banknote size={22} />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-suka-gray-500 uppercase truncate">Total Gaji Pokok</p>
+                  <p className="text-xs font-bold text-suka-gray-500 uppercase truncate">
+                    {selectedCompanyTotals ? `Gapok (${selectedCompanyTotals.companyName})` : 'Total Gaji Pokok'}
+                  </p>
                   <p className="text-xl font-black text-suka-ink mt-0.5 font-mono">
-                    {formatRupiah(summaryTotals.totalGajiPokok)}
+                    {formatRupiah(selectedCompanyTotals ? selectedCompanyTotals.basicAmount : summaryTotals.totalGajiPokok)}
                   </p>
                 </div>
               </div>
 
-              {/* Card 2: TOTAL BONUS */}
-              <div className="bg-white p-4 rounded-2xl border border-suka-gray-200 shadow-sm flex items-center gap-3.5">
-                <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold shrink-0">
-                  <Sparkles size={22} />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-suka-gray-500 uppercase truncate">Total Bonus</p>
-                  <p className="text-xl font-black text-emerald-700 mt-0.5 font-mono">
-                    {formatRupiah(summaryTotals.totalBonus)}
-                  </p>
-                </div>
-              </div>
-
-              {/* Card 3: TOTAL KESELURUHAN */}
+              {/* Card 2: TOTAL GAJI RUTIN (TANPA SALES BONUS) */}
               <div className="bg-white p-4 rounded-2xl border border-suka-gray-200 shadow-sm flex items-center gap-3.5">
                 <div className="w-11 h-11 rounded-xl bg-orange-50 text-suka-orange flex items-center justify-center font-bold shrink-0">
                   <DollarSign size={22} />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-suka-gray-500 uppercase truncate">Total Keseluruhan</p>
-                  <p className="text-xl font-black text-suka-ink mt-0.5 font-mono">
-                    {formatRupiah(summaryTotals.totalKeseluruhan)}
+                  <p className="text-xs font-bold text-suka-gray-500 uppercase truncate">
+                    {selectedCompanyTotals ? 'Gaji Rutin (Tanpa Bonus)' : 'Total Gaji Rutin'}
                   </p>
+                  <p className="text-xl font-black text-suka-ink mt-0.5 font-mono">
+                    {formatRupiah(selectedCompanyTotals ? selectedCompanyTotals.routineAmount : summaryTotals.totalGajiRutin)}
+                  </p>
+                  <p className="text-[10px] font-semibold text-suka-gray-500 truncate mt-0.5">
+                    Total + Bonus: {formatRupiah(selectedCompanyTotals ? selectedCompanyTotals.amount : summaryTotals.totalKeseluruhan)}
+                  </p>
+                </div>
+              </div>
+
+              {/* Card 3: SALES BONUS */}
+              <div className="bg-white p-4 rounded-2xl border border-suka-gray-200 shadow-sm flex items-center gap-3.5">
+                <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold shrink-0">
+                  <Sparkles size={22} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-suka-gray-500 uppercase truncate">Sales Bonus</p>
+                  <p className="text-xl font-black text-emerald-700 mt-0.5 font-mono">
+                    {formatRupiah(selectedCompanyTotals ? selectedCompanyTotals.salesBonusAmount : summaryTotals.totalSalesBonus)}
+                  </p>
+                  {!selectedCompanyTotals && summaryTotals.totalOvertime > 0 && (
+                    <p className="text-[10px] font-semibold text-suka-gray-500 truncate mt-0.5">
+                      Lembur (masuk rutin): {formatRupiah(summaryTotals.totalOvertime)}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -706,7 +754,7 @@ export default function PayrollPage() {
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-emerald-800 uppercase truncate">Jumlah Staf</p>
                   <p className="text-xl font-black text-emerald-900 mt-0.5">
-                    {summaryTotals.staffCount} Orang
+                    {selectedCompanyTotals ? selectedCompanyTotals.staffCount : summaryTotals.staffCount} Orang
                   </p>
                 </div>
               </div>
@@ -719,7 +767,7 @@ export default function PayrollPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="text-sm font-black text-suka-brown">Rekap Beban Gaji per PT</h2>
-                    <p className="text-xs text-suka-gray-500 mt-1">Pembagian THP mengikuti persentase pada profil karyawan. Klik baris PT untuk memfilter tabel di bawah.</p>
+                    <p className="text-xs text-suka-gray-500 mt-1">Gaji Rutin dipisahkan dari Sales Bonus agar sejajar dengan OPEX. Klik baris PT untuk memfilter kartu &amp; tabel.</p>
                   </div>
                   {selectedCompany && (
                     <button
@@ -735,7 +783,14 @@ export default function PayrollPage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-suka-cream/50 text-suka-gray-600 text-xs uppercase">
-                    <tr><th className="text-left px-5 py-3">Badan Usaha</th><th className="text-right px-5 py-3">Karyawan</th><th className="text-right px-5 py-3">Beban THP</th></tr>
+                    <tr>
+                      <th className="text-left px-5 py-3">Badan Usaha</th>
+                      <th className="text-right px-5 py-3">Karyawan</th>
+                      <th className="text-right px-5 py-3">Gapok</th>
+                      <th className="text-right px-5 py-3">Gaji Rutin</th>
+                      <th className="text-right px-5 py-3">Sales Bonus</th>
+                      <th className="text-right px-5 py-3">Total THP</th>
+                    </tr>
                   </thead>
                   <tbody>
                     {companyPayrollTotals.map(([companyKey, totals]) => {
@@ -758,6 +813,11 @@ export default function PayrollPage() {
                             )}
                           </td>
                           <td className="px-5 py-3 text-right">{totals.staffCount} orang</td>
+                          <td className="px-5 py-3 text-right font-mono text-suka-gray-700">{formatRupiah(totals.basicAmount)}</td>
+                          <td className="px-5 py-3 text-right font-mono font-bold text-suka-ink">{formatRupiah(totals.routineAmount)}</td>
+                          <td className="px-5 py-3 text-right font-mono text-emerald-700">
+                            {totals.salesBonusAmount > 0 ? formatRupiah(totals.salesBonusAmount) : <span className="text-suka-gray-400">—</span>}
+                          </td>
                           <td className="px-5 py-3 text-right font-mono font-black">{formatRupiah(totals.amount)}</td>
                         </tr>
                       )
@@ -774,6 +834,9 @@ export default function PayrollPage() {
                           </div>
                         )}
                       </td>
+                      <td className="px-5 py-3 text-right font-mono">{formatRupiah(summaryTotals.totalGajiPokok)}</td>
+                      <td className="px-5 py-3 text-right font-mono">{formatRupiah(summaryTotals.totalGajiRutin)}</td>
+                      <td className="px-5 py-3 text-right font-mono text-emerald-700">{formatRupiah(summaryTotals.totalSalesBonus)}</td>
                       <td className="px-5 py-3 text-right font-mono">{formatRupiah(summaryTotals.totalKeseluruhan)}</td>
                     </tr>
                   </tfoot>

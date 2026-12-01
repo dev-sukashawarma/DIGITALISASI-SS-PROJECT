@@ -29,12 +29,28 @@ describe('payrollAllocation (per-component PT override)', () => {
       { company_name: 'PT Suka Profit Berkah', percentage: 100, component: 'meal' },
     ])
     const split = splitPayrollBreakdown(
-      { takeHomePay: 3_890_000, mealAllowance: 390_000, cashAdvanceDeduction: 0 },
+      { basicSalary: 3_500_000, salesBonus: 0, takeHomePay: 3_890_000, mealAllowance: 390_000, cashAdvanceDeduction: 0 },
       allocs,
     )
     expect(split).toEqual([
-      { company_name: 'PT Akbar Capital', percentage: 100, amount: 3_500_000, label: '100%' },
-      { company_name: 'PT Suka Profit Berkah', percentage: 0, amount: 390_000, label: 'Uang Makan' },
+      {
+        company_name: 'PT Akbar Capital',
+        percentage: 100,
+        amount: 3_500_000,
+        basicAmount: 3_500_000,
+        routineAmount: 3_500_000,
+        salesBonusAmount: 0,
+        label: '100%',
+      },
+      {
+        company_name: 'PT Suka Profit Berkah',
+        percentage: 0,
+        amount: 390_000,
+        basicAmount: 0,
+        routineAmount: 390_000,
+        salesBonusAmount: 0,
+        label: 'Uang Makan',
+      },
     ])
   })
 
@@ -46,7 +62,7 @@ describe('payrollAllocation (per-component PT override)', () => {
       { company_name: 'PT Suka Profit Berkah', percentage: 100, component: 'kasbon' },
     ])
     const split = splitPayrollBreakdown(
-      { takeHomePay: 4_340_000, mealAllowance: 390_000, cashAdvanceDeduction: 250_000 },
+      { basicSalary: 4_200_000, salesBonus: 0, takeHomePay: 4_340_000, mealAllowance: 390_000, cashAdvanceDeduction: 250_000 },
       allocs,
     )
     expect(split).toEqual([
@@ -54,27 +70,41 @@ describe('payrollAllocation (per-component PT override)', () => {
         company_name: 'PT Suka Profit Berkah',
         percentage: 50,
         amount: 2_240_000,
+        basicAmount: 2_100_000,
+        routineAmount: 2_240_000,
+        salesBonusAmount: 0,
         label: '50% + Uang Makan + Kasbon',
       },
       {
         company_name: 'PT Akbar Capital',
         percentage: 50,
         amount: 2_100_000,
+        basicAmount: 2_100_000,
+        routineAmount: 2_100_000,
+        salesBonusAmount: 0,
         label: '50%',
       },
     ])
   })
 
-  it('tanpa override komponen, tetap identik dengan pembagian persentase biasa', () => {
+  it('tanpa override komponen, tetap identik dengan pembagian persentase biasa dan pisahkan Sales Bonus', () => {
     const allocs = normalizePayrollAllocations([
       { company_name: 'PT Suka Profit Berkah', percentage: 100 },
     ])
     const split = splitPayrollBreakdown(
-      { takeHomePay: 2_890_000, mealAllowance: 390_000, cashAdvanceDeduction: 0 },
+      { basicSalary: 2_000_000, salesBonus: 150_000, takeHomePay: 2_540_000, mealAllowance: 390_000, cashAdvanceDeduction: 0 },
       allocs,
     )
     expect(split).toEqual([
-      { company_name: 'PT Suka Profit Berkah', percentage: 100, amount: 2_890_000, label: '100%' },
+      {
+        company_name: 'PT Suka Profit Berkah',
+        percentage: 100,
+        amount: 2_540_000,
+        basicAmount: 2_000_000,
+        routineAmount: 2_390_000,
+        salesBonusAmount: 150_000,
+        label: '100%',
+      },
     ])
   })
 })

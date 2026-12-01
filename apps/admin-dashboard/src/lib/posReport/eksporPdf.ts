@@ -197,7 +197,7 @@ export function susunPdfLaporan(
       i + 1, aman(o.nama), o.tipe, angka(o.trx), angka(o.batal), angka(o.qty),
       angka(o.gross), angka(o.potongan), angka(o.cogs), angka(o.gp), persen(rasio(o.gp, o.gross)), persen(rasio(o.gross, t.gross)),
     ]),
-    foot: [['', `TOTAL ${t.outletCount} OUTLET`, '', angka(t.trx), angka(t.batal), angka(t.qty), angka(t.gross), angka(t.potongan), angka(t.cogs), angka(t.gp), persen(rasio(t.gp, t.gross)), '100,0%']],
+    foot: [['', `TOTAL ${t.outletCount} OUTLET`, '', angka(t.trx), angka(t.batal), angka(t.qty), angka(t.gross), angka(t.potongan), angka(t.cogs), angka(t.gp), persen(rasio(t.gp, t.gross)), t.gross > 0 ? '100,0%' : '0,0%']],
     columnStyles: {
       0: { cellWidth: 7, halign: 'center', textColor: rgb(WARNA.teksPudar) },
       1: { cellWidth: 'auto', halign: 'left', fontStyle: 'bold' },
@@ -244,7 +244,7 @@ export function susunPdfLaporan(
       aman(c.nama), angka(c.trx), angka(c.qty), angka(c.gross), angka(c.potongan), angka(c.cogs), angka(c.gp),
       persen(rasio(c.gp, c.gross)), persen(rasio(c.gross, t.gross)),
     ]),
-    foot: [['TOTAL', angka(t.trx), angka(t.qty), angka(t.gross), angka(t.potongan), angka(t.cogs), angka(t.gp), persen(rasio(t.gp, t.gross)), '100,0%']],
+    foot: [['TOTAL', angka(t.trx), angka(t.qty), angka(t.gross), angka(t.potongan), angka(t.cogs), angka(t.gp), persen(rasio(t.gp, t.gross)), t.gross > 0 ? '100,0%' : '0,0%']],
     columnStyles: {
       0: { cellWidth: 'auto', halign: 'left', fontStyle: 'bold', cellPadding: { top: 1.7, bottom: 1.7, left: 5.5, right: 1.8 } },
       1: { cellWidth: 13 }, 2: { cellWidth: 14 }, 3: { cellWidth: 25, fontStyle: 'bold' }, 4: { cellWidth: 21 },
@@ -277,7 +277,7 @@ export function susunPdfLaporan(
     margin: { ...dasarTabel.margin, left: M + lebarChannel + 6 },
     head: [['Metode Bayar', 'Trx', 'Nominal Dibayar', 'Porsi']],
     body: data.pembayaran.map(p => [aman(p.metode), angka(p.trx), angka(p.nominal), persen(rasio(p.nominal, totalBayar))]),
-    foot: [['TOTAL', angka(data.pembayaran.reduce((s, p) => s + p.trx, 0)), angka(totalBayar), '100,0%']],
+    foot: [['TOTAL', angka(data.pembayaran.reduce((s, p) => s + p.trx, 0)), angka(totalBayar), totalBayar > 0 ? '100,0%' : '0,0%']],
     columnStyles: { 0: { cellWidth: 'auto', halign: 'left', fontStyle: 'bold' }, 1: { cellWidth: 12 }, 2: { cellWidth: 24 }, 3: { cellWidth: 14 } },
     didParseCell: (c: any) => {
       if (c.column.index === 0) c.cell.styles.halign = 'left'
@@ -633,7 +633,7 @@ export function susunPdfLaporan(
       body,
       foot: [[
         aman(`TOTAL ${o.nama}`), angka(o.qty), angka(rasio(o.gross, o.qty)), angka(rasio(o.cogs, o.qty)), angka(o.gross),
-        angka(o.potongan), angka(o.cogs), angka(o.gp), persen(rasio(o.gp, o.gross)), '100,0%',
+        angka(o.potongan), angka(o.cogs), angka(o.gp), persen(rasio(o.gp, o.gross)), o.gross > 0 ? '100,0%' : '0,0%',
       ]],
       columnStyles: {
         0: { cellWidth: 'auto', halign: 'left', cellPadding: { top: 1.35, bottom: 1.35, left: 6, right: 1.8 } },

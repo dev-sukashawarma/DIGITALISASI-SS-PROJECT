@@ -861,9 +861,14 @@ export function filterTableData(
 }
 
 /** Baris "Total" di kaki tabel transaksi (seluruh hasil filter, bukan satu halaman). */
-export function computeTableFooter(filteredTableData: OrderRow[], settlements: any[] = []) {
+export function computeTableFooter(
+  filteredTableData: OrderRow[],
+  settlements: any[] = [],
+  isSSOnlineSelected = false
+) {
   const foodAppsSettlementPromoMap = buildFoodAppsSettlementPromoMap(filteredTableData, settlements)
   const kpiOpts = {
+    ssOnlineMode: isSSOnlineSelected,
     getSettlementPromo: (order: any) => foodAppsSettlementPromoMap.get(order.id ?? order),
     getGofoodSettlementPromo: (order: any) => foodAppsSettlementPromoMap.get(order.id ?? order),
     gofoodSettlementMap: foodAppsSettlementPromoMap,
@@ -879,14 +884,14 @@ export function computeTableFooter(filteredTableData: OrderRow[], settlements: a
   for (let i = 0; i < filteredTableData.length; i++) {
     const curr = filteredTableData[i]
     totalGross += computeOrderGross(curr, kpiOpts)
-    totalNet += Number(curr.total_amount)
+    totalNet += Number(curr.total_amount) || 0
     totalOfflineDiscount += Number((curr as any).discount_amount) || 0
     totalAppSubsidy += Number((curr as any).promo_subsidy) || 0
     totalMerchantDeductions += computeOrderDeduction(curr, kpiOpts)
     totalPlatformSubsidy += computeOrderPlatformSubsidy(curr, kpiOpts)
-    const items = curr.order_items
+    const items = curr.order_items || []
     for (let j = 0; j < items.length; j++) {
-      totalItems += items[j].quantity
+      totalItems += Number(items[j].quantity) || 0
     }
   }
   const totalEcommerceDiscount = Math.max(0, totalGross - totalNet)

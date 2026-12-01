@@ -111,10 +111,6 @@ export function buildHistoriTransaksiExport(params: {
     const anyOrder = order as any
     const items = order.order_items || []
     const itemQty = items.reduce((sum, i) => sum + (Number(i.quantity) || 0), 0)
-    const orderSubtotal = items.reduce(
-      (sum, i) => sum + (Number(i.subtotal) || Number(i.quantity) * Number(i.unit_price) || 0),
-      0
-    )
     const totalAmount = Number(order.total_amount) || 0
     const grossAmount = r2(computeOrderGross(order as any, kpiOpts))
     const potonganAmount = r2(computeOrderDeduction(order as any, kpiOpts))
@@ -124,15 +120,15 @@ export function buildHistoriTransaksiExport(params: {
     const settlementPromoMerchant: number | undefined = anyOrder.settlement_promo_merchant
     const isEcommerce = order.outlet_id === 'ss-online' || isSSOnlineSelected
     const orderIsBigOrder = isBigOrder(anyOrder)
-    const itemPromoDiscount = orderSubtotal > totalAmount ? orderSubtotal - totalAmount : 0
 
     let originalAmount: number | null = null
     const deductionNotes: string[] = []
 
     if (isEcommerce) {
-      if (orderSubtotal > totalAmount) originalAmount = orderSubtotal
-      if (itemPromoDiscount > 0) deductionNotes.push(`Diskon: -${rupiah(itemPromoDiscount)}`)
-      if (offlineDiscount > 0) deductionNotes.push(`Biaya Platform: -${rupiah(offlineDiscount)}`)
+      if (potonganAmount > 0) {
+        originalAmount = grossAmount
+        deductionNotes.push(`Biaya Platform: -${rupiah(potonganAmount)}`)
+      }
     } else {
       if (offlineDiscount > 0) {
         originalAmount = totalAmount + offlineDiscount
@@ -143,9 +139,11 @@ export function buildHistoriTransaksiExport(params: {
           if (settlementPromoMerchant > 0) {
             deductionNotes.push(`Promo Toko: -${rupiah(settlementPromoMerchant)}`)
           }
-        } else {
-          deductionNotes.push(`Diskon Promo: -${rupiah(appSubsidy)}`)
+        } else if (potonganAmount > 0) {
+          deductionNotes.push(`Diskon Promo: -${rupiah(potonganAmount)}`)
         }
+      } else if (potonganAmount > 0 && offlineDiscount === 0) {
+        deductionNotes.push(`Promo Toko: -${rupiah(potonganAmount)}`)
       }
     }
 

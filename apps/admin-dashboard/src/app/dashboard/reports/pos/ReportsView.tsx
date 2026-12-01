@@ -476,7 +476,11 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
   // Ekspor PDF & Excel: data per outlet × channel × menu dihitung di server
   // (lib/posReport/ekspor, rumus sama dengan kartu KPI) dan baru diminta saat
   // tombol ditekan. Pustaka PDF/Excel dimuat dinamis agar halaman tetap ringan.
+  // Snapshot ekspor disimpan per (filter, report.fetchedAt) agar unduhan PDF &
+  // Excel dari tampilan yang sama selalu mengeluarkan angka yang 100% identik.
   const [exporting, setExporting] = useState<null | 'pdf' | 'excel' | 'historyPdf' | 'historyExcel'>(null)
+  const exportSnapshotRef = useRef<{ key: string; data: any; histori?: any } | null>(null)
+  const historySnapshotRef = useRef<{ key: string; mode: 'pdf' | 'excel'; data: any } | null>(null)
 
   const exportChannelLabel = () => {
     if (selectedChannels.includes('all')) return isSSOnlineSelected ? 'Semua Platform' : 'Semua Channel'
@@ -490,8 +494,22 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
     setExporting(jenis)
     try {
       const ctx = { cabang: selectedOutletName, channel: exportChannelLabel() }
+      const snapKey = JSON.stringify([
+        reportRequest.from,
+        reportRequest.to,
+        reportRequest.outlets,
+        reportRequest.channels,
+        reportRequest.isPawoonVisible,
+        report?.fetchedAt ?? '',
+      ])
+      const cached = exportSnapshotRef.current?.key === snapKey ? exportSnapshotRef.current : null
+
       if (jenis === 'pdf') {
-        const data = await getPosReportExport(reportRequest)
+        let data = cached?.data
+        if (!data) {
+          data = await getPosReportExport(reportRequest)
+          if (data) exportSnapshotRef.current = { key: snapKey, data }
+        }
         if (!data || data.total.trx === 0) {
           alert('Tidak ada transaksi selesai pada filter ini.')
           return
@@ -499,17 +517,20 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
         const { buatPdfLaporan } = await import('@/lib/posReport/eksporPdf')
         await buatPdfLaporan(data, ctx)
       } else {
-        const [data, histori] = await Promise.all([
-          getPosReportExport(reportRequest),
-          getPosTransactionHistoryExport({
+        let data = cached?.data
+        let histori = cached?.histori
+        if (!data || !histori) {
+          const bundle = await getPosReportExport({
             ...reportRequest,
-            paymentMethod: 'all',
-            receiptFilter: 'all',
-            xenditFilter: 'all',
-            search: '',
-            exportMode: 'excel',
-          }),
-        ])
+            includeHistory: true,
+          })
+          if (bundle) {
+            const { histori: bundleHistori, ...bundleReport } = bundle as any
+            data = bundleReport
+            histori = bundleHistori
+            exportSnapshotRef.current = { key: snapKey, data, histori }
+          }
+        }
         if (!data || data.total.trx === 0) {
           alert('Tidak ada transaksi selesai pada filter ini.')
           return
@@ -530,11 +551,39 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
     setExporting(jenis === 'pdf' ? 'historyPdf' : 'historyExcel')
     try {
       const activeSearch = searchQuery.trim()
-      const data = await getPosTransactionHistoryExport({
-        ...reportRequest,
-        search: activeSearch,
-        exportMode: jenis,
-      })
+      const snapKey = JSON.stringify([
+        reportRequest.from,
+        reportRequest.to,
+        reportRequest.outlets,
+        reportRequest.channels,
+        reportRequest.paymentMethod,
+        reportRequest.receiptFilter,
+        reportRequest.xenditFilter,
+        activeSearch,
+        reportRequest.isPawoonVisible,
+        report?.fetchedAt ?? '',
+      ])
+      const cached = historySnapshotRef.current?.key === snapKey ? historySnapshotRef.current : null
+      let data: any = null
+      if (cached) {
+        if (cached.mode === jenis || (cached.mode === 'pdf' && jenis === 'excel' && !cached.data?.truncated)) {
+          data = cached.data
+        } else if (cached.mode === 'excel' && jenis === 'pdf' && cached.data) {
+          const { MAX_HISTORI_PDF_ROWS } = await import('@/lib/posReport/eksporHistori')
+          const rows = cached.data.rows.slice(0, MAX_HISTORI_PDF_ROWS)
+          data = { ...cached.data, rows, truncated: cached.data.totalMatching > rows.length }
+        }
+      }
+      if (!data) {
+        data = await getPosTransactionHistoryExport({
+          ...reportRequest,
+          search: activeSearch,
+          exportMode: jenis,
+        })
+        if (data && (!cached || jenis === 'excel')) {
+          historySnapshotRef.current = { key: snapKey, mode: jenis, data }
+        }
+      }
       if (!data || data.totalMatching === 0) {
         alert('Tidak ada transaksi yang cocok dengan filter ini.')
         return

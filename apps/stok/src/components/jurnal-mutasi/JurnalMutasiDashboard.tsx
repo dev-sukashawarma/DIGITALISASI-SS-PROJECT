@@ -21,6 +21,7 @@ import {
   fetchDailySummaryCardsBreakdown,
   fetchOpnameSessions,
   fetchReconciliationSnapshot,
+  segarkanJurnalRekonsiliasi,
   type OpnameSessionSummary,
   type ReconciliationSnapshotResponse,
 } from '@/app/actions/jurnalMutasi'
@@ -200,7 +201,8 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
   }, [currentOutletId, initialOpnameId])
 
   // 6. Fetch Detail Rekonsiliasi Snapshot
-  const loadReconciliationData = useCallback(async () => {
+  // segarkan = tombol Refresh: buang cache periode lampau dulu (lihat fetchReconciliationSnapshot).
+  const loadReconciliationData = useCallback(async (segarkan = false) => {
     if (!currentOutletId) return
     if (currentOutletId !== 'ALL' && mode === 'opname_session' && !selectedOpnameId) return
 
@@ -208,12 +210,14 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
     setError(null)
 
     try {
-      const res = await fetchReconciliationSnapshot(currentOutletId, {
-        mode: currentOutletId === 'ALL' ? 'date_range' : mode,
+      const params = {
+        mode: (currentOutletId === 'ALL' ? 'date_range' : mode) as 'opname_session' | 'date_range',
         opnameId: mode === 'opname_session' && currentOutletId !== 'ALL' ? selectedOpnameId : undefined,
         startDate: (mode === 'date_range' || currentOutletId === 'ALL') ? startDate : undefined,
         endDate: (mode === 'date_range' || currentOutletId === 'ALL') ? endDate : undefined,
-      })
+      }
+      if (segarkan) await segarkanJurnalRekonsiliasi(currentOutletId, params)
+      const res = await fetchReconciliationSnapshot(currentOutletId, params)
       setData(res)
     } catch (err: any) {
       setError(err.message || 'Gagal memuat laporan rekonsiliasi mutasi')
@@ -328,7 +332,7 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
           {/* Action Buttons: Ekspor PDF, Excel, Catatan Audit, Refresh */}
           <div className="flex items-center gap-2 flex-wrap shrink-0">
             <button
-              onClick={() => loadReconciliationData()}
+              onClick={() => loadReconciliationData(true)}
               disabled={loading}
               className="p-2.5 bg-suka-cream/40 hover:bg-suka-cream text-suka-brown border border-suka-brown/15 rounded-2xl transition-all active:scale-95 cursor-pointer"
               title="Refresh Data"
@@ -700,9 +704,9 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
                 {currentOutletId === 'ALL' ? 'Masuk (Inbound)' : '2. Masuk (Inbound)'}
               </span>
               <div className="text-sm sm:text-base font-black text-emerald-700">
-                +{formatRp(data.totals.total_masuk_rp_master)}
+                +{formatRp(data.totals.total_masuk_rp)}
               </div>
-              <p className="text-[9px] text-emerald-700/60 font-bold">Kiriman & Pembelian</p>
+              <p className="text-[9px] text-emerald-700/60 font-bold">Kiriman & Pembelian · harga surat jalan</p>
             </div>
 
             {/* Pemakaian Menu POS */}
@@ -713,16 +717,15 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
               <div className="text-sm sm:text-base font-black text-blue-700">
                 -{formatRp(data.totals.total_pakai_rp)}
               </div>
-              <p className="text-[9px] text-blue-700/60 font-bold">Serapan Resep BOM · harga master</p>
-              {data.totals.total_pakai_rp_riil !== undefined &&
-                data.totals.total_pakai_rp_riil !== data.totals.total_pakai_rp && (
-                  <p
-                    className="text-[9px] font-bold text-amber-600"
-                    title="Pemakaian dinilai harga kiriman (surat jalan) dari stok yang terpakai, metode FIFO"
-                  >
-                    Riil (harga SJ): -{formatRp(data.totals.total_pakai_rp_riil)}
-                  </p>
-                )}
+              <p className="text-[9px] text-blue-700/60 font-bold">Serapan Resep BOM · harga surat jalan (FIFO)</p>
+              {data.totals.perkiraan_bahan_count > 0 && (
+                <p
+                  className="text-[9px] font-bold text-amber-600"
+                  title="Sebagian stok tidak punya harga surat jalan; dinilai harga kiriman terakhir ke outlet tersebut"
+                >
+                  {data.totals.perkiraan_bahan_count} bahan harga perkiraan
+                </p>
+              )}
             </div>
 
             {/* Waste */}

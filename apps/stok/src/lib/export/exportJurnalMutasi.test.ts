@@ -35,8 +35,10 @@ describe('exportReconciliationToCsv', () => {
       audit_note: 'Audit normal',
       totals: {
         total_awal_rp: 500000,
+        total_masuk_rp: 210000,
         total_masuk_rp_master: 200000,
-        total_masuk_rp_riil: 200000,
+        total_pakai_rp_master: 290000,
+        perkiraan_bahan_count: 0,
         total_pakai_rp: 300000,
         total_waste_rp: 20000,
         total_sistem_rp: 380000,
@@ -77,8 +79,11 @@ describe('exportReconciliationToCsv', () => {
           stok_fisik_qty: 7000,
           selisih_qty: -600,
           saldo_awal_rp: 500000,
+          masuk_rp: 210000,
           masuk_rp_master: 200000,
-          masuk_rp_riil: 200000,
+          pakai_rp_master: 290000,
+          harga_perkiraan_qty: 500,
+          harga_lapisan_kecil: 50,
           pakai_rp: 300000,
           waste_rp: 20000,
           mutasi_lain_rp: 0,
@@ -107,8 +112,23 @@ describe('exportReconciliationToCsv', () => {
     global.URL.createObjectURL = vi.fn().mockReturnValue('blob:test')
     global.URL.revokeObjectURL = vi.fn()
 
+    let csv = ''
+    const BlobAsli = global.Blob
+    global.Blob = class extends BlobAsli {
+      constructor(parts?: BlobPart[], options?: BlobPropertyBag) {
+        super(parts, options)
+        if (parts && parts.length > 0) csv = String(parts[0])
+      }
+    } as any
     exportReconciliationToCsv(mockData)
+    global.Blob = BlobAsli
 
+    expect(csv).toContain('"Masuk (Rp)"')
+    expect(csv).toContain('"Masuk Rp (Master Hari Ini)"')
+    expect(csv).toContain('"Pemakaian Rp (Master Hari Ini)"')
+    expect(csv).toContain('"Catatan Harga"')
+    expect(csv).toContain('Harga perkiraan')
+    expect(csv).not.toContain('Riil')
     expect(document.createElement).toHaveBeenCalledWith('a')
     expect(mockAnchor.setAttribute).toHaveBeenCalledWith('href', 'blob:test')
     expect(mockAnchor.setAttribute).toHaveBeenCalledWith(
@@ -144,8 +164,10 @@ describe('exportReconciliationToCsv', () => {
       audit_note: null,
       totals: {
         total_awal_rp: 1000000,
+        total_masuk_rp: 510000,
         total_masuk_rp_master: 500000,
-        total_masuk_rp_riil: 500000,
+        total_pakai_rp_master: 290000,
+        perkiraan_bahan_count: 0,
         total_pakai_rp: 400000,
         total_waste_rp: 0,
         total_sistem_rp: 1100000,
@@ -229,10 +251,11 @@ describe('summary cards export (CSV & XLS)', () => {
     audit_note: null,
     totals: {
       total_awal_rp: 500000,
+      total_masuk_rp: 210000,
       total_masuk_rp_master: 200000,
-      total_masuk_rp_riil: 200000,
+      total_pakai_rp_master: 290000,
+      perkiraan_bahan_count: 0,
       total_pakai_rp: 300000,
-      total_pakai_rp_riil: 295000,
       total_mutasi_lain_rp: 0,
       total_waste_rp: 20000,
       total_sistem_rp: 380000,
@@ -265,6 +288,15 @@ describe('summary cards export (CSV & XLS)', () => {
     ])
     expect(singleRows[0].nilai_rp).toBe(1000000)
     expect(singleRows[7].nilai_rp).toBe(-30000)
+    // Kartu Masuk memakai harga surat jalan, bukan master hari ini.
+    expect(singleRows[2].nilai_rp).toBe(210000)
+    expect(singleRows[3].keterangan).toContain('harga surat jalan')
+    expect(singleRows[3].keterangan).not.toContain('Riil')
+    const perkiraanRows = buildSummaryCardsRows({
+      ...singleOutletMock,
+      totals: { ...singleOutletMock.totals, perkiraan_bahan_count: 3 },
+    })
+    expect(perkiraanRows[3].keterangan).toContain('3 bahan harga perkiraan')
 
     const allRows = buildSummaryCardsRows({
       ...singleOutletMock,
@@ -381,6 +413,8 @@ describe('summary cards export (CSV & XLS)', () => {
 
     exportDailySummaryCardsToCsv(singleOutletMock, dailyEntries)
     expect(capturedCsv).toContain('BREAKDOWN HARIAN KARTU REKONSILIASI & JURNAL BAHAN BAKU')
+    expect(capturedCsv).toContain('Pemakaian Master Hari Ini (Rp)')
+    expect(capturedCsv).not.toContain('Riil')
     expect(capturedCsv).toContain('"2026-11-20";"1000000"')
     expect(capturedCsv).toContain('"2026-11-21";"1500000"')
     expect(capturedCsv).not.toContain('"2500000"')

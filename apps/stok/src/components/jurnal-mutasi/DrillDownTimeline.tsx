@@ -132,7 +132,7 @@ export function DrillDownTimeline({
     return {
       ...r,
       running_qty: runningQty,
-      running_rp: Math.round(runningQty * item.unit_price_kecil),
+      running_rp: Math.round(runningQty * (item.harga_lapisan_kecil ?? item.unit_price_kecil)),
     }
   })
 
@@ -176,7 +176,7 @@ export function DrillDownTimeline({
           </h4>
         </div>
         <div className="flex items-center gap-3 text-[10px] font-bold text-suka-brown/60">
-          <span>Master: {formatRp(item.harga_beli_master)} / {item.satuan}</span>
+          <span>Master hari ini: {formatRp(item.harga_beli_master)} / {item.satuan}</span>
           <span>•</span>
           <span>Per Satuan Kecil: {formatRp(item.unit_price_kecil)} / {item.satuan_kecil || item.satuan}</span>
           <span>•</span>

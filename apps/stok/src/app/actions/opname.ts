@@ -3,6 +3,8 @@ import { createClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import { createSupabaseServerClient, getVerifiedUserId } from '@suka/auth'
 import { canApproveOpname } from '@/lib/stok/approver'
+import { bumpDayGenerations } from '@/lib/server/dayGenerations'
+import { kunciGenerasiOpname } from '@/lib/stok/jurnal/cacheSnapshot'
 import { assertOutletAccessible, getAccessibleOutletIds, assertStaffCanAccessOutlet } from '@/lib/stok/outletAccess'
 import { getEffectiveTodayWIB } from '@/lib/stok/opnameDate'
 import { isBahanOpname } from '@/lib/stok/opnameScope'
@@ -141,6 +143,10 @@ export async function approveOpname(opnameId: string): Promise<void> {
   })
 
   if (error) throw new Error(error.message)
+
+  // Opname yang baru disetujui mengubah saldo awal/stok fisik Jurnal Rekonsiliasi
+  // di sekitar tanggalnya: buang cache Jurnal tanggal itu (lib/stok/jurnal/cacheSnapshot).
+  if (opname.tanggal) bumpDayGenerations(kunciGenerasiOpname(String(opname.tanggal).slice(0, 10)))
 }
 
 /**

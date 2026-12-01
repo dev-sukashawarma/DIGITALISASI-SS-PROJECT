@@ -138,7 +138,7 @@ export function RekonsiliasiTable({
           return b.pakai_rp - a.pakai_rp
         }
         if (effectiveSortBy === 'masuk_rp_desc') {
-          return b.masuk_rp_master - a.masuk_rp_master
+          return b.masuk_rp - a.masuk_rp
         }
         if (effectiveSortBy === 'waste_rp_desc') {
           return b.waste_rp - a.waste_rp
@@ -150,7 +150,7 @@ export function RekonsiliasiTable({
   const filteredTotals = useMemo(() => {
     return filteredItems.reduce(
       (acc, item) => {
-        acc.masukRp += item.masuk_rp_master || 0
+        acc.masukRp += item.masuk_rp || 0
         acc.pakaiRp += item.pakai_rp || 0
         acc.wasteRp += item.waste_rp || 0
         return acc
@@ -570,8 +570,16 @@ export function RekonsiliasiTable({
                             {item.kategori}
                           </span>
                           <span>
-                            Master: {formatRp(item.harga_beli_master)} / {item.satuan}
+                            Master hari ini: {formatRp(item.harga_beli_master)} / {item.satuan}
                           </span>
+                          {item.harga_perkiraan_qty > 0 && (
+                            <span
+                              className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[9px] font-black"
+                              title="Sebagian stok tidak punya harga surat jalan; dinilai harga kiriman terakhir ke outlet ini"
+                            >
+                              Harga perkiraan
+                            </span>
+                          )}
                           {item.faktor_tampilan && item.satuan_kecil && (
                             <span>
                               (1 {item.satuan} = {item.faktor_tampilan} {item.satuan_kecil})
@@ -595,15 +603,15 @@ export function RekonsiliasiTable({
                         <div className="font-bold text-emerald-700">
                           {item.masuk_qty > 0 ? `+${formatQty(item, item.masuk_qty)}` : '0'}
                         </div>
-                        <div className="text-[10px] font-semibold text-emerald-700/80">
-                          {formatRp(item.masuk_rp_master)}
+                        <div className="text-[10px] font-semibold text-emerald-700/80" title="Harga surat jalan (vendor yang dikirim)">
+                          {formatRp(item.masuk_rp)}
                         </div>
-                        {item.masuk_rp_riil !== null && item.masuk_rp_riil !== item.masuk_rp_master && (
+                        {item.masuk_rp_master !== item.masuk_rp && (
                           <div
-                            className="text-[9px] font-bold text-amber-600 truncate"
-                            title="Harga pengadaan riil dari Surat Jalan"
+                            className="text-[9px] font-semibold text-suka-brown/50 truncate"
+                            title="Pembanding: nilai bila memakai harga master hari ini (tidak dipakai di kartu)"
                           >
-                            Riil: {formatRp(item.masuk_rp_riil)}
+                            Master hari ini: {formatRp(item.masuk_rp_master)}
                           </div>
                         )}
                         {item.vendor_masuk?.map((v) => (
@@ -629,15 +637,18 @@ export function RekonsiliasiTable({
                         <div className="font-bold text-blue-700">
                           {item.pakai_qty > 0 ? `-${formatQty(item, item.pakai_qty)}` : '0'}
                         </div>
-                        <div className="text-[10px] font-semibold text-blue-700/80">
+                        <div
+                          className="text-[10px] font-semibold text-blue-700/80"
+                          title="Harga surat jalan dari stok yang terpakai lebih dulu (FIFO)"
+                        >
                           {formatRp(item.pakai_rp)}
                         </div>
-                        {item.pakai_rp_riil !== undefined && item.pakai_rp_riil !== item.pakai_rp && (
+                        {item.pakai_rp_master !== item.pakai_rp && (
                           <div
-                            className="text-[9px] font-bold text-amber-600 truncate"
-                            title="Pemakaian dinilai harga kiriman (surat jalan) dari stok yang terpakai, metode FIFO"
+                            className="text-[9px] font-semibold text-suka-brown/50 truncate"
+                            title="Pembanding: nilai bila memakai harga master hari ini (tidak dipakai di kartu)"
                           >
-                            Riil: {formatRp(item.pakai_rp_riil)}
+                            Master hari ini: {formatRp(item.pakai_rp_master)}
                           </div>
                         )}
                         {item.vendor_pakai?.map((v) => (

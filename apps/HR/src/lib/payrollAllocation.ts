@@ -1,4 +1,4 @@
-import type { PayrollAllocation } from '@/lib/types'
+import type { PayrollAllocation, PayrollAllocationComponent } from '@/lib/types'
 
 export const PAYROLL_COMPANIES = ['PT Suka Profit Berkah', 'PT Akbar Capital'] as const
 
@@ -6,18 +6,71 @@ export const DEFAULT_PAYROLL_ALLOCATION: PayrollAllocation[] = [
   { company_name: 'PT Suka Profit Berkah', percentage: 100 },
 ]
 
+function normalizeComponent(raw: unknown): PayrollAllocationComponent | undefined {
+  if (raw === 'meal' || raw === 'kasbon') return raw
+  return undefined
+}
+
 export function normalizePayrollAllocations(value: unknown): PayrollAllocation[] {
   if (!Array.isArray(value) || value.length === 0) return DEFAULT_PAYROLL_ALLOCATION
-  const normalized = value.map((item: any) => ({
-    company_name: String(item?.company_name ?? '').trim(),
-    percentage: Number(item?.percentage) || 0,
-  }))
+  const normalized: PayrollAllocation[] = value.map((item: any) => {
+    const component = normalizeComponent(item?.component)
+    const entry: PayrollAllocation = {
+      company_name: String(item?.company_name ?? '').trim(),
+      percentage: Number(item?.percentage) || 0,
+    }
+    if (component) entry.component = component
+    return entry
+  })
   const usable = normalized.filter((item) => item.company_name || item.percentage > 0)
   return usable.length > 0 ? usable : DEFAULT_PAYROLL_ALLOCATION
 }
 
+/** Mengambil hanya baris alokasi utama (tanpa override `meal`/`kasbon`). */
+export function getMainPayrollAllocations(allocations: PayrollAllocation[]): PayrollAllocation[] {
+  const main = allocations.filter((item) => !item.component || item.component === 'all')
+  return main.length > 0 ? main : DEFAULT_PAYROLL_ALLOCATION
+}
+
+/** Mengambil nama PT penanggung khusus komponen (`meal` atau `kasbon`), atau '' jika mengikuti alokasi utama. */
+export function getComponentAllocationCompany(
+  allocations: PayrollAllocation[],
+  component: 'meal' | 'kasbon',
+): string {
+  const found = allocations.find(
+    (item) => item.component === component && item.company_name.trim() && item.percentage > 0,
+  )
+  return found ? found.company_name.trim() : ''
+}
+
+/** Menggabungkan alokasi utama + override komponen opsional menjadi array `payroll_allocations` bersih. */
+export function buildPayrollAllocations(
+  mainAllocations: PayrollAllocation[],
+  overrides?: { mealCompany?: string; kasbonCompany?: string },
+): PayrollAllocation[] {
+  const result: PayrollAllocation[] = mainAllocations
+    .filter((item) => !item.component || item.component === 'all')
+    .map((item) => ({
+      company_name: item.company_name.trim(),
+      percentage: Number(item.percentage) || 0,
+    }))
+
+  const mealCompany = (overrides?.mealCompany || '').trim()
+  if (mealCompany) {
+    result.push({ company_name: mealCompany, percentage: 100, component: 'meal' })
+  }
+
+  const kasbonCompany = (overrides?.kasbonCompany || '').trim()
+  if (kasbonCompany) {
+    result.push({ company_name: kasbonCompany, percentage: 100, component: 'kasbon' })
+  }
+
+  return result
+}
+
 export function payrollAllocationError(allocations: PayrollAllocation[]): string | null {
-  const active = allocations.filter((item) => item.company_name.trim() || item.percentage > 0)
+  const main = allocations.filter((item) => !item.component || item.component === 'all')
+  const active = main.filter((item) => item.company_name.trim() || item.percentage > 0)
   if (active.length === 0) return 'Tambahkan minimal satu PT penanggung.'
   if (active.some((item) => !item.company_name.trim())) return 'Nama PT wajib diisi untuk setiap persentase.'
   if (active.some((item) => item.percentage <= 0 || item.percentage > 100)) {
@@ -30,11 +83,19 @@ export function payrollAllocationError(allocations: PayrollAllocation[]): string
   }
   const total = active.reduce((sum, item) => sum + item.percentage, 0)
   if (Math.abs(total - 100) > 0.0001) return `Total alokasi harus tepat 100% (saat ini ${total}%).`
+
+  const componentOverrides = allocations.filter((item) => item.component === 'meal' || item.component === 'kasbon')
+  for (const ov of componentOverrides) {
+    if (!PAYROLL_COMPANIES.includes(ov.company_name.trim() as typeof PAYROLL_COMPANIES[number])) {
+      return `PT penanggung ${ov.component === 'meal' ? 'uang makan' : 'kasbon'} harus dipilih dari: ${PAYROLL_COMPANIES.join(' atau ')}.`
+    }
+  }
   return null
 }
 
 export function splitPayrollAmount(amount: number, allocations: PayrollAllocation[]) {
-  const active = allocations.filter((item) => item.company_name.trim() && item.percentage > 0)
+  const main = getMainPayrollAllocations(allocations)
+  const active = main.filter((item) => item.company_name.trim() && item.percentage > 0)
   let assigned = 0
   return active.map((item, index) => {
     const allocatedAmount = index === active.length - 1
@@ -43,4 +104,90 @@ export function splitPayrollAmount(amount: number, allocations: PayrollAllocatio
     assigned += allocatedAmount
     return { ...item, amount: allocatedAmount }
   })
+}
+
+export interface SplitPayrollBreakdownItem {
+  company_name: string
+  percentage: number
+  amount: number
+  label: string
+}
+
+/**
+ * Membagi THP per PT dengan mendukung override PT khusus untuk Uang Makan (`meal`)
+ * dan Potongan Kasbon (`kasbon`). Jika tidak ada override komponen, hasilnya identik
+ * dengan `splitPayrollAmount(breakdown.takeHomePay, allocations)`.
+ */
+export function splitPayrollBreakdown(
+  breakdown: {
+    takeHomePay: number
+    mealAllowance: number
+    cashAdvanceDeduction: number
+  },
+  allocations: PayrollAllocation[],
+): SplitPayrollBreakdownItem[] {
+  const normalized = normalizePayrollAllocations(allocations)
+  const main = getMainPayrollAllocations(normalized)
+  const mealCompany = getComponentAllocationCompany(normalized, 'meal')
+  const kasbonCompany = getComponentAllocationCompany(normalized, 'kasbon')
+
+  if (!mealCompany && !kasbonCompany) {
+    return splitPayrollAmount(breakdown.takeHomePay, main).map((item) => ({
+      company_name: item.company_name,
+      percentage: item.percentage,
+      amount: item.amount,
+      label: `${item.percentage}%`,
+    }))
+  }
+
+  const mealAmt = mealCompany ? Math.max(0, Number(breakdown.mealAllowance) || 0) : 0
+  const kasbonAmt = kasbonCompany ? Math.max(0, Number(breakdown.cashAdvanceDeduction) || 0) : 0
+  const mainBaseAmount = breakdown.takeHomePay - mealAmt + kasbonAmt
+
+  const byCompany = new Map<
+    string,
+    { company_name: string; percentage: number; amount: number; hasMeal: boolean; hasKasbon: boolean }
+  >()
+
+  const getOrCreate = (name: string, pct: number) => {
+    const key = name.toLocaleLowerCase('id-ID')
+    let cur = byCompany.get(key)
+    if (!cur) {
+      cur = { company_name: name, percentage: pct, amount: 0, hasMeal: false, hasKasbon: false }
+      byCompany.set(key, cur)
+    }
+    return cur
+  }
+
+  for (const item of splitPayrollAmount(mainBaseAmount, main)) {
+    const cur = getOrCreate(item.company_name, item.percentage)
+    cur.amount += item.amount
+  }
+
+  if (mealCompany && mealAmt > 0) {
+    const cur = getOrCreate(mealCompany, 0)
+    cur.amount += mealAmt
+    cur.hasMeal = true
+  }
+
+  if (kasbonCompany && kasbonAmt > 0) {
+    const cur = getOrCreate(kasbonCompany, 0)
+    cur.amount -= kasbonAmt
+    cur.hasKasbon = true
+  }
+
+  return Array.from(byCompany.values())
+    .filter((item) => item.percentage > 0 || item.amount !== 0)
+    .map((item) => {
+      const tags: string[] = []
+      if (item.percentage > 0) tags.push(`${item.percentage}%`)
+      if (item.hasMeal) tags.push('Uang Makan')
+      if (item.hasKasbon) tags.push('Kasbon')
+      return {
+        company_name: item.company_name,
+        percentage: item.percentage,
+        amount: item.amount,
+        label: tags.join(' + '),
+      }
+    })
 }

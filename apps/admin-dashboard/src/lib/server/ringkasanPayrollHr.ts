@@ -13,6 +13,7 @@ import { isExcludedOutlet } from '@/lib/outletFilters'
 import { distributeEqualSplit } from '@/lib/opexProrata'
 import {
   applySukaShawarmaShareToPayrollRow,
+  getSukaShawarmaComponentShare,
   getSukaShawarmaPayrollShare,
   scaleAmountByShare,
 } from '@/lib/payrollCompanyAllocation'
@@ -540,7 +541,7 @@ async function hitungRingkasanPayrollHrInti(
       await Promise.all([
         supabase
           .from('payroll_records')
-          .select('id, period_month, period_year, outlet_id, basic_salary, allowance_meal, allowance_transport, allowance_communication, allowance_presence, allowance_position, bonus, deductions, total_salary, status, staff_id, payroll_allocations, outlet_staff:staff_id(id, name, username, outlet_id, role, account_category, email, contract_type, sub_role, onboarding_stage)')
+          .select('id, period_month, period_year, outlet_id, basic_salary, allowance_meal, allowance_transport, allowance_communication, allowance_presence, allowance_position, bonus, deductions, deduction_kasbon, total_salary, status, staff_id, payroll_allocations, outlet_staff:staff_id(id, name, username, outlet_id, role, account_category, email, contract_type, sub_role, onboarding_stage)')
           .in('period_year', years)
           .in('period_month', months),
         supabase.from('outlets').select('id, name, slug, type, is_active, status, created_at'),
@@ -1041,7 +1042,10 @@ async function hitungSatuPeriodePayrollHr(params: {
       matchingPeriodRows = activeStaffList
         .filter((s: any) => {
           const finRaw = Array.isArray(s.staff_financials) ? s.staff_financials[0] : s.staff_financials
-          if (getSukaShawarmaPayrollShare(finRaw?.payroll_allocations) <= 0) return false
+          const mainShare = getSukaShawarmaPayrollShare(finRaw?.payroll_allocations)
+          const mealShare = getSukaShawarmaComponentShare(finRaw?.payroll_allocations, 'meal')
+          const kasbonShare = getSukaShawarmaComponentShare(finRaw?.payroll_allocations, 'kasbon')
+          if (mainShare <= 0 && mealShare <= 0 && kasbonShare <= 0) return false
           // Jangan bebankan staf yang berpangkalan di outlet yang baru dibuat setelah akhir periode ini
           if (s.outlet_id) {
             const oMeta = outletMetaMap.get(s.outlet_id)
@@ -1055,19 +1059,20 @@ async function hitungSatuPeriodePayrollHr(params: {
         .map((s: any) => {
           const finRaw = Array.isArray(s.staff_financials) ? s.staff_financials[0] : s.staff_financials
           const share = getSukaShawarmaPayrollShare(finRaw?.payroll_allocations)
+          const mealShare = getSukaShawarmaComponentShare(finRaw?.payroll_allocations, 'meal')
+          const kasbonShare = getSukaShawarmaComponentShare(finRaw?.payroll_allocations, 'kasbon')
           const rawBasicFull = Number(finRaw?.basic_salary || 0)
           const bSalary = scaleAmountByShare(rawBasicFull, share)
-          const aMeal = scaleAmountByShare(Number(finRaw?.allowance_meal || 0), share)
+          const aMeal = scaleAmountByShare(Number(finRaw?.allowance_meal || 0), mealShare)
           const aTransport = scaleAmountByShare(Number(finRaw?.allowance_transport || 0), share)
           const aComm = scaleAmountByShare(Number(finRaw?.allowance_communication || 0), share)
-          const aPres = scaleAmountByShare(Number(finRaw?.allowance_presence || 0), share)
+          const aPres = scaleAmountByShare(Number(finRaw?.allowance_presence || 0), mealShare)
           const aPos = scaleAmountByShare(Number(finRaw?.allowance_position || 0), share)
           // Kolom allowance_meal dan allowance_presence merupakan kolom cerminan (mirrored) di DB HR; ambil salah satu agar tidak double-count
           const effMealOrPres = aMeal || aPres
-          const deductions = scaleAmountByShare(
-            Number(finRaw?.deduction_kasbon || 0) + Number(finRaw?.deduction_bpjs || 0),
-            share,
-          )
+          const deductions =
+            scaleAmountByShare(Number(finRaw?.deduction_kasbon || 0), kasbonShare) +
+            scaleAmountByShare(Number(finRaw?.deduction_bpjs || 0), share)
           const isCrewRole = ['crew', 'leader', 'kasir', 'kitchen', 'driver'].includes(s.role)
           const crewOutletBonus = isCrewRole && s.outlet_id ? crewOutletBonusMap.get(`${s.id}_${s.outlet_id}`) : null
           const rpcBonus = crewOutletBonus ? crewOutletBonus.bonus : (bonusMap.get(s.id) || 0)

@@ -24,7 +24,7 @@ import { SalarySlipModal } from './SalarySlipModal'
 import { getPayrollBreakdown } from '@/lib/payrollBreakdown'
 import { isRendyOrDeveloperStaff } from '@/lib/staffFilters'
 import { isOjtStaff } from '@/lib/ojtPayrollValidation'
-import { DEFAULT_PAYROLL_ALLOCATION, normalizePayrollAllocations, splitPayrollAmount, PAYROLL_COMPANIES } from '@/lib/payrollAllocation'
+import { DEFAULT_PAYROLL_ALLOCATION, normalizePayrollAllocations, splitPayrollBreakdown, PAYROLL_COMPANIES } from '@/lib/payrollAllocation'
 
 const MONTHS = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -481,8 +481,8 @@ export function PayrollTable({
                 const isKasbonSystem = b.cashAdvanceDeduction > 0 && !!systemKasbonStaffIds?.has(r.staff_id)
 
                 const isStaffOjt = isOjtStaff(r.outlet_staff as any)
-                const companyAllocations = splitPayrollAmount(
-                  b.takeHomePay,
+                const companyAllocations = splitPayrollBreakdown(
+                  b,
                   normalizePayrollAllocations(r.payroll_allocations || DEFAULT_PAYROLL_ALLOCATION)
                 )
 
@@ -512,7 +512,7 @@ export function PayrollTable({
                         {companyAllocations.map((allocation) => (
                           <div key={allocation.company_name} className="flex items-center justify-between gap-3 whitespace-nowrap">
                             <span className="font-semibold text-gray-700">
-                              {allocation.company_name} <span className="text-gray-500">{allocation.percentage}%</span>
+                              {allocation.company_name} <span className="text-gray-500">({allocation.label})</span>
                             </span>
                             <span className="font-mono font-bold text-suka-brown">{formatRupiah(allocation.amount)}</span>
                           </div>

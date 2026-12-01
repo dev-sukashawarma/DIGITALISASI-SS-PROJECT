@@ -33,7 +33,7 @@ import type { StaffRow, StaffStatus, StaffSortKey, SortOrder, AccountCategory, O
 import { ACCOUNT_CATEGORY_LABELS } from '@/lib/types'
 import { formatRupiah } from '@/lib/format'
 import { isRendyOrDeveloperStaff, KANTOR_PUSAT_ID } from '@/lib/staffFilters'
-import { DEFAULT_PAYROLL_ALLOCATION, normalizePayrollAllocations } from '@/lib/payrollAllocation'
+import { DEFAULT_PAYROLL_ALLOCATION, getComponentAllocationCompany, getMainPayrollAllocations, normalizePayrollAllocations } from '@/lib/payrollAllocation'
 
 function statusBadge(status: StaffStatus) {
   const map: Record<StaffStatus, string> = {
@@ -473,14 +473,32 @@ export function StaffTable({
                     {renderOutletCell(s)}
                   </td>
                   <td className="px-4 py-3 text-xs text-suka-ink">
-                    <div className="space-y-1">
-                      {normalizePayrollAllocations(s.financials?.payroll_allocations || DEFAULT_PAYROLL_ALLOCATION).map((allocation) => (
-                        <div key={allocation.company_name} className="whitespace-nowrap">
-                          <span className="font-semibold">{allocation.company_name}</span>
-                          <span className="ml-1 text-suka-gray-500">{allocation.percentage}%</span>
+                    {(() => {
+                      const allAlloc = normalizePayrollAllocations(s.financials?.payroll_allocations || DEFAULT_PAYROLL_ALLOCATION)
+                      const mainAlloc = getMainPayrollAllocations(allAlloc)
+                      const mealCo = getComponentAllocationCompany(allAlloc, 'meal')
+                      const kasbonCo = getComponentAllocationCompany(allAlloc, 'kasbon')
+                      return (
+                        <div className="space-y-1">
+                          {mainAlloc.map((allocation) => (
+                            <div key={allocation.company_name} className="whitespace-nowrap">
+                              <span className="font-semibold">{allocation.company_name}</span>
+                              <span className="ml-1 text-suka-gray-500">{allocation.percentage}%</span>
+                            </div>
+                          ))}
+                          {mealCo && (
+                            <div className="whitespace-nowrap text-[11px] text-amber-800">
+                              Makan: <span className="font-semibold">{mealCo}</span>
+                            </div>
+                          )}
+                          {kasbonCo && (
+                            <div className="whitespace-nowrap text-[11px] text-amber-800">
+                              Kasbon: <span className="font-semibold">{kasbonCo}</span>
+                            </div>
+                          )}
                         </div>
-                      ))}
-                    </div>
+                      )
+                    })()}
                   </td>
                   <td className="px-4 py-3 text-right font-mono text-[10px] text-stone-600 hidden sm:table-cell" title="Estimasi dari komponen profil; bonus/lembur periode berjalan belum termasuk">
                     {(() => {

@@ -38,7 +38,7 @@ import { getPayrollBreakdown } from '@/lib/payrollBreakdown'
 import { isRendyOrDeveloperStaff, KANTOR_PUSAT_ID } from '@/lib/staffFilters'
 import { todayWib } from '@/lib/dateIso'
 import type { PayrollRecord } from '@/lib/types'
-import { DEFAULT_PAYROLL_ALLOCATION, normalizePayrollAllocations, splitPayrollAmount } from '@/lib/payrollAllocation'
+import { DEFAULT_PAYROLL_ALLOCATION, normalizePayrollAllocations, splitPayrollBreakdown } from '@/lib/payrollAllocation'
 
 const MONTHS = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -213,9 +213,10 @@ export default function PayrollPage() {
       const thp = b.takeHomePay
       const staffName = record.outlet_staff?.name || 'Karyawan'
       const allocations = normalizePayrollAllocations(record.payroll_allocations || DEFAULT_PAYROLL_ALLOCATION)
-      const activeAllocations = allocations.filter((a) => a.percentage > 0)
+      const splitItems = splitPayrollBreakdown(b, allocations)
+      const activeCompanies = splitItems.filter((item) => item.amount !== 0)
 
-      if (activeAllocations.length > 1) {
+      if (activeCompanies.length > 1) {
         splitStaffNames.add(staffName)
       }
 
@@ -226,7 +227,7 @@ export default function PayrollPage() {
         paidStaffIds.add(record.staff_id || record.id)
       }
 
-      splitPayrollAmount(thp, allocations).forEach((item) => {
+      splitItems.forEach((item) => {
         const companyKey = item.company_name.toLocaleLowerCase('id-ID')
         const current = totals.get(companyKey) || { companyName: item.company_name, amount: 0, staffCount: 0 }
         current.amount += item.amount
@@ -420,8 +421,8 @@ export default function PayrollPage() {
         'Total Penerimaan': b.totalEarnings,
         'Total Potongan': b.totalDeductions,
         'Total Gaji Bersih (THP)': b.takeHomePay,
-        'Alokasi Beban per PT': splitPayrollAmount(b.takeHomePay, normalizePayrollAllocations(r.payroll_allocations || DEFAULT_PAYROLL_ALLOCATION))
-          .map((item) => `${item.company_name} ${item.percentage}%: ${formatRupiah(item.amount)}`).join(' | '),
+        'Alokasi Beban per PT': splitPayrollBreakdown(b, normalizePayrollAllocations(r.payroll_allocations || DEFAULT_PAYROLL_ALLOCATION))
+          .map((item) => `${item.company_name} (${item.label}): ${formatRupiah(item.amount)}`).join(' | '),
         Status: r.status,
       }
     })

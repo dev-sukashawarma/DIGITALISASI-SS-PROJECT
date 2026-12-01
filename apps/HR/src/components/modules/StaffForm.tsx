@@ -13,7 +13,16 @@ import { generateTempPassword } from '@/lib/generatePassword'
 import { formatRupiah } from '@/lib/format'
 import { toast } from 'sonner'
 import { isRendyOrDeveloperStaff } from '@/lib/staffFilters'
-import { DEFAULT_PAYROLL_ALLOCATION, PAYROLL_COMPANIES, payrollAllocationError, splitPayrollAmount } from '@/lib/payrollAllocation'
+import {
+  DEFAULT_PAYROLL_ALLOCATION,
+  PAYROLL_COMPANIES,
+  buildPayrollAllocations,
+  getComponentAllocationCompany,
+  getMainPayrollAllocations,
+  normalizePayrollAllocations,
+  payrollAllocationError,
+  splitPayrollBreakdown,
+} from '@/lib/payrollAllocation'
 
 export const KANTOR_PUSAT_ID = 'ffffffff-ffff-ffff-ffff-ffffffffffff'
 
@@ -109,6 +118,8 @@ const getStaffFormSchema = (isEditing: boolean) =>
 
     basic_salary: z.coerce.number().nullable().optional(),
     payroll_allocations: z.array(z.object({ company_name: z.string(), percentage: z.coerce.number() })).min(1),
+    meal_allocation_company: z.string().optional(),
+    kasbon_allocation_company: z.string().optional(),
     allowance_meal: z.coerce.number().nullable().optional(),
     allowance_transport: z.coerce.number().nullable().optional(),
     allowance_communication: z.coerce.number().nullable().optional(),
@@ -228,7 +239,17 @@ export function StaffForm({
       emergency_relationship: initial?.emergency_relationship ?? '',
       emergency_phone: initial?.emergency_phone ?? '',
       basic_salary: initial?.basic_salary ?? 0,
-      payroll_allocations: (initial as any)?.payroll_allocations ?? DEFAULT_PAYROLL_ALLOCATION,
+      payroll_allocations: getMainPayrollAllocations(
+        normalizePayrollAllocations((initial as any)?.payroll_allocations ?? DEFAULT_PAYROLL_ALLOCATION)
+      ),
+      meal_allocation_company: getComponentAllocationCompany(
+        normalizePayrollAllocations((initial as any)?.payroll_allocations ?? DEFAULT_PAYROLL_ALLOCATION),
+        'meal'
+      ),
+      kasbon_allocation_company: getComponentAllocationCompany(
+        normalizePayrollAllocations((initial as any)?.payroll_allocations ?? DEFAULT_PAYROLL_ALLOCATION),
+        'kasbon'
+      ),
       allowance_meal: initial?.allowance_meal ?? (initial?.allowance_presence ?? 0),
       allowance_transport: initial?.allowance_transport ?? 0,
       allowance_communication: initial?.allowance_communication ?? 0,
@@ -332,18 +353,28 @@ export function StaffForm({
   const watchKasbon = Number(watch('deduction_kasbon')) || 0
   const watchBpjs = Number(watch('deduction_bpjs')) || 0
 
+  const watchMealCompany = watch('meal_allocation_company') || ''
+  const watchKasbonCompany = watch('kasbon_allocation_company') || ''
   const formEarnings = watchBasic + watchMeal + watchTransport + watchComms + watchBonus + watchPos
   const formDeductions = watchKasbon + watchBpjs
   const formTHP = Math.max(0, formEarnings - formDeductions)
-  const allocationPreview = payrollAllocations
-    .filter((item: any) => item?.company_name?.trim() && Number(item?.percentage) > 0)
-    .map((item: any) => ({
-      company_name: item.company_name,
-      percentage: Number(item.percentage),
-      amount: Math.abs(allocationTotal - 100) < 0.0001
-        ? splitPayrollAmount(formTHP, payrollAllocations).find((split) => split.company_name === item.company_name)?.amount ?? 0
-        : Math.round((formTHP * Number(item.percentage)) / 100),
-    }))
+  const effectiveAllocations = buildPayrollAllocations(payrollAllocations as any, {
+    mealCompany: watchMealCompany,
+    kasbonCompany: watchKasbonCompany,
+  })
+  const allocationPreview = Math.abs(allocationTotal - 100) < 0.0001
+    ? splitPayrollBreakdown(
+        { takeHomePay: formTHP, mealAllowance: watchMeal, cashAdvanceDeduction: watchKasbon },
+        effectiveAllocations,
+      )
+    : payrollAllocations
+        .filter((item: any) => item?.company_name?.trim() && Number(item?.percentage) > 0)
+        .map((item: any) => ({
+          company_name: item.company_name,
+          percentage: Number(item.percentage),
+          label: `${Number(item.percentage)}%`,
+          amount: Math.round((formTHP * Number(item.percentage)) / 100),
+        }))
 
   const roleSelectOptions = useMemo(
     () =>
@@ -492,7 +523,11 @@ export function StaffForm({
   const onSubmitForm = async (rawData: any) => {
     const data = rawData as FormData
 
-    const allocationError = payrollAllocationError(data.payroll_allocations || [])
+    const builtAllocations = buildPayrollAllocations(data.payroll_allocations || [], {
+      mealCompany: data.meal_allocation_company,
+      kasbonCompany: data.kasbon_allocation_company,
+    })
+    const allocationError = payrollAllocationError(builtAllocations)
     if (allocationError) {
       setActiveTab('keuangan')
       toast.error(allocationError)
@@ -575,7 +610,7 @@ export function StaffForm({
       resign_date: calculatedResignDate,
       leave_quota: isTrainee ? 0 : (data.leave_quota || 0),
       basic_salary: isEditing && !dirtyFields.basic_salary ? undefined : (data.basic_salary ?? 0),
-      payroll_allocations: data.payroll_allocations.map((item) => ({ company_name: item.company_name.trim(), percentage: Number(item.percentage) })),
+      payroll_allocations: builtAllocations,
       allowance_meal: data.allowance_meal || 0,
       allowance_transport: data.allowance_transport || 0,
       allowance_communication: data.allowance_communication || 0,
@@ -1155,6 +1190,26 @@ export function StaffForm({
               <button type="button" onClick={() => appendAllocation({ company_name: '', percentage: 0 })} disabled={allocationFields.length >= PAYROLL_COMPANIES.length} className="mt-3 px-3 py-2 rounded-xl border border-suka-orange/30 text-suka-orange text-xs font-bold hover:bg-orange-50 disabled:opacity-40 disabled:cursor-not-allowed">
                 + Tambah PT
               </button>
+              <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-suka-gray-100">
+                <div>
+                  <label className={labelCls}>PT Penanggung Uang Makan (Opsional)</label>
+                  <select className={inputCls} {...register('meal_allocation_company')}>
+                    <option value="">Ikuti alokasi utama di atas</option>
+                    {PAYROLL_COMPANIES.map((company) => (
+                      <option key={company} value={company}>{company}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={labelCls}>PT Penanggung Potongan Kasbon (Opsional)</label>
+                  <select className={inputCls} {...register('kasbon_allocation_company')}>
+                    <option value="">Ikuti alokasi utama di atas</option>
+                    {PAYROLL_COMPANIES.map((company) => (
+                      <option key={company} value={company}>{company}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
               <div className="mt-3 rounded-xl border border-orange-100 bg-orange-50/60 p-3">
                 <div className="flex flex-wrap justify-between gap-2 text-xs">
                   <span className="font-bold text-suka-brown">Pratinjau pembagian dari estimasi THP</span>
@@ -1164,7 +1219,7 @@ export function StaffForm({
                   <div className="mt-2 space-y-1.5">
                     {allocationPreview.map((item: any) => (
                       <div key={item.company_name} className="flex justify-between gap-3 text-sm">
-                        <span className="text-suka-gray-700">{item.company_name} ({item.percentage}%)</span>
+                        <span className="text-suka-gray-700">{item.company_name} ({item.label})</span>
                         <span className="font-bold tabular-nums text-suka-brown">{formatRupiah(item.amount)}</span>
                       </div>
                     ))}

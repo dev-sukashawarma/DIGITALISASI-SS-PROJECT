@@ -495,4 +495,45 @@ describe('Perhitungan Gaji Outlet Parsial & Kru Mutasi', () => {
     expect(pusat.totalSalary).toBe(4_390_000 + 2_170_000)
     expect((pusat.staffDetails ?? []).map(s => s.staffName)).not.toContain('Rendy Irawan')
   })
+
+  it('mendukung override PT Uang Makan & Kasbon (Gapok Akbar Capital, Uang Makan SS)', async () => {
+    const PUSAT_UUID = 'ffffffff-ffff-ffff-ffff-ffffffffffff'
+    const sb = buatSupabaseMock({
+      outlets: [],
+      payrollByMonth: {
+        '2026-11': [
+          {
+            id: 'slip-rendy', period_month: 11, period_year: 2026, outlet_id: PUSAT_UUID,
+            basic_salary: 3_500_000, allowance_meal: 390_000, allowance_presence: 390_000,
+            bonus: 0, deductions: 0, deduction_kasbon: 0, total_salary: 3_890_000, status: 'draft',
+            payroll_allocations: [
+              { company_name: 'PT Akbar Capital', percentage: 100 },
+              { company_name: 'PT Suka Profit Berkah', percentage: 100, component: 'meal' },
+            ],
+            staff_id: 's-rendy', outlet_staff: { id: 's-rendy', name: 'Rendy Irawan', role: 'developer', outlet_id: PUSAT_UUID },
+          },
+          {
+            id: 'slip-irsyad', period_month: 11, period_year: 2026, outlet_id: PUSAT_UUID,
+            basic_salary: 4_200_000, allowance_meal: 390_000, allowance_presence: 390_000,
+            bonus: 0, deductions: 250_000, deduction_kasbon: 250_000, total_salary: 4_340_000, status: 'draft',
+            payroll_allocations: [
+              { company_name: 'PT Suka Profit Berkah', percentage: 50 },
+              { company_name: 'PT Akbar Capital', percentage: 50 },
+              { company_name: 'PT Suka Profit Berkah', percentage: 100, component: 'meal' },
+              { company_name: 'PT Suka Profit Berkah', percentage: 100, component: 'kasbon' },
+            ],
+            staff_id: 's-irsyad', outlet_staff: { id: 's-irsyad', name: 'Muhammad Irsyad Tawaqal', role: 'developer', outlet_id: PUSAT_UUID },
+          },
+        ],
+      },
+    })
+
+    const pusat = await hitungRingkasanPayrollHr({ from: '2026-11-01', to: '2026-11-30', outletId: 'PUSAT' }, sb)
+
+    // Rendy: basic 0, meal 390rb; Irsyad: basic 2.1jt, meal 390rb, kasbon 250rb
+    expect(pusat.basicSalary).toBe(2_100_000)
+    expect(pusat.allowances).toBe(780_000)
+    expect(pusat.deductions).toBe(250_000)
+    expect(pusat.totalSalary).toBe(390_000 + 2_240_000)
+  })
 })

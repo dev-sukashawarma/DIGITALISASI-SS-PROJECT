@@ -135,9 +135,18 @@ export interface StaffFormValues {
   bpjs_kesehatan?: string | null
 }
 
+export type PayrollAllocationComponent = 'all' | 'meal' | 'kasbon'
+
 export interface PayrollAllocation {
   company_name: string
   percentage: number
+  /**
+   * Opsional:
+   * - undefined / 'all': alokasi utama (gaji pokok & komponen umum)
+   * - 'meal': override PT penanggung uang makan
+   * - 'kasbon': override PT penanggung potongan kasbon
+   */
+  component?: PayrollAllocationComponent
 }
 
 export type StaffSortKey = 'name' | 'username' | 'role' | 'outlet' | 'status' | 'salary' | 'date' | 'flag_status'

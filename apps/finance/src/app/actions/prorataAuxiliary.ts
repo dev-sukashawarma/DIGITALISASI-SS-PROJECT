@@ -14,7 +14,12 @@ import {
 import { getPeriodsInRange } from '@/lib/opexDateRangeProrata'
 import { monthRange } from '@/lib/period'
 import type { OfficePayrollRecord } from '@/lib/gajiKantorPusat'
-import { getSukaShawarmaPayrollShare, scaleAmountByShare } from '@/lib/payrollCompanyAllocation'
+import {
+  applySukaShawarmaShareToPayrollRow,
+  getSukaShawarmaComponentShare,
+  getSukaShawarmaPayrollShare,
+  scaleAmountByShare,
+} from '@/lib/payrollCompanyAllocation'
 
 export interface ProrataAuxiliaryData {
   payrollRecords: {
@@ -85,8 +90,13 @@ export async function getProrataAuxiliaryDataAction({
       total_salary,
       basic_salary,
       bonus,
+      allowance_meal,
+      allowance_transport,
+      allowance_communication,
       allowance_position,
       allowance_presence,
+      deductions,
+      deduction_kasbon,
       payroll_allocations,
       outlet_staff!payroll_records_staff_id_fkey(
         id,
@@ -240,11 +250,11 @@ export async function getProrataAuxiliaryDataAction({
   const officePayrollRecords: OfficePayrollRecord[] = ((payrollRes.data ?? []) as any[])
     .filter(r => isStafKantor(r.outlet_staff, r.outlet_id || r.outlet_staff?.outlet_id))
     .map(r => {
-      const share = getSukaShawarmaPayrollShare(r.payroll_allocations)
+      const scaled = applySukaShawarmaShareToPayrollRow(r)
       return {
         period_month: Number(r.period_month),
         period_year: Number(r.period_year),
-        total_salary: scaleAmountByShare(Number(r.total_salary) || 0, share),
+        total_salary: scaled ? Number(scaled.total_salary) || 0 : 0,
       }
     })
     .filter(r => r.total_salary > 0)
@@ -254,15 +264,18 @@ export async function getProrataAuxiliaryDataAction({
     .reduce((sum, s) => {
       const fin = Array.isArray(s.staff_financials) ? s.staff_financials[0] : s.staff_financials
       const share = getSukaShawarmaPayrollShare(fin?.payroll_allocations)
-      if (share <= 0) return sum
-      const bSalary = Number(fin?.basic_salary) || 0
-      const aMealOrPres = Number(fin?.allowance_meal || fin?.allowance_presence) || 0
-      const aTransport = Number(fin?.allowance_transport) || 0
-      const aComm = Number(fin?.allowance_communication) || 0
-      const aPos = Number(fin?.allowance_position) || 0
-      const ded = (Number(fin?.deduction_kasbon) || 0) + (Number(fin?.deduction_bpjs) || 0)
-      const fullTotal = Math.max(0, bSalary + aMealOrPres + aTransport + aComm + aPos - ded)
-      return sum + scaleAmountByShare(fullTotal, share)
+      const mealShare = getSukaShawarmaComponentShare(fin?.payroll_allocations, 'meal')
+      const kasbonShare = getSukaShawarmaComponentShare(fin?.payroll_allocations, 'kasbon')
+      if (share <= 0 && mealShare <= 0 && kasbonShare <= 0) return sum
+      const bSalary = scaleAmountByShare(Number(fin?.basic_salary) || 0, share)
+      const aMealOrPres = scaleAmountByShare(Number(fin?.allowance_meal || fin?.allowance_presence) || 0, mealShare)
+      const aTransport = scaleAmountByShare(Number(fin?.allowance_transport) || 0, share)
+      const aComm = scaleAmountByShare(Number(fin?.allowance_communication) || 0, share)
+      const aPos = scaleAmountByShare(Number(fin?.allowance_position) || 0, share)
+      const ded =
+        scaleAmountByShare(Number(fin?.deduction_kasbon) || 0, kasbonShare) +
+        scaleAmountByShare(Number(fin?.deduction_bpjs) || 0, share)
+      return sum + Math.max(0, bSalary + aMealOrPres + aTransport + aComm + aPos - ded)
     }, 0)
 
   const crewBonusRecords: CrewBonusRecord[] = bonusResults.flat()
@@ -353,12 +366,12 @@ export async function getProrataAuxiliaryDataAction({
       return true
     })
     .forEach(r => {
-      const share = getSukaShawarmaPayrollShare(r.payroll_allocations)
-      if (share <= 0) return
+      const scaled = applySukaShawarmaShareToPayrollRow(r)
+      if (!scaled) return
       const s = r.outlet_staff
       const isManager = s?.role === 'area_manager' || s?.role === 'regional_manager'
-      const tot = scaleAmountByShare(Number(r.total_salary) || 0, share)
-      const bon = scaleAmountByShare(Number(r.bonus) || 0, share)
+      const tot = Number(scaled.total_salary) || 0
+      const bon = Number(scaled.bonus) || 0
       const routine = Math.max(0, tot - bon)
       const isBackup = !isManager && (s?.sub_role === 'crew_backup' || s?.contract_type === 'daily')
       const homeOutletId = (r.outlet_id || s?.outlet_id) as string
@@ -418,10 +431,11 @@ export async function getProrataAuxiliaryDataAction({
     .forEach(s => {
       const fin = Array.isArray(s.staff_financials) ? s.staff_financials[0] : s.staff_financials
       const share = getSukaShawarmaPayrollShare(fin?.payroll_allocations)
-      if (share <= 0) return
+      const mealShare = getSukaShawarmaComponentShare(fin?.payroll_allocations, 'meal')
+      if (share <= 0 && mealShare <= 0) return
       const bSalary = scaleAmountByShare(Number(fin?.basic_salary) || 0, share)
       const aPos = scaleAmountByShare(Number(fin?.allowance_position) || 0, share)
-      const aPres = scaleAmountByShare(Number(fin?.allowance_presence) || 0, share)
+      const aPres = scaleAmountByShare(Number(fin?.allowance_presence) || 0, mealShare)
       const isManager = s.role === 'area_manager' || s.role === 'regional_manager'
       const isBackup = !isManager && (s.sub_role === 'crew_backup' || s.contract_type === 'daily')
 

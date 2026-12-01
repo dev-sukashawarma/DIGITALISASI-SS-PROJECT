@@ -165,10 +165,9 @@ export function susunPdfHistoriTransaksi(
     teks(nilai, xLabel + 16, y, { size: 7.5, bold: true, warna: PUTIH, maxW: 86 })
   })
 
-  // ── Strip Ringkasan ──
-  const totalPotonganTabel = data.isSSOnlineSelected
-    ? f.totalEcommerceDiscount + f.totalOfflineDiscount
-    : f.totalOfflineDiscount + f.totalAppSubsidy
+  // ── Strip Ringkasan (rumus sama persis dengan sheet Histori Transaksi Excel & Ringkasan) ──
+  const totalPotonganTabel = f.totalMerchantDeductions
+  const totalOmzetBersih = f.totalGross - totalPotonganTabel
 
   const yS = 36
   const stripItems: [string, string, string][] = [
@@ -177,13 +176,13 @@ export function susunPdfHistoriTransaksi(
       `${angka(data.totalMatching)} transaksi (${angka(f.totalItems)} item)`,
       WARNA.primary,
     ],
-    ['TOTAL HARGA KOTOR', rupiah(f.totalGross), WARNA.gross],
+    ['GROSS REVENUE', rupiah(f.totalGross), WARNA.gross],
     [
-      data.isSSOnlineSelected ? 'DISKON & BIAYA PLATFORM' : 'POTONGAN & DISKON PROMO',
+      data.isSSOnlineSelected ? 'POTONGAN / BIAYA PLATFORM' : 'POTONGAN MERCHANT',
       totalPotonganTabel > 0 ? `- ${rupiah(totalPotonganTabel)}` : rupiah(0),
       WARNA.potongan,
     ],
-    ['TOTAL TRANSAKSI (NET)', rupiah(f.totalNet), WARNA.gp],
+    ['OMZET BERSIH', rupiah(totalOmzetBersih), WARNA.gp],
   ]
   const lebarS = (LK - 3 * 3) / 4
   stripItems.forEach(([label, nilai, warna], i) => {
@@ -245,12 +244,14 @@ export function susunPdfHistoriTransaksi(
       ctx.multiOutlet && row.outletName ? `${waktuStr}\n[${row.outletName}]` : waktuStr
 
     const totalLines: string[] = []
-    if (row.originalAmount !== null) {
-      totalLines.push(`Awal: ${rupiah(row.originalAmount)}`)
+    if (row.potonganAmount > 0) {
+      totalLines.push(`Gross: ${rupiah(row.grossAmount)}`)
     }
-    totalLines.push(rupiah(row.totalAmount))
+    totalLines.push(rupiah(row.netAmount))
     if (row.deductionNotes.length > 0) {
       totalLines.push(...row.deductionNotes.map((n) => `(${n})`))
+    } else if (row.potonganAmount > 0) {
+      totalLines.push(`(Potongan: -${rupiah(row.potonganAmount)})`)
     }
 
     if (data.isSSOnlineSelected) {
@@ -285,79 +286,53 @@ export function susunPdfHistoriTransaksi(
     const rows: any[] = []
     if (data.isSSOnlineSelected) {
       rows.push([
-        { content: 'TOTAL HARGA KOTOR', colSpan: 5, styles: { halign: 'right' } },
+        { content: 'GROSS REVENUE', colSpan: 5, styles: { halign: 'right' } },
         { content: `${angka(f.totalItems)} Item`, styles: { halign: 'left' } },
         { content: rupiah(f.totalGross), styles: { halign: 'right' } },
       ])
-      if (f.totalEcommerceDiscount > 0) {
+      if (totalPotonganTabel > 0) {
         rows.push([
           {
-            content: 'POTONGAN PROMO / DISKON PRODUK',
-            colSpan: 6,
-            styles: { halign: 'right', textColor: rgb(WARNA.merah) },
-          },
-          {
-            content: `- ${rupiah(f.totalEcommerceDiscount)}`,
-            styles: { halign: 'right', textColor: rgb(WARNA.merah) },
-          },
-        ])
-      }
-      if (f.totalOfflineDiscount > 0) {
-        rows.push([
-          {
-            content: 'BIAYA ADMIN & KOMISI PLATFORM',
+            content: 'POTONGAN / BIAYA PLATFORM',
             colSpan: 6,
             styles: { halign: 'right', textColor: rgb(WARNA.kuning) },
           },
           {
-            content: `- ${rupiah(f.totalOfflineDiscount)}`,
+            content: `- ${rupiah(totalPotonganTabel)}`,
             styles: { halign: 'right', textColor: rgb(WARNA.kuning) },
           },
         ])
       }
       rows.push([
-        { content: 'TOTAL TRANSAKSI (NET)', colSpan: 5, styles: { halign: 'right' } },
+        { content: 'OMZET BERSIH', colSpan: 5, styles: { halign: 'right' } },
         { content: `${angka(data.totalMatching)} Transaksi`, styles: { halign: 'left' } },
-        { content: rupiah(f.totalNet), styles: { halign: 'right', textColor: rgb(WARNA.hijau) } },
+        { content: rupiah(totalOmzetBersih), styles: { halign: 'right', textColor: rgb(WARNA.hijau) } },
       ])
       return rows
     }
 
     rows.push([
-      { content: 'TOTAL HARGA KOTOR', colSpan: 6, styles: { halign: 'right' } },
+      { content: 'GROSS REVENUE', colSpan: 6, styles: { halign: 'right' } },
       { content: `${angka(f.totalItems)} Item`, colSpan: 2, styles: { halign: 'center' } },
       { content: rupiah(f.totalGross), styles: { halign: 'right' } },
     ])
-    if (f.totalOfflineDiscount > 0) {
+    if (totalPotonganTabel > 0) {
       rows.push([
         {
-          content: 'POTONGAN DISKON PROMO OFFLINE',
+          content: 'POTONGAN MERCHANT',
           colSpan: 8,
           styles: { halign: 'right', textColor: rgb(WARNA.merah) },
         },
         {
-          content: `- ${rupiah(f.totalOfflineDiscount)}`,
+          content: `- ${rupiah(totalPotonganTabel)}`,
           styles: { halign: 'right', textColor: rgb(WARNA.merah) },
-        },
-      ])
-    }
-    if (f.totalAppSubsidy > 0) {
-      rows.push([
-        {
-          content: 'TOTAL DISKON PROMO FOOD APPS (KASIR)',
-          colSpan: 8,
-          styles: { halign: 'right', textColor: rgb(WARNA.kuning) },
-        },
-        {
-          content: `- ${rupiah(f.totalAppSubsidy)}`,
-          styles: { halign: 'right', textColor: rgb(WARNA.kuning) },
         },
       ])
     }
     rows.push([
-      { content: 'TOTAL TRANSAKSI (NET)', colSpan: 6, styles: { halign: 'right' } },
+      { content: 'OMZET BERSIH', colSpan: 6, styles: { halign: 'right' } },
       { content: `${angka(data.totalMatching)} Trx`, colSpan: 2, styles: { halign: 'center' } },
-      { content: rupiah(f.totalNet), styles: { halign: 'right', textColor: rgb(WARNA.hijau) } },
+      { content: rupiah(totalOmzetBersih), styles: { halign: 'right', textColor: rgb(WARNA.hijau) } },
     ])
     return rows
   }

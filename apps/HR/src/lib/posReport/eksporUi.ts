@@ -69,8 +69,17 @@ export function waktuCetak(): string {
 }
 
 const ANGKA = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 })
-export const angka = (n: number) => ANGKA.format(Math.round(n || 0))
-export const rupiah = (n: number) => `${n < 0 ? '-' : ''}Rp ${ANGKA.format(Math.abs(Math.round(n || 0)))}`
+/** Pembulatan half-away-from-zero agar identik dengan format angka Excel (#,##0). */
+export function bulatRupiah(n: number): number {
+  const v = Number(n) || 0
+  if (v === 0) return 0
+  return v < 0 ? -Math.round(Math.abs(v)) : Math.round(v)
+}
+export const angka = (n: number) => ANGKA.format(bulatRupiah(n))
+export const rupiah = (n: number) => {
+  const v = bulatRupiah(n)
+  return `${v < 0 ? '-' : ''}Rp ${ANGKA.format(Math.abs(v))}`
+}
 export const persen = (n: number, digit = 1) => `${(Number.isFinite(n) ? n * 100 : 0).toFixed(digit).replace('.', ',')}%`
 export const rasio = (a: number, b: number) => (b ? a / b : 0)
 

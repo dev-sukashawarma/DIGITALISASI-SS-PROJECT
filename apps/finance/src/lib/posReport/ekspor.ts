@@ -225,6 +225,49 @@ function bulatkan<T extends object>(x: T): T {
   return y
 }
 
+/**
+ * Bagi `total` ke tiap item sesuai bobot `shares` (jumlah bobot = 1) dengan
+ * metode largest-remainder agar jumlah hasil = `total` persis — menghilangkan
+ * selisih pembulatan antara sheet Detail Item / Menu Terlaris (SUBTOTAL Excel)
+ * dan Ringkasan / PDF.
+ */
+export function alokasiProporsional(total: number, shares: number[]): number[] {
+  const n = shares.length
+  if (n === 0) return []
+  if (total === 0) return new Array(n).fill(0)
+
+  const tanda = total < 0 ? -1 : 1
+  const absTotal = Math.abs(total)
+  const skala = Number.isInteger(absTotal) ? 1 : 100
+  const targetUnit = Math.round(absTotal * skala)
+
+  const dasar = new Array<number>(n)
+  const sisa = new Array<{ idx: number; frac: number }>(n)
+  let sumDasar = 0
+  for (let i = 0; i < n; i++) {
+    const exact = targetUnit * shares[i]
+    const fl = Math.floor(exact)
+    dasar[i] = fl
+    sumDasar += fl
+    sisa[i] = { idx: i, frac: exact - fl }
+  }
+
+  const kurang = targetUnit - sumDasar
+  if (kurang > 0) {
+    sisa.sort((a, b) => b.frac - a.frac || a.idx - b.idx)
+    for (let k = 0; k < kurang && k < n; k++) {
+      dasar[sisa[k].idx] += 1
+    }
+  } else if (kurang < 0) {
+    sisa.sort((a, b) => a.frac - b.frac || a.idx - b.idx)
+    for (let k = 0; k < -kurang && k < n; k++) {
+      dasar[sisa[k].idx] -= 1
+    }
+  }
+
+  return dasar.map(v => (tanda * v) / skala)
+}
+
 export function computeExportReport(params: {
   orders: OrderRow[]
   selectedChannels: string[]
@@ -348,14 +391,20 @@ export function computeExportReport(params: {
       let bogoFreeHpp = 0
       let bogoPaidFoodQty = 0
       let paidAnyQty = 0
+      const itemGrosses = alokasiProporsional(orderGross, shares)
+      const itemPotongans = alokasiProporsional(orderPotongan, shares)
 
       items.forEach((oi, idx) => {
         const cleanName = cleanItemName(oi.menu_item_name)
-        const menuItem = pHpp.terapkan(oi.menu_items) || (oi.menu_item_id ? pHpp.byId.get(oi.menu_item_id) : null) || pHpp.byName.get(cleanName)
+        const menuItem =
+          pHpp.terapkan(oi.menu_items) ||
+          (oi.menu_item_id ? pHpp.byId.get(oi.menu_item_id) : null) ||
+          pHpp.byName.get(cleanName) ||
+          pHpp.byName.get(cleanName.trim().toLowerCase())
         const hpp = getItemHpp(menuItem, outletType, oi.menu_item_name, pHpp.byName, orderChannel, oi.menu_item_id, pHpp.byId, o.outlet_id, tgl)
         const qty = Number(oi.quantity) || 0
         const isReward = Boolean(oi.is_promo_reward)
-        catatItem(formatExportItemName(oi.menu_item_name, isReward), qty, shares[idx] * orderGross, shares[idx] * orderPotongan, hpp * qty)
+        catatItem(formatExportItemName(oi.menu_item_name, isReward), qty, itemGrosses[idx], itemPotongans[idx], hpp * qty)
 
         if (isReward && qty > 0) {
           bogoFreeQty += qty

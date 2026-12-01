@@ -53,6 +53,8 @@ export type PosReportRequest = {
   xenditFilter?: string
   /** 'pdf' (default, maks 5.000 baris) | 'excel' (maks 50.000 baris) untuk ekspor histori transaksi. */
   exportMode?: 'pdf' | 'excel'
+  /** Jika true, eksporLaporanPosUntukScope turut menyertakan histori transaksi dari snapshot yang sama. */
+  includeHistory?: boolean
   search: string
   page: number
   pageSize: number
@@ -155,6 +157,7 @@ function sanitizeRequest(req: PosReportRequest) {
     receiptFilter: toReceiptFilter(req.receiptFilter),
     xenditFilter: toXenditFilter(req.xenditFilter),
     exportMode: req.exportMode === 'excel' ? ('excel' as const) : ('pdf' as const),
+    includeHistory: !!req.includeHistory,
     search: typeof req.search === 'string' ? req.search.slice(0, 100) : '',
     page: Math.max(1, Math.floor(Number(req.page) || 1)),
     pageSize: Math.min(100, Math.max(1, Math.floor(Number(req.pageSize) || 10))),
@@ -276,7 +279,7 @@ function getDerivedTable(prepared: any, req: ReturnType<typeof sanitizeRequest>)
     const tableRows = filterTableData(prepared.analytics.completedOrders, req.paymentMethod, req.search, req.receiptFilter)
     derived = {
       tableRows,
-      footer: computeTableFooter(tableRows, prepared.settlements),
+      footer: computeTableFooter(tableRows, prepared.settlements, prepared.isSSOnlineSelected),
       itemBreakdown: computeItemBreakdown(tableRows, prepared.outlets, prepared.penerapHpp),
     }
     // Batasi: pencarian yang diketik huruf demi huruf menghasilkan banyak kunci.
@@ -308,7 +311,7 @@ export async function laporanPosUntukScope(rawReq: PosReportRequest, scope: Caku
       total: tableRows.length,
       page,
       totalPages,
-      footer: ubahTabel ? computeTableFooter(tableRows, prepared.settlements) : derived.footer,
+      footer: ubahTabel ? computeTableFooter(tableRows, prepared.settlements, prepared.isSSOnlineSelected) : derived.footer,
     },
     itemBreakdown: ubahTabel ? computeItemBreakdown(tableRows, prepared.outlets, prepared.penerapHpp) : derived.itemBreakdown,
     xenditLain: xendit.xenditLain,
@@ -406,6 +409,20 @@ export async function eksporLaporanPosUntukScope(rawReq: PosReportRequest, scope
       periode: { from: prepared.from, to: req.to },
     })
   }
+  if (req.includeHistory) {
+    const tableRows = prepared.analytics.completedOrders
+    const footer = computeTableFooter(tableRows, prepared.settlements, prepared.isSSOnlineSelected)
+    const histori = buildHistoriTransaksiExport({
+      tableRows,
+      footer,
+      outlets: prepared.outlets,
+      periode: { from: prepared.from, to: req.to },
+      isSSOnlineSelected: prepared.isSSOnlineSelected,
+      settlements: prepared.settlements,
+      maxRows: MAX_HISTORI_EXCEL_ROWS,
+    })
+    return { ...prepared.exportReport, histori }
+  }
   return prepared.exportReport
 }
 
@@ -418,7 +435,7 @@ export async function eksporHistoriTransaksiUntukScope(rawReq: PosReportRequest,
   if (req.xenditFilter !== 'all') {
     const xendit = await terapkanXendit(req, prepared, derived.tableRows, scope)
     tableRows = xendit.rows
-    footer = computeTableFooter(tableRows, prepared.settlements)
+    footer = computeTableFooter(tableRows, prepared.settlements, prepared.isSSOnlineSelected)
   }
   return buildHistoriTransaksiExport({
     tableRows,

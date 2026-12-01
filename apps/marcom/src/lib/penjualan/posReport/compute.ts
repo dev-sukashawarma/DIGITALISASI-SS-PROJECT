@@ -411,6 +411,7 @@ export function getOrderBestSellerPrefixCode(
 /**
  * Format nama tampilan & kunci agregasi khusus kartu "Item Yang Terjual" (bestSellers):
  * - Semua huruf dijadikan CAPSLOCK
+ * - Item hadiah BOGO (`isPromoReward = true`) diberi flag `[BOGO]` agar terpisah dari item berbayar
  * - Kode sumber di depan memakai kurung siku: [TTGO], [FA], [WEB], [SSO] (POS Offline tanpa kode)
  * - TIDAK mengubah `cleanItemName` murni yang dipakai pemetaan master menu / HPP.
  */
@@ -445,7 +446,10 @@ export function formatBestSellerItemName(
   }
 
   if (isPromoReward) {
-    const strippedBogo = clean.replace(/^\[BOGO\]\s*/i, '').replace(/\s*\(BOGO\)\s*$/i, '').trim()
+    const strippedBogo = clean
+      .replace(/^\[BOGO\]\s*/i, '')
+      .replace(/\s*\(BOGO\)\s*$/i, '')
+      .trim()
     if (strippedBogo) clean = strippedBogo
   }
 
@@ -624,11 +628,10 @@ export function computeAnalytics({
         const hpp = getItemHpp(menuItem, outletType, oi.menu_item_name, pHpp.byName, orderChannel, oi.menu_item_id, pHpp.byId, o.outlet_id, orderTglWib)
         orderHpp += hpp * oi.quantity
 
-        const isReward = Boolean(oi.is_promo_reward)
-        const bestSellerName = formatBestSellerItemName(oi.menu_item_name, o, resolvedSource.key, isReward)
+        const bestSellerName = formatBestSellerItemName(oi.menu_item_name, o, resolvedSource.key, Boolean(oi.is_promo_reward))
         let im = itemMap[bestSellerName]
         if (!im) {
-          im = isReward
+          im = oi.is_promo_reward
             ? { name: bestSellerName, qty: 0, revenue: 0, isBogo: true }
             : { name: bestSellerName, qty: 0, revenue: 0 }
           itemMap[bestSellerName] = im
@@ -858,9 +861,14 @@ export function filterTableData(
 }
 
 /** Baris "Total" di kaki tabel transaksi (seluruh hasil filter, bukan satu halaman). */
-export function computeTableFooter(filteredTableData: OrderRow[], settlements: any[] = []) {
+export function computeTableFooter(
+  filteredTableData: OrderRow[],
+  settlements: any[] = [],
+  isSSOnlineSelected = false
+) {
   const foodAppsSettlementPromoMap = buildFoodAppsSettlementPromoMap(filteredTableData, settlements)
   const kpiOpts = {
+    ssOnlineMode: isSSOnlineSelected,
     getSettlementPromo: (order: any) => foodAppsSettlementPromoMap.get(order.id ?? order),
     getGofoodSettlementPromo: (order: any) => foodAppsSettlementPromoMap.get(order.id ?? order),
     gofoodSettlementMap: foodAppsSettlementPromoMap,
@@ -876,14 +884,14 @@ export function computeTableFooter(filteredTableData: OrderRow[], settlements: a
   for (let i = 0; i < filteredTableData.length; i++) {
     const curr = filteredTableData[i]
     totalGross += computeOrderGross(curr, kpiOpts)
-    totalNet += Number(curr.total_amount)
+    totalNet += Number(curr.total_amount) || 0
     totalOfflineDiscount += Number((curr as any).discount_amount) || 0
     totalAppSubsidy += Number((curr as any).promo_subsidy) || 0
     totalMerchantDeductions += computeOrderDeduction(curr, kpiOpts)
     totalPlatformSubsidy += computeOrderPlatformSubsidy(curr, kpiOpts)
-    const items = curr.order_items
+    const items = curr.order_items || []
     for (let j = 0; j < items.length; j++) {
-      totalItems += items[j].quantity
+      totalItems += Number(items[j].quantity) || 0
     }
   }
   const totalEcommerceDiscount = Math.max(0, totalGross - totalNet)
@@ -937,10 +945,9 @@ export function computeItemBreakdown(
       const item = items[j]
       const cleanName = cleanItemName(item.menu_item_name)
       const isBogo = Boolean(item.is_promo_reward)
-      const baseClean = isBogo
-        ? cleanName.replace(/^\[BOGO\]\s*/i, '').replace(/\s*\(BOGO\)\s*$/i, '').trim() || cleanName
+      const displayName = isBogo
+        ? `[BOGO] ${cleanName.replace(/^\[BOGO\]\s*/i, '').replace(/\s*\(BOGO\)\s*$/i, '').trim()}`
         : cleanName
-      const displayName = isBogo ? `[BOGO] ${baseClean}` : cleanName
       const key = `${displayName}-${groupLabel}`
       const menuItem = pHpp.terapkan(item.menu_items) || (item.menu_item_id ? pHpp.byId.get(item.menu_item_id) : null) || pHpp.byName.get(cleanName)
       const hppPerUnit = getItemHpp(menuItem, outletType, item.menu_item_name, pHpp.byName, orderChannel, item.menu_item_id, pHpp.byId, order.outlet_id, orderTglWib)

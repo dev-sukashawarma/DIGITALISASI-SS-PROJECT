@@ -23,6 +23,8 @@ interface Kolom {
   jenis: Jenis
   /** sum = SUBTOTAL; judul = "TOTAL (n baris)" yang ikut filter; fungsi = rumus turunan. */
   total?: 'sum' | 'judul' | ((ref: (key: string) => string) => string)
+  /** Nilai cache untuk rumus turunan pada baris TOTAL agar viewer non-Excel membaca angka yang sama. */
+  totalResult?: (sums: Record<string, number>) => number
   /** Skala warna: omzet (putih → oranye) atau margin (merah → kuning → hijau). */
   skala?: 'omzet' | 'margin'
   warnaChannel?: boolean
@@ -154,14 +156,22 @@ function sheetTabel(
   })
 
   // TOTAL yang mengikuti filter (SUBTOTAL mengabaikan baris tersembunyi)
+  const sums: Record<string, number> = {}
+  kolom.forEach((k) => {
+    if (k.total === 'sum') {
+      sums[k.key] = baris.reduce((s, r) => s + (Number(r[k.key]) || 0), 0)
+    }
+  })
   const total = ws.getRow(BARIS_TOTAL)
   total.height = 24
   kolom.forEach((k, i) => {
     const c = total.getCell(i + 1)
     const rentang = `${huruf(k.key)}${awal}:${huruf(k.key)}${akhir}`
     if (k.total === 'judul') c.value = { formula: `"TOTAL ("&SUBTOTAL(103,${rentang})&" baris, sesuai filter)"`, result: `TOTAL (${baris.length} baris, sesuai filter)` }
-    else if (k.total === 'sum') c.value = { formula: `SUBTOTAL(109,${rentang})`, result: baris.reduce((s, r) => s + (Number(r[k.key]) || 0), 0) }
-    else if (typeof k.total === 'function') c.value = { formula: k.total(ref) }
+    else if (k.total === 'sum') c.value = { formula: `SUBTOTAL(109,${rentang})`, result: sums[k.key] }
+    else if (typeof k.total === 'function') {
+      c.value = k.totalResult ? { formula: k.total(ref), result: k.totalResult(sums) } : { formula: k.total(ref) }
+    }
     const fmt = formatSel(k.jenis)
     if (fmt && k.total !== 'judul') c.numFmt = fmt
     c.font = { name: 'Calibri', size: 11, bold: true, color: { argb: argb(WARNA.primary) } }
@@ -210,7 +220,7 @@ function kolomUang(opsi: { netto?: boolean; kontribusi?: boolean } = {}): Kolom[
   k.push(
     { key: 'cogs', header: 'Total COGS (HPP)', width: 17, jenis: 'rp', total: 'sum' },
     { key: 'gp', header: 'Gross Profit', width: 17, jenis: 'rp', total: 'sum' },
-    { key: 'margin', header: 'Margin GP', width: 11, jenis: 'pct', total: margin(r => r('gp'), 'gross'), skala: 'margin' },
+    { key: 'margin', header: 'Margin GP', width: 11, jenis: 'pct', total: margin(r => r('gp'), 'gross'), totalResult: s => rasio(s.gp, s.gross), skala: 'margin' },
   )
   if (opsi.kontribusi) k.push({ key: 'kontribusi', header: 'Kontribusi Omzet', width: 12, jenis: 'pct', total: 'sum' })
   return k
@@ -316,14 +326,14 @@ function sheetRingkasan(wb: any, data: PosExportReport, sub: string, daftarSheet
     [c.nama, c.grup, c.trx, c.qty, c.gross, c.potongan, c.cogs, c.gp, rasio(c.gp, c.gross), rasio(c.gross, t.gross)],
     fmtCh, { warnaPertama: c.warna, ganjil: i % 2 === 1 }
   ))
-  barisTabel(['TOTAL', '', t.trx, t.qty, t.gross, t.potongan, t.cogs, t.gp, rasio(t.gp, t.gross), 1], fmtCh, { tebal: true, isiWarna: WARNA.kremTua })
+  barisTabel(['TOTAL', '', t.trx, t.qty, t.gross, t.potongan, t.cogs, t.gp, rasio(t.gp, t.gross), t.gross > 0 ? 1 : 0], fmtCh, { tebal: true, isiWarna: WARNA.kremTua })
 
   r += 1
   judulBagian('Metode Pembayaran')
   headerTabel(['Metode', 'Transaksi', 'Nominal Dibayar', 'Porsi'])
   const totalBayar = data.pembayaran.reduce((s, p) => s + p.nominal, 0)
   data.pembayaran.forEach((p, i) => barisTabel([p.metode, p.trx, p.nominal, rasio(p.nominal, totalBayar)], [undefined, INT, RP, PCT], { ganjil: i % 2 === 1 }))
-  barisTabel(['TOTAL', data.pembayaran.reduce((s, p) => s + p.trx, 0), totalBayar, 1], [undefined, INT, RP, PCT], { tebal: true, isiWarna: WARNA.kremTua })
+  barisTabel(['TOTAL', data.pembayaran.reduce((s, p) => s + p.trx, 0), totalBayar, totalBayar > 0 ? 1 : 0], [undefined, INT, RP, PCT], { tebal: true, isiWarna: WARNA.kremTua })
 
   r += 1
   judulBagian('Isi Workbook (klik untuk membuka sheet)')
@@ -497,7 +507,7 @@ export function susunWorkbookLaporan(
       { key: 'batal', header: 'Dibatalkan', width: 11, jenis: 'angka', total: 'sum' },
       { key: 'qty', header: 'Item Terjual', width: 12, jenis: 'angka', total: 'sum' },
       ...kolomUang({ netto: true, kontribusi: true }),
-      { key: 'aov', header: 'Rata-rata / Transaksi', width: 15, jenis: 'rp', total: ref => `IFERROR(${ref('gross')}/${ref('trx')},0)` },
+      { key: 'aov', header: 'Rata-rata / Transaksi', width: 15, jenis: 'rp', total: ref => `IFERROR(${ref('gross')}/${ref('trx')},0)`, totalResult: s => rasio(s.gross, s.trx) },
     ],
     baris: data.outlets.map((o, i) => ({ no: i + 1, ...o, ...lengkapi(o), aov: rasio(o.gross, o.trx) })),
   })
@@ -526,8 +536,8 @@ export function susunWorkbookLaporan(
       { key: 'grup', header: 'Grup Channel', width: 13, jenis: 'teks' },
       { key: 'menu', header: 'Nama Menu / Item', width: 34, jenis: 'teks' },
       { key: 'qty', header: 'Qty', width: 9, jenis: 'angka', total: 'sum' },
-      { key: 'harga', header: 'Harga Rata²', width: 13, jenis: 'rp', total: ref => `IFERROR(${ref('gross')}/${ref('qty')},0)` },
-      { key: 'hpp', header: 'HPP / Unit', width: 12, jenis: 'rp', total: ref => `IFERROR(${ref('cogs')}/${ref('qty')},0)` },
+      { key: 'harga', header: 'Harga Rata²', width: 13, jenis: 'rp', total: ref => `IFERROR(${ref('gross')}/${ref('qty')},0)`, totalResult: s => rasio(s.gross, s.qty) },
+      { key: 'hpp', header: 'HPP / Unit', width: 12, jenis: 'rp', total: ref => `IFERROR(${ref('cogs')}/${ref('qty')},0)`, totalResult: s => rasio(s.cogs, s.qty) },
       ...kolomUang({ netto: true, kontribusi: true }),
     ],
     baris: data.items.map((it, i) => ({
@@ -543,7 +553,7 @@ export function susunWorkbookLaporan(
       { key: 'menu', header: 'Nama Menu / Item', width: 38, jenis: 'teks', total: 'judul' },
       { key: 'outletCount', header: 'Dijual di (Outlet)', width: 13, jenis: 'angka' },
       { key: 'qty', header: 'Qty Terjual', width: 12, jenis: 'angka', total: 'sum' },
-      { key: 'harga', header: 'Harga Rata²', width: 13, jenis: 'rp', total: ref => `IFERROR(${ref('gross')}/${ref('qty')},0)` },
+      { key: 'harga', header: 'Harga Rata²', width: 13, jenis: 'rp', total: ref => `IFERROR(${ref('gross')}/${ref('qty')},0)`, totalResult: s => rasio(s.gross, s.qty) },
       ...kolomUang({ kontribusi: true }),
     ],
     baris: data.menu.map((m, i) => ({ no: i + 1, ...m, ...lengkapi(m), harga: rasio(m.gross, m.qty) })),

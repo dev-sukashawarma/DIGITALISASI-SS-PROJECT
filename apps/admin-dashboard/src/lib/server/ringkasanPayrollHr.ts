@@ -11,6 +11,11 @@ import { createClient } from '@supabase/supabase-js'
 import { isTestOrDevStaff } from '@/lib/staffFilters'
 import { isExcludedOutlet } from '@/lib/outletFilters'
 import { distributeEqualSplit } from '@/lib/opexProrata'
+import {
+  applySukaShawarmaShareToPayrollRow,
+  getSukaShawarmaPayrollShare,
+  scaleAmountByShare,
+} from '@/lib/payrollCompanyAllocation'
 
 function getServiceSupabase() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
@@ -535,7 +540,7 @@ async function hitungRingkasanPayrollHrInti(
       await Promise.all([
         supabase
           .from('payroll_records')
-          .select('id, period_month, period_year, outlet_id, basic_salary, allowance_meal, allowance_transport, allowance_communication, allowance_presence, allowance_position, bonus, deductions, total_salary, status, staff_id, outlet_staff:staff_id(id, name, username, outlet_id, role, account_category, email, contract_type, sub_role, onboarding_stage)')
+          .select('id, period_month, period_year, outlet_id, basic_salary, allowance_meal, allowance_transport, allowance_communication, allowance_presence, allowance_position, bonus, deductions, total_salary, status, staff_id, payroll_allocations, outlet_staff:staff_id(id, name, username, outlet_id, role, account_category, email, contract_type, sub_role, onboarding_stage)')
           .in('period_year', years)
           .in('period_month', months),
         supabase.from('outlets').select('id, name, slug, type, is_active, status, created_at'),
@@ -550,11 +555,14 @@ async function hitungRingkasanPayrollHrInti(
       throw payrollError
     }
 
-    const validPayrollRows = (payrollData || []).filter((r: any) => {
-      const staffRaw: any = r.outlet_staff
-      const staffInfo = Array.isArray(staffRaw) ? staffRaw[0] : staffRaw
-      return !isTestOrDevStaff(staffInfo)
-    })
+    const validPayrollRows = (payrollData || [])
+      .filter((r: any) => {
+        const staffRaw: any = r.outlet_staff
+        const staffInfo = Array.isArray(staffRaw) ? staffRaw[0] : staffRaw
+        return !isTestOrDevStaff(staffInfo)
+      })
+      .map((r: any) => applySukaShawarmaShareToPayrollRow(r))
+      .filter((r: any): r is NonNullable<typeof r> => r !== null)
 
     const jakartaToday = toJakartaDateStr(new Date().toISOString())
     const currentMonthFirstDay = `${jakartaToday.slice(0, 7)}-01`
@@ -591,7 +599,8 @@ async function hitungRingkasanPayrollHrInti(
             allowance_communication,
             sales_bonus,
             deduction_kasbon,
-            deduction_bpjs
+            deduction_bpjs,
+            payroll_allocations
           )
         `)
         .eq('status', 'active')
@@ -1031,6 +1040,8 @@ async function hitungSatuPeriodePayrollHr(params: {
     ) {
       matchingPeriodRows = activeStaffList
         .filter((s: any) => {
+          const finRaw = Array.isArray(s.staff_financials) ? s.staff_financials[0] : s.staff_financials
+          if (getSukaShawarmaPayrollShare(finRaw?.payroll_allocations) <= 0) return false
           // Jangan bebankan staf yang berpangkalan di outlet yang baru dibuat setelah akhir periode ini
           if (s.outlet_id) {
             const oMeta = outletMetaMap.get(s.outlet_id)
@@ -1043,19 +1054,27 @@ async function hitungSatuPeriodePayrollHr(params: {
         })
         .map((s: any) => {
           const finRaw = Array.isArray(s.staff_financials) ? s.staff_financials[0] : s.staff_financials
-          const bSalary = Number(finRaw?.basic_salary || 0)
-          const aMeal = Number(finRaw?.allowance_meal || 0)
-          const aTransport = Number(finRaw?.allowance_transport || 0)
-          const aComm = Number(finRaw?.allowance_communication || 0)
-          const aPres = Number(finRaw?.allowance_presence || 0)
-          const aPos = Number(finRaw?.allowance_position || 0)
+          const share = getSukaShawarmaPayrollShare(finRaw?.payroll_allocations)
+          const rawBasicFull = Number(finRaw?.basic_salary || 0)
+          const bSalary = scaleAmountByShare(rawBasicFull, share)
+          const aMeal = scaleAmountByShare(Number(finRaw?.allowance_meal || 0), share)
+          const aTransport = scaleAmountByShare(Number(finRaw?.allowance_transport || 0), share)
+          const aComm = scaleAmountByShare(Number(finRaw?.allowance_communication || 0), share)
+          const aPres = scaleAmountByShare(Number(finRaw?.allowance_presence || 0), share)
+          const aPos = scaleAmountByShare(Number(finRaw?.allowance_position || 0), share)
           // Kolom allowance_meal dan allowance_presence merupakan kolom cerminan (mirrored) di DB HR; ambil salah satu agar tidak double-count
           const effMealOrPres = aMeal || aPres
-          const deductions = Number(finRaw?.deduction_kasbon || 0) + Number(finRaw?.deduction_bpjs || 0)
+          const deductions = scaleAmountByShare(
+            Number(finRaw?.deduction_kasbon || 0) + Number(finRaw?.deduction_bpjs || 0),
+            share,
+          )
           const isCrewRole = ['crew', 'leader', 'kasir', 'kitchen', 'driver'].includes(s.role)
           const crewOutletBonus = isCrewRole && s.outlet_id ? crewOutletBonusMap.get(`${s.id}_${s.outlet_id}`) : null
           const rpcBonus = crewOutletBonus ? crewOutletBonus.bonus : (bonusMap.get(s.id) || 0)
-          const bBonus = rpcBonus > 0 ? rpcBonus : (isCrewRole ? 0 : Number(finRaw?.sales_bonus || 0))
+          const bBonus = scaleAmountByShare(
+            rpcBonus > 0 ? rpcBonus : (isCrewRole ? 0 : Number(finRaw?.sales_bonus || 0)),
+            share,
+          )
           const totalPcs = crewOutletBonus ? crewOutletBonus.pcs : (pcsMap.get(s.id) || (bBonus > 0 ? (s.role === 'area_manager' || s.role === 'regional_manager' ? Math.round(bBonus / 50) : Math.round(bBonus / 100)) : 0))
           const total = Math.max(0, bSalary + effMealOrPres + aTransport + aComm + aPos + bBonus - deductions)
 
@@ -1076,6 +1095,8 @@ async function hitungSatuPeriodePayrollHr(params: {
             total_salary: total,
             status: 'draft' as const,
             staff_id: s.id,
+            _companyShare: share,
+            _unscaledBasicSalary: rawBasicFull,
             outlet_staff: {
               id: s.id,
               name: s.name,
@@ -1441,7 +1462,8 @@ async function hitungSatuPeriodePayrollHr(params: {
       // Slip HR karyawan baru / trainee tengah bulan yang gapoknya sudah diprorata HR (< Rp 1,8 jt).
       // Baris draft sintetis bulan berjalan (`draft-*`) dikecualikan agar staf OJT/part-time tetap diprorata wajar di outlet parsial.
       const isHrSlipRow = !String(r.id || '').startsWith('draft-')
-      const isAlreadyProratedSlip = isHrSlipRow && rawBasic > 0 && rawBasic < 1_800_000
+      const unscaledBasic = Number((r as any)._unscaledBasicSalary ?? rawBasic)
+      const isAlreadyProratedSlip = isHrSlipRow && unscaledBasic > 0 && unscaledBasic < 1_800_000
 
       if (isPusat) {
         return {

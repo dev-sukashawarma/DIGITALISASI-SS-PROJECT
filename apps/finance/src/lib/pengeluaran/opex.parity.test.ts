@@ -27,6 +27,7 @@ const IDENTICAL_FILES = [
   'lib/pengeluaran/susunBaris.ts',
   'lib/pengeluaran/jointExpense.ts',
   'lib/pengeluaran/rab.ts',
+  'lib/payrollCompanyAllocation.ts',
   'lib/server/ringkasanPayrollHr.ts',
   'app/actions/expenses.ts',
   'app/actions/hrPayroll.ts',

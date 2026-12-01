@@ -450,4 +450,49 @@ describe('Perhitungan Gaji Outlet Parsial & Kru Mutasi', () => {
     expect(allOutlets.managerBonusAllocation).toBe(5_000)
     expect(pusatOnly.basicSalary + pusatOnly.allowances - pusatOnly.deductions).toBe(4_530_000)
   })
+
+  it('memisahkan beban PT Akbar Capital (100% dikeluarkan, 50/50 dibagi proporsional) dari OPEX Head Office', async () => {
+    const PUSAT_UUID = 'ffffffff-ffff-ffff-ffff-ffffffffffff'
+    const sb = buatSupabaseMock({
+      outlets: [],
+      payrollByMonth: {
+        '2026-11': [
+          {
+            id: 'slip-ss', period_month: 11, period_year: 2026, outlet_id: PUSAT_UUID,
+            basic_salary: 4_000_000, allowance_meal: 390_000, allowance_presence: 390_000,
+            bonus: 0, deductions: 0, total_salary: 4_390_000, status: 'draft',
+            payroll_allocations: [{ company_name: 'PT Suka Profit Berkah', percentage: 100 }],
+            staff_id: 's-ss', outlet_staff: { id: 's-ss', name: 'Staf SS', role: 'staff_pusat', outlet_id: PUSAT_UUID },
+          },
+          {
+            id: 'slip-akbar', period_month: 11, period_year: 2026, outlet_id: PUSAT_UUID,
+            basic_salary: 3_500_000, allowance_meal: 390_000, allowance_presence: 390_000,
+            bonus: 0, deductions: 0, total_salary: 3_890_000, status: 'draft',
+            payroll_allocations: [{ company_name: 'PT Akbar Capital', percentage: 100 }],
+            staff_id: 's-akbar', outlet_staff: { id: 's-akbar', name: 'Rendy Irawan', role: 'developer', outlet_id: PUSAT_UUID },
+          },
+          {
+            id: 'slip-split', period_month: 11, period_year: 2026, outlet_id: PUSAT_UUID,
+            basic_salary: 4_200_000, allowance_meal: 390_000, allowance_presence: 390_000,
+            bonus: 0, deductions: 250_000, total_salary: 4_340_000, status: 'draft',
+            payroll_allocations: [
+              { company_name: 'PT Suka Profit Berkah', percentage: 50 },
+              { company_name: 'PT Akbar Capital', percentage: 50 },
+            ],
+            staff_id: 's-split', outlet_staff: { id: 's-split', name: 'Muhammad Irsyad Tawaqal', role: 'developer', outlet_id: PUSAT_UUID },
+          },
+        ],
+      },
+    })
+
+    const pusat = await hitungRingkasanPayrollHr({ from: '2026-11-01', to: '2026-11-30', outletId: 'PUSAT' }, sb)
+
+    // Hanya Staf SS (100%) + Irsyad (50%); Rendy (100% PT Akbar Capital) harus keluar
+    expect(pusat.totalStaff).toBe(2)
+    expect(pusat.basicSalary).toBe(4_000_000 + 2_100_000)
+    expect(pusat.allowances).toBe(390_000 + 195_000)
+    expect(pusat.deductions).toBe(125_000)
+    expect(pusat.totalSalary).toBe(4_390_000 + 2_170_000)
+    expect((pusat.staffDetails ?? []).map(s => s.staffName)).not.toContain('Rendy Irawan')
+  })
 })

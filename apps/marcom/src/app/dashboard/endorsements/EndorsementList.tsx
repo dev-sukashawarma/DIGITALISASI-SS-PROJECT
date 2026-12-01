@@ -2022,7 +2022,7 @@ export default function EndorsementList({
                   <option value="VISIT">KOL Reguler (Visit Outlet)</option>
                   <option value="AGENCY">Agency HDA GO</option>
                         <option value="TIKTOKGO">TiktokGO</option>
-                  <option value="DELIVERY">SS Online (Ekspedisi)</option>
+                  <option value="DELIVERY">SS Online (Arsip)</option>
                 </select>
               </div>
 
@@ -3929,7 +3929,6 @@ export default function EndorsementList({
                         <option value="VISIT">Visit Outlet Fisik</option>
                         <option value="AGENCY">Agency HDA GO</option>
                         <option value="TIKTOKGO">TiktokGO</option>
-                        <option value="DELIVERY">SS Online (Paket Ekspedisi)</option>
                       </select>
                     </div>
 
@@ -4321,7 +4320,9 @@ export default function EndorsementList({
                         <option value="VISIT">Visit Outlet Fisik</option>
                         <option value="AGENCY">Agency HDA GO</option>
                         <option value="TIKTOKGO">TiktokGO</option>
-                        <option value="DELIVERY">SS Online (Paket Ekspedisi)</option>
+                        {editType === 'DELIVERY' && (
+                          <option value="DELIVERY">SS Online (Arsip)</option>
+                        )}
                       </select>
                     </div>
 

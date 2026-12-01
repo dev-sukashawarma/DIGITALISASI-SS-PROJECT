@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   FileCheck,
   CheckCircle2,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { createBrowserClient } from '@supabase/ssr'
+import { ssOnlineTampilDiPeriode } from '@/lib/laba-rugi/outletTutup'
 
 const MONTHS = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -283,6 +284,12 @@ const OUTLETS_MKT = [
 export default function MarcomEomClosingClient() {
   const [month] = useState(9)
   const [year] = useState(2026)
+  const outletsMktPeriode = useMemo(() => {
+    const periodeMulai = `${year}-${String(month).padStart(2, '0')}-01`
+    return ssOnlineTampilDiPeriode(periodeMulai)
+      ? OUTLETS_MKT
+      : OUTLETS_MKT.filter((o) => o.type !== 'Online')
+  }, [month, year])
   const [isVerified, setIsVerified] = useState(false)
   const [notes, setNotes] = useState(
     'Seluruh kampanye berbayar Meta/TikTok dan endorsement 4 food vlogger telah tayang 100% dengan rata-rata ROAS 6.2x dan sales uplift positif.'
@@ -824,7 +831,7 @@ export default function MarcomEomClosingClient() {
               </tr>
             </thead>
             <tbody className="divide-y divide-suka-gray-100 font-medium">
-              {OUTLETS_MKT.map((o, idx) => (
+              {outletsMktPeriode.map((o, idx) => (
                 <tr key={o.no} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/60'}>
                   <td className="py-2 px-3 text-center text-suka-gray-400">{o.no}</td>
                   <td className="py-2 px-4 font-bold text-suka-ink">{o.name}</td>
@@ -847,16 +854,16 @@ export default function MarcomEomClosingClient() {
               {/* Grand Total Row */}
               <tr className="bg-amber-100/80 font-black text-amber-950 border-t-2 border-amber-300">
                 <td colSpan={3} className="py-2.5 px-4 text-left">
-                  TOTAL KONSOLIDASI (22 OUTLET)
+                  TOTAL KONSOLIDASI ({outletsMktPeriode.length} OUTLET)
                 </td>
                 <td className="py-2.5 px-3 text-right">
-                  {formatRupiah(OUTLETS_MKT.reduce((a, b) => a + b.grossPos, 0))}
+                  {formatRupiah(outletsMktPeriode.reduce((a, b) => a + b.grossPos, 0))}
                 </td>
                 <td className="py-2.5 px-3 text-right text-amber-900">
-                  {formatRupiah(OUTLETS_MKT.reduce((a, b) => a + b.alloc, 0))}
+                  {formatRupiah(outletsMktPeriode.reduce((a, b) => a + b.alloc, 0))}
                 </td>
                 <td className="py-2.5 px-3 text-center">
-                  22 Outlet Lengkap
+                  {outletsMktPeriode.length} Outlet Lengkap
                 </td>
                 <td className="py-2.5 px-3 text-center text-emerald-900">
                   +14.8% (Target)

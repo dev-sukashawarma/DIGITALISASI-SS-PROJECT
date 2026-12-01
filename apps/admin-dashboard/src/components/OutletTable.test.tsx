@@ -135,6 +135,19 @@ describe('OutletTable', () => {
     expect(onToggleActive).toHaveBeenCalledWith(office)
   })
 
+  it('lokasi Gudang (type=gudang) memakai wizard Tutup Outlet saat aktif dan menautkan ke Papan Penutupan saat nonaktif', () => {
+    const gudangAktif: Outlet = { ...mockOutlets[0], id: 'gudang-sso', name: 'GUDANG SS ONLINE', type: 'gudang', is_active: true, status: 'active' }
+    const onToggleActive = vi.fn()
+    render(<OutletTable rows={[gudangAktif]} onToggleActive={onToggleActive} />)
+    fireEvent.click(screen.getAllByTitle('Tutup Outlet')[0])
+    expect(onToggleActive).toHaveBeenCalledWith(gudangAktif)
+
+    const gudangTutup: Outlet = { ...gudangAktif, is_active: false, status: 'inactive' }
+    render(<OutletTable rows={[gudangTutup]} onToggleActive={onToggleActive} />)
+    const tautan = screen.getAllByTitle('Papan Penutupan (buka kembali / bereskan)')
+    expect(tautan[0].closest('a')?.getAttribute('href')).toBe('/dashboard/penutupan-outlet/gudang-sso')
+  })
+
   it('outlet Persiapan: badge menautkan ke papan, tanpa tombol aktifkan/hapus', () => {
     const outletsWithPending: Outlet[] = [
       ...mockOutlets,

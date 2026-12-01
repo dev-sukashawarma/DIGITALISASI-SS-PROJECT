@@ -68,3 +68,18 @@ export function saringOutletPeriode<T extends StatusTutupOutlet>(outlets: T[], p
   if (!periodeMulai) return outlets
   return outlets.filter((o) => outletTampilDiPeriode(o, periodeMulai))
 }
+
+/** Tanggal tutup permanen unit SS Online (hari terakhir jualan 30 Nov 2026 WIB). */
+export const SS_ONLINE_TUTUP_AT = '2026-11-30T23:59:59+07:00'
+
+/** Status tutup kanonik untuk opsi virtual `ss-online` pada pemilih & laporan. */
+export const SS_ONLINE_STATUS_TUTUP: Readonly<StatusTutupOutlet> = {
+  status: 'inactive',
+  is_active: false,
+  nonaktif_at: SS_ONLINE_TUTUP_AT,
+}
+
+/** True bila opsi `SS ONLINE` masih tampil di pemilih untuk periode mulai `periodeMulai`. */
+export function ssOnlineTampilDiPeriode(periodeMulai?: string | null): boolean {
+  return outletTampilDiPeriode(SS_ONLINE_STATUS_TUTUP, periodeMulai)
+}

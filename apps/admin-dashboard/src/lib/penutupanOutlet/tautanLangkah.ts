@@ -24,9 +24,11 @@ const PETA: Record<string, { app: App | null; path: string } | null> = {
   kas_kecil: { app: 'finance', path: '/approval' },
   kanal_online: { app: null, path: '/dashboard/app-retail/outlet' },
   mitra: { app: null, path: '/dashboard/owner/kelola-mitra' },
+  import_ecommerce_tutup: { app: null, path: '/dashboard/ecommerce/import-sales' },
   stok: null,
   pesanan_nyasar: null,
   merchant_ojol: null,
+  merchant_marketplace: null,
   aset: null,
   biaya_rutin: null,
 }

@@ -29,12 +29,16 @@ function segarkan(outletId: string) {
   revalidatePath('/dashboard/outlets')
 }
 
-/** Order Online mengikuti status outlet di DB (status & is_active dibaca ulang). */
-async function sinkronDariDb(outletId: string): Promise<void> {
+/** Order Online mengikuti status outlet di DB (status & is_active dibaca ulang).
+ *  Mengembalikan true bila sinkronisasi dijalankan (outlet internal/mitra),
+ *  false bila dilewati (gudang tidak terdaftar di aplikasi Order Online). */
+async function sinkronDariDb(outletId: string): Promise<boolean> {
   const supabase = await createClient()
   const { data, error } = await supabase.from('outlets').select(KOLOM_OUTLET).eq('id', outletId).single()
   if (error) throw new Error(error.message)
+  if (data.type === 'gudang') return false
   await sinkronOutletKeOrderOnline(data, { mode: 'status' })
+  return true
 }
 
 export async function ambilStatusPenutupan(outletId: string): Promise<StatusPenutupan> {
@@ -117,14 +121,16 @@ export async function tutupOutlet(input: {
 
     let peringatan: string | undefined
     try {
-      await sinkronDariDb(input.outletId)
-      const { error: errCentang } = await supabase.rpc('centang_langkah_penutupan', {
-        p_outlet_id: input.outletId,
-        p_kunci: 'kanal_online',
-        p_catatan: 'Otomatis: aplikasi & Order Online dimatikan saat tutup',
-        p_batal: false,
-      })
-      if (errCentang) throw new Error(errCentang.message)
+      const disinkron = await sinkronDariDb(input.outletId)
+      if (disinkron) {
+        const { error: errCentang } = await supabase.rpc('centang_langkah_penutupan', {
+          p_outlet_id: input.outletId,
+          p_kunci: 'kanal_online',
+          p_catatan: 'Otomatis: aplikasi & Order Online dimatikan saat tutup',
+          p_batal: false,
+        })
+        if (errCentang) throw new Error(errCentang.message)
+      }
     } catch (e) {
       peringatan = `Order Online gagal dimatikan (${pesanGalat(e)}) — cek manual lalu centang di papan`
     }

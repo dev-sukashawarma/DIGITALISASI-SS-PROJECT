@@ -27,8 +27,8 @@ const papanPersiapan = (id: string) => `/dashboard/pembukaan-outlet/${id}`
 /** Papan Penutupan — tempat outlet internal/mitra yang tutup dibereskan atau dibuka kembali. */
 const papanPenutupan = (id: string) => `/dashboard/penutupan-outlet/${id}`
 
-/** Outlet internal/mitra: aktif↔nonaktif hanya lewat Tutup Outlet / Buka kembali. */
-const lewatWizardPenutupan = (o: Outlet) => o.type === 'internal' || o.type === 'mitra'
+/** Outlet internal/mitra/gudang: aktif↔nonaktif hanya lewat Tutup Outlet / Buka kembali. */
+const lewatWizardPenutupan = (o: Outlet) => o.type === 'internal' || o.type === 'mitra' || o.type === 'gudang'
 
 function hasValidCoordinates(lat: number, lng: number): boolean {
   return Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0)

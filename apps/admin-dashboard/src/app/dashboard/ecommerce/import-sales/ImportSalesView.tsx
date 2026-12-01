@@ -1,11 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { UploadCloud, FileSpreadsheet, CheckCircle, AlertCircle } from 'lucide-react'
+import { UploadCloud, FileSpreadsheet, CheckCircle, AlertCircle, AlertTriangle } from 'lucide-react'
 import { Button, Spinner } from '@suka/design-system'
 import * as XLSX from 'xlsx'
 import { createClient } from '@/lib/supabase'
+import { pesanErrorCutoffSsOnline, validasiCutoffOrderSsOnline } from '@/lib/ecommerce/cutoffSsOnline'
 
 export default function ImportSalesView() {
   const supabase = createClient()
@@ -30,8 +31,11 @@ export default function ImportSalesView() {
   const [parsedData, setParsedData] = useState<any[]>([])
   const [ordersPayload, setOrdersPayload] = useState<any[]>([])
   const [isProcessing, setIsProcessing] = useState(false)
-  const [deductStock, setDeductStock] = useState(false)
   const [result, setResult] = useState<{ success?: boolean; message?: string; processed?: number } | null>(null)
+  const cutoffCheck = useMemo(
+    () => (ordersPayload.length > 0 ? validasiCutoffOrderSsOnline(ordersPayload) : null),
+    [ordersPayload]
+  )
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0]
@@ -167,6 +171,10 @@ export default function ImportSalesView() {
 
   const handleProcess = async () => {
     if (!selectedEntityId || !selectedChannelId || ordersPayload.length === 0) return
+    if (cutoffCheck && !cutoffCheck.valid) {
+      setResult({ success: false, message: pesanErrorCutoffSsOnline(cutoffCheck) })
+      return
+    }
     setIsProcessing(true)
     setResult(null)
     
@@ -177,7 +185,7 @@ export default function ImportSalesView() {
         body: JSON.stringify({
           entity_id: selectedEntityId,
           channel_id: selectedChannelId,
-          deduct_stock: deductStock,
+          deduct_stock: false,
           orders: ordersPayload
         })
       })
@@ -201,6 +209,18 @@ export default function ImportSalesView() {
 
   return (
     <div className="space-y-6">
+      <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 flex items-start gap-3">
+        <AlertTriangle className="text-amber-600 shrink-0 mt-0.5" size={20} />
+        <div className="text-sm text-amber-900">
+          <p className="font-bold">Mode Closing November 2026 — SS Online ditutup permanen per 1 Desember 2026</p>
+          <p className="mt-0.5 text-amber-800">
+            Import hanya menerima pesanan susulan bertanggal <strong>s.d. 30 November 2026 (WIB)</strong> untuk
+            keperluan closing. Pesanan mulai 1 Desember 2026 ditolak otomatis, dan potong stok otomatis dinonaktifkan
+            (penyelesaian stok GUDANG SS ONLINE dilakukan lewat Opname Penutupan &amp; Mutasi Stok).
+          </p>
+        </div>
+      </div>
+
       <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
@@ -231,31 +251,16 @@ export default function ImportSalesView() {
           </div>
         </div>
 
-        <div className="pt-4 border-t border-gray-100 flex items-center justify-between">
+        <div className="pt-4 border-t border-gray-100 flex items-center justify-between opacity-65">
           <div>
-            <label className="block text-sm font-bold text-gray-800">Potong Stok Gudang Pusat</label>
-            <p className="text-xs text-gray-500">Aktifkan untuk otomatis mengurangi bahan baku sesuai resep dari stok Gudang Pusat.</p>
+            <label className="block text-sm font-bold text-gray-800">Potong Stok Otomatis (Dinonaktifkan)</label>
+            <p className="text-xs text-gray-500">
+              Dinonaktifkan selama mode closing penutupan SS Online agar tidak mengubah saldo hasil Opname Penutupan.
+            </p>
           </div>
-          <div className="relative inline-block w-12 mr-2 align-middle select-none transition duration-200 ease-in">
-            <input 
-              type="checkbox" 
-              name="toggle" 
-              id="deduct-stock-toggle"
-              checked={deductStock}
-              onChange={(e) => setDeductStock(e.target.checked)}
-              className="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 appearance-none cursor-pointer focus:outline-none focus:ring-0 checked:right-0 checked:border-blue-600 border-gray-300"
-              style={{
-                right: deductStock ? '0' : '1.5rem',
-                borderColor: deductStock ? '#2563eb' : '#d1d5db',
-                transition: 'all 0.2s ease-in-out',
-                backgroundColor: deductStock ? '#2563eb' : '#fff'
-              }}
-            />
-            <label 
-              htmlFor="deduct-stock-toggle" 
-              className={`toggle-label block overflow-hidden h-6 rounded-full cursor-pointer ${deductStock ? 'bg-blue-600' : 'bg-gray-300'}`}
-            ></label>
-          </div>
+          <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600">
+            Nonaktif
+          </span>
         </div>
 
         <div className="pt-4 border-t border-gray-100">
@@ -286,9 +291,22 @@ export default function ImportSalesView() {
           </div>
         </div>
 
+        {cutoffCheck && !cutoffCheck.valid && (
+          <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 flex items-start gap-2.5 text-sm text-red-800">
+            <AlertCircle className="text-red-600 shrink-0 mt-0.5" size={18} />
+            <p>{pesanErrorCutoffSsOnline(cutoffCheck)}</p>
+          </div>
+        )}
+
         <div className="pt-4 flex justify-end">
           <Button 
-            disabled={!selectedEntityId || !selectedChannelId || ordersPayload.length === 0 || isProcessing}
+            disabled={
+              !selectedEntityId ||
+              !selectedChannelId ||
+              ordersPayload.length === 0 ||
+              isProcessing ||
+              Boolean(cutoffCheck && !cutoffCheck.valid)
+            }
             className="rounded-xl flex items-center gap-2 bg-blue-600 text-white"
             onClick={handleProcess}
           >

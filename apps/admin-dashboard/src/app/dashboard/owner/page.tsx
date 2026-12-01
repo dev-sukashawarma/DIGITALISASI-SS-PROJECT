@@ -7,6 +7,7 @@ import OwnerDashboardView from './OwnerDashboardView'
 import DashboardLoadError from './DashboardLoadError'
 import type { SalesSource, PeriodFilterValue } from '@/lib/types'
 import { isTestOutlet, TEST_OUTLET_ID } from '@/lib/outletFilters'
+import { SS_ONLINE_STATUS_TUTUP } from '@/lib/outletTutup'
 import {
   hitungOpexLabaRugi,
   hitungWastePeriode,
@@ -86,7 +87,7 @@ export default async function OwnerDashboardPage({ searchParams }: { searchParam
     : rawOutlets
   const outlets = (allOutletsRaw ?? []).filter((o) => !isTestOutlet(o))
   const allOutletsWithSS = [
-    { id: 'ss-online', name: 'SS ONLINE', type: 'online' } as any,
+    { id: 'ss-online', name: 'SS ONLINE', type: 'online', ...SS_ONLINE_STATUS_TUTUP } as any,
     ...outlets,
   ]
   const scopedOutlets = lockedOutletId

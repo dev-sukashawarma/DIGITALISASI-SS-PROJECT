@@ -195,9 +195,9 @@ export default function OutletsPage() {
   }
 
   function handleToggleActive(o: Outlet) {
-    // Outlet internal/mitra ditutup lewat wizard (tanggal + alasan, papan Penutupan).
+    // Outlet internal/mitra/gudang ditutup lewat wizard (tanggal + alasan, papan Penutupan).
     // Yang nonaktif tidak sampai ke sini: tabel menautkannya ke papan Penutupan.
-    if (o.type === 'internal' || o.type === 'mitra') {
+    if (o.type === 'internal' || o.type === 'mitra' || o.type === 'gudang') {
       setMenutup(o)
       return
     }

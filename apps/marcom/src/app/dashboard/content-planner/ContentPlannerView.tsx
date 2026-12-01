@@ -604,15 +604,27 @@ export default function ContentPlannerView({
             <span>Lihat Metrik Data</span>
           </Link>
 
-          <button
-            onClick={openCreateModal}
-            className="inline-flex items-center justify-center space-x-2 px-4 py-2.5 bg-[#D9480F] hover:bg-[#B83808] text-white rounded-xl text-xs sm:text-sm font-bold shadow-sm transition-all duration-150 hover:shadow-md cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Tambah Rencana Konten</span>
-          </button>
+          {outletFilter !== 'SS_ONLINE' && (
+            <button
+              onClick={openCreateModal}
+              className="inline-flex items-center justify-center space-x-2 px-4 py-2.5 bg-[#D9480F] hover:bg-[#B83808] text-white rounded-xl text-xs sm:text-sm font-bold shadow-sm transition-all duration-150 hover:shadow-md cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Tambah Rencana Konten</span>
+            </button>
+          )}
         </div>
       </div>
+
+      {outletFilter === 'SS_ONLINE' && (
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-sm text-amber-900">
+          <p className="font-bold">Arsip Kanal SS Online — Ditutup Permanen per 1 Desember 2026</p>
+          <p className="text-xs text-amber-800 mt-0.5">
+            Tampilan ini bersifat arsip untuk melihat histori rencana konten SS Online. Pembuatan rencana konten baru
+            untuk kanal SS Online telah dinonaktifkan.
+          </p>
+        </div>
+      )}
 
       {/* Top Tab Switcher & Child Sub-Tabs */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">

@@ -1,7 +1,14 @@
 export type { HasilAksi } from '@/lib/pembukaanOutlet/types'
 
 /** Langkah yang dicentang manual (sama dengan daftar di RPC centang_langkah_penutupan). */
-export type KunciManual = 'kanal_online' | 'merchant_ojol' | 'mitra' | 'aset' | 'biaya_rutin'
+export type KunciManual =
+  | 'kanal_online'
+  | 'merchant_ojol'
+  | 'merchant_marketplace'
+  | 'import_ecommerce_tutup'
+  | 'mitra'
+  | 'aset'
+  | 'biaya_rutin'
 
 export interface LangkahPenutupan {
   kunci: string
@@ -18,7 +25,7 @@ export interface LangkahPenutupan {
 export interface StatusPenutupan {
   outletId: string
   nama: string
-  jenis: 'internal' | 'mitra'
+  jenis: 'internal' | 'mitra' | 'gudang'
   status: 'active' | 'inactive'
   /** YYYY-MM-DD (WIB) — tanggal terakhir jualan. */
   nonaktifAt: string | null

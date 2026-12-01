@@ -257,7 +257,7 @@ export default function Sidebar({
             {
               name: 'SS Online',
               href: '/dashboard/content-planner?scope=ss_online',
-              badge: null,
+              badge: 'Arsip',
             },
             {
               name: 'Region',

@@ -11,6 +11,7 @@ import { CATEGORY_META } from '@/lib/expenseCategories'
 import { type KasirResponse, SETORAN_WAJIB_MULAI, AMBANG_MERAH } from './types'
 import type { EomOutlet } from '@/lib/eom/kasir'
 import { prepareBadgeImages, drawBadge } from './pdfChannelBadge'
+import { ssOnlineTampilDiPeriode } from '@/lib/outletTutup'
 
 const MONTHS = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -202,8 +203,10 @@ export async function buildKasirEomPdf(d: KasirResponse, dicetakOleh: string) {
   doc.setFontSize(7.5)
   doc.setTextColor(71, 85, 105)
   const cut = d.hppCutoff
+  const adaSsOnline = ssOnlineTampilDiPeriode(from) || (d.outletDetails ?? []).some((o) => o.outletType === 'online')
+  const labelSumber = adaSsOnline ? 'data POS & SS Online' : 'data POS'
   const notes = [
-    `Sumber: data POS & SS Online ${tglPendek(from)} - ${tglPendek(to)} (${d.kpi.totalOrders.toLocaleString('id-ID')} order selesai), rumus sama dengan Rangkuman Penjualan (Semua Cabang, Semua Channel). Data ditarik ${new Date(d.fetchedAt).toLocaleString('id-ID')}.`,
+    `Sumber: ${labelSumber} ${tglPendek(from)} - ${tglPendek(to)} (${d.kpi.totalOrders.toLocaleString('id-ID')} order selesai), rumus sama dengan Rangkuman Penjualan (Semua Cabang, Semua Channel). Data ditarik ${new Date(d.fetchedAt).toLocaleString('id-ID')}.`,
     cut ? `HPP mengikuti tanggal order; ada pergantian HPP mulai ${tglPendek(cut)}, sehingga HPP dipecah ${tglPendek(from)} - ${tglPendek(dayBefore(cut))} dan ${tglPendek(cut)} - ${tglPendek(to)}.` : 'HPP mengikuti tanggal order; tidak ada pergantian HPP di bulan ini.',
   ]
   notes.forEach((n) => {

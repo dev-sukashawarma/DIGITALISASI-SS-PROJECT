@@ -60,7 +60,7 @@ export default async function PenutupanOutletPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-suka-ink">{s.nama}</span>
                         <span className="rounded-full bg-suka-cream px-2 py-0.5 text-xs font-semibold text-suka-brown">
-                          {s.jenis === 'mitra' ? 'Mitra' : 'Internal'}
+                          {s.jenis === 'mitra' ? 'Mitra' : s.jenis === 'gudang' ? 'Gudang' : 'Internal'}
                         </span>
                       </div>
                       <p className="mt-1 text-sm text-suka-ink/70">

@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase'
 import { useScopedFilter } from '@/hooks/useScopedFilter'
 import { BiayaRabPanel } from '@/components/BiayaRabPanel'
 import { useOutlets } from '@/hooks/useOutlets'
-import { outletTampilDiPeriode } from '@/lib/outletTutup'
+import { SS_ONLINE_STATUS_TUTUP, outletTampilDiPeriode } from '@/lib/outletTutup'
 import { useSalesDaily } from '@/hooks/useSalesDaily'
 import { useExpenses } from '@/hooks/useExpenses'
 import { useHpp } from '@/hooks/useHpp'
@@ -101,7 +101,7 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
   const { investments: mitraInvestments, loading: mitraLoading } = useMitraInvestments()
 
   const allOutlets = useMemo(() => [
-    { id: 'ss-online', name: 'SS ONLINE', type: 'online' } as any,
+    { id: 'ss-online', name: 'SS ONLINE', type: 'online', ...SS_ONLINE_STATUS_TUTUP } as any,
     ...rawOutlets.filter(o => !isTestOutlet(o))
   ], [rawOutlets])
 

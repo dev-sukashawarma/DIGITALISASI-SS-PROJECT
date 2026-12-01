@@ -4,7 +4,7 @@ import { useMemo, useState, useEffect } from 'react'
 import { useScopedFilter, invalidateAllLabaRugiQueries } from '@/components/laba-rugi/hooks'
 import { BiayaRabPanel } from '@/components/laba-rugi/BiayaRabPanel'
 import { useOutlets } from '@/components/laba-rugi/hooks'
-import { outletTampilDiPeriode } from '@/lib/laba-rugi/outletTutup'
+import { SS_ONLINE_STATUS_TUTUP, outletTampilDiPeriode } from '@/lib/laba-rugi/outletTutup'
 import { useSalesDaily } from '@/components/laba-rugi/hooks'
 import { useExpenses } from '@/components/laba-rugi/hooks'
 import { useHpp } from '@/components/laba-rugi/hooks'
@@ -94,7 +94,7 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
   const { investments: mitraInvestments, loading: mitraLoading } = useMitraInvestments()
 
   const allOutlets = useMemo(() => [
-    { id: 'ss-online', name: 'SS ONLINE', type: 'online' } as any,
+    { id: 'ss-online', name: 'SS ONLINE', type: 'online', ...SS_ONLINE_STATUS_TUTUP } as any,
     ...rawOutlets.filter(o => !isTestOutlet(o))
   ], [rawOutlets])
 

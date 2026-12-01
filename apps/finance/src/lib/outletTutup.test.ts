@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  SS_ONLINE_STATUS_TUTUP,
   batasTampilOutletTutup,
   keteranganTutup,
   outletSudahTutup,
   outletTampilDiPeriode,
   saringOutletPeriode,
+  ssOnlineTampilDiPeriode,
 } from './outletTutup'
 
 // Tanggal tutup disimpan RPC tutup_outlet sebagai 23:59:59 WIB = 16:59:59 UTC.
@@ -80,5 +82,14 @@ describe('saringOutletPeriode', () => {
   it('menyaring sesuai awal periode dan mempertahankan urutan', () => {
     const hasil = saringOutletPeriode([sukmajaya, aktif, sawangan], '2026-11-01')
     expect(hasil.map((o) => o.id)).toEqual(['emp', 'swg'])
+  })
+})
+
+describe('ssOnlineTampilDiPeriode', () => {
+  it('tampil untuk periode <= 30 Nov 2026 dan tersembunyi mulai 1 Des 2026', () => {
+    expect(ssOnlineTampilDiPeriode('2026-11-01')).toBe(true)
+    expect(ssOnlineTampilDiPeriode('2026-11-30')).toBe(true)
+    expect(ssOnlineTampilDiPeriode('2026-12-01')).toBe(false)
+    expect(keteranganTutup(SS_ONLINE_STATUS_TUTUP)).toBe('Tutup 30 Nov')
   })
 })

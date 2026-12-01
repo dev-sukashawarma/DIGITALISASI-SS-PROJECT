@@ -78,6 +78,7 @@ export default function HppDashboardView({ items, channels }: HppDashboardViewPr
 
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
+  const [showArchivedSsOnline, setShowArchivedSsOnline] = useState(false)
   const [sortField, setSortField] = useState<'default' | 'name' | 'price' | 'hpp' | 'profit' | 'margin'>('default')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   
@@ -170,7 +171,7 @@ export default function HppDashboardView({ items, channels }: HppDashboardViewPr
 
   // Filtered Main Table Items
   const filteredItems = useMemo(() => {
-    let res = items
+    let res = showArchivedSsOnline ? items : items.filter(r => r.categoryId !== 'ecommerce')
 
     // Filter by Category
     if (selectedCategory !== 'all') {
@@ -245,7 +246,7 @@ export default function HppDashboardView({ items, channels }: HppDashboardViewPr
 
       return sortDir === 'asc' ? comparison : -comparison
     })
-  }, [items, selectedCategory, searchQuery, sortField, sortDir])
+  }, [items, selectedCategory, searchQuery, sortField, sortDir, showArchivedSsOnline])
 
   const handleSort = (field: 'default' | 'name' | 'price' | 'hpp' | 'profit' | 'margin') => {
     if (sortField === field) {
@@ -487,8 +488,8 @@ export default function HppDashboardView({ items, channels }: HppDashboardViewPr
           </span>
         </button>
 
-        {/* 10 Category Groups */}
-        {CATEGORY_GROUPS.map((cat) => {
+        {/* 10 Category Groups (arsip ecommerce disembunyikan kecuali toggle arsip aktif) */}
+        {CATEGORY_GROUPS.filter((cat) => showArchivedSsOnline || cat.id !== 'ecommerce').map((cat) => {
           const count = categoryCountMap[cat.id] || 0
           const isSelected = selectedCategory === cat.id
           const isTikTok = cat.id === 'tiktok'
@@ -551,7 +552,23 @@ export default function HppDashboardView({ items, channels }: HppDashboardViewPr
             </button>
           )}
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              const next = !showArchivedSsOnline
+              setShowArchivedSsOnline(next)
+              if (!next && selectedCategory === 'ecommerce') setSelectedCategory('all')
+            }}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-colors ${
+              showArchivedSsOnline
+                ? 'bg-gray-100 text-gray-800 border-gray-300'
+                : 'bg-white text-gray-500 border-dashed border-gray-300 hover:text-gray-700 hover:border-gray-400'
+            }`}
+            title="SS Online ditutup permanen per 1 Des 2026; data HPP historis tetap disimpan sebagai arsip"
+          >
+            {showArchivedSsOnline ? 'Sembunyikan Arsip SS Online' : 'Arsip: SS Online'}
+          </button>
           <button
             onClick={handleBulkAutoCalculate}
             disabled={isSaving || isLoadingOutlets}
@@ -705,12 +722,12 @@ export default function HppDashboardView({ items, channels }: HppDashboardViewPr
                   })
                 }
 
-                if (isSsOnlineAvailable) {
+                if (showArchivedSsOnline && isSsOnlineAvailable) {
                   const ssPrice = row.channelPrices.ss_online || row.channelPrices.tiktok_shop || row.channelPrices.shopee_shop || row.price
                   const ssHpp = row.channelHpp?.ss_online ?? row.channelHpp?.tiktok_shop ?? row.channelHpp?.shopee_shop ?? (isRegulerItem ? null : offlineHpp)
                   channelRows.push({
                     channelKey: 'ss_online',
-                    label: 'SS ONLINE',
+                    label: 'SS ONLINE (ARSIP)',
                     price: (ssPrice !== undefined && ssPrice !== null && Number(ssPrice) > 0) ? Number(ssPrice) : row.price,
                     hppPusat: ssHpp,
                     bomHpp: row.hpp,

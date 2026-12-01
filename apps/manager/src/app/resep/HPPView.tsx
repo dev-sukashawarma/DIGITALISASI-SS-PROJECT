@@ -123,6 +123,7 @@ export default function HPPView({ items, channels }: HPPViewProps) {
   const supabase = createClient()
 
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'offline' | 'online_web' | 'food_apps' | 'tiktok_go' | 'ss_online'>('all')
+  const [showArchivedSsOnline, setShowArchivedSsOnline] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [sortField, setSortField] = useState<SortField>('order')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
@@ -297,7 +298,7 @@ export default function HPPView({ items, channels }: HPPViewProps) {
         })
       }
 
-      // 5. SS Online (TikTok Shop & Shopee)
+      // 5. SS Online (TikTok Shop & Shopee) — diarsipkan per 1 Des 2026 (default tersembunyi)
       const hasSsOnlineHpp = item.channelHpp?.ss_online !== undefined || item.channelHpp?.tiktok_shop !== undefined
       const isSsOnlineActive =
         isChannelActive('ss_online') ||
@@ -305,7 +306,7 @@ export default function HPPView({ items, channels }: HPPViewProps) {
         isChannelActive('shopee_shop') ||
         hasSsOnlineHpp
 
-      if (isSsOnlineActive) {
+      if (showArchivedSsOnline && isSsOnlineActive) {
         const ssHpp = item.channelHpp?.ss_online ?? item.channelHpp?.tiktok_shop ?? null
         const ssPrice = item.channelPrices?.ss_online ?? item.channelPrices?.tiktok_shop ?? item.price
         rows.push({
@@ -317,7 +318,7 @@ export default function HPPView({ items, channels }: HPPViewProps) {
           hppOverride: ssHpp !== null ? Number(ssHpp) : null,
           isPartial: item.isPartial,
           categoryKey: 'ss_online',
-          categoryLabel: 'SS Online',
+          categoryLabel: 'SS Online (Arsip · Tutup 30 Nov)',
           price: ssPrice,
           logos: (
             <span
@@ -338,7 +339,7 @@ export default function HPPView({ items, channels }: HPPViewProps) {
     }
 
     return rows
-  }, [items])
+  }, [items, showArchivedSsOnline])
 
   // Sort logic helper
   const handleSort = (field: SortField) => {
@@ -709,18 +710,36 @@ export default function HPPView({ items, channels }: HPPViewProps) {
             <ChannelLogo channelId="tiktokgo" size={14} />
             TikTok Go
           </button>
+          {showArchivedSsOnline && (
+            <button
+              onClick={() => setSelectedFilter('ss_online')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
+                selectedFilter === 'ss_online'
+                  ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                  : 'bg-white text-gray-600 border-gray-200 hover:border-gray-400'
+              }`}
+            >
+              <span className="inline-flex items-center justify-center rounded-full w-4 h-4 bg-rose-600 text-white p-0.5">
+                <ShoppingBag className="w-2.5 h-2.5" />
+              </span>
+              SS Online (Arsip)
+            </button>
+          )}
           <button
-            onClick={() => setSelectedFilter('ss_online')}
+            type="button"
+            onClick={() => {
+              const next = !showArchivedSsOnline
+              setShowArchivedSsOnline(next)
+              if (!next && selectedFilter === 'ss_online') setSelectedFilter('all')
+            }}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
-              selectedFilter === 'ss_online'
-                ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
-                : 'bg-white text-gray-600 border-gray-200 hover:border-gray-400'
+              showArchivedSsOnline
+                ? 'bg-gray-100 text-gray-800 border-gray-300'
+                : 'bg-white text-gray-400 border-dashed border-gray-300 hover:text-gray-600 hover:border-gray-400'
             }`}
+            title="SS Online ditutup permanen per 1 Des 2026; data HPP historis tetap disimpan sebagai arsip"
           >
-            <span className="inline-flex items-center justify-center rounded-full w-4 h-4 bg-rose-600 text-white p-0.5">
-              <ShoppingBag className="w-2.5 h-2.5" />
-            </span>
-            SS Online
+            {showArchivedSsOnline ? 'Sembunyikan Arsip SS Online' : 'Arsip: SS Online'}
           </button>
         </div>
 

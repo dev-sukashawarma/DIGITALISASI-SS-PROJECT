@@ -61,6 +61,7 @@ import type { Outlet } from '@/pos-types'
 import MultiSelectDropdown from '@/components/MultiSelectDropdown'
 import BranchFilter from '@/components/BranchFilter'
 import { splitOutletsByType } from '@/lib/marketplaceOutlets'
+import { ssOnlineTampilDiPeriode } from '@/lib/outletTutup'
 import { isTestOutlet, TEST_OUTLET_ID } from '@/lib/outletFilters'
 
 type DateRangeType = 'today' | 'yesterday' | '7days' | 'thisMonth' | 'lastMonth' | 'all' | 'custom'
@@ -189,6 +190,14 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
     if (!from) return false
     return new Date(from) < new Date(PAWOON_CUTOFF)
   }, [range, dateStrRange.from])
+
+  const isSsOnlineVisible = ssOnlineTampilDiPeriode(dateStrRange.from)
+  useEffect(() => {
+    if (!isSsOnlineVisible && selectedOutlets.includes('ss-online')) {
+      const sisa = selectedOutlets.filter((id) => id !== 'ss-online')
+      setSelectedOutlets(sisa.length > 0 ? sisa : ['all'])
+    }
+  }, [isSsOnlineVisible, selectedOutlets])
 
   // Table State
   const [searchQuery, setSearchQuery] = useState('')
@@ -637,8 +646,10 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
             {initialOutlets.length > 1 && (
               <MultiSelectDropdown
                 icon={Store}
-                  options={[
-                  { id: 'ss-online', name: 'SS Online (Semua Channel)' },
+                options={[
+                  ...(ssOnlineTampilDiPeriode(dateStrRange.from)
+                    ? [{ id: 'ss-online', name: 'SS Online (Semua Channel) · Tutup 30 Nov' }]
+                    : []),
                   ...physicalOutlets.map(o => ({ id: o.id, name: o.name }))
                 ]}
                 selectedIds={branchFilterValue}

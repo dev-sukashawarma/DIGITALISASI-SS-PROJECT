@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase'
 import { isTestOutlet, TEST_OUTLET_ID } from '@/lib/outletFilters'
+import { SS_ONLINE_STATUS_TUTUP, ssOnlineTampilDiPeriode } from '@/lib/outletTutup'
 import { getExpensesAction } from '@/app/actions/expenses'
 import { mapExpenseRow } from '@/lib/expenseRow'
 import { buatSaringanKasKecil } from '@/lib/kasKecilTeraudit'
@@ -343,9 +344,12 @@ export async function fetchProfitExportData({
   }
 
   const cleanOutlets = outlets.filter(o => !isTestOutlet(o))
-  const allOutlets = cleanOutlets.some(o => o.id === 'ss-online')
+  const perluSsOnline =
+    ssOnlineTampilDiPeriode(from) ||
+    reconciledSalesRows.some((r: any) => r.outlet_id === 'ss-online')
+  const allOutlets = cleanOutlets.some(o => o.id === 'ss-online') || !perluSsOnline
     ? cleanOutlets
-    : [{ id: 'ss-online', name: 'SS ONLINE', type: 'online' } as any, ...cleanOutlets]
+    : [{ id: 'ss-online', name: 'SS ONLINE', type: 'online', ...SS_ONLINE_STATUS_TUTUP } as any, ...cleanOutlets]
   const mitraIds = mitraOutletIds(allOutlets, activeInvestments)
   const cutoffDates = new Map<string, string>()
   for (const [id, inv] of Object.entries(activeInvestments)) {

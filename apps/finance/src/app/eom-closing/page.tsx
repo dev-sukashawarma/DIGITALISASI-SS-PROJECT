@@ -25,6 +25,7 @@ import { generatePosKasirExcel } from './exportKasirExcel'
 import { useEomKasirLive } from './useEomKasirLive'
 import KasirTab from './KasirTab'
 import OpexTab from './OpexTab'
+import { ssOnlineTampilDiPeriode } from '@/lib/outletTutup'
 
 const MONTHS = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -320,9 +321,13 @@ export default function FinanceEomClosingPage() {
   const liveKasir = useEomKasirLive(month, year, OUTLETS_19, activeTab === 'purchasing')
 
   // Dynamic Outlets: fallback to snapshot if live returns empty
+  // Mulai Des 2026, baris snapshot SS Online disembunyikan (SS Online tutup per 1 Des 2026).
   const currentOutlets = useMemo(() => {
-    return liveKasir.isLive && liveKasir.outlets.length > 0 ? liveKasir.outlets : OUTLETS_19
-  }, [liveKasir.isLive, liveKasir.outlets])
+    const periodeMulai = `${year}-${String(month).padStart(2, '0')}-01`
+    const tampilSsOnline = ssOnlineTampilDiPeriode(periodeMulai)
+    const base = liveKasir.isLive && liveKasir.outlets.length > 0 ? liveKasir.outlets : OUTLETS_19
+    return tampilSsOnline ? base : base.filter((o) => o.type !== 'Online')
+  }, [liveKasir.isLive, liveKasir.outlets, month, year])
 
   // Calculated dynamic totals
   const totGross = useMemo(() => currentOutlets.reduce((a, b) => a + b.grossPos, 0), [currentOutlets])

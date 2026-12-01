@@ -1,6 +1,7 @@
 // apps/finance/src/app/eom-closing/exportKasirExcel.ts
 import type { KasirResponse } from './types'
 import { itemFlags } from '@/lib/eom/kasir'
+import { ssOnlineTampilDiPeriode } from '@/lib/outletTutup'
 
 const MONTHS = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -74,8 +75,9 @@ export async function generateKasirExcel(d: KasirResponse, dicetakOleh: string =
   })
 
   const foodCostRatio = d.kpi.grossRevenue > 0 ? (d.kpi.totalHPP / d.kpi.grossRevenue) : 0
+  const adaSsOnline = ssOnlineTampilDiPeriode(d.period.from) || (d.outletDetails ?? []).some((o) => o.outletType === 'online')
   const kpiRowsData = [
-    ['Gross Revenue (Omzet Kotor)', d.kpi.grossRevenue, 'Total harga jual seluruh pesanan selesai (POS & SS Online)', true],
+    ['Gross Revenue (Omzet Kotor)', d.kpi.grossRevenue, adaSsOnline ? 'Total harga jual seluruh pesanan selesai (POS & SS Online)' : 'Total harga jual seluruh pesanan selesai (POS)', true],
     ['Total Potongan (Diskon & Promo)', d.kpi.totalDeductions, 'Diskon kasir dan subsidi promo platform', false],
     ['Net Revenue (Omzet Bersih)', d.kpi.netRevenue, 'Gross Revenue dikurangi Total Potongan', false],
     ['Total HPP (Food Cost)', d.kpi.totalHPP, 'HPP bahan baku menu berdasarkan master HPP terbaru', true],

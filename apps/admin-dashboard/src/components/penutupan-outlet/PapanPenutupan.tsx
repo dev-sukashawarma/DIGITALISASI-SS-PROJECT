@@ -85,7 +85,7 @@ export function PapanPenutupan({
     <div className="space-y-6">
       <PageHeader
         title={status.nama}
-        description={`${status.jenis === 'mitra' ? 'Mitra' : 'Internal'} · ${
+        description={`${status.jenis === 'mitra' ? 'Mitra' : status.jenis === 'gudang' ? 'Gudang' : 'Internal'} · ${
           selesai ? 'Penutupan selesai' : 'Penutupan berjalan'
         } · ${ringkas.selesai}/${ringkas.total} langkah wajib selesai`}
       >

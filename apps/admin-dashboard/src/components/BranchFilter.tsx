@@ -2,15 +2,17 @@ import { useState, useRef, useEffect, useMemo } from 'react'
 import { ChevronDown, Search, Check, Store } from 'lucide-react'
 import type { Outlet } from '@/pos-types'
 import { isExcludedOutlet, isMitraOutlet, cleanOutletName } from './OutletCombobox'
+import { ssOnlineTampilDiPeriode } from '@/lib/outletTutup'
 
 interface BranchFilterProps {
   outlets: (Outlet | { id: string; name: string; type?: string })[]
   selectedOutlet: string
   onChange: (id: string) => void
   className?: string
+  periodeMulai?: string | null
 }
 
-export default function BranchFilter({ outlets, selectedOutlet, onChange, className = "w-full sm:w-64" }: BranchFilterProps) {
+export default function BranchFilter({ outlets, selectedOutlet, onChange, className = "w-full sm:w-64", periodeMulai }: BranchFilterProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -25,14 +27,20 @@ export default function BranchFilter({ outlets, selectedOutlet, onChange, classN
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  // 1. Top Options: Semua Cabang & SS ONLINE
+  // 1. Top Options: Semua Cabang & SS ONLINE (tampil hanya untuk periode <= Nov 2026)
   const topOptions = useMemo(() => {
     const list = [{ id: 'all', name: 'Semua Cabang' }]
-    if (outlets.some(o => o.id === 'ss-online')) {
-      list.push({ id: 'ss-online', name: 'SS ONLINE' })
+    if (outlets.some(o => o.id === 'ss-online') && ssOnlineTampilDiPeriode(periodeMulai)) {
+      list.push({ id: 'ss-online', name: 'SS ONLINE · Tutup 30 Nov' })
     }
     return list
-  }, [outlets])
+  }, [outlets, periodeMulai])
+
+  useEffect(() => {
+    if (periodeMulai && selectedOutlet === 'ss-online' && !ssOnlineTampilDiPeriode(periodeMulai)) {
+      onChange('all')
+    }
+  }, [periodeMulai, selectedOutlet, onChange])
 
   // 2. Mitra
   const mitraOptions = useMemo(() => {

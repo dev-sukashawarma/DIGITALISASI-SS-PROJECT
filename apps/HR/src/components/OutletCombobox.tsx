@@ -2,7 +2,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Store, Search, Check, ChevronDown } from 'lucide-react'
 import { isTestOutlet } from '@/lib/outletFiltersPenjualan'
-import { keteranganTutup, outletTampilDiPeriode, type StatusTutupOutlet } from '@/lib/outletTutup'
+import {
+  SS_ONLINE_STATUS_TUTUP,
+  keteranganTutup,
+  outletTampilDiPeriode,
+  type StatusTutupOutlet,
+} from '@/lib/outletTutup'
 
 export function cleanOutletName(name: string) {
   const upper = (name || '').toUpperCase().replace(/^🛒\s*/, '').trim()
@@ -43,18 +48,21 @@ export function OutletCombobox({
   const rootRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
 
-  // 1. Top Options: Semua Outlet & SS ONLINE (tanpa icon keranjang)
+  // 1. Top Options: Semua Outlet & SS ONLINE (tampil hanya untuk periode <= Nov 2026)
   const topOptions = useMemo(() => {
-    const list: { id: string; name: string }[] = []
+    const list: { id: string; name: string; tutup?: string | null }[] = []
     if (includeAll) {
       list.push({ id: 'all', name: 'Semua Outlet' })
     }
-    const hasSSOnline = outlets.some(o => o.id === 'ss-online')
-    if (hasSSOnline) {
-      list.push({ id: 'ss-online', name: 'SS ONLINE' })
+    const ssOnline = outlets.find(o => o.id === 'ss-online')
+    if (ssOnline) {
+      const statusSsOnline = ssOnline.nonaktif_at ? ssOnline : SS_ONLINE_STATUS_TUTUP
+      if (outletTampilDiPeriode(statusSsOnline, periodeMulai)) {
+        list.push({ id: 'ss-online', name: 'SS ONLINE', tutup: keteranganTutup(statusSsOnline) })
+      }
     }
     return list
-  }, [includeAll, outlets])
+  }, [includeAll, outlets, periodeMulai])
 
   // 2. Outlet Mitra
   const mitraOptions = useMemo(() => {
@@ -74,7 +82,13 @@ export function OutletCombobox({
 
   // Pilihan outlet yang tutup sebelum periode ini → kembali ke Semua Outlet.
   useEffect(() => {
-    if (!periodeMulai || value === 'all' || value === 'ss-online') return
+    if (!periodeMulai || value === 'all') return
+    if (value === 'ss-online') {
+      const ssOnline = outlets.find((o) => o.id === 'ss-online')
+      const statusSsOnline = ssOnline?.nonaktif_at ? ssOnline : SS_ONLINE_STATUS_TUTUP
+      if (!outletTampilDiPeriode(statusSsOnline, periodeMulai)) onChange('all')
+      return
+    }
     const terpilih = outlets.find((o) => o.id === value)
     if (terpilih && !outletTampilDiPeriode(terpilih, periodeMulai)) onChange('all')
   }, [periodeMulai, value, outlets, onChange])
@@ -103,12 +117,15 @@ export function OutletCombobox({
       if (outlets && outlets.length === 1) return cleanOutletName(outlets[0].name)
       return 'Semua Outlet'
     }
-    if (value === 'ss-online') return 'SS ONLINE'
+    if (value === 'ss-online') {
+      const foundTop = topOptions.find((o) => o.id === 'ss-online')
+      return foundTop?.tutup ? `SS ONLINE · ${foundTop.tutup}` : 'SS ONLINE'
+    }
     const found = [...mitraOptions, ...internalOptions].find((o) => o.id === value)
     if (found) return found.tutup ? `${found.name} · ${found.tutup}` : found.name
     if (outlets && outlets.length === 1) return cleanOutletName(outlets[0].name)
     return placeholder
-  }, [value, includeAll, outlets, mitraOptions, internalOptions, placeholder])
+  }, [value, includeAll, outlets, topOptions, mitraOptions, internalOptions, placeholder])
 
   useEffect(() => {
     if (!open) return
@@ -177,6 +194,11 @@ export function OutletCombobox({
                     }`}
                   >
                     <span className="truncate">{o.name}</span>
+                    {o.tutup && (
+                      <span className="ml-auto shrink-0 rounded-md bg-suka-gray-100 px-1.5 py-0.5 text-[9px] font-bold text-suka-gray-500">
+                        {o.tutup}
+                      </span>
+                    )}
                     {isActive && <Check className="w-3.5 h-3.5 shrink-0" />}
                   </button>
                 </li>

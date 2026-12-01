@@ -28,6 +28,8 @@ import { createSupabaseBrowserClient, useAuth } from '@suka/auth'
 import { PageHeader } from '@/components/ui'
 import { rupiah } from '@/lib/format'
 import { DIVISION_FULL_REPORTS, OUTLETS_19_DATA, getOutletsSummaryTotals } from './divisionReportsData'
+import { GUDANG_SS_ONLINE_OUTLET_ID } from '@/lib/outletFilters'
+import { ssOnlineTampilDiPeriode } from '@/lib/outletTutup'
 import { exportDivisionToExcel, exportMasterConsolidatedToExcel } from './eomExcelExporter'
 import { exportDivisionToPdf, exportMasterConsolidatedToPdf } from './eomPdfExporter'
 
@@ -164,6 +166,12 @@ const DIVISIONS_CONFIG = [
 export default function EomClosingHubPage() {
   const [month, setMonth] = useState(new Date().getMonth() + 1)
   const [year, setYear] = useState(new Date().getFullYear())
+  const outletsPeriode = useMemo(() => {
+    const periodeMulai = `${year}-${String(month).padStart(2, '0')}-01`
+    return ssOnlineTampilDiPeriode(periodeMulai)
+      ? OUTLETS_19_DATA
+      : OUTLETS_19_DATA.filter((o) => o.id !== GUDANG_SS_ONLINE_OUTLET_ID)
+  }, [month, year])
   const [loading, setLoading] = useState(true)
   const [period, setPeriod] = useState<EomPeriod | null>(null)
   const [submissions, setSubmissions] = useState<Record<string, EomSubmission>>({})
@@ -1046,10 +1054,10 @@ export default function EomClosingHubPage() {
                   <div className="flex justify-between items-center">
                     <h4 className="text-xs font-black uppercase text-suka-brown tracking-wider flex items-center gap-1.5">
                       <Store size={14} className="text-suka-orange" />
-                      Lampiran I: Rekapitulasi Detail Per Cabang Outlet ({OUTLETS_19_DATA.length} Cabang)
+                      Lampiran I: Rekapitulasi Detail Per Cabang Outlet ({outletsPeriode.length} Cabang)
                     </h4>
                     <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                      {OUTLETS_19_DATA.length}/{OUTLETS_19_DATA.length} Cabang Verified (100%)
+                      {outletsPeriode.length}/{outletsPeriode.length} Cabang Verified (100%)
                     </span>
                   </div>
 
@@ -1070,7 +1078,7 @@ export default function EomClosingHubPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-suka-gray-100 font-medium text-[11px]">
-                        {OUTLETS_19_DATA.map((o, idx) => (
+                        {outletsPeriode.map((o, idx) => (
                           <tr key={o.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/60'}>
                             <td className="py-1.5 px-2 text-center text-suka-gray-400">{o.no}</td>
                             <td className="py-1.5 px-3 font-bold text-suka-ink">{o.name}</td>
@@ -1093,25 +1101,25 @@ export default function EomClosingHubPage() {
                         {/* Baris Total */}
                         <tr className="bg-amber-100/80 font-black text-amber-950 border-t-2 border-amber-300">
                           <td colSpan={3} className="py-2 px-3 text-left">
-                            TOTAL KONSOLIDASI ({OUTLETS_19_DATA.length} OUTLET)
+                            TOTAL KONSOLIDASI ({outletsPeriode.length} OUTLET)
                           </td>
                           <td className="py-2 px-3 text-right">
-                            {rupiah(OUTLETS_19_DATA.reduce((a, b) => a + b.grossPos, 0))}
+                            {rupiah(outletsPeriode.reduce((a, b) => a + b.grossPos, 0))}
                           </td>
                           <td className="py-2 px-3 text-right text-emerald-800">
-                            {rupiah(OUTLETS_19_DATA.reduce((a, b) => a + b.bankDeposit, 0))}
+                            {rupiah(outletsPeriode.reduce((a, b) => a + b.bankDeposit, 0))}
                           </td>
                           <td className="py-2 px-2.5 text-right">
-                            {rupiah(OUTLETS_19_DATA.reduce((a, b) => a + b.pettyCash, 0))}
+                            {rupiah(outletsPeriode.reduce((a, b) => a + b.pettyCash, 0))}
                           </td>
                           <td className="py-2 px-3 text-right">
-                            {rupiah(OUTLETS_19_DATA.reduce((a, b) => a + b.stockAsset, 0))}
+                            {rupiah(outletsPeriode.reduce((a, b) => a + b.stockAsset, 0))}
                           </td>
                           <td className="py-2 px-2.5 text-right text-rose-700">
-                            {rupiah(OUTLETS_19_DATA.reduce((a, b) => a + (b.wasteRp + b.shrinkageRp), 0))}
+                            {rupiah(outletsPeriode.reduce((a, b) => a + (b.wasteRp + b.shrinkageRp), 0))}
                           </td>
                           <td className="py-2 px-2 text-center">
-                            {OUTLETS_19_DATA.reduce((a, b) => a + b.crewCount, 0)}
+                            {outletsPeriode.reduce((a, b) => a + b.crewCount, 0)}
                           </td>
                           <td className="py-2 px-2.5 text-center text-emerald-800">
                             100% CLOSED

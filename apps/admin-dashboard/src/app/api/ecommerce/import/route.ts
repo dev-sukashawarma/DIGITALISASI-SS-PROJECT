@@ -2,6 +2,12 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { revalidateTag } from 'next/cache'
+import { requireRole } from '@/lib/authz'
+import {
+  normalizeEcommerceOrderDate,
+  pesanErrorCutoffSsOnline,
+  validasiCutoffOrderSsOnline,
+} from '@/lib/ecommerce/cutoffSsOnline'
 import { jakartaDate, ownerDashboardDayTag } from '@/lib/ownerDashboardCache'
 import { posReportDayTag, clearPosReportTodayMemo } from '@/lib/posReport/load'
 import { clearPrepared } from '@/lib/posReport/prepared'
@@ -9,6 +15,14 @@ import { bumpDayGenerations } from '@/lib/server/dayGenerations'
 
 export async function POST(request: Request) {
   try {
+    try {
+      await requireRole(['admin', 'owner', 'admin_finance'])
+    } catch (authErr: any) {
+      const msg = String(authErr?.message || 'Unauthorized')
+      const status = msg.startsWith('Unauthorized') ? 401 : 403
+      return NextResponse.json({ error: msg }, { status })
+    }
+
     const supabase = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -21,31 +35,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
     }
 
-    // GUDANG PUSAT (HQ)
-    const { data: gudang } = await supabase
-      .from('outlets')
-      .select('id')
-      .ilike('name', '%gudang%')
-      .single()
-    const gudangId = gudang?.id
+    // Guard penutupan SS Online per 1 Des 2026: hanya terima order <= 30 Nov 2026 WIB.
+    const cekCutoff = validasiCutoffOrderSsOnline(orders)
+    if (!cekCutoff.valid) {
+      return NextResponse.json(
+        {
+          error: pesanErrorCutoffSsOnline(cekCutoff),
+          cutoff_issues: cekCutoff,
+        },
+        { status: 400 }
+      )
+    }
 
     // get menus to map SKUs or names
     const { data: menus } = await supabase.from('menu_items').select('id, name, is_available')
     const menuMap = new Map([...(menus || [])].sort((a, b) => (a.is_available !== false ? 1 : 0) - (b.is_available !== false ? 1 : 0)).map(m => [m.name.toLowerCase(), m.id]))
-
-    // Helper: normalize date to ISO - frontend sends ISO strings, but handle edge cases
-    const sanitizeDate = (dateVal: any): string => {
-      if (!dateVal) return new Date().toISOString()
-      if (typeof dateVal === 'string') {
-        const parsed = new Date(dateVal)
-        return isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString()
-      }
-      if (typeof dateVal === 'number') {
-        // Excel serial fallback
-        return new Date((dateVal - 25569) * 86400 * 1000).toISOString()
-      }
-      return new Date().toISOString()
-    }
 
     // Find existing orders to prevent duplicates
     const refNos = orders.map((o: any) => o.id)
@@ -65,7 +69,7 @@ export async function POST(request: Request) {
       entity_id,
       channel_id,
       order_id: o.id,
-      order_date: sanitizeDate(o.date),
+      order_date: normalizeEcommerceOrderDate(o.date)!,
       total_amount: o.total,
       raw_data: o
     }))
@@ -120,50 +124,9 @@ export async function POST(request: Request) {
       if (itemsError) console.error('Error inserting items:', itemsError)
     }
 
-    // Process stock deduction based on itemTotals
-    if (body.deduct_stock === true && gudangId && itemTotals.size > 0) {
-      const menuIds = Array.from(itemTotals.keys())
-      const { data: recipes } = await supabase
-        .from('resep')
-        .select('id, menu_item_ref')
-        .in('menu_item_ref', menuIds)
-        .eq('is_active', true)
-        .eq('scope', 'global')
-
-      if (recipes && recipes.length > 0) {
-        const recipeIds = recipes.map(r => r.id)
-        const { data: resepItems } = await supabase
-          .from('resep_item')
-          .select('resep_id, bahan_baku_id, qty_per_porsi, bahan_baku(faktor_konversi)')
-          .in('resep_id', recipeIds)
-
-        const ledgerInserts: any[] = []
-        
-        for (const recipe of recipes) {
-          const qtySold = itemTotals.get(recipe.menu_item_ref) || 0
-          const items = resepItems?.filter(ri => ri.resep_id === recipe.id) || []
-
-          for (const ri of items) {
-            const faktor = ri.bahan_baku?.faktor_konversi || 1
-            const deduction = -(ri.qty_per_porsi * qtySold / faktor)
-            
-            ledgerInserts.push({
-              outlet_id: gudangId,
-              bahan_baku_id: ri.bahan_baku_id,
-              tipe: 'pemakaian',
-              qty: deduction,
-              catatan: `Import Penjualan E-Commerce (Total: ${qtySold} porsi)`,
-              created_at: new Date().toISOString()
-            })
-          }
-        }
-
-        if (ledgerInserts.length > 0) {
-          const { error: ledgerError } = await supabase.from('ledger_stok').insert(ledgerInserts)
-          if (ledgerError) console.error('Error deducting stock:', ledgerError)
-        }
-      }
-    }
+    // Pemotongan stok otomatis sengaja dimatikan selama mode closing penutupan SS Online
+    // (GUDANG SS ONLINE ditutup efektif 1 Des 2026; penyelesaian stok dilakukan lewat
+    // opname penutupan, Mutasi Stok, dan tombol Nolkan sisa stok di Papan Penutupan).
 
     // Penjualan SS Online untuk tanggal lampau baru saja masuk: buang cache hari
     // tanggal-tanggal itu di Rangkuman Penjualan & Ringkasan Bisnis. Cache hari

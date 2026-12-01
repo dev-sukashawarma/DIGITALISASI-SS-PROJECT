@@ -86,4 +86,21 @@ describe('PapanPenutupan', () => {
     expect(screen.queryByRole('button', { name: /Tandai/ })).toBeNull()
     expect(screen.getByRole('button', { name: /Buka kembali outlet/ })).toBeInTheDocument()
   })
+
+  it('merender label Gudang dan tautan langkah import_ecommerce_tutup untuk GUDANG SS ONLINE', () => {
+    const gudangStatus: StatusPenutupan = {
+      ...status('Unit bisnis SS Online ditutup permanen'),
+      outletId: 'd23e11b3-23f1-4f9a-b428-cc73e1aa9b91',
+      nama: 'GUDANG SS ONLINE',
+      jenis: 'gudang',
+      langkah: [
+        { kunci: 'merchant_marketplace', label: 'Toko TikTok Shop & Shopee Seller ditutup', penanggungJawab: 'Marcom', wajib: true, selesai: false, info: null, manual: true, dicentangOleh: null, dicentangAt: null },
+        { kunci: 'import_ecommerce_tutup', label: 'Import susulan, settlement & closing Nov 2026 selesai', penanggungJawab: 'Finance / Admin', wajib: true, selesai: false, info: null, manual: true, dicentangOleh: null, dicentangAt: null },
+      ],
+    }
+    render(<PapanPenutupan status={gudangStatus} bolehTulis bolehCentang />)
+    expect(screen.getByText(/Gudang · Penutupan berjalan/)).toBeInTheDocument()
+    const linkImport = screen.getByRole('link', { name: /Import susulan, settlement & closing Nov 2026 selesai/ })
+    expect(linkImport).toHaveAttribute('href', '/dashboard/ecommerce/import-sales')
+  })
 })

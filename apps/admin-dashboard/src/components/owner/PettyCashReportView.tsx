@@ -24,12 +24,14 @@ export interface PettyCashTransaction {
   outlet_id: string
   outlet_name: string
   transaction_date: string
-  type: 'in' | 'out'
+  type: 'in' | 'out' | 'closing'
   category: string
   description: string
   amount: number
   staff_name: string
   receipt_url: string | null
+  expected_amount?: number | null
+  variance?: number | null
 }
 
 export interface DailyPettyCashSummary {
@@ -120,7 +122,7 @@ export function PettyCashReportView({
   dateFrom: _dateFrom,
   dateTo: _dateTo,
 }: PettyCashReportViewProps) {
-  const [typeFilter, setTypeFilter] = useState<'all' | 'in' | 'out'>('all')
+  const [typeFilter, setTypeFilter] = useState<'all' | 'in' | 'out' | 'closing'>('all')
   const [searchQuery, setSearchQuery] = useState('')
 
   // State untuk modal bukti nota
@@ -203,7 +205,7 @@ export function PettyCashReportView({
       if (t.type === 'in') {
         totalIn += t.amount
         countIn++
-      } else {
+      } else if (t.type === 'out') {
         totalOut += t.amount
         countOut++
       }
@@ -238,7 +240,7 @@ export function PettyCashReportView({
       if (t.type === 'in') {
         existing.total_in += t.amount
         existing.shift_count++
-      } else {
+      } else if (t.type === 'out') {
         existing.total_out += t.amount
       }
       existing.ending_balance = existing.total_in - existing.total_out
@@ -371,9 +373,10 @@ export function PettyCashReportView({
               onChange={(e) => setTypeFilter(e.target.value as any)}
               className="rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-4 py-2 text-sm font-semibold text-slate-800 focus:border-suka-orange focus:bg-white focus:outline-none transition-colors"
             >
-              <option value="all">Semua Tipe (Masuk &amp; Keluar)</option>
+              <option value="all">Semua Tipe (Masuk, Keluar &amp; Tutup Kasir)</option>
               <option value="in">Modal Kas Masuk saja</option>
               <option value="out">Pengeluaran Kas saja</option>
+              <option value="closing">Tutup Kasir (Saldo Akhir)</option>
             </select>
           </div>
 
@@ -447,6 +450,10 @@ export function PettyCashReportView({
                         <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 border border-emerald-200/80">
                           <TrendingUp size={14} /> Modal Kas Masuk
                         </span>
+                      ) : t.type === 'closing' ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-suka-brown border border-amber-200/80">
+                          <Wallet size={14} /> Tutup Kasir
+                        </span>
                       ) : (
                         <span className="inline-flex items-center gap-1.5 rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-800 border border-rose-200/80">
                           <TrendingDown size={14} /> Pengeluaran Kas
@@ -464,10 +471,14 @@ export function PettyCashReportView({
 
                     {/* Nominal */}
                     <td className="p-4 sm:p-5 text-right font-black tabular-nums text-base">
-                      <span className={t.type === 'in' ? 'text-emerald-600' : 'text-red-600'}>
-                        {t.type === 'in' ? '+ ' : '- '}
-                        {formatRp(t.amount)}
-                      </span>
+                      {t.type === 'closing' ? (
+                        <span className="text-suka-brown">{formatRp(t.amount)}</span>
+                      ) : (
+                        <span className={t.type === 'in' ? 'text-emerald-600' : 'text-red-600'}>
+                          {t.type === 'in' ? '+ ' : '- '}
+                          {formatRp(t.amount)}
+                        </span>
+                      )}
                     </td>
 
                     {/* Pembuat Kas */}
@@ -477,7 +488,9 @@ export function PettyCashReportView({
 
                     {/* Bukti Nota */}
                     <td className="p-4 sm:p-5 text-center">
-                      {t.receipt_url ? (
+                      {t.type === 'closing' ? (
+                        <span className="text-slate-400 text-xs font-medium">Posisi akhir</span>
+                      ) : t.receipt_url ? (
                         <button
                           onClick={() =>
                             openReceiptModal(

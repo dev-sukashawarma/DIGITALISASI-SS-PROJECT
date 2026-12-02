@@ -62,6 +62,37 @@ describe('laporan petty cash', () => {
     expect(saring(rows, { ...dasar, hanyaTanpaNota: true })).toHaveLength(1)
     expect(saring(rows, { ...dasar, cari: 'bahan baku' })).toHaveLength(1)
   })
+
+  it('Tutup Kasir (closing) tampil di garis waktu tanpa mengotori kas masuk/keluar/tanpa nota', () => {
+    const closing = tx({
+      id: 'shift-close-1',
+      type: 'closing',
+      category: 'Tutup Kasir',
+      description: 'Posisi saldo akhir kas kecil saat tutup shift',
+      amount: 197_500,
+      receipt_url: null,
+      transaction_date: '2026-12-01T22:23:27+07:00',
+    })
+    const rows = [
+      tx({ type: 'in', amount: 500_000, receipt_url: null, transaction_date: '2026-12-01T15:19:05+07:00' }),
+      tx({ type: 'out', amount: 20_000, transaction_date: '2026-12-01T18:36:45+07:00' }),
+      closing,
+    ]
+    expect(ringkas(rows)).toMatchObject({
+      masuk: 500_000,
+      keluar: 20_000,
+      selisih: 480_000,
+      jumlahMasuk: 1,
+      jumlahKeluar: 1,
+      tanpaNota: 0,
+    })
+    expect(perOutlet(rows)).toEqual([{ outletId: 'a', nama: 'Outlet A', keluar: 20_000, masuk: 500_000, jumlahKeluar: 1 }])
+    const dasar = { outletId: 'all', tipe: 'all' as const, kategori: null, cari: '', hanyaTanpaNota: false }
+    expect(saring(rows, { ...dasar, hanyaTanpaNota: true })).toHaveLength(0)
+    expect(saring(rows, { ...dasar, kategori: 'Tutup Kasir' })).toHaveLength(1)
+    const grup = kelompokkanPerHari(rows, new Date('2026-12-02T10:00:00+07:00'))
+    expect(grup[0].baris[0].id).toBe('shift-close-1')
+  })
 })
 
 import { statusSaldo, urutkanSaldo, waktuEfektifTopup, topupTampilDiLaporan, type SaldoOutlet } from './laporan'

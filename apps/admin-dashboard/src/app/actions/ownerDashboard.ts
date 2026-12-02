@@ -952,6 +952,65 @@ export async function getPettyCashData(
       }
     })
 
+  // Map closing balance from closed shifts as Tutup Kasir checkpoint (not in/out)
+  const closingEntries: PettyCashTransaction[] = (shiftRows || [])
+    .filter((s: any) => {
+      if (s.status !== 'closed' || !s.end_time) return false
+      const hasEnding =
+        s.actual_ending_petty_cash != null ||
+        s.expected_ending_petty_cash != null ||
+        s.admin_petty_cash_balance != null ||
+        s.starting_petty_cash != null
+      if (!hasEnding) return false
+      const dateStr = tanggalWibIso(s.end_time)
+      if (filter.from && dateStr < filter.from) return false
+      if (filter.to && dateStr > filter.to) return false
+      return true
+    })
+    .map((s: any) => {
+      let resolvedStaffName =
+        staffMap.get(s.closed_by) ||
+        staffMap.get(s.staff_id) ||
+        userMap.get(s.closed_by) ||
+        userMap.get(s.staff_id)
+      if (!resolvedStaffName && s.outlet_id) {
+        const candidates = staffByOutlet.get(s.outlet_id)
+        if (candidates && candidates.length > 0) resolvedStaffName = candidates[0]
+      }
+      const amount = Number(
+        s.actual_ending_petty_cash ??
+          s.expected_ending_petty_cash ??
+          s.admin_petty_cash_balance ??
+          s.starting_petty_cash ??
+          0,
+      )
+      const expected = s.expected_ending_petty_cash != null ? Number(s.expected_ending_petty_cash) : null
+      const variance =
+        s.petty_cash_variance != null
+          ? Number(s.petty_cash_variance)
+          : expected != null
+            ? amount - expected
+            : null
+
+      return {
+        id: `shift-close-${s.id}`,
+        outlet_id: s.outlet_id || '',
+        outlet_name: s.outlets?.name || 'Outlet Utama',
+        transaction_date: s.end_time,
+        type: 'closing' as const,
+        category: 'Tutup Kasir',
+        description:
+          variance != null && variance !== 0 && expected != null
+            ? `Posisi saldo akhir saat tutup shift (seharusnya Rp ${expected.toLocaleString('id-ID')})`
+            : 'Posisi saldo akhir kas kecil saat tutup shift',
+        amount,
+        staff_name: resolvedStaffName || 'Kasir Staff',
+        receipt_url: null,
+        expected_amount: expected,
+        variance,
+      }
+    })
+
   // Map expenses from petty_cash_expenses as Kas Keluar
   const expenseEntries: PettyCashTransaction[] = (expenseRows || []).map((r: any) => {
     let resolvedStaffName = staffMap.get(r.created_by) || userMap.get(r.created_by)
@@ -1030,8 +1089,10 @@ export async function getPettyCashData(
   })
 
   // Combine and sort all transactions by transaction_date DESC
-  const allTransactions = [...shiftEntries, ...activeExpenseEntries, ...activeTopupEntries].sort((a, b) =>
-    b.transaction_date.localeCompare(a.transaction_date)
+  const allTransactions = [...shiftEntries, ...closingEntries, ...activeExpenseEntries, ...activeTopupEntries].sort(
+    (a, b) =>
+      new Date(b.transaction_date).getTime() - new Date(a.transaction_date).getTime() ||
+      b.transaction_date.localeCompare(a.transaction_date),
   )
 
   // Compute Daily Summaries
@@ -1050,7 +1111,7 @@ export async function getPettyCashData(
     if (t.type === 'in') {
       existing.total_in += t.amount
       existing.shift_count++
-    } else {
+    } else if (t.type === 'out') {
       existing.total_out += t.amount
     }
     existing.ending_balance = existing.total_in - existing.total_out

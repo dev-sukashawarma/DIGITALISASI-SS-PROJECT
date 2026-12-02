@@ -3,7 +3,7 @@ import type { PettyCashTransaction } from '@/components/owner/PettyCashReportVie
 
 /** Laporan Petty Cash: logika murni (dikelompokkan per hari WIB, ringkasan, per outlet). */
 
-export type TipeSaringan = 'all' | 'in' | 'out'
+export type TipeSaringan = 'all' | 'in' | 'out' | 'closing'
 
 const TANGGAL_WIB = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Jakarta',
@@ -119,7 +119,7 @@ export function ringkas(rows: PettyCashTransaction[]): Ringkasan {
     if (t.type === 'in') {
       r.masuk += t.amount
       r.jumlahMasuk++
-    } else {
+    } else if (t.type === 'out') {
       r.keluar += t.amount
       r.jumlahKeluar++
       if (!t.receipt_url) r.tanpaNota++
@@ -149,7 +149,11 @@ export function kelompokkanPerHari(rows: PettyCashTransaction[], now = new Date(
   return [...peta.entries()]
     .sort(([a], [b]) => b.localeCompare(a))
     .map(([tanggal, baris]) => {
-      const urut = [...baris].sort((a, b) => b.transaction_date.localeCompare(a.transaction_date))
+      const urut = [...baris].sort(
+        (a, b) =>
+          (keDate(b.transaction_date)?.getTime() ?? 0) - (keDate(a.transaction_date)?.getTime() ?? 0) ||
+          b.transaction_date.localeCompare(a.transaction_date),
+      )
       const d = keDate(tanggal)
       const label =
         tanggal === hariIni ? 'Hari ini' : tanggal === kemarin ? 'Kemarin' : d ? LABEL_HARI.format(d) : tanggal
@@ -169,9 +173,10 @@ export interface BarisOutlet {
 export function perOutlet(rows: PettyCashTransaction[]): BarisOutlet[] {
   const peta = new Map<string, BarisOutlet>()
   for (const t of rows) {
+    if (t.type === 'closing') continue
     const o = peta.get(t.outlet_id) ?? { outletId: t.outlet_id, nama: t.outlet_name, keluar: 0, masuk: 0, jumlahKeluar: 0 }
     if (t.type === 'in') o.masuk += t.amount
-    else {
+    else if (t.type === 'out') {
       o.keluar += t.amount
       o.jumlahKeluar++
     }

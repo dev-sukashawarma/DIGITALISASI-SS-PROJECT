@@ -37,12 +37,14 @@ export interface PettyCashTransaction {
   outlet_id: string
   outlet_name: string
   transaction_date: string
-  type: 'in' | 'out'
+  type: 'in' | 'out' | 'closing'
   category: string
   description: string
   amount: number
   staff_name: string
   receipt_url: string | null
+  expected_amount?: number | null
+  variance?: number | null
 }
 
 export interface DailyPettyCashSummary {
@@ -192,12 +194,18 @@ function BarisTransaksi({
   onNota: (t: PettyCashTransaction) => void
 }) {
   const masuk = t.type === 'in'
+  const tutup = t.type === 'closing'
+  const adaSelisih = tutup && t.variance != null && t.variance !== 0
+  const warnaTitik = masuk ? 'bg-emerald-500' : tutup ? 'bg-suka-brown' : 'bg-red-500'
+  const labelTipe = masuk ? 'Kas masuk' : tutup ? 'Saldo akhir' : 'Kas keluar'
+  const warnaTipe = masuk ? 'text-emerald-700' : tutup ? 'text-suka-brown' : 'text-red-700'
+
   return (
     <li className="grid grid-cols-[3rem_1.25rem_1fr] gap-x-2 py-3 sm:grid-cols-[3rem_1.25rem_1fr_auto] sm:gap-x-3">
       <div className="pt-0.5 text-right text-xs font-semibold tabular-nums text-suka-gray-500">{jamWib(t.transaction_date)}</div>
       <div className="relative flex justify-center pt-1.5">
         <span
-          className={`relative z-10 h-2.5 w-2.5 rounded-full ring-4 ring-white ${masuk ? 'bg-emerald-500' : 'bg-red-500'}`}
+          className={`relative z-10 h-2.5 w-2.5 rounded-full ring-4 ring-white ${warnaTitik}`}
           aria-hidden="true"
         />
       </div>
@@ -205,9 +213,7 @@ function BarisTransaksi({
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline gap-x-2">
           <span className="font-semibold text-suka-ink">{labelKategori(t.category)}</span>
-          <span className={`text-xs font-semibold ${masuk ? 'text-emerald-700' : 'text-red-700'}`}>
-            {masuk ? 'Kas masuk' : 'Kas keluar'}
-          </span>
+          <span className={`text-xs font-semibold ${warnaTipe}`}>{labelTipe}</span>
         </div>
         {t.description && (
           <p className="mt-0.5 truncate text-sm text-suka-ink/75" title={t.description}>
@@ -227,10 +233,24 @@ function BarisTransaksi({
       </div>
 
       <div className="col-start-3 mt-1.5 flex items-center justify-between gap-3 sm:col-start-4 sm:row-start-1 sm:mt-0 sm:flex-col sm:items-end sm:justify-start sm:gap-1">
-        <div className={`whitespace-nowrap text-sm font-bold tabular-nums ${masuk ? 'text-emerald-700' : 'text-suka-ink'}`}>
-          {masuk ? '+' : '−'} {rupiah(t.amount)}
+        <div
+          className={`whitespace-nowrap text-sm font-bold tabular-nums ${
+            masuk ? 'text-emerald-700' : tutup ? 'text-suka-brown' : 'text-suka-ink'
+          }`}
+        >
+          {tutup ? rupiah(t.amount) : `${masuk ? '+' : '−'} ${rupiah(t.amount)}`}
         </div>
-        {t.receipt_url ? (
+        {tutup ? (
+          adaSelisih ? (
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 tabular-nums">
+              <AlertTriangle size={12} aria-hidden="true" />
+              Selisih {t.variance! > 0 ? '+' : '−'}
+              {rupiah(Math.abs(t.variance!))}
+            </span>
+          ) : (
+            <span className="text-xs font-medium text-suka-gray-500">Posisi tutup shift</span>
+          )
+        ) : t.receipt_url ? (
           <button
             type="button"
             onClick={() => onNota(t)}

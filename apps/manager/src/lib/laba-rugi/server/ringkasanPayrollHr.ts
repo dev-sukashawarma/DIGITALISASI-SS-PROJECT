@@ -541,7 +541,7 @@ async function hitungRingkasanPayrollHrInti(
       await Promise.all([
         supabase
           .from('payroll_records')
-          .select('id, period_month, period_year, outlet_id, basic_salary, allowance_meal, allowance_transport, allowance_communication, allowance_presence, allowance_position, bonus, sales_bonus, deductions, deduction_kasbon, total_salary, status, staff_id, payroll_allocations, outlet_staff:staff_id(id, name, username, outlet_id, role, account_category, email, contract_type, sub_role, onboarding_stage)')
+          .select('id, period_month, period_year, outlet_id, basic_salary, allowance_meal, allowance_transport, allowance_communication, allowance_presence, allowance_position, bonus, sales_bonus, deductions, deduction_kasbon, total_salary, status, staff_id, payroll_allocations, outlet_staff:staff_id(id, name, username, outlet_id, role, status, account_category, email, contract_type, sub_role, onboarding_stage)')
           .in('period_year', years)
           .in('period_month', months),
         supabase.from('outlets').select('id, name, slug, type, is_active, status, created_at'),
@@ -807,13 +807,27 @@ async function hitungSatuPeriodePayrollHr(params: {
       if (target === 'PUSAT') {
         // Kantor Pusat tidak memiliki pool penjualan toko
       } else if (isSingleOutlet) {
-        dailyBonusFactories.push(() =>
-          supabase.rpc('get_daily_outlet_bonus_detail', {
-            p_month: p.month,
-            p_year: p.year,
-            p_outlet_id: target
-          })
-        )
+        const singleBonusTargets = new Set<string>([target])
+        // Sertakan outlet baru/nonaktif kandidat parsial agar timeline harian alokasi manajer
+        // pada tampilan 1 outlet selalu identik dengan tampilan ALL_OUTLETS.
+        operationalOutletIds.forEach(oid => {
+          const meta = outletMetaMap.get(oid)
+          const cStr = toJakartaDateStr(meta?.created_at)
+          const isCandidatePartial =
+            Boolean(cStr && cStr >= periodMonthStart) ||
+            meta?.is_active === false ||
+            meta?.status === 'inactive'
+          if (isCandidatePartial) singleBonusTargets.add(oid)
+        })
+        singleBonusTargets.forEach(oid => {
+          dailyBonusFactories.push(() =>
+            supabase.rpc('get_daily_outlet_bonus_detail', {
+              p_month: p.month,
+              p_year: p.year,
+              p_outlet_id: oid
+            })
+          )
+        })
       } else {
         const bonusTargetOutletIds = new Set<string>(operationalOutletIds)
         bonusTargetOutletIds.forEach(oid => {
@@ -1144,6 +1158,26 @@ async function hitungSatuPeriodePayrollHr(params: {
     // Outlet ID -> total pcs sold in date range
     const outletDailyPcsMap = new Map<string, number>()
 
+    // Saat slip HR periode ini sudah ada, kecualikan kru yang sudah tidak aktif (expelled/resigned)
+    // dengan sales_bonus = 0 atau tanpa slip HR agar OPEX Bonus Kru hanya memuat bonus yang benar-benar dibayarkan.
+    const realSlipByStaff = new Map<string, any>()
+    for (const r of matchingPeriodRows) {
+      if (!String(r.id || '').startsWith('draft-')) {
+        realSlipByStaff.set(r.staff_id, r)
+      }
+    }
+    const isCrewBonusExcluded = (crewId: string): boolean => {
+      if (realSlipByStaff.size === 0) return false
+      const slip = realSlipByStaff.get(crewId)
+      if (!slip) return true
+      const st = Array.isArray(slip.outlet_staff) ? slip.outlet_staff[0] : slip.outlet_staff
+      if (st?.status && String(st.status).toLowerCase() !== 'active') {
+        const slipBonusAmt = Number(slip.sales_bonus ?? slip.bonus ?? 0)
+        if (slipBonusAmt <= 0) return true
+      }
+      return false
+    }
+
     allDailyBonusRows.forEach((d: any) => {
       if (!d.bonus_date) return
       if (d.bonus_date < subFrom || d.bonus_date > subTo) return
@@ -1161,7 +1195,7 @@ async function hitungSatuPeriodePayrollHr(params: {
       if (crewCount > 0 && Array.isArray(d.crew_list) && d.crew_list.length > 0) {
         const remainder = totalPcs % crewCount
         d.crew_list.forEach((c: any, idx: number) => {
-          if (!c.crew_id) return
+          if (!c.crew_id || isCrewBonusExcluded(c.crew_id)) return
           const pcsToday = Math.floor(totalPcs / crewCount) + (idx < remainder ? 1 : 0)
           const bonusToday = bonusPerCrew
 
@@ -1271,30 +1305,108 @@ async function hitungSatuPeriodePayrollHr(params: {
       const bonSplit = distributeEqualSplit(bBonus, targets)
       const dedSplit = distributeEqualSplit(bDeductions, targets)
 
-      targets.forEach(tId => {
-        const fullG = gSplit.get(tId) || 0
-        const fullA = aSplit.get(tId) || 0
-        const fullDed = dedSplit.get(tId) || 0
-        const fullRoutine = fullG + fullA - fullDed
+      // Opsi 2C — Timeline Harian (Per Hari Kalender Aktif):
+      // Jika ada outlet binaan yang beroperasi parsial (baru buka / tutup tengah bulan),
+      // gaji harian manajer dibagi rata setiap hari hanya kepada outlet binaan yang aktif pada hari itu.
+      // Hasilnya: 100% THP Non-Bonus manajer terbebankan ke outlet binaannya (selisih Rp 0 vs HR)
+      // dan outlet baru tetap hanya membayar sejak tanggal mulai operasional.
+      const hasPartialTarget = targets.some(id => Boolean(outletOperationalMap.get(id)?.isPartial))
+      let gTimeline = gSplit
+      let aTimeline = aSplit
+      let dedTimeline = dedSplit
+      if (hasPartialTarget && totalMonthDays > 0) {
+        const yearPrefix = `${primaryPeriod.year}-${String(primaryPeriod.month).padStart(2, '0')}-`
+        const weightMap = new Map<string, number>()
+        targets.forEach(id => weightMap.set(id, 0))
 
-        let g = fullG
-        let a = fullA
-        let ded = fullDed
+        for (let day = 1; day <= totalMonthDays; day++) {
+          const dateStr = `${yearPrefix}${String(day).padStart(2, '0')}`
+          const activeToday = targets.filter(id => {
+            const info = outletOperationalMap.get(id)
+            if (!info?.isPartial) return true
+            if ((info.operationalCalendarDays ?? 0) <= 0) return false
+            const fDate = info.firstDate || periodMonthStart
+            const lDate = info.lastDate || periodMonthEnd
+            return dateStr >= fDate && dateStr <= lDate
+          })
+          if (activeToday.length > 0) {
+            const perOutletDayWeight = (1 / totalMonthDays) / activeToday.length
+            for (const id of activeToday) {
+              weightMap.set(id, (weightMap.get(id) || 0) + perOutletDayWeight)
+            }
+          }
+        }
+
+        const distributeByWeights = (total: number): Map<string, number> => {
+          const res = new Map<string, number>()
+          const sortedIds = [...targets].sort((x, y) => x.localeCompare(y))
+          if (total === 0 || sortedIds.length === 0) {
+            sortedIds.forEach(id => res.set(id, 0))
+            return res
+          }
+          const sign = total < 0 ? -1 : 1
+          const absTotal = Math.abs(total)
+          let weightSum = 0
+          for (const id of sortedIds) weightSum += (weightMap.get(id) || 0)
+          const targetIntTotal = Math.round(absTotal * weightSum)
+
+          const items = sortedIds.map(id => {
+            const exact = absTotal * (weightMap.get(id) || 0)
+            const base = Math.floor(exact)
+            return { id, base, rem: exact - base }
+          })
+          const remUnits = targetIntTotal - items.reduce((s, it) => s + it.base, 0)
+          if (remUnits > 0) {
+            const byRem = [...items].sort((x, y) => (y.rem - x.rem) || x.id.localeCompare(y.id))
+            for (let i = 0; i < remUnits && i < byRem.length; i++) {
+              byRem[i].base += 1
+            }
+          } else if (remUnits < 0) {
+            const bySmallRem = [...items].sort((x, y) => (x.rem - y.rem) || x.id.localeCompare(y.id))
+            for (let i = 0; i < -remUnits && i < bySmallRem.length; i++) {
+              if (bySmallRem[i].base > 0) bySmallRem[i].base -= 1
+            }
+          }
+          for (const it of items) {
+            res.set(it.id, sign * it.base)
+          }
+          return res
+        }
+
+        gTimeline = distributeByWeights(bSalary)
+        aTimeline = distributeByWeights(bAllowances)
+        dedTimeline = distributeByWeights(bDeductions)
+      }
+
+      targets.forEach(tId => {
+        const g = gTimeline.get(tId) || 0
+        const a = aTimeline.get(tId) || 0
+        const ded = dedTimeline.get(tId) || 0
+
+        const eqG = gSplit.get(tId) || 0
+        const eqA = aSplit.get(tId) || 0
+        const eqDed = dedSplit.get(tId) || 0
 
         const opInfo = outletOperationalMap.get(tId)
+        const isPartialOutlet = Boolean(opInfo?.isPartial && opInfo.calendarRatio !== undefined)
+
+        const fullG = isPartialOutlet ? eqG : g
+        const fullA = isPartialOutlet ? eqA : a
+        const fullDed = isPartialOutlet ? eqDed : ded
+        const fullRoutine = fullG + fullA - fullDed
+
         let partialRatio: number | undefined
         let partialDays: number | undefined
         let partialTotalDays: number | undefined
         let partialNote: string | undefined
 
-        if (opInfo?.isPartial && opInfo.calendarRatio !== undefined) {
+        if (isPartialOutlet && opInfo) {
           partialRatio = opInfo.calendarRatio
           partialDays = opInfo.operationalCalendarDays
           partialTotalDays = opInfo.totalMonthDays
-          g = Math.round(g * partialRatio)
-          a = Math.round(a * partialRatio)
-          ded = Math.round(ded * partialRatio)
-          partialNote = `Alokasi parsial operasional toko: ${partialDays}/${partialTotalDays} hari (${Math.round(partialRatio * 100)}%)`
+          partialNote = `Alokasi timeline harian: ${partialDays}/${partialTotalDays} hari (${Math.round((partialRatio ?? 0) * 100)}%)`
+        } else if (hasPartialTarget && (g + a - ded) !== (eqG + eqA - eqDed)) {
+          partialNote = 'Alokasi timeline harian (menyesuaikan outlet parsial di area binaan)'
         }
 
         let bon = bonSplit.get(tId) || 0
@@ -1559,16 +1671,66 @@ async function hitungSatuPeriodePayrollHr(params: {
           }
         })
 
-        // Jika seluruh hari pembagi berada di outlet ritel (mis. 26/26, 27/27, atau slip prorata 13/13),
-        // sesuaikan sisa pembulatan ±1 rupiah ke cabang dengan hari hadir terbanyak agar total = 100% slip.
-        if (retailAttDays === denom && shares.length > 0) {
+        // Kebijakan HR: sisa porsi gaji lintas cabang yang belum ditagihkan (< 26 hari kerja)
+        // dialokasikan penuh agar 100% slip terserap ke OPEX cabang:
+        // - Kru Reguler/Trainee: sisa masuk 100% ke Outlet Utama (`targets = [homeOutletId]`).
+        // - Kru Backup: sisa dibagi rata 1/N ke seluruh outlet penugasan terdaftar (`targets`).
+        const remDays = Math.max(0, denom - retailAttDays)
+        const remBasic = rawBasic - shares.reduce((s, x) => s + x.basic, 0)
+        const remAllow = rawAllowances - shares.reduce((s, x) => s + x.allowances, 0)
+        const remDed = rawDeductions - shares.reduce((s, x) => s + x.deductions, 0)
+
+        if (remDays > 0 && shares.length > 0) {
+          const remainderTargets = targets.length > 0 ? targets : shares.map(sh => sh.outletId)
+          const bSplit = distributeEqualSplit(remBasic, remainderTargets)
+          const aSplit = distributeEqualSplit(remAllow, remainderTargets)
+          const dSplit = distributeEqualSplit(remDed, remainderTargets)
+          const perTargetRatio = (remDays / denom) / remainderTargets.length
+          const remLabel = remainderTargets.length > 1
+            ? `sisa ${remDays}/${denom} hr ÷ ${remainderTargets.length} cbg terdaftar`
+            : `sisa ${remDays}/${denom} hr (outlet utama)`
+
+          for (const tId of remainderTargets) {
+            const addB = bSplit.get(tId) || 0
+            const addA = aSplit.get(tId) || 0
+            const addD = dSplit.get(tId) || 0
+            const existing = shares.find(sh => sh.outletId === tId)
+            if (existing) {
+              existing.basic += addB
+              existing.allowances += addA
+              existing.deductions += addD
+              existing.routine = existing.basic + existing.allowances - existing.deductions
+              existing.ratio = Math.min(1, existing.ratio + perTargetRatio)
+              existing.splitNote = existing.splitNote
+                ? `${existing.splitNote} + ${remLabel}`
+                : `Alokasi ${remLabel}`
+            } else {
+              shares.push({
+                outletId: tId,
+                outletName: outletNameMap.get(tId) || 'Outlet',
+                basic: addB,
+                allowances: addA,
+                deductions: addD,
+                routine: addB + addA - addD,
+                slipBonus: 0,
+                attendanceDays: 0,
+                totalWorkDays: denom,
+                ratio: Math.min(1, perTargetRatio),
+                isSplitBackup: isBackup,
+                splitNote: `Alokasi ${remLabel}`
+              })
+            }
+          }
+        } else if (retailAttDays === denom && shares.length > 0) {
+          // Jika seluruh hari pembagi berada di outlet ritel (mis. 26/26, 27/27, atau slip prorata 13/13),
+          // sesuaikan sisa pembulatan ±1 rupiah ke cabang dengan hari hadir terbanyak agar total = 100% slip.
           let maxIdx = 0
           for (let i = 1; i < shares.length; i++) {
             if (shares[i].attendanceDays > shares[maxIdx].attendanceDays) maxIdx = i
           }
-          shares[maxIdx].basic += rawBasic - shares.reduce((s, x) => s + x.basic, 0)
-          shares[maxIdx].allowances += rawAllowances - shares.reduce((s, x) => s + x.allowances, 0)
-          shares[maxIdx].deductions += rawDeductions - shares.reduce((s, x) => s + x.deductions, 0)
+          shares[maxIdx].basic += remBasic
+          shares[maxIdx].allowances += remAllow
+          shares[maxIdx].deductions += remDed
           shares[maxIdx].routine = shares[maxIdx].basic + shares[maxIdx].allowances - shares[maxIdx].deductions
         }
 

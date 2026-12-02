@@ -4,7 +4,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase'
 import type { PayrollStatus, CashAdvanceStatus } from '@/lib/types'
 import { cekPotonganKasbonSlip, potonganKasbonSlip } from '@/lib/kasbon/potonganSlip'
-import { LATE_FEE_PER_MINUTE, dendaTelatBerlaku } from '@/lib/payrollBreakdown'
+import { LATE_FEE_PER_MINUTE, dendaTelatBerlaku, getPayrollBreakdown } from '@/lib/payrollBreakdown'
+import { hitungRewardAbsensiStaf } from '@/lib/rewardAbsensi'
 import { isTestOrDevStaff } from '@/lib/staffFilters'
 import { DEFAULT_PAYROLL_ALLOCATION, normalizePayrollAllocations, payrollAllocationError } from '@/lib/payrollAllocation'
 
@@ -403,7 +404,8 @@ export function usePayrollMutations() {
         const allocationError = payrollAllocationError(payrollAllocations)
         if (allocationError) throw new Error(`${s.name}: ${allocationError}`)
 
-        const lateMinutes = dendaTelatBerlaku(s) ? (lateMinutesMap.get(s.id) || 0) : 0
+        const rawLateMinutes = lateMinutesMap.get(s.id) || 0
+        const lateMinutes = dendaTelatBerlaku(s) ? rawLateMinutes : 0
         const lateDeduction = lateMinutes * LATE_FEE_PER_MINUTE
         const kasbonActive = kasbonMap.get(s.id) || 0
         const kasbonDeduction = kasbonActive // hanya kasbon yang sudah dicairkan finance; nilai manual master tak dipakai
@@ -421,10 +423,18 @@ export function usePayrollMutations() {
           deductionNotes.push(`Telat (${lateMinutes} mnt x Rp 1.000): Rp ${lateDeduction.toLocaleString('id-ID')}`)
         }
 
-        const autoBonusInfo = salesBonusMap.get(s.id)
-        const autoBonusAmount = autoBonusInfo?.bonus || 0
+        const autoBonusInfo = s.status === 'active' ? salesBonusMap.get(s.id) : undefined
+        const rewardAbsensiInfo = hitungRewardAbsensiStaf({
+          role: s.role,
+          status: s.status,
+          basicSalary,
+          attendanceDays,
+          lateMinutes: rawLateMinutes,
+        })
+        const resolvedAutoBonus = autoBonusInfo?.bonus ? autoBonusInfo : rewardAbsensiInfo
+        const autoBonusAmount = resolvedAutoBonus?.bonus || 0
         const finalSalesBonus = autoBonusAmount > 0 ? autoBonusAmount : staffSalesBonus
-        const bonusNote = autoBonusInfo?.note || (staffSalesBonus > 0 ? `Sales Bonus: Rp ${staffSalesBonus.toLocaleString('id-ID')}` : null)
+        const bonusNote = resolvedAutoBonus?.note || (staffSalesBonus > 0 ? `Sales Bonus: Rp ${staffSalesBonus.toLocaleString('id-ID')}` : null)
 
         const totalEarnings =
           basicSalary +
@@ -482,6 +492,7 @@ export function usePayrollMutations() {
           outlet_staff:staff_id(
             id,
             role,
+            status,
             outlet_id,
             onboarding_stage,
             sub_role,
@@ -504,57 +515,63 @@ export function usePayrollMutations() {
 
       for (const slip of slips) {
         const stafSlip = Array.isArray(slip.outlet_staff) ? slip.outlet_staff[0] : slip.outlet_staff
-        const lateMinutes = dendaTelatBerlaku(stafSlip as any) ? (lateMinutesMap.get(slip.staff_id) || 0) : 0
+        const prevBd = getPayrollBreakdown(slip as any)
+        const rawLateMinutes = lateMinutesMap.get(slip.staff_id) || 0
+        const attendanceDays = attendanceDaysMap.get(slip.staff_id) || 0
+        const lateMinutes = dendaTelatBerlaku(stafSlip as any) ? rawLateMinutes : 0
         const lateDeduction = lateMinutes * LATE_FEE_PER_MINUTE
 
-        // Check if there is kasbon in current record or note
-        let kasbonDeduction = Number(slip.deduction_kasbon) || 0
-        if (kasbonDeduction === 0 && slip.deduction_note) {
-          const m = slip.deduction_note.match(/kasbon[:\s]*rp?\s*([0-9.,]+)/i)
-          if (m) kasbonDeduction = Number(m[1].replace(/[^0-9]/g, '')) || 0
-        }
-
-        const bpjsDeduction = Number(slip.deduction_bpjs) || 0
-        const totalDeductions = kasbonDeduction + lateDeduction + bpjsDeduction
+        // Pertahankan kasbon, BPJS, dan Potongan Lain (ganti rugi) yang sudah tercatat
+        const kasbonDeduction = prevBd.cashAdvanceDeduction
+        const bpjsDeduction = prevBd.bpjsDeduction
+        const otherDeduction = prevBd.otherDeduction
+        const totalDeductions = kasbonDeduction + lateDeduction + bpjsDeduction + otherDeduction
         const dedNotes: string[] = []
         if (kasbonDeduction > 0) dedNotes.push(`Kasbon: Rp ${kasbonDeduction.toLocaleString('id-ID')}`)
         if (bpjsDeduction > 0) dedNotes.push(`BPJS: Rp ${bpjsDeduction.toLocaleString('id-ID')}`)
         if (lateMinutes > 0) {
           dedNotes.push(`Telat (${lateMinutes} mnt x Rp 1.000): Rp ${lateDeduction.toLocaleString('id-ID')}`)
         }
-
-        // Sync sales bonus while preserving overtime if any
-        let currentOvertime = 0
-        if (slip.bonus_note) {
-          const otMatch = slip.bonus_note.match(/(?:overtime|lembur)[:\s]*rp?\s*([0-9.,]+)/i)
-          if (otMatch) currentOvertime = Number(otMatch[1].replace(/[^0-9]/g, '')) || 0
+        if (otherDeduction > 0) {
+          dedNotes.push(`Potongan Lain: Rp ${otherDeduction.toLocaleString('id-ID')}`)
         }
 
-        const autoBonusInfo = salesBonusMap.get(slip.staff_id)
-        const autoBonusAmount = autoBonusInfo?.bonus || 0
-        const totalBonus = currentOvertime + autoBonusAmount
-
-        const bonusNotes: string[] = []
-        if (currentOvertime > 0) bonusNotes.push(`Lembur: Rp ${currentOvertime.toLocaleString('id-ID')}`)
-        if (autoBonusInfo?.note) bonusNotes.push(autoBonusInfo.note)
-
         // For OJT staff, recalculate basic salary based on attendance
-        const staffObj = Array.isArray(slip.outlet_staff) ? slip.outlet_staff[0] : slip.outlet_staff
-        const isOjt = isOjtStaff(staffObj as any)
+        const isOjt = isOjtStaff(stafSlip as any)
         let basicSalary = Number(slip.basic_salary) || 0
         if (isOjt) {
-          const attendanceDays = attendanceDaysMap.get(slip.staff_id) || 0
-          const finRaw = staffObj?.staff_financials
+          const finRaw = stafSlip?.staff_financials
           const fin = Array.isArray(finRaw) ? finRaw[0] : finRaw
           const finBase = Number(fin?.basic_salary) || 0
           const baseRate = finBase > 0 ? finBase : OJT_MONTHLY_BASE_SALARY
           basicSalary = calculateOjtBasicSalary(attendanceDays, baseRate, OJT_STANDARD_WORKING_DAYS)
         }
 
-        // Rumus yang SAMA dengan generate & edit slip: tunjangan makan/kehadiran,
-        // transport, komunikasi, dan jabatan semuanya ikut. Dulu transport &
-        // komunikasi terlewat di sini, sehingga sinkron menurunkan total gaji
-        // (yang dipakai Finance untuk membayar) tanpa mengubah slipnya.
+        // Sync sales bonus & reward absensi while preserving overtime, transport, and communication notes
+        const currentOvertime = prevBd.overtime
+        const isActiveStaff = !stafSlip?.status || stafSlip.status === 'active'
+        const autoBonusInfo = isActiveStaff ? salesBonusMap.get(slip.staff_id) : undefined
+        const rewardAbsensiInfo = hitungRewardAbsensiStaf({
+          role: stafSlip?.role,
+          status: stafSlip?.status,
+          basicSalary,
+          attendanceDays,
+          lateMinutes: rawLateMinutes,
+        })
+        const resolvedAutoBonus = autoBonusInfo?.bonus ? autoBonusInfo : rewardAbsensiInfo
+        const autoBonusAmount = resolvedAutoBonus?.bonus || 0
+        const totalBonus = currentOvertime + autoBonusAmount
+
+        const bonusNotes: string[] = []
+        if (currentOvertime > 0) bonusNotes.push(`Lembur: Rp ${currentOvertime.toLocaleString('id-ID')}`)
+        if ((Number(slip.allowance_transport) || 0) > 0) {
+          bonusNotes.push(`Transport: Rp ${(Number(slip.allowance_transport) || 0).toLocaleString('id-ID')}`)
+        }
+        if ((Number(slip.allowance_communication) || 0) > 0) {
+          bonusNotes.push(`Komunikasi: Rp ${(Number(slip.allowance_communication) || 0).toLocaleString('id-ID')}`)
+        }
+        if (resolvedAutoBonus?.note) bonusNotes.push(resolvedAutoBonus.note)
+
         const tunjanganMakan = Number(slip.allowance_meal) || Number(slip.allowance_presence) || 0
         const totalEarnings =
           basicSalary +
@@ -566,7 +583,7 @@ export function usePayrollMutations() {
 
         const totalSalary = Math.max(0, totalEarnings - totalDeductions)
 
-        await supabase
+        const { error: updErr } = await supabase
           .from('payroll_records')
           .update({
             basic_salary: basicSalary,
@@ -576,13 +593,114 @@ export function usePayrollMutations() {
             deductions: totalDeductions,
             deduction_note: dedNotes.join(' | ') || null,
             total_salary: totalSalary,
+            updated_at: new Date().toISOString(),
           })
           .eq('id', slip.id)
 
+        if (updErr) throw new Error(`Gagal update slip ${slip.id}: ${updErr.message}`)
         updatedCount++
       }
 
       return updatedCount
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['payroll'] })
+    },
+  })
+
+  /**
+   * Sinkronisasi AMAN: hanya memperbarui Sales Bonus POS (kru/AM/RM) dan
+   * Reward Absensi Staff Office (0 telat) pada slip draft TANPA menimpa
+   * denda telat manual, potongan lain, kasbon, maupun lembur.
+   */
+  const syncBonusAndRewardOnly = useMutation({
+    mutationFn: async ({ month, year }: { month: number; year: number }) => {
+      const { data: slips, error: slipsErr } = await supabase
+        .from('payroll_records')
+        .select('*, outlet_staff:staff_id(id, name, role, status, outlet_id)')
+        .eq('period_month', month)
+        .eq('period_year', year)
+        .eq('status', 'draft')
+
+      if (slipsErr) throw slipsErr
+      if (!slips || slips.length === 0) throw new Error('Tidak ada slip draft untuk disinkronkan.')
+
+      const [{ lateMinutesMap, attendanceDaysMap }, salesBonusMap] = await Promise.all([
+        fetchMonthlyAttendanceRekap(supabase, month, year),
+        fetchMonthlySalesBonuses(supabase, month, year),
+      ])
+
+      let updatedCount = 0
+      let rewardCount = 0
+
+      for (const slip of slips) {
+        const stafSlip = Array.isArray(slip.outlet_staff) ? slip.outlet_staff[0] : slip.outlet_staff
+        if (stafSlip?.status && stafSlip.status !== 'active') continue
+
+        const prevBd = getPayrollBreakdown(slip as any)
+        const rawLateMinutes = lateMinutesMap.get(slip.staff_id) || 0
+        const attendanceDays = attendanceDaysMap.get(slip.staff_id) || 0
+        const basicSalary = Number(slip.basic_salary) || 0
+
+        const autoBonusInfo = salesBonusMap.get(slip.staff_id)
+        const rewardAbsensiInfo = hitungRewardAbsensiStaf({
+          role: stafSlip?.role,
+          status: stafSlip?.status,
+          basicSalary,
+          attendanceDays,
+          lateMinutes: rawLateMinutes,
+        })
+        const resolved = autoBonusInfo?.bonus ? autoBonusInfo : rewardAbsensiInfo
+        if (rewardAbsensiInfo && !autoBonusInfo?.bonus) rewardCount++
+
+        const newSalesBonus = resolved?.bonus || 0
+        const currentOvertime = prevBd.overtime
+        const newBonus = currentOvertime + newSalesBonus
+
+        // Pertahankan catatan non-bonus (Lembur, Transport, Komunikasi) dan ganti bagian bonus/reward saja
+        const preservedParts = (slip.bonus_note || '')
+          .split('|')
+          .map((p: string) => p.trim())
+          .filter(Boolean)
+          .filter((p: string) => !/^(sales bonus|reward absensi)/i.test(p))
+        if (resolved?.note) preservedParts.push(resolved.note)
+        const newBonusNote = preservedParts.join(' | ') || null
+
+        const totalEarnings =
+          prevBd.basicSalary +
+          prevBd.mealAllowance +
+          prevBd.transportAllowance +
+          prevBd.communicationAllowance +
+          prevBd.positionAllowance +
+          currentOvertime +
+          newSalesBonus
+        const newTotalSalary = Math.max(0, totalEarnings - prevBd.totalDeductions)
+
+        if (
+          Math.round(Number(slip.sales_bonus) || 0) === newSalesBonus &&
+          Math.round(Number(slip.bonus) || 0) === newBonus &&
+          (slip.bonus_note || null) === newBonusNote &&
+          Math.round(Number(slip.total_salary) || 0) === newTotalSalary
+        ) {
+          continue
+        }
+
+        const { error: updErr } = await supabase
+          .from('payroll_records')
+          .update({
+            sales_bonus: newSalesBonus,
+            bonus: newBonus,
+            bonus_note: newBonusNote,
+            total_salary: newTotalSalary,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', slip.id)
+
+        if (updErr) throw new Error(`Gagal sinkron bonus ${stafSlip?.name || slip.id}: ${updErr.message}`)
+        updatedCount++
+      }
+
+      return { updatedCount, rewardCount }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payroll'] })
@@ -1119,5 +1237,5 @@ export function usePayrollMutations() {
     },
   })
 
-  return { generate, syncAttendanceDeductions, syncSalaryFromDatabase, updateSlip, finalizeAll, finalizeSlip, deleteSlip }
+  return { generate, syncAttendanceDeductions, syncBonusAndRewardOnly, syncSalaryFromDatabase, updateSlip, finalizeAll, finalizeSlip, deleteSlip }
 }

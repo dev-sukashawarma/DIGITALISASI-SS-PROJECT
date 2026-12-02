@@ -238,9 +238,10 @@ describe('Perhitungan Gaji Outlet Parsial & Kru Mutasi', () => {
     const fullMonth = await hitungRingkasanPayrollHr({ from: '2026-10-01', to: '2026-10-31', outletId: 'empang' }, sb)
     const lateSubRange = await hitungRingkasanPayrollHr({ from: '2026-10-20', to: '2026-10-31', outletId: 'empang' }, sb)
 
-    // Alokasi RM ke Empang tetap 1/2 dari Rp 4.000.000 = Rp 2.000.000 pada 1-31 Okt maupun 20-31 Okt!
-    expect(fullMonth.managerRoutineAllocation).toBe(2_000_000)
-    expect(lateSubRange.managerRoutineAllocation).toBe(2_000_000)
+    // Alokasi RM ke Empang mengikuti timeline harian (1-11 Okt 2 outlet = 709.677, 12-31 Okt 1 outlet = 2.580.645 -> 3.290.323)
+    // dan tetap invarian pada 1-31 Okt maupun sub-rentang 20-31 Okt!
+    expect(fullMonth.managerRoutineAllocation).toBe(3_290_323)
+    expect(lateSubRange.managerRoutineAllocation).toBe(3_290_323)
     // Dan pagi hari tanpa order (0 pcs): bonus RM = Rp 0, tidak bocor Rp 800.000 dari slip bulanan ([BUG-6])!
     expect(lateSubRange.managerBonusAllocation).toBe(0)
   })
@@ -361,26 +362,29 @@ describe('Perhitungan Gaji Outlet Parsial & Kru Mutasi', () => {
       },
     })
 
-    // 1. Oktober 2026: Gaji & Bonus HR Pondok Aren (aktif 15–31 Okt = 17/31 hari) & Paledang (aktif 28–31 Okt = 4/31 hari) tetap muncul proporsional
+    // 1. Oktober 2026 (Opsi 2C — Timeline Harian):
+    //    - 1–14 Okt (14 hr): hanya Ciseeng aktif (1 outlet) -> 14/31 * 3jt = 1.354.838,71
+    //    - 15–27 Okt (13 hr): Ciseeng + Pondok Aren (2 outlet) -> 13/31 * 3jt / 2 = 629.032,26 per outlet
+    //    - 28–31 Okt (4 hr): Ciseeng + Pondok Aren + Paledang (3 outlet) -> 4/31 * 3jt / 3 = 129.032,26 per outlet
     const paOct = await hitungRingkasanPayrollHr({ from: '2026-10-01', to: '2026-10-31', outletId: PONDOK_AREN }, sb)
     const palOct = await hitungRingkasanPayrollHr({ from: '2026-10-01', to: '2026-10-31', outletId: PALEDANG }, sb)
     expect(paOct.crewBonus).toBe(10_000)
-    expect(paOct.managerRoutineAllocation).toBe(548_387) // round(1.000.000 * 17/31)
+    expect(paOct.managerRoutineAllocation).toBe(758_065) // 629.032,26 + 129.032,26
     expect(paOct.managerBonusAllocation).toBe(5_000)
-    expect(paOct.totalSalary).toBe(2_263_387) // kru 17/26 * 2.600.000 (1.700.000) + 10.000 + 548.387 + 5.000
+    expect(paOct.totalSalary).toBe(2_473_065) // kru 17/26 * 2.600.000 (1.700.000) + 10.000 + 758.065 + 5.000
     expect(palOct.crewBonus).toBe(10_000)
-    expect(palOct.managerRoutineAllocation).toBe(129_032) // round(1.000.000 * 4/31)
+    expect(palOct.managerRoutineAllocation).toBe(129_032) // 4/31 * 3jt / 3
     expect(palOct.managerBonusAllocation).toBe(5_000)
     expect(palOct.totalSalary).toBe(544_032) // kru 4/26 * 2.600.000 (400.000) + 10.000 + 129.032 + 5.000
 
-    // 2. Oktober 2026: Ciseeng tetap mendapat 1/3 dari RM (Rp 1.000.000) tanpa limpahan
+    // 2. Oktober 2026: Ciseeng menanggung porsi hari aktifnya secara timeline harian, total RM = 100% (Rp 3.000.000, selisih Rp 0)
     const cisOct = await hitungRingkasanPayrollHr({ from: '2026-10-01', to: '2026-10-31', outletId: CISEENG }, sb)
-    expect(cisOct.managerRoutineAllocation).toBe(1_000_000)
-    expect(cisOct.totalSalary).toBe(3_600_000)
+    expect(cisOct.managerRoutineAllocation).toBe(2_112_903)
+    expect(cisOct.totalSalary).toBe(4_712_903)
 
     const allOct = await hitungRingkasanPayrollHr({ from: '2026-10-01', to: '2026-10-31', outletId: 'ALL_OUTLETS' }, sb)
-    expect(allOct.managerRoutineAllocation).toBe(1_677_419)
-    expect(allOct.totalSalary).toBe(6_407_419)
+    expect(allOct.managerRoutineAllocation).toBe(3_000_000) // 100% gaji RM terbebankan (Rp 0 hilang)
+    expect(allOct.totalSalary).toBe(7_730_000)
 
     // 3. November 2026: tetap normal
     const paNov = await hitungRingkasanPayrollHr({ from: '2026-11-01', to: '2026-11-30', outletId: PONDOK_AREN }, sb)
@@ -535,5 +539,128 @@ describe('Perhitungan Gaji Outlet Parsial & Kru Mutasi', () => {
     expect(pusat.allowances).toBe(780_000)
     expect(pusat.deductions).toBe(250_000)
     expect(pusat.totalSalary).toBe(390_000 + 2_240_000)
+  })
+
+  it('mengalokasikan 100% sisa hari (<26) kru lintas cabang ke outlet terdaftar (Opsi 1: reguler ke outlet utama, backup bagi rata)', async () => {
+    const EMPANG = '550e8400-e29b-41d4-a716-446655440005'
+    const PALEDANG = '550e8400-e29b-41d4-a716-446655440003'
+    const KALISARI = '550e8400-e29b-41d4-a716-446655440009'
+    const SUKMAJAYA = '550e8400-e29b-41d4-a716-446655440010'
+
+    const makeAtt = (staffId: string, outletId: string, days: number, startDay = 1) =>
+      Array.from({ length: days }, (_, i) => ({
+        outlet_staff_id: staffId,
+        outlet_id: outletId,
+        type: 'in',
+        ts_server: `2026-11-${String(startDay + i).padStart(2, '0')}T08:00:00+07:00`,
+      }))
+
+    const sb = buatSupabaseMock({
+      outlets: [
+        { id: EMPANG, name: 'EMPANG', slug: 'empang', type: 'internal', is_active: true, status: 'active', created_at: '2026-01-01T00:00:00Z' },
+        { id: PALEDANG, name: 'PALEDANG', slug: 'paledang', type: 'mitra', is_active: true, status: 'active', created_at: '2026-01-01T00:00:00Z' },
+        { id: KALISARI, name: 'KALISARI', slug: 'kalisari', type: 'mitra', is_active: true, status: 'active', created_at: '2026-01-01T00:00:00Z' },
+        { id: SUKMAJAYA, name: 'SUKMAJAYA', slug: 'sukmajaya', type: 'mitra', is_active: true, status: 'active', created_at: '2026-01-01T00:00:00Z' },
+      ],
+      assignments: [
+        // Emul (backup) terdaftar di Empang & Paledang
+        { staff_id: 's-emul', outlet_id: EMPANG, outlet_staff: { id: 's-emul', role: 'crew', sub_role: 'crew_backup', is_active: true } },
+        { staff_id: 's-emul', outlet_id: PALEDANG, outlet_staff: { id: 's-emul', role: 'crew', sub_role: 'crew_backup', is_active: true } },
+      ],
+      payrollByMonth: {
+        '2026-11': [
+          {
+            id: 'slip-emul', period_month: 11, period_year: 2026, outlet_id: EMPANG,
+            basic_salary: 2_100_000, allowance_meal: 390_000, allowance_presence: 390_000,
+            bonus: 0, sales_bonus: 0, deductions: 0, total_salary: 2_490_000, status: 'draft',
+            staff_id: 's-emul',
+            outlet_staff: { id: 's-emul', name: 'Emul Mulyana', role: 'crew', sub_role: 'crew_backup', outlet_id: EMPANG },
+          },
+          {
+            id: 'slip-daud', period_month: 11, period_year: 2026, outlet_id: SUKMAJAYA,
+            basic_salary: 2_000_000, allowance_meal: 0, allowance_presence: 0,
+            bonus: 0, sales_bonus: 0, deductions: 0, total_salary: 2_000_000, status: 'draft',
+            staff_id: 's-daud',
+            outlet_staff: { id: 's-daud', name: 'Ahmad Daud', role: 'crew', sub_role: 'crew_regular', outlet_id: SUKMAJAYA },
+          },
+        ],
+      },
+      orders: [
+        { outlet_id: EMPANG, status: 'completed', created_at: '2026-11-01T10:00:00+07:00' },
+        { outlet_id: PALEDANG, status: 'completed', created_at: '2026-11-01T10:00:00+07:00' },
+        { outlet_id: KALISARI, status: 'completed', created_at: '2026-11-01T10:00:00+07:00' },
+        { outlet_id: SUKMAJAYA, status: 'completed', created_at: '2026-11-01T10:00:00+07:00' },
+      ],
+      attendance: [
+        // Emul: 21 hr Empang + 1 hr Paledang = 22/26 hr (sisa 4/26 dibagi rata ke Empang & Paledang)
+        ...makeAtt('s-emul', EMPANG, 21, 1),
+        ...makeAtt('s-emul', PALEDANG, 1, 22),
+        // Daud (reguler, home=Sukmajaya): 2 hr Kalisari + 15 hr Sukmajaya = 17/26 hr (sisa 9/26 masuk 100% ke Sukmajaya)
+        ...makeAtt('s-daud', KALISARI, 2, 7),
+        ...makeAtt('s-daud', SUKMAJAYA, 15, 14),
+      ],
+    })
+
+    const all = await hitungRingkasanPayrollHr({ from: '2026-11-01', to: '2026-11-30', outletId: 'ALL_OUTLETS' }, sb)
+    const empang = await hitungRingkasanPayrollHr({ from: '2026-11-01', to: '2026-11-30', outletId: EMPANG }, sb)
+    const paledang = await hitungRingkasanPayrollHr({ from: '2026-11-01', to: '2026-11-30', outletId: PALEDANG }, sb)
+    const kalisari = await hitungRingkasanPayrollHr({ from: '2026-11-01', to: '2026-11-30', outletId: KALISARI }, sb)
+    const sukmajaya = await hitungRingkasanPayrollHr({ from: '2026-11-01', to: '2026-11-30', outletId: SUKMAJAYA }, sb)
+
+    // Total 100% slip terserap tanpa ada yang hilang
+    expect(all.totalSalary).toBe(2_490_000 + 2_000_000)
+    // Emul (backup): Empang + Paledang = 2.490.000, dan Paledang mendapat 1/26 + 50% dari sisa 4/26
+    expect(empang.totalSalary + paledang.totalSalary).toBe(2_490_000)
+    expect(paledang.totalSalary).toBe(287_308)
+    expect(empang.totalSalary).toBe(2_202_692)
+    // Daud (reguler): Kalisari tetap murni 2/26 (153.846), sisanya penuh masuk ke outlet utama Sukmajaya (1.846.154)
+    expect(kalisari.totalSalary).toBe(153_846)
+    expect(sukmajaya.totalSalary).toBe(1_846_154)
+    expect(kalisari.totalSalary + sukmajaya.totalSalary).toBe(2_000_000)
+  })
+
+  it('mengecualikan bonus kru inactive (expelled/resigned) yang sales_bonus=0 atau tanpa slip HR dari OPEX Bonus Kru', async () => {
+    const PEKAYON = '550e8400-e29b-41d4-a716-446655440011'
+    const sb = buatSupabaseMock({
+      outlets: [
+        { id: PEKAYON, name: 'MITRA PEKAYON', slug: 'mitra-pekayon', type: 'mitra', is_active: true, status: 'active', created_at: '2026-01-01T00:00:00Z' },
+      ],
+      payrollByMonth: {
+        '2026-11': [
+          {
+            id: 'slip-aktif', period_month: 11, period_year: 2026, outlet_id: PEKAYON,
+            basic_salary: 2_000_000, allowance_meal: 390_000, allowance_presence: 390_000,
+            bonus: 50_000, sales_bonus: 50_000, deductions: 0, total_salary: 2_440_000, status: 'draft',
+            staff_id: 's-aktif',
+            outlet_staff: { id: 's-aktif', name: 'Kru Aktif', role: 'crew', status: 'active', outlet_id: PEKAYON },
+          },
+          {
+            id: 'slip-keluar', period_month: 11, period_year: 2026, outlet_id: PEKAYON,
+            basic_salary: 0, allowance_meal: 390_000, allowance_presence: 390_000,
+            bonus: 0, sales_bonus: 0, deductions: 300_000, total_salary: 90_000, status: 'draft',
+            staff_id: 's-keluar',
+            outlet_staff: { id: 's-keluar', name: 'Damar Keluar', role: 'leader', status: 'inactive', outlet_id: PEKAYON },
+          },
+        ],
+      },
+      orders: [{ outlet_id: PEKAYON, status: 'completed', created_at: '2026-11-05T10:00:00+07:00' }],
+      dailyBonusByMonthOutlet: {
+        [`2026-11-${PEKAYON}`]: [
+          {
+            bonus_date: '2026-11-05', outlet_id: PEKAYON, outlet_name: 'MITRA PEKAYON',
+            total_pcs: 1500, pool_amount: 150_000, crew_count: 3, bonus_per_crew: 50_000,
+            crew_list: [
+              { crew_id: 's-aktif', crew_name: 'Kru Aktif', role: 'crew' },
+              { crew_id: 's-keluar', crew_name: 'Damar Keluar', role: 'leader' },
+              { crew_id: 's-noslip', crew_name: 'Reja Tanpa Slip', role: 'leader' },
+            ],
+          },
+        ],
+      },
+    })
+
+    const res = await hitungRingkasanPayrollHr({ from: '2026-11-01', to: '2026-11-30', outletId: PEKAYON }, sb)
+    // Hanya Kru Aktif (Rp 50.000) yang dihitung; Damar (inactive + sb=0) & Reja (tanpa slip) dikecualikan
+    expect(res.crewBonus).toBe(50_000)
   })
 })

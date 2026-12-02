@@ -315,9 +315,24 @@ export default function PayrollPage() {
       {
         onSuccess: (count) =>
           toast.success(
-            `Berhasil menyinkronkan denda absensi dan bonus penjualan otomatis untuk ${count} slip gaji draft!`
+            `Berhasil menyinkronkan denda absensi, bonus penjualan, dan reward absensi untuk ${count} slip gaji draft!`
           ),
         onError: (e: any) => toast.error(e.message || 'Gagal menyinkronkan data otomatis'),
+      }
+    )
+  }
+
+  const handleSyncBonusOnly = () => {
+    payrollMutations.syncBonusAndRewardOnly.mutate(
+      { month, year },
+      {
+        onSuccess: ({ updatedCount, rewardCount }) =>
+          toast.success(
+            updatedCount > 0
+              ? `Berhasil memperbarui Sales Bonus & Reward Absensi (${rewardCount} staf kantor 0 telat) untuk ${updatedCount} slip draft tanpa mengubah denda telat.`
+              : `Seluruh Sales Bonus & Reward Absensi (${rewardCount} staf kantor) sudah sinkron dengan data POS & absensi terbaru.`
+          ),
+        onError: (e: any) => toast.error(e.message || 'Gagal menyinkronkan bonus & reward'),
       }
     )
   }
@@ -656,10 +671,26 @@ export default function PayrollPage() {
                   </Button>
                   <Button
                     type="button"
+                    onClick={handleSyncBonusOnly}
+                    disabled={payrollMutations.syncBonusAndRewardOnly.isPending}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-sm"
+                    title="Perbarui hanya Sales Bonus POS & Reward Absensi Staff Office (0 telat) tanpa menimpa denda telat atau potongan manual."
+                  >
+                    {payrollMutations.syncBonusAndRewardOnly.isPending ? (
+                      <Spinner size={16} />
+                    ) : (
+                      <>
+                        <Sparkles size={14} />
+                        <span>Sinkron Bonus &amp; Reward</span>
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    type="button"
                     onClick={handleSyncAttendance}
                     disabled={payrollMutations.syncAttendanceDeductions.isPending}
                     className="bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-sm"
-                    title="Hitung ulang denda keterlambatan absensi dan bonus porsi penjualan otomatis untuk seluruh slip draft"
+                    title="Hitung ulang denda keterlambatan absensi, bonus penjualan, dan reward absensi untuk seluruh slip draft"
                   >
                     {payrollMutations.syncAttendanceDeductions.isPending ? (
                       <Spinner size={16} />

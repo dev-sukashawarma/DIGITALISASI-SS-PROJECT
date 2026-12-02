@@ -238,9 +238,10 @@ describe('Perhitungan Gaji Outlet Parsial & Kru Mutasi', () => {
     const fullMonth = await hitungRingkasanPayrollHr({ from: '2026-10-01', to: '2026-10-31', outletId: 'empang' }, sb)
     const lateSubRange = await hitungRingkasanPayrollHr({ from: '2026-10-20', to: '2026-10-31', outletId: 'empang' }, sb)
 
-    // Alokasi RM ke Empang tetap 1/2 dari Rp 4.000.000 = Rp 2.000.000 pada 1-31 Okt maupun 20-31 Okt!
-    expect(fullMonth.managerRoutineAllocation).toBe(2_000_000)
-    expect(lateSubRange.managerRoutineAllocation).toBe(2_000_000)
+    // Alokasi RM ke Empang mengikuti timeline harian (1-11 Okt 2 outlet = 709.677, 12-31 Okt 1 outlet = 2.580.645 -> 3.290.323)
+    // dan tetap invarian pada 1-31 Okt maupun sub-rentang 20-31 Okt!
+    expect(fullMonth.managerRoutineAllocation).toBe(3_290_323)
+    expect(lateSubRange.managerRoutineAllocation).toBe(3_290_323)
     // Dan pagi hari tanpa order (0 pcs): bonus RM = Rp 0, tidak bocor Rp 800.000 dari slip bulanan ([BUG-6])!
     expect(lateSubRange.managerBonusAllocation).toBe(0)
   })
@@ -361,26 +362,29 @@ describe('Perhitungan Gaji Outlet Parsial & Kru Mutasi', () => {
       },
     })
 
-    // 1. Oktober 2026: Gaji & Bonus HR Pondok Aren (aktif 15–31 Okt = 17/31 hari) & Paledang (aktif 28–31 Okt = 4/31 hari) tetap muncul proporsional
+    // 1. Oktober 2026 (Opsi 2C — Timeline Harian):
+    //    - 1–14 Okt (14 hr): hanya Ciseeng aktif (1 outlet) -> 14/31 * 3jt = 1.354.838,71
+    //    - 15–27 Okt (13 hr): Ciseeng + Pondok Aren (2 outlet) -> 13/31 * 3jt / 2 = 629.032,26 per outlet
+    //    - 28–31 Okt (4 hr): Ciseeng + Pondok Aren + Paledang (3 outlet) -> 4/31 * 3jt / 3 = 129.032,26 per outlet
     const paOct = await hitungRingkasanPayrollHr({ from: '2026-10-01', to: '2026-10-31', outletId: PONDOK_AREN }, sb)
     const palOct = await hitungRingkasanPayrollHr({ from: '2026-10-01', to: '2026-10-31', outletId: PALEDANG }, sb)
     expect(paOct.crewBonus).toBe(10_000)
-    expect(paOct.managerRoutineAllocation).toBe(548_387) // round(1.000.000 * 17/31)
+    expect(paOct.managerRoutineAllocation).toBe(758_065) // 629.032,26 + 129.032,26
     expect(paOct.managerBonusAllocation).toBe(5_000)
-    expect(paOct.totalSalary).toBe(2_263_387) // kru 17/26 * 2.600.000 (1.700.000) + 10.000 + 548.387 + 5.000
+    expect(paOct.totalSalary).toBe(2_473_065) // kru 17/26 * 2.600.000 (1.700.000) + 10.000 + 758.065 + 5.000
     expect(palOct.crewBonus).toBe(10_000)
-    expect(palOct.managerRoutineAllocation).toBe(129_032) // round(1.000.000 * 4/31)
+    expect(palOct.managerRoutineAllocation).toBe(129_032) // 4/31 * 3jt / 3
     expect(palOct.managerBonusAllocation).toBe(5_000)
     expect(palOct.totalSalary).toBe(544_032) // kru 4/26 * 2.600.000 (400.000) + 10.000 + 129.032 + 5.000
 
-    // 2. Oktober 2026: Ciseeng tetap mendapat 1/3 dari RM (Rp 1.000.000) tanpa limpahan
+    // 2. Oktober 2026: Ciseeng menanggung porsi hari aktifnya secara timeline harian, total RM = 100% (Rp 3.000.000, selisih Rp 0)
     const cisOct = await hitungRingkasanPayrollHr({ from: '2026-10-01', to: '2026-10-31', outletId: CISEENG }, sb)
-    expect(cisOct.managerRoutineAllocation).toBe(1_000_000)
-    expect(cisOct.totalSalary).toBe(3_600_000)
+    expect(cisOct.managerRoutineAllocation).toBe(2_112_903)
+    expect(cisOct.totalSalary).toBe(4_712_903)
 
     const allOct = await hitungRingkasanPayrollHr({ from: '2026-10-01', to: '2026-10-31', outletId: 'ALL_OUTLETS' }, sb)
-    expect(allOct.managerRoutineAllocation).toBe(1_677_419)
-    expect(allOct.totalSalary).toBe(6_407_419)
+    expect(allOct.managerRoutineAllocation).toBe(3_000_000) // 100% gaji RM terbebankan (Rp 0 hilang)
+    expect(allOct.totalSalary).toBe(7_730_000)
 
     // 3. November 2026: tetap normal
     const paNov = await hitungRingkasanPayrollHr({ from: '2026-11-01', to: '2026-11-30', outletId: PONDOK_AREN }, sb)

@@ -1,10 +1,14 @@
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
+import { statusOutletMarcom } from '@/lib/outletAktif'
+import { isHiddenOutlet } from '@/lib/outletPosSync'
+import { pastikanOutletPosTersinkron } from '@/lib/outletPosSyncServer'
 import AdsList, { SerializedAd } from './AdsList'
 
 export const dynamic = 'force-dynamic'
 
 export default async function AdsPage() {
+  await pastikanOutletPosTersinkron()
   const user = await getCurrentUser()
 
   const [ads, outlets] = await Promise.all([
@@ -24,7 +28,7 @@ export default async function AdsPage() {
         },
       },
       orderBy: { name: 'asc' },
-      select: { id: true, name: true, type: true, isActive: true },
+      select: { id: true, name: true, type: true, posType: true, status: true, isActive: true },
     }),
   ])
 
@@ -50,12 +54,18 @@ export default async function AdsPage() {
       : null,
   }))
 
-  const serializedOutlets = outlets.map((o: any) => ({
-    id: o.id.toString(),
-    name: o.name,
-    type: o.type || 'INTERNAL',
-    isActive: o.isActive ?? true,
-  }))
+  const serializedOutlets = outlets
+    .filter((o) => !isHiddenOutlet(o.name, o.posType))
+    .map((o: any) => {
+      const status = statusOutletMarcom(o)
+      return {
+        id: o.id.toString(),
+        name: o.name,
+        type: o.type || 'INTERNAL',
+        status,
+        isActive: status === 'active',
+      }
+    })
 
   return (
     <AdsList

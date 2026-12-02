@@ -2,12 +2,14 @@
  * Penyelarasan direktori outlet MARCOM dengan tabel `outlets` POS (Supabase).
  *
  * POS (diedit lewat admin-dashboard) adalah sumber kebenaran untuk nama, tipe,
- * region, alamat, dan telepon outlet. MARCOM menyimpan salinannya sendiri
- * (Prisma) karena endorsement/ads/budget berelasi ke id MARCOM.
+ * region, alamat, telepon, serta status operasional outlet (`active`, `pending`, `inactive`).
+ * MARCOM menyimpan salinannya sendiri (Prisma) karena endorsement/ads/budget berelasi ke id MARCOM.
  *
  * Modul ini murni (tanpa I/O) supaya aturannya bisa diuji: ia hanya menghitung
  * baris mana yang perlu diubah/dibuat.
  */
+
+import { statusOutletMarcom, type MarcomOutletStatus } from './outletAktif'
 
 export type PosOutletInput = {
   id: string
@@ -16,7 +18,9 @@ export type PosOutletInput = {
   region?: string | null
   address?: string | null
   phone?: string | null
+  status?: MarcomOutletStatus
   isActive: boolean
+  isDeleted?: boolean
 }
 
 export type MarcomOutletInput = {
@@ -29,6 +33,7 @@ export type MarcomOutletInput = {
   region: string | null
   address: string | null
   phone: string | null
+  status?: string | null
   isActive: boolean
 }
 
@@ -41,6 +46,7 @@ export type OutletSyncData = {
   region: string | null
   address: string | null
   phone: string | null
+  status: MarcomOutletStatus
   isActive: boolean
 }
 
@@ -65,10 +71,8 @@ export function namaTampilOutlet(posName: string): string {
     .split(/\s+/)
     .map((kata) => {
       const huruf = kata.replace(/[^A-Za-z]/g, '')
-      // Kata ber-huruf campuran (mis. "TikTok") sudah sengaja ditulis begitu.
       const seragam = huruf === huruf.toUpperCase() || huruf === huruf.toLowerCase()
       if (!huruf || !seragam) return kata
-      // Singkatan pendek: BNR, DTC, HQ, SS.
       if (huruf.length <= 3 && huruf === huruf.toUpperCase()) return kata
       const kecil = kata.toLowerCase()
       return kecil.replace(/[a-z]/, (c) => c.toUpperCase())
@@ -101,6 +105,7 @@ export function isHiddenOutlet(name: string, posType?: string | null): boolean {
 }
 
 function sama(a: OutletSyncData, b: MarcomOutletInput): boolean {
+  const bStatus = statusOutletMarcom(b)
   return (
     a.name === b.name &&
     a.type === b.type &&
@@ -110,19 +115,19 @@ function sama(a: OutletSyncData, b: MarcomOutletInput): boolean {
     a.region === b.region &&
     a.address === b.address &&
     a.phone === b.phone &&
+    a.status === bStatus &&
     a.isActive === b.isActive
   )
 }
 
 /**
  * @param mode
- *  - `otomatis` (tiap halaman dibuka): menyelaraskan outlet yang sudah tertaut serta
- *    otomatis menambahkan outlet baru dari POS yang berstatus aktif & bukan lokasi tersembunyi.
- *    Untuk outlet yang sudah ada, status aktif hanya diturunkan (POS nonaktif / lokasi
- *    tersembunyi → nonaktif), tidak pernah dinyalakan, supaya tombol nonaktif di
- *    MARCOM tidak ditimpa.
- *  - `penuh` (tombol Sinkronisasi): mencocokkan semua outlet POS, membuat outlet
- *    POS yang belum ada, dan status aktif mengikuti POS sepenuhnya.
+ *  - `otomatis` (tiap halaman dibuka): menyelaraskan semua outlet yang sudah tertaut
+ *    (termasuk perubahan status `active` <-> `pending` <-> `inactive`) serta otomatis
+ *    menambahkan outlet baru dari POS yang berstatus `active` maupun `pending`
+ *    (bukan lokasi tersembunyi / terhapus).
+ *  - `penuh` (tombol Sinkronisasi): mencocokkan semua outlet POS yang belum dihapus,
+ *    membuat outlet POS yang belum ada, dan menyelaraskan status mengikuti POS sepenuhnya.
  */
 export function rencanakanSinkronOutlet(
   posOutlets: PosOutletInput[],
@@ -166,15 +171,16 @@ export function rencanakanSinkronOutlet(
 
     const hidden = isHiddenOutlet(sb.name, sb.type)
     const tipe = tipeMarcomDariPos(sb.type)
+    const rawStatus: MarcomOutletStatus = sb.status ?? (sb.isActive ? 'active' : 'inactive')
+    const targetStatus: MarcomOutletStatus = hidden || sb.isDeleted ? 'inactive' : rawStatus
+    const targetIsActive = targetStatus === 'active'
 
     if (match) {
       sudahDicocokkan.add(match.id)
-      // Nama MARCOM = nama outlet persis seperti di admin (mis. "MITRA CIBINONG").
       const namaPos = sb.name.trim()
       const nama = namaPos && namaPos !== match.name && tersedia(namaPos, match.id) ? namaPos : match.name
       if (nama !== match.name) pakaiNama(match.name, nama, match.id)
 
-      const posAktif = !hidden && sb.isActive
       const data: OutletSyncData = {
         name: nama,
         type: tipe,
@@ -184,13 +190,21 @@ export function rencanakanSinkronOutlet(
         region: sb.region || match.region,
         address: sb.address || match.address,
         phone: sb.phone || match.phone,
-        isActive: posAktif,
+        status: targetStatus,
+        isActive: targetIsActive,
       }
       if (!sama(data, match)) plan.updates.push({ id: match.id, data })
       continue
     }
 
-    if (mode === 'otomatis' && (hidden || !sb.isActive)) continue
+    // Jangan pernah membuat outlet baru untuk baris yang sudah dihapus di POS
+    if (sb.isDeleted) {
+      plan.skipped++
+      continue
+    }
+
+    // Mode otomatis: buat outlet baru yang berstatus active ATAU pending (bukan nonaktif/tersembunyi)
+    if (mode === 'otomatis' && (hidden || targetStatus === 'inactive')) continue
 
     const bebas = (n: string) => !namaTerpakai.has(n.toLowerCase())
     const nama = sb.name.trim()
@@ -208,7 +222,8 @@ export function rencanakanSinkronOutlet(
       region: sb.region || null,
       address: sb.address || null,
       phone: sb.phone || null,
-      isActive: !hidden && sb.isActive,
+      status: targetStatus,
+      isActive: targetIsActive,
     })
   }
 

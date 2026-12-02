@@ -5,12 +5,24 @@ import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
 import { getPosSupabase } from '@/lib/supabase-pos'
 import { rencanakanSinkronOutlet } from '@/lib/outletPosSync'
-import { terapkanRencanaSinkronOutlet } from '@/lib/outletPosSyncServer'
+import { statusOutletMarcom, statusOutletPos, type MarcomOutletStatus } from '@/lib/outletAktif'
+import { resetAutoSyncOutletCache, terapkanRencanaSinkronOutlet } from '@/lib/outletPosSyncServer'
 
 export type ActionState = {
   success?: boolean
   error?: string
   data?: any
+}
+
+function revalidateAllOutletConsumers() {
+  revalidatePath('/dashboard/outlets')
+  revalidatePath('/dashboard')
+  revalidatePath('/dashboard/endorsements')
+  revalidatePath('/dashboard/budget')
+  revalidatePath('/dashboard/budget/opex')
+  revalidatePath('/dashboard/ads')
+  revalidatePath('/dashboard/calendar')
+  revalidatePath('/dashboard/content-planner')
 }
 
 export async function syncOutletsFromPosSupabase(): Promise<ActionState> {
@@ -23,35 +35,49 @@ export async function syncOutletsFromPosSupabase(): Promise<ActionState> {
     const supabase = getPosSupabase()
     const { data: sbOutlets, error } = await supabase
       .from('outlets')
-      .select('id, name, type, region, address, phone, is_active')
+      .select('id, name, type, region, address, phone, is_active, status, deleted_at')
       .order('name', { ascending: true })
 
     if (error || !sbOutlets) {
       return { error: `Gagal mengambil data outlet dari Supabase: ${error?.message || 'Unknown error'}` }
     }
 
-    const marcomOutlets = await prisma.outlet.findMany()
+    const marcomOutlets = await prisma.outlet.findMany({
+      select: {
+        id: true,
+        name: true,
+        type: true,
+        posOutletId: true,
+        posName: true,
+        posType: true,
+        region: true,
+        address: true,
+        phone: true,
+        status: true,
+        isActive: true,
+      },
+    })
     const plan = rencanakanSinkronOutlet(
-      sbOutlets.map((o) => ({
-        id: String(o.id),
-        name: String(o.name || ''),
-        type: String(o.type || 'outlet'),
-        region: o.region,
-        address: o.address,
-        phone: o.phone,
-        isActive: o.is_active ?? true,
-      })),
+      sbOutlets.map((o) => {
+        const status = statusOutletPos(o)
+        return {
+          id: String(o.id),
+          name: String(o.name || ''),
+          type: String(o.type || 'outlet'),
+          region: o.region,
+          address: o.address,
+          phone: o.phone,
+          status,
+          isActive: status === 'active',
+          isDeleted: o.deleted_at != null,
+        }
+      }),
       marcomOutlets,
       'penuh'
     )
     await terapkanRencanaSinkronOutlet(plan)
-
-    revalidatePath('/dashboard/outlets')
-    revalidatePath('/dashboard')
-    revalidatePath('/dashboard/endorsements')
-    revalidatePath('/dashboard/budget')
-    revalidatePath('/dashboard/ads')
-    revalidatePath('/dashboard/calendar')
+    resetAutoSyncOutletCache()
+    revalidateAllOutletConsumers()
 
     return {
       success: true,
@@ -83,7 +109,14 @@ export async function createOutlet(
   const region = (formData.get('region') as string)?.trim() || null
   const address = (formData.get('address') as string)?.trim() || null
   const phone = (formData.get('phone') as string)?.trim() || null
-  const isActive = formData.get('isActive') !== 'false'
+  const rawStatus = formData.get('status') as string | null
+  const isActiveParam = formData.get('isActive')
+  const status: MarcomOutletStatus = rawStatus
+    ? statusOutletMarcom({ status: rawStatus })
+    : isActiveParam === 'false'
+    ? 'inactive'
+    : 'active'
+  const isActive = status === 'active'
 
   if (!name) {
     return { error: 'Nama cabang/outlet wajib diisi' }
@@ -92,6 +125,7 @@ export async function createOutlet(
   try {
     const existing = await prisma.outlet.findUnique({
       where: { name },
+      select: { id: true },
     })
 
     if (existing) {
@@ -106,14 +140,12 @@ export async function createOutlet(
         region,
         address,
         phone,
+        status,
         isActive,
       },
     })
 
-    revalidatePath('/dashboard/outlets')
-    revalidatePath('/dashboard')
-    revalidatePath('/dashboard/budget')
-    revalidatePath('/dashboard/endorsements')
+    revalidateAllOutletConsumers()
     return { success: true }
   } catch (err: any) {
     console.error('Failed to create outlet:', err)
@@ -137,7 +169,14 @@ export async function updateOutlet(
   const region = (formData.get('region') as string)?.trim() || null
   const address = (formData.get('address') as string)?.trim() || null
   const phone = (formData.get('phone') as string)?.trim() || null
-  const isActive = formData.get('isActive') === 'true'
+  const rawStatus = formData.get('status') as string | null
+  const isActiveParam = formData.get('isActive')
+  const status: MarcomOutletStatus = rawStatus
+    ? statusOutletMarcom({ status: rawStatus })
+    : isActiveParam === 'true'
+    ? 'active'
+    : 'inactive'
+  const isActive = status === 'active'
 
   if (!name) {
     return { error: 'Nama cabang/outlet wajib diisi' }
@@ -146,12 +185,12 @@ export async function updateOutlet(
   try {
     const outletId = BigInt(id)
 
-    // Check duplicate name
     const existing = await prisma.outlet.findFirst({
       where: {
         name,
         NOT: { id: outletId },
       },
+      select: { id: true },
     })
 
     if (existing) {
@@ -167,14 +206,12 @@ export async function updateOutlet(
         region,
         address,
         phone,
+        status,
         isActive,
       },
     })
 
-    revalidatePath('/dashboard/outlets')
-    revalidatePath('/dashboard')
-    revalidatePath('/dashboard/budget')
-    revalidatePath('/dashboard/endorsements')
+    revalidateAllOutletConsumers()
     return { success: true }
   } catch (err: any) {
     console.error('Failed to update outlet:', err)
@@ -182,26 +219,33 @@ export async function updateOutlet(
   }
 }
 
-export async function toggleOutletActive(id: string, currentStatus: boolean): Promise<ActionState> {
+export async function updateOutletStatus(id: string, nextStatus: MarcomOutletStatus): Promise<ActionState> {
   const user = await getCurrentUser()
   if (!user) {
     return { error: 'Unauthorized' }
   }
 
+  const normalized = statusOutletMarcom({ status: nextStatus })
   try {
     const outletId = BigInt(id)
     await prisma.outlet.update({
       where: { id: outletId },
-      data: { isActive: !currentStatus },
+      data: {
+        status: normalized,
+        isActive: normalized === 'active',
+      },
     })
 
-    revalidatePath('/dashboard/outlets')
-    revalidatePath('/dashboard/endorsements')
+    revalidateAllOutletConsumers()
     return { success: true }
   } catch (err: any) {
-    console.error('Failed to toggle outlet status:', err)
+    console.error('Failed to update outlet status:', err)
     return { error: err?.message || 'Gagal mengubah status outlet' }
   }
+}
+
+export async function toggleOutletActive(id: string, currentStatus: boolean): Promise<ActionState> {
+  return updateOutletStatus(id, currentStatus ? 'inactive' : 'active')
 }
 
 export async function deleteOutlet(id: string): Promise<ActionState> {
@@ -213,7 +257,6 @@ export async function deleteOutlet(id: string): Promise<ActionState> {
   try {
     const outletId = BigInt(id)
 
-    // Check relations
     const [endorsementCount, adCount] = await Promise.all([
       prisma.endorsement.count({ where: { outletId } }),
       prisma.ad.count({ where: { outletId } }),
@@ -229,8 +272,7 @@ export async function deleteOutlet(id: string): Promise<ActionState> {
       where: { id: outletId },
     })
 
-    revalidatePath('/dashboard/outlets')
-    revalidatePath('/dashboard')
+    revalidateAllOutletConsumers()
     return { success: true }
   } catch (err: any) {
     console.error('Failed to delete outlet:', err)

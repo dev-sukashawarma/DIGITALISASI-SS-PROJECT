@@ -2,6 +2,9 @@ import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
 import { getContentTypes } from '@/app/actions/content'
 import { getLastVideoSyncTime } from '@/app/actions/sync'
+import { statusOutletMarcom } from '@/lib/outletAktif'
+import { isHiddenOutlet } from '@/lib/outletPosSync'
+import { pastikanOutletPosTersinkron } from '@/lib/outletPosSyncServer'
 import ContentMetricsView, { SerializedInternalContent } from '../ContentMetricsView'
 
 export const dynamic = 'force-dynamic'
@@ -12,6 +15,7 @@ export const metadata = {
 }
 
 export default async function ContentMetricsPage() {
+  await pastikanOutletPosTersinkron()
   const user = await getCurrentUser()
 
   const [contents, outlets, contentTypes, lastSyncedAt] = await Promise.all([
@@ -22,9 +26,11 @@ export default async function ContentMetricsPage() {
       },
     }),
     prisma.outlet.findMany({
-      where: { isActive: true },
+      where: {
+        OR: [{ status: { in: ['active', 'pending'] } }, { isActive: true }],
+      },
       orderBy: { name: 'asc' },
-      select: { id: true, name: true },
+      select: { id: true, name: true, posType: true, status: true, isActive: true },
     }),
     getContentTypes(),
     getLastVideoSyncTime(),
@@ -63,10 +69,13 @@ export default async function ContentMetricsPage() {
     createdAt: item.createdAt.toISOString(),
   }))
 
-  const serializedOutlets = outlets.map((o: any) => ({
-    id: o.id.toString(),
-    name: o.name,
-  }))
+  const serializedOutlets = outlets
+    .filter((o: any) => !isHiddenOutlet(o.name, o.posType))
+    .map((o: any) => ({
+      id: o.id.toString(),
+      name: o.name,
+      status: statusOutletMarcom(o),
+    }))
 
   return (
     <ContentMetricsView

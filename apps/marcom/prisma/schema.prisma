@@ -18,6 +18,7 @@ model Outlet {
   region       String?  @map("region")
   address      String?  @map("address")
   phone        String?  @map("phone")
+  status       String   @default("active") @map("status") // active, pending, inactive
   isActive     Boolean  @default(true) @map("is_active")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
   endorsements Endorsement[]
@@ -27,6 +28,7 @@ model Outlet {
   budgets      OutletBudget[]
   marcomExpenses MarcomExpense[]
 
+  @@index([status], name: "idx_outlets_status")
   @@map("outlets")
 }
 

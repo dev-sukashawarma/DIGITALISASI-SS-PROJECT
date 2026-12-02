@@ -52,6 +52,11 @@ export function OutletPicker({ value, onChange, outlets }: OutletPickerProps) {
                 <MapPin className="w-4 h-4 text-fuchsia-500" />
               </div>
               <span className="text-gray-900 font-bold text-sm truncate">{selectedOutlet.name}</span>
+              {selectedOutlet.status === 'pending' && (
+                <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                  Pending
+                </span>
+              )}
             </>
           ) : (
             <span className="text-gray-400 font-medium text-sm">-- Pilih Outlet --</span>
@@ -107,10 +112,15 @@ export function OutletPicker({ value, onChange, outlets }: OutletPickerProps) {
                       <div className="w-9 h-9 relative rounded-lg bg-gray-50 flex items-center justify-center shrink-0 border border-gray-100">
                         <MapPin className={`w-4 h-4 ${isSelected ? 'text-fuchsia-500' : 'text-gray-400'}`} />
                       </div>
-                      <div className="flex flex-col truncate">
+                      <div className="flex items-center gap-2 truncate">
                         <span className={`text-sm truncate ${isSelected ? 'font-bold text-fuchsia-900' : 'font-semibold text-gray-700'}`}>
                           {outlet.name}
                         </span>
+                        {outlet.status === 'pending' && (
+                          <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                            Pending
+                          </span>
+                        )}
                       </div>
                     </div>
                     {isSelected && (

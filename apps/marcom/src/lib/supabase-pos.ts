@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { aktifDiMarcom } from './outletAktif'
+import { statusOutletPos, type MarcomOutletStatus } from './outletAktif'
 import type { MenuItem, Category, SalesChannel, Outlet, MenuPromo } from '@/types/menu'
 
 const DEFAULT_SUPABASE_URL = 'https://khpkoreaaucvyqfhynfq.supabase.co'
@@ -138,7 +138,9 @@ export type PosOutlet = {
   region?: string | null
   address?: string | null
   phone?: string | null
+  status: MarcomOutletStatus
   isActive: boolean
+  isDeleted?: boolean
   bankName?: string | null
   bankAccountNumber?: string | null
   bankAccountName?: string | null
@@ -149,7 +151,7 @@ export async function fetchPosOutlets(): Promise<PosOutlet[]> {
     const supabase = getPosSupabase()
     const { data, error } = await supabase
       .from('outlets')
-      .select('*')
+      .select('id, name, slug, type, region, address, phone, is_active, status, deleted_at, bank_name, bank_account_number, bank_account_name')
       .order('name', { ascending: true })
 
     if (error || !data) {
@@ -157,19 +159,24 @@ export async function fetchPosOutlets(): Promise<PosOutlet[]> {
       return []
     }
 
-    return (data as Array<Record<string, unknown>>).map((o) => ({
-      id: String(o.id),
-      name: String(o.name || ''),
-      slug: (o.slug as string) || null,
-      type: (o.type as string) || 'outlet',
-      region: (o.region as string) || null,
-      address: (o.address as string) || null,
-      phone: (o.phone as string) || null,
-      isActive: aktifDiMarcom(o),
-      bankName: (o.bank_name as string) || null,
-      bankAccountNumber: (o.bank_account_number as string) || null,
-      bankAccountName: (o.bank_account_name as string) || null,
-    }))
+    return (data as Array<Record<string, unknown>>).map((o) => {
+      const status = statusOutletPos(o)
+      return {
+        id: String(o.id),
+        name: String(o.name || ''),
+        slug: (o.slug as string) || null,
+        type: (o.type as string) || 'outlet',
+        region: (o.region as string) || null,
+        address: (o.address as string) || null,
+        phone: (o.phone as string) || null,
+        status,
+        isActive: status === 'active',
+        isDeleted: o.deleted_at != null,
+        bankName: (o.bank_name as string) || null,
+        bankAccountNumber: (o.bank_account_number as string) || null,
+        bankAccountName: (o.bank_account_name as string) || null,
+      }
+    })
   } catch (err) {
     console.error('fetchPosOutlets failed:', err)
     return []
@@ -198,8 +205,13 @@ export async function fetchFullPosMenuData() {
       .select('key, value')
       .eq('outlet_id', PUSAT_OUTLET_ID)
       .in('key', ['upsell_ids', 'bestseller_ids', 'recommendation_ids']),
-    supabase.from('sales_channels').select('*').eq('is_active', true).order('name'),
-    supabase.from('outlets').select('*').eq('is_active', true).order('name'),
+    supabase.from('sales_channels').select('id, name, is_active, sort_order').eq('is_active', true).order('name'),
+    supabase
+      .from('outlets')
+      .select('id, name, address, phone, type, status, is_active')
+      .in('status', ['active', 'pending'])
+      .is('deleted_at', null)
+      .order('name'),
   ])
 
   let items: MenuItem[] = []

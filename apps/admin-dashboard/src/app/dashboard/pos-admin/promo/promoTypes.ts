@@ -15,6 +15,8 @@ export type MenuItem = {
 export type Outlet = {
   id: string
   name: string
+  status?: 'active' | 'pending' | 'inactive'
+  is_active?: boolean
 }
 
 export type OutletPromo = {

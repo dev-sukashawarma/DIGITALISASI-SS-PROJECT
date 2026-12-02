@@ -27,10 +27,11 @@ import { TikTokIcon } from '@/components/icons/SocialIcons'
 import { updatePaymentStatus, updateDraftStatus, batchUpdatePayments } from '@/app/actions/endorsements'
 import { SerializedEndorsement, getLocalDateString, MONTH_NAMES } from './EndorsementList'
 import { parseReceiptUrls } from '@/lib/opex-constants'
+import { statusOutletMarcom, type MarcomOutletStatus } from '@/lib/outletAktif'
 
 interface EndorsementFinanceViewProps {
   endorsements: SerializedEndorsement[]
-  outlets: Array<{ id: string; name: string; isActive?: boolean }>
+  outlets: Array<{ id: string; name: string; status?: MarcomOutletStatus; isActive?: boolean }>
   userRole: string
   onEdit: (item: SerializedEndorsement) => void
 }
@@ -661,11 +662,14 @@ export default function EndorsementFinanceView({
               className="px-3 py-2 text-xs bg-[#FAF8F5] border border-[#EFE8DE] rounded-xl focus:outline-none text-stone-700 font-medium"
             >
               <option value="">Semua Outlet</option>
-              {outlets.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name}{o.isActive === false ? ' (Nonaktif)' : ''}
-                </option>
-              ))}
+              {outlets.map((o) => {
+                const st = statusOutletMarcom(o)
+                return (
+                  <option key={o.id} value={o.id}>
+                    {o.name}{st === 'pending' ? ' (Pending)' : st === 'inactive' ? ' (Nonaktif)' : ''}
+                  </option>
+                )
+              })}
             </select>
           </div>
 

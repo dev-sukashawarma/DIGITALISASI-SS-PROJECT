@@ -27,8 +27,13 @@ export default async function AdminMenuPage(props: {
     itemsQuery,
     supabase.from('categories').select('*').order('sort_order'),
     supabase.from('kiosk_settings').select('key, value').eq('outlet_id', '550e8400-e29b-41d4-a716-446655440001').in('key', ['upsell_ids', 'bestseller_ids', 'recommendation_ids']),
-    supabase.from('sales_channels').select('*').eq('is_active', true).order('name'),
-    supabase.from('outlets').select('*').eq('is_active', true).order('name'),
+    supabase.from('sales_channels').select('id, name, is_active, created_at').eq('is_active', true).order('name'),
+    supabase
+      .from('outlets')
+      .select('id, name, address, phone, type, open_hour, close_hour, status, is_active, inactive_reason, deleted_at, created_at, updated_at')
+      .in('status', ['active', 'pending'])
+      .is('deleted_at', null)
+      .order('name'),
     supabase.from('bahan_baku').select('id, nama, satuan, satuan_kecil, kategori, faktor_konversi, bahan_baku_harga(harga_beli, harga_beli_display, kemasan_qty, kemasan_satuan), bahan_baku_sku(nama_kemasan, qty_isi, harga_beli, is_default, is_active, tingkatan_satuan)').order('nama'),
     supabase.from('resep').select('id, menu_item_ref, is_active, buffer_amount, catatan, resep_item(id, bahan_baku_id, qty_per_porsi, satuan)').eq('scope', 'global'),
   ])

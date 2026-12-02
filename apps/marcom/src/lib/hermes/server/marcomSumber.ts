@@ -154,6 +154,7 @@ export function buatKonteksMarcomPrisma(
             filterOutletBukanTes,
             {
               OR: [
+                { status: { in: ['active', 'pending'] } },
                 { isActive: true },
                 {
                   budgets: {
@@ -435,7 +436,11 @@ export function buatKonteksMarcomPrisma(
           )
           .order('sort_order'),
         supabase.from('categories').select('id, name'),
-        supabase.from('outlets').select('id, name, type').eq('is_active', true),
+        supabase
+          .from('outlets')
+          .select('id, name, type, status')
+          .in('status', ['active', 'pending'])
+          .is('deleted_at', null),
       ])
       if (menuRes.error) throw new Error(`Gagal membaca menu POS: ${menuRes.error.message}`)
       const kategori = new Map((katRes.data || []).map((c: any) => [c.id, c.name as string]))

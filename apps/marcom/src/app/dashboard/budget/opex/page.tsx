@@ -2,6 +2,9 @@ import { getCurrentUser } from '@/lib/auth'
 import { getMonthlyBudgetMatrix } from '@/app/actions/budgets'
 import { getOpexData } from '@/app/actions/opex'
 import { prisma, ensureDatabaseSchema } from '@/lib/prisma'
+import { statusOutletMarcom } from '@/lib/outletAktif'
+import { isHiddenOutlet } from '@/lib/outletPosSync'
+import { pastikanOutletPosTersinkron } from '@/lib/outletPosSyncServer'
 import BudgetMatrixView from '../BudgetMatrixView'
 
 export const dynamic = 'force-dynamic'
@@ -13,6 +16,8 @@ export const metadata = {
 
 export default async function OpexPage() {
   await ensureDatabaseSchema()
+  await pastikanOutletPosTersinkron()
+
   const user = await getCurrentUser()
   const now = new Date()
   const defaultMonth = now.getMonth() + 1
@@ -31,16 +36,22 @@ export default async function OpexPage() {
         },
       },
       orderBy: { name: 'asc' },
-      select: { id: true, name: true, type: true, isActive: true },
+      select: { id: true, name: true, type: true, posType: true, status: true, isActive: true },
     }),
   ])
 
-  const serializedOutlets = outlets.map((o) => ({
-    id: o.id.toString(),
-    name: o.name,
-    type: o.type,
-    isActive: o.isActive ?? true,
-  }))
+  const serializedOutlets = outlets
+    .filter((o) => !isHiddenOutlet(o.name, o.posType))
+    .map((o) => {
+      const status = statusOutletMarcom(o)
+      return {
+        id: o.id.toString(),
+        name: o.name,
+        type: o.type,
+        status,
+        isActive: status === 'active',
+      }
+    })
 
   return (
     <BudgetMatrixView

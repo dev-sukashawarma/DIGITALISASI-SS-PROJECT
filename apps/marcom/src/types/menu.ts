@@ -54,6 +54,7 @@ export interface Outlet {
   address: string | null
   phone: string | null
   type?: string
+  status?: 'active' | 'pending' | 'inactive'
   is_active: boolean
 }
 

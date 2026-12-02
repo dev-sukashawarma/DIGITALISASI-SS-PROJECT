@@ -1,5 +1,8 @@
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
+import { statusOutletMarcom } from '@/lib/outletAktif'
+import { isHiddenOutlet } from '@/lib/outletPosSync'
+import { pastikanOutletPosTersinkron } from '@/lib/outletPosSyncServer'
 import CalendarView, {
   CalendarEndorsement,
   CalendarAd,
@@ -14,6 +17,7 @@ export const metadata = {
 }
 
 export default async function CalendarPage() {
+  await pastikanOutletPosTersinkron()
   const user = await getCurrentUser()
 
   const [endorsements, ads, promoEvents, outlets, kols] = await Promise.all([
@@ -46,7 +50,7 @@ export default async function CalendarPage() {
         },
       },
       orderBy: { name: 'asc' },
-      select: { id: true, name: true, isActive: true },
+      select: { id: true, name: true, posType: true, status: true, isActive: true },
     }),
     prisma.kol.findMany({
       orderBy: { name: 'asc' },
@@ -92,11 +96,17 @@ export default async function CalendarPage() {
     type: item.type || 'PROMO',
   }))
 
-  const serializedOutlets = outlets.map((o: any) => ({
-    id: o.id.toString(),
-    name: o.name,
-    isActive: o.isActive ?? true,
-  }))
+  const serializedOutlets = outlets
+    .filter((o) => !isHiddenOutlet(o.name, o.posType))
+    .map((o: any) => {
+      const status = statusOutletMarcom(o)
+      return {
+        id: o.id.toString(),
+        name: o.name,
+        status,
+        isActive: status === 'active',
+      }
+    })
 
   const serializedKols = kols.map((k: any) => ({
     id: k.id.toString(),

@@ -331,7 +331,14 @@ export function OutletScopePicker({
                   >
                     <CheckMark checked={active} />
                     <span className="min-w-0">
-                      <span className={`block truncate text-sm font-semibold ${active ? 'text-slate-900' : 'text-slate-500'}`}>{o.name}</span>
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <span className={`truncate text-sm font-semibold ${active ? 'text-slate-900' : 'text-slate-500'}`}>{o.name}</span>
+                        {o.status === 'pending' && (
+                          <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                            Pending
+                          </span>
+                        )}
+                      </span>
                       {taken && <span className="block truncate text-[11px] font-medium text-amber-700">Dipakai: {taken}</span>}
                     </span>
                   </button>

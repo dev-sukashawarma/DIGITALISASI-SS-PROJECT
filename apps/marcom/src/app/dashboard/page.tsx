@@ -33,6 +33,7 @@ export default async function DashboardPage() {
   todayStart.setHours(0, 0, 0, 0)
 
   let outletCount = 0
+  let pendingOutletCount = 0
   let kolCount = 0
   let endorsementCount = 0
   let adCount = 0
@@ -49,7 +50,18 @@ export default async function DashboardPage() {
     const batch1 = await withDbRetry(
       () =>
         Promise.all([
-          prisma.outlet.count(),
+          prisma.outlet.count({
+            where: {
+              OR: [{ status: 'active' }, { status: { equals: 'active' }, isActive: true }],
+              NOT: { posType: { in: ['test', 'system'] } },
+            },
+          }),
+          prisma.outlet.count({
+            where: {
+              status: 'pending',
+              NOT: { posType: { in: ['test', 'system'] } },
+            },
+          }),
           prisma.kol.count(),
           prisma.endorsement.count(),
           prisma.ad.count(),
@@ -72,11 +84,12 @@ export default async function DashboardPage() {
     )
 
     outletCount = batch1[0]
-    kolCount = batch1[1]
-    endorsementCount = batch1[2]
-    adCount = batch1[3]
-    endorseAgg = batch1[4]
-    adsAgg = batch1[5]
+    pendingOutletCount = batch1[1]
+    kolCount = batch1[2]
+    endorsementCount = batch1[3]
+    adCount = batch1[4]
+    endorseAgg = batch1[5]
+    adsAgg = batch1[6]
 
     // Batch 2: List records and upcoming items
     const batch2 = await withDbRetry(
@@ -256,12 +269,14 @@ export default async function DashboardPage() {
               <Store className="w-6 h-6" />
             </div>
             <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-stone-100 text-stone-600">
-              18 Terdaftar
+              {pendingOutletCount > 0 ? `${pendingOutletCount} Pending` : `${outletCount} Terdaftar`}
             </span>
           </div>
           <div className="my-4">
             <span className="text-4xl font-extrabold text-[#1A1715] tracking-tight">{outletCount}</span>
-            <span className="text-xs text-stone-500 font-semibold ml-2">Cabang Aktif</span>
+            <span className="text-xs text-stone-500 font-semibold ml-2">
+              Cabang Aktif{pendingOutletCount > 0 ? ` • ${pendingOutletCount} Persiapan` : ''}
+            </span>
             <p className="text-xs text-stone-500 mt-1.5">
               Cibinong, Cimanggu, Pajajaran, Pekayon, dan 14 cabang lainnya.
             </p>

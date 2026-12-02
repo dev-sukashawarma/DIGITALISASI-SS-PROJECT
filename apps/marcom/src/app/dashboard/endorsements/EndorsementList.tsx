@@ -2,6 +2,7 @@
 
 import { useState, useTransition, useMemo, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { bisaDipakaiMarcom, statusOutletMarcom, type MarcomOutletStatus } from '@/lib/outletAktif'
 import {
   Video,
   Plus,
@@ -163,6 +164,7 @@ interface EndorsementListProps {
     posName?: string | null
     posType?: string | null
     region?: string | null
+    status?: MarcomOutletStatus
     isActive?: boolean
   }>
   kols: Array<{ id: string; name: string; phoneNumber?: string | null; bankAccount?: string | null }>
@@ -2034,11 +2036,14 @@ export default function EndorsementList({
                   className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-[#EFE8DE] bg-[#FAF8F5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D9480F]/20 focus:border-[#D9480F] transition-colors"
                 >
                   <option value="">Semua Cabang</option>
-                  {outlets.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name}{o.isActive === false ? ' (Nonaktif)' : ''}
-                    </option>
-                  ))}
+                  {outlets.map((o) => {
+                    const st = statusOutletMarcom(o)
+                    return (
+                      <option key={o.id} value={o.id}>
+                        {o.name}{st === 'pending' ? ' (Pending)' : st === 'inactive' ? ' (Nonaktif)' : ''}
+                      </option>
+                    )
+                  })}
                 </select>
               </div>
 
@@ -2821,11 +2826,14 @@ export default function EndorsementList({
                   className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-[#EFE8DE] bg-[#FAF8F5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D9480F]/20 focus:border-[#D9480F] transition-colors"
                 >
                   <option value="">Semua Cabang / Outlet</option>
-                  {outlets.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name}{o.isActive === false ? ' (Nonaktif)' : ''}
-                    </option>
-                  ))}
+                  {outlets.map((o) => {
+                    const st = statusOutletMarcom(o)
+                    return (
+                      <option key={o.id} value={o.id}>
+                        {o.name}{st === 'pending' ? ' (Pending)' : st === 'inactive' ? ' (Nonaktif)' : ''}
+                      </option>
+                    )
+                  })}
                 </select>
               </div>
 
@@ -3943,7 +3951,7 @@ export default function EndorsementList({
                       >
                         <option value="">-- Pilih Cabang --</option>
                         {outlets
-                          .filter((o) => (createType === 'DELIVERY' ? true : o.isActive !== false))
+                          .filter((o) => (createType === 'DELIVERY' ? true : bisaDipakaiMarcom(o)))
                           .sort((a, b) => {
                             if (createType === 'DELIVERY') {
                               const aGudang = a.posType === 'gudang' || a.name.toLowerCase().includes('online') || a.name.toLowerCase().includes('gudang')
@@ -3953,11 +3961,14 @@ export default function EndorsementList({
                             }
                             return a.name.localeCompare(b.name)
                           })
-                          .map((o) => (
-                            <option key={o.id} value={o.id}>
-                              {o.name} {o.region ? `(${o.region})` : ''} {o.type === 'MITRA' ? '• Mitra' : ''} {!o.posOutletId ? '⚠️ (Non-POS)' : ''}
-                            </option>
-                          ))}
+                          .map((o) => {
+                            const st = statusOutletMarcom(o)
+                            return (
+                              <option key={o.id} value={o.id}>
+                                {o.name} {o.region ? `(${o.region})` : ''} {o.type === 'MITRA' ? '• Mitra' : ''} {st === 'pending' ? '• Pending' : st === 'inactive' ? '• Nonaktif' : ''} {!o.posOutletId ? '• (Non-POS)' : ''}
+                              </option>
+                            )
+                          })}
                       </select>
                     </div>
                   </div>
@@ -4337,7 +4348,7 @@ export default function EndorsementList({
                         className="w-full px-4 py-2.5 text-sm border border-[#EFE8DE] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D9480F]/20 focus:border-[#D9480F]"
                       >
                         {outlets
-                          .filter((o) => (editType === 'DELIVERY' ? true : o.isActive !== false || o.id === editingEndorsement.outletId))
+                          .filter((o) => (editType === 'DELIVERY' ? true : bisaDipakaiMarcom(o) || o.id === editingEndorsement.outletId))
                           .sort((a, b) => {
                             if (editType === 'DELIVERY') {
                               const aGudang = a.posType === 'gudang' || a.name.toLowerCase().includes('online') || a.name.toLowerCase().includes('gudang')
@@ -4347,11 +4358,14 @@ export default function EndorsementList({
                             }
                             return a.name.localeCompare(b.name)
                           })
-                          .map((o) => (
-                            <option key={o.id} value={o.id}>
-                              {o.name} {o.region ? `(${o.region})` : ''} {o.type === 'MITRA' ? '• Mitra' : ''} {!o.posOutletId ? '⚠️ (Non-POS)' : ''}
-                            </option>
-                          ))}
+                          .map((o) => {
+                            const st = statusOutletMarcom(o)
+                            return (
+                              <option key={o.id} value={o.id}>
+                                {o.name} {o.region ? `(${o.region})` : ''} {o.type === 'MITRA' ? '• Mitra' : ''} {st === 'pending' ? '• Pending' : st === 'inactive' ? '• Nonaktif' : ''} {!o.posOutletId ? '• (Non-POS)' : ''}
+                              </option>
+                            )
+                          })}
                       </select>
                     </div>
                   </div>

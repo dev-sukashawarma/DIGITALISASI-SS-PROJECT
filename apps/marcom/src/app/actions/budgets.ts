@@ -3,6 +3,9 @@
 import { revalidatePath } from 'next/cache'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
+import { statusOutletMarcom, type MarcomOutletStatus } from '@/lib/outletAktif'
+import { isHiddenOutlet } from '@/lib/outletPosSync'
+import { pastikanOutletPosTersinkron } from '@/lib/outletPosSyncServer'
 
 export type ActionState = {
   success?: boolean
@@ -27,6 +30,7 @@ export interface OutletBudgetSummary {
   budgetAchievementRate: number // percentage
   kolAchievementRate: number    // percentage
   notes: string | null
+  outletStatus?: MarcomOutletStatus
   isActive?: boolean
 }
 
@@ -62,12 +66,14 @@ export async function getMonthlyBudgetMatrix(
   month: number = 9,
   year: number = 2026
 ): Promise<MonthlyBudgetMatrix> {
+  await pastikanOutletPosTersinkron()
+
   // Start and end of the month
   const startDate = new Date(Date.UTC(year, month - 1, 1))
   const endDate = new Date(Date.UTC(year, month, 0, 23, 59, 59))
 
-  // Fetch all outlets that are active OR have budget/endorsements in this period (excluding system/test outlets)
-  const outlets = await prisma.outlet.findMany({
+  // Fetch all outlets that are active, pending (persiapan), OR have budget/endorsements in this period
+  const rawOutlets = await prisma.outlet.findMany({
     where: {
       AND: [
         {
@@ -80,6 +86,7 @@ export async function getMonthlyBudgetMatrix(
         },
         {
           OR: [
+            { status: { in: ['active', 'pending'] } },
             { isActive: true },
             {
               budgets: {
@@ -130,6 +137,13 @@ export async function getMonthlyBudgetMatrix(
     },
   })
 
+  const outlets = rawOutlets.filter(
+    (ot) =>
+      !isHiddenOutlet(ot.name, ot.posType) ||
+      ot.budgets.length > 0 ||
+      ot.endorsements.length > 0
+  )
+
   const summaries: OutletBudgetSummary[] = outlets.map((ot) => {
     const budgetRecord = ot.budgets[0]
     const targetBudget = budgetRecord ? Number(budgetRecord.targetBudget) : 0
@@ -169,6 +183,7 @@ export async function getMonthlyBudgetMatrix(
       budgetAchievementRate: targetBudget > 0 ? Math.round((totalRealized / targetBudget) * 100) : 0,
       kolAchievementRate: targetKolCount > 0 ? Math.round((actualKol / targetKolCount) * 100) : 0,
       notes: budgetRecord?.notes || null,
+      outletStatus: statusOutletMarcom(ot),
       isActive: ot.isActive,
     }
   })

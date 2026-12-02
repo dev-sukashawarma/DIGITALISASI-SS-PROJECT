@@ -1,25 +1,23 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
 import {
   DollarSign,
   Store,
   Users,
   Calendar,
-  ChevronDown,
   CheckCircle2,
   AlertCircle,
   Edit2,
-  ArrowUpRight,
   TrendingDown,
   TrendingUp,
   X,
   RefreshCw,
-  Plus,
   FileSpreadsheet,
   Receipt,
   Copy,
+  Clock,
 } from 'lucide-react'
 import {
   MonthlyBudgetMatrix,
@@ -31,12 +29,14 @@ import {
 import { triggerSyncHistoricalOpex } from '@/app/actions/sync'
 import ImportExcelModal from '@/components/dashboard/ImportExcelModal'
 import OpexView from '@/components/dashboard/OpexView'
+import { CustomSelect, type CustomSelectOption } from '@/components/ui/CustomSelect'
+import { statusOutletMarcom, type MarcomOutletStatus } from '@/lib/outletAktif'
 import type { OpexSummary } from '@/lib/opex-constants'
 
 interface BudgetMatrixViewProps {
   initialData: MonthlyBudgetMatrix
   initialOpexSummary: OpexSummary
-  outlets: Array<{ id: string; name: string; type?: string; isActive?: boolean }>
+  outlets: Array<{ id: string; name: string; type?: string; status?: MarcomOutletStatus; isActive?: boolean }>
   userRole: string
   initialTab?: 'matrix' | 'opex'
 }
@@ -66,6 +66,7 @@ export default function BudgetMatrixView({
   const [editNotes, setEditNotes] = useState<string>('')
   const [errorMessage, setErrorMessage] = useState<string>('')
   const [isImportModalOpen, setIsImportModalOpen] = useState(false)
+  const [isConfirmCopyOpen, setIsConfirmCopyOpen] = useState(false)
   const [isSyncingOpex, setIsSyncingOpex] = useState(false)
   const [statusMessage, setStatusMessage] = useState<{
     text: string
@@ -110,19 +111,26 @@ export default function BudgetMatrixView({
     }
   }
 
-  const handleCopyPreviousMonth = async () => {
+  const monthOptions = useMemo<CustomSelectOption[]>(
+    () => MONTH_NAMES.map((name, idx) => ({ value: String(idx + 1), label: name })),
+    []
+  )
+
+  const yearOptions = useMemo<CustomSelectOption[]>(
+    () => [2025, 2026, 2027].map((yr) => ({ value: String(yr), label: String(yr) })),
+    []
+  )
+
+  const handleCopyPreviousMonth = () => {
+    setIsConfirmCopyOpen(true)
+  }
+
+  const executeCopyPreviousMonth = async () => {
     const prevMonth = selectedMonth === 1 ? 12 : selectedMonth - 1
     const prevYear = selectedMonth === 1 ? selectedYear - 1 : selectedYear
     const prevMonthName = MONTH_NAMES[prevMonth - 1]
 
-    if (
-      !confirm(
-        `Salin semua target budget dan kuota KOL dari ${prevMonthName} ${prevYear} ke ${MONTH_NAMES[selectedMonth - 1]} ${selectedYear}?`
-      )
-    ) {
-      return
-    }
-
+    setIsConfirmCopyOpen(false)
     setIsCopying(true)
     setStatusMessage(null)
     try {
@@ -283,6 +291,10 @@ export default function BudgetMatrixView({
             <tbody className="divide-y divide-[#EFE8DE]">
               {summary.outlets.map((item, idx) => {
                 const isOverBudget = item.remainingBudget < 0
+                const resolvedStatus = statusOutletMarcom({
+                  status: item.outletStatus,
+                  isActive: item.isActive,
+                })
                 return (
                   <tr key={item.outletId} className="group hover:bg-amber-50/30 transition-colors">
                     <td className="py-3.5 px-4 text-stone-400 font-mono">{idx + 1}</td>
@@ -290,7 +302,13 @@ export default function BudgetMatrixView({
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <Store className="w-3.5 h-3.5 text-stone-400" />
                         <span>{item.outletName}</span>
-                        {item.isActive === false && (
+                        {resolvedStatus === 'pending' && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                            <Clock className="w-2.5 h-2.5" />
+                            <span>Pending</span>
+                          </span>
+                        )}
+                        {resolvedStatus === 'inactive' && (
                           <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-stone-100 text-stone-500 border border-stone-200">
                             Nonaktif
                           </span>
@@ -471,32 +489,26 @@ export default function BudgetMatrixView({
 
             <div className="flex flex-wrap items-center gap-2">
               {/* Periode Selector Bulanan */}
-              <div className="flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-xl border border-[#EFE8DE] shadow-2xs">
-                <Calendar className="w-4 h-4 text-[#D9480F]" />
-                <select
-                  value={selectedMonth}
-                  onChange={(e) => handlePeriodChange(parseInt(e.target.value, 10), selectedYear)}
+              <div className="flex items-center gap-1.5">
+                <CustomSelect
+                  value={String(selectedMonth)}
+                  options={monthOptions}
+                  onChange={(val) => handlePeriodChange(Number.parseInt(val, 10), selectedYear)}
                   disabled={isLoadingPeriod}
-                  className="bg-transparent text-xs font-bold text-stone-800 focus:outline-none cursor-pointer"
-                >
-                  {MONTH_NAMES.map((name, idx) => (
-                    <option key={idx + 1} value={idx + 1}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={selectedYear}
-                  onChange={(e) => handlePeriodChange(selectedMonth, parseInt(e.target.value, 10))}
+                  size="sm"
+                  icon={<Calendar className="w-3.5 h-3.5 text-[#D9480F]" />}
+                  className="min-w-[128px]"
+                  ariaLabel="Pilih bulan periode"
+                />
+                <CustomSelect
+                  value={String(selectedYear)}
+                  options={yearOptions}
+                  onChange={(val) => handlePeriodChange(selectedMonth, Number.parseInt(val, 10))}
                   disabled={isLoadingPeriod}
-                  className="bg-transparent text-xs font-bold text-stone-800 focus:outline-none cursor-pointer border-l border-[#EFE8DE] pl-2"
-                >
-                  {[2025, 2026, 2027].map((yr) => (
-                    <option key={yr} value={yr}>
-                      {yr}
-                    </option>
-                  ))}
-                </select>
+                  size="sm"
+                  className="min-w-[84px]"
+                  ariaLabel="Pilih tahun periode"
+                />
                 {isLoadingPeriod && (
                   <RefreshCw className="w-3.5 h-3.5 text-[#D9480F] animate-spin ml-1" />
                 )}
@@ -697,8 +709,18 @@ export default function BudgetMatrixView({
                 >
                   {formatRupiah(data.grandTotal.remainingBudget)}
                 </div>
-                <div className="text-[11px] text-stone-500 mt-0.5">
-                  {data.grandTotal.remainingBudget >= 0 ? '✅ Masih dalam batas budget' : '⚠️ Melebihi alokasi target'}
+                <div className="text-[11px] text-stone-500 mt-0.5 inline-flex items-center gap-1">
+                  {data.grandTotal.remainingBudget >= 0 ? (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span>Masih dalam batas budget</span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                      <span>Melebihi alokasi target</span>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -754,9 +776,17 @@ export default function BudgetMatrixView({
                   <DollarSign className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-[#1A1715] text-base">
-                    Atur Budget Bulanan - {editingOutlet.outletName}
-                  </h3>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="font-extrabold text-[#1A1715] text-base">
+                      Atur Budget Bulanan - {editingOutlet.outletName}
+                    </h3>
+                    {statusOutletMarcom({ status: editingOutlet.outletStatus, isActive: editingOutlet.isActive }) === 'pending' && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                        <Clock className="w-2.5 h-2.5" />
+                        <span>Pending</span>
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs text-stone-500">
                     Periode: {MONTH_NAMES[selectedMonth - 1]} {selectedYear} ({editingOutlet.outletType})
                   </p>
@@ -847,6 +877,53 @@ export default function BudgetMatrixView({
         </div>
       )}
         </>
+      )}
+
+      {/* MODAL: KONFIRMASI SALIN BULAN LALU */}
+      {isConfirmCopyOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/50 backdrop-blur-xs">
+          <div className="bg-white rounded-3xl shadow-xl border border-[#EFE8DE] max-w-md w-full overflow-hidden p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                <Copy className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-extrabold text-[#1A1715] text-base">
+                  Salin Target Budget Bulan Lalu
+                </h3>
+                <p className="text-xs text-stone-500 mt-1 leading-relaxed">
+                  Salin seluruh target budget dan kuota KOL dari{' '}
+                  <strong className="text-stone-800">
+                    {MONTH_NAMES[(selectedMonth === 1 ? 12 : selectedMonth - 1) - 1]}{' '}
+                    {selectedMonth === 1 ? selectedYear - 1 : selectedYear}
+                  </strong>{' '}
+                  ke{' '}
+                  <strong className="text-stone-800">
+                    {MONTH_NAMES[selectedMonth - 1]} {selectedYear}
+                  </strong>
+                  ?
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#EFE8DE]">
+              <button
+                type="button"
+                onClick={() => setIsConfirmCopyOpen(false)}
+                className="px-4 py-2 text-xs font-semibold text-stone-600 hover:bg-stone-100 rounded-xl transition-colors cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => void executeCopyPreviousMonth()}
+                disabled={isCopying}
+                className="px-4 py-2 text-xs font-bold bg-[#D9480F] hover:bg-[#B83808] text-white rounded-xl transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
+              >
+                {isCopying ? 'Menyalin...' : 'Ya, Salin Target'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Import Excel Modal */}

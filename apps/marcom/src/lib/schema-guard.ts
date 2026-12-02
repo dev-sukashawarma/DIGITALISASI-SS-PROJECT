@@ -121,6 +121,7 @@ const COLUMNS: Array<[string, string, string]> = [
   ['outlets', 'region', 'TEXT'],
   ['outlets', 'address', 'TEXT'],
   ['outlets', 'phone', 'TEXT'],
+  ['outlets', 'status', `TEXT NOT NULL DEFAULT 'active'`],
   ['outlets', 'is_active', 'BOOLEAN NOT NULL DEFAULT true'],
 
   ['outlet_budgets', 'target_budget', 'DECIMAL(12,2) NOT NULL DEFAULT 0'],
@@ -224,6 +225,7 @@ const COLUMNS: Array<[string, string, string]> = [
 
 const INDEXES = [
   `CREATE UNIQUE INDEX IF NOT EXISTS "outlets_name_key" ON "outlets"("name")`,
+  `CREATE INDEX IF NOT EXISTS "idx_outlets_status" ON "outlets"("status")`,
   `CREATE UNIQUE INDEX IF NOT EXISTS "outlet_budgets_outlet_id_period_month_period_year_key" ON "outlet_budgets"("outlet_id", "period_month", "period_year")`,
   `CREATE INDEX IF NOT EXISTS "idx_endorsements_kol_id" ON "endorsements"("kol_id")`,
   `CREATE INDEX IF NOT EXISTS "idx_endorsements_outlet_id" ON "endorsements"("outlet_id")`,
@@ -296,8 +298,10 @@ const FOREIGN_KEYS: Array<[string, string, string]> = [
 ]
 
 const DATA_PATCHES = [
+  // Backfill legacy inactive outlets whose status defaulted to 'active' (never touches 'pending')
+  `UPDATE "outlets" SET "status" = 'inactive' WHERE "is_active" = false AND "status" = 'active'`,
   // Hide non-store entities (warehouses, central kitchen, marketplace online channels, HQ backup)
-  `UPDATE "outlets" SET "is_active" = false WHERE "is_active" = true AND (
+  `UPDATE "outlets" SET "is_active" = false, "status" = 'inactive' WHERE ("is_active" = true OR "status" <> 'inactive') AND (
     LOWER("name") IN (
       'gudang pusat (hq)',
       'gudang ss online',

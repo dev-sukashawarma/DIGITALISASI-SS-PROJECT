@@ -2,6 +2,8 @@ import { Suspense } from 'react'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
 import { fetchPosMenuItems } from '@/lib/supabase-pos'
+import { statusOutletMarcom } from '@/lib/outletAktif'
+import { pastikanOutletPosTersinkron } from '@/lib/outletPosSyncServer'
 import { syncClaimedEndorsements } from '@/app/actions/endorsements'
 import { getLastVideoSyncTime } from '@/app/actions/sync'
 import EndorsementList, { SerializedEndorsement } from './EndorsementList'
@@ -9,6 +11,7 @@ import EndorsementList, { SerializedEndorsement } from './EndorsementList'
 export const dynamic = 'force-dynamic'
 
 export default async function EndorsementsPage() {
+  await pastikanOutletPosTersinkron()
   const user = await getCurrentUser()
 
   // Sinkronisasi otomatis klaim POS yang berstatus CLAIMED
@@ -75,6 +78,7 @@ export default async function EndorsementsPage() {
         posName: true,
         posType: true,
         region: true,
+        status: true,
         isActive: true,
       },
     }),
@@ -160,16 +164,20 @@ export default async function EndorsementsPage() {
     }
   })
 
-  const serializedOutlets = outlets.map((o: any) => ({
-    id: o.id.toString(),
-    name: o.name,
-    type: o.type || 'INTERNAL',
-    posOutletId: o.posOutletId || null,
-    posName: o.posName || null,
-    posType: o.posType || null,
-    region: o.region || null,
-    isActive: o.isActive ?? true,
-  }))
+  const serializedOutlets = outlets.map((o: any) => {
+    const status = statusOutletMarcom(o)
+    return {
+      id: o.id.toString(),
+      name: o.name,
+      type: o.type || 'INTERNAL',
+      posOutletId: o.posOutletId || null,
+      posName: o.posName || null,
+      posType: o.posType || null,
+      region: o.region || null,
+      status,
+      isActive: status === 'active',
+    }
+  })
 
   const serializedKols = kols.map((k: any) => ({
     id: k.id.toString(),

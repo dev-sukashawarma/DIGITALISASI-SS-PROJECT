@@ -21,6 +21,7 @@ import {
   Percent,
 } from 'lucide-react'
 import { createAd, updateAd, updateAdStatus, deleteAd } from '@/app/actions/ads'
+import { bisaDipakaiMarcom, statusOutletMarcom, type MarcomOutletStatus } from '@/lib/outletAktif'
 
 export interface SerializedAd {
   id: string
@@ -44,7 +45,7 @@ export interface SerializedAd {
 
 interface AdsListProps {
   initialAds: SerializedAd[]
-  outlets: Array<{ id: string; name: string; type?: string; isActive?: boolean }>
+  outlets: Array<{ id: string; name: string; type?: string; status?: MarcomOutletStatus; isActive?: boolean }>
   userRole: string
 }
 
@@ -679,11 +680,14 @@ export default function AdsList({ initialAds, outlets, userRole }: AdsListProps)
               className="px-3 py-2 text-xs bg-[#FAF8F5] border border-[#EFE8DE] rounded-xl focus:outline-none font-medium text-stone-700"
             >
               <option value="">Semua Outlet</option>
-              {outlets.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name}{!o.isActive ? ' (Nonaktif)' : ''}
-                </option>
-              ))}
+              {outlets.map((o) => {
+                const st = statusOutletMarcom(o)
+                return (
+                  <option key={o.id} value={o.id}>
+                    {o.name}{st === 'pending' ? ' (Pending)' : st === 'inactive' ? ' (Nonaktif)' : ''}
+                  </option>
+                )
+              })}
             </select>
           </div>
         </div>
@@ -994,12 +998,15 @@ export default function AdsList({ initialAds, outlets, userRole }: AdsListProps)
                 >
                   <option value="">-- Akun Official / Tanpa Cabang Khusus --</option>
                   {outlets
-                    .filter((o) => o.isActive !== false)
-                    .map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.name}
-                      </option>
-                    ))}
+                    .filter((o) => bisaDipakaiMarcom(o))
+                    .map((o) => {
+                      const st = statusOutletMarcom(o)
+                      return (
+                        <option key={o.id} value={o.id}>
+                          {o.name}{st === 'pending' ? ' (Pending)' : ''}
+                        </option>
+                      )
+                    })}
                 </select>
               </div>
 
@@ -1177,12 +1184,15 @@ export default function AdsList({ initialAds, outlets, userRole }: AdsListProps)
                 >
                   <option value="">-- Akun Official / Tanpa Cabang Khusus --</option>
                   {outlets
-                    .filter((o) => o.isActive !== false || o.id === editingAd.outletId)
-                    .map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.name}{!o.isActive ? ' (Nonaktif)' : ''}
-                      </option>
-                    ))}
+                    .filter((o) => bisaDipakaiMarcom(o) || o.id === editingAd.outletId)
+                    .map((o) => {
+                      const st = statusOutletMarcom(o)
+                      return (
+                        <option key={o.id} value={o.id}>
+                          {o.name}{st === 'pending' ? ' (Pending)' : st === 'inactive' ? ' (Nonaktif)' : ''}
+                        </option>
+                      )
+                    })}
                 </select>
               </div>
 

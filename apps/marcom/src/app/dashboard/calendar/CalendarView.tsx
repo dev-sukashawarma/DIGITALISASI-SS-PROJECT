@@ -27,6 +27,7 @@ import {
 import { createEndorsement, deleteEndorsement } from '@/app/actions/endorsements'
 import { createAd, deleteAd } from '@/app/actions/ads'
 import { createPromoEvent, deletePromoEvent } from '@/app/actions/events'
+import { bisaDipakaiMarcom, statusOutletMarcom, type MarcomOutletStatus } from '@/lib/outletAktif'
 
 export interface CalendarEndorsement {
   id: string
@@ -70,7 +71,7 @@ interface CalendarViewProps {
   initialEndorsements: CalendarEndorsement[]
   initialAds: CalendarAd[]
   initialPromoEvents: CalendarPromoEvent[]
-  outlets: Array<{ id: string; name: string; isActive?: boolean }>
+  outlets: Array<{ id: string; name: string; status?: MarcomOutletStatus; isActive?: boolean }>
   kols: Array<{ id: string; name: string }>
   userRole: string
 }
@@ -314,11 +315,14 @@ export default function CalendarView({
               className="px-3 py-1.5 text-xs font-semibold rounded-xl border border-[#EFE8DE] bg-[#FAF8F5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D9480F]/20 focus:border-[#D9480F]"
             >
               <option value="">Semua Cabang Outlet</option>
-              {outlets.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name}{o.isActive === false ? ' (Nonaktif)' : ''}
-                </option>
-              ))}
+              {outlets.map((o) => {
+                const st = statusOutletMarcom(o)
+                return (
+                  <option key={o.id} value={o.id}>
+                    {o.name}{st === 'pending' ? ' (Pending)' : st === 'inactive' ? ' (Nonaktif)' : ''}
+                  </option>
+                )
+              })}
             </select>
           </div>
 
@@ -626,12 +630,15 @@ export default function CalendarView({
                       >
                         <option value="">-- Pilih Outlet --</option>
                         {outlets
-                          .filter((o) => o.isActive !== false)
-                          .map((o) => (
-                            <option key={o.id} value={o.id}>
-                              {o.name}
-                            </option>
-                          ))}
+                          .filter((o) => bisaDipakaiMarcom(o))
+                          .map((o) => {
+                            const st = statusOutletMarcom(o)
+                            return (
+                              <option key={o.id} value={o.id}>
+                                {o.name}{st === 'pending' ? ' (Pending)' : ''}
+                              </option>
+                            )
+                          })}
                       </select>
                     </div>
                   </div>
@@ -692,12 +699,15 @@ export default function CalendarView({
                     >
                       <option value="">-- Pilih Outlet --</option>
                       {outlets
-                        .filter((o) => o.isActive !== false)
-                        .map((o) => (
-                          <option key={o.id} value={o.id}>
-                            {o.name}
-                          </option>
-                        ))}
+                        .filter((o) => bisaDipakaiMarcom(o))
+                        .map((o) => {
+                          const st = statusOutletMarcom(o)
+                          return (
+                            <option key={o.id} value={o.id}>
+                              {o.name}{st === 'pending' ? ' (Pending)' : ''}
+                            </option>
+                          )
+                        })}
                     </select>
                   </div>
 
@@ -802,12 +812,15 @@ export default function CalendarView({
                       >
                         <option value="ALL">Official</option>
                         {outlets
-                          .filter((o) => o.isActive !== false)
-                          .map((o) => (
-                            <option key={o.id} value={o.id}>
-                              Khusus Cabang: {o.name}
-                            </option>
-                          ))}
+                          .filter((o) => bisaDipakaiMarcom(o))
+                          .map((o) => {
+                            const st = statusOutletMarcom(o)
+                            return (
+                              <option key={o.id} value={o.id}>
+                                Khusus Cabang: {o.name}{st === 'pending' ? ' (Pending)' : ''}
+                              </option>
+                            )
+                          })}
                       </select>
                     </div>
 

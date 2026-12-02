@@ -2,6 +2,9 @@ import { Suspense } from 'react'
 import { prisma, withDbRetry } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
 import { getContentTypes } from '@/app/actions/content'
+import { statusOutletMarcom } from '@/lib/outletAktif'
+import { isHiddenOutlet } from '@/lib/outletPosSync'
+import { pastikanOutletPosTersinkron } from '@/lib/outletPosSyncServer'
 import ContentPlannerView, { SerializedInternalContent } from './ContentPlannerView'
 
 export const dynamic = 'force-dynamic'
@@ -12,6 +15,7 @@ export const metadata = {
 }
 
 export default async function ContentPlannerPage() {
+  await pastikanOutletPosTersinkron()
   const user = await getCurrentUser()
 
   const [contents, outlets, contentTypes] = await withDbRetry(
@@ -24,9 +28,11 @@ export default async function ContentPlannerPage() {
           },
         }),
         prisma.outlet.findMany({
-          where: { isActive: true },
+          where: {
+            OR: [{ status: { in: ['active', 'pending'] } }, { isActive: true }],
+          },
           orderBy: { name: 'asc' },
-          select: { id: true, name: true },
+          select: { id: true, name: true, posType: true, status: true, isActive: true },
         }),
         getContentTypes(),
       ]),
@@ -66,10 +72,13 @@ export default async function ContentPlannerPage() {
     createdAt: item.createdAt.toISOString(),
   }))
 
-  const serializedOutlets = outlets.map((o: any) => ({
-    id: o.id.toString(),
-    name: o.name,
-  }))
+  const serializedOutlets = outlets
+    .filter((o: any) => !isHiddenOutlet(o.name, o.posType))
+    .map((o: any) => ({
+      id: o.id.toString(),
+      name: o.name,
+      status: statusOutletMarcom(o),
+    }))
 
   return (
     <Suspense fallback={<div className="p-8 text-center text-stone-400">Memuat Content Planner...</div>}>

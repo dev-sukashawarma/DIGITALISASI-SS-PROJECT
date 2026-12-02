@@ -2,9 +2,13 @@ import { prisma } from '@/lib/prisma'
 import { fetchPosOutlets } from '@/lib/supabase-pos'
 import { rencanakanSinkronOutlet, type OutletSyncPlan } from '@/lib/outletPosSync'
 
-const AUTO_SYNC_TTL_MS = 30_000
+const AUTO_SYNC_TTL_MS = 5_000
 let lastAutoSyncAt = 0
 let inFlightAutoSync: Promise<void> | null = null
+
+export function resetAutoSyncOutletCache() {
+  lastAutoSyncAt = 0
+}
 
 /** Menerapkan rencana sinkron dalam satu transaksi (urutan dipertahankan agar rename tak bentrok unik). */
 export async function terapkanRencanaSinkronOutlet(plan: OutletSyncPlan) {
@@ -16,9 +20,9 @@ export async function terapkanRencanaSinkronOutlet(plan: OutletSyncPlan) {
 }
 
 /**
- * Penyelarasan otomatis dengan pembatas interval (30 detik) agar halaman lain
- * (Endorsements, Ads, Budget, Calendar) juga langsung mendapatkan outlet POS baru
- * tanpa membebani database di setiap perpindahan tab.
+ * Penyelarasan otomatis dengan pembatas interval singkat (5 detik) agar semua halaman
+ * (Budget, OPEX, Endorsements, Ads, Calendar, Content Planner) langsung mendapatkan
+ * outlet POS baru maupun perubahan status (mis. active <-> pending) tanpa membebani DB.
  */
 export async function pastikanOutletPosTersinkron(): Promise<void> {
   const now = Date.now()
@@ -40,6 +44,7 @@ export async function pastikanOutletPosTersinkron(): Promise<void> {
             region: true,
             address: true,
             phone: true,
+            status: true,
             isActive: true,
           },
         }),

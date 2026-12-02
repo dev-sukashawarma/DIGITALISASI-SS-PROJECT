@@ -57,7 +57,7 @@ export type ContentScope = 'OFFICIAL' | 'REGION' | 'ALL'
 
 interface ContentPlannerViewProps {
   initialContents: SerializedInternalContent[]
-  outlets: Array<{ id: string; name: string }>
+  outlets: Array<{ id: string; name: string; status?: 'active' | 'pending' | 'inactive' }>
   userRole: string
   initialContentTypes?: string[]
 }
@@ -999,7 +999,7 @@ export default function ContentPlannerView({
                 <option value="">Semua Cabang Outlet (Region)</option>
                 {outlets.map((o) => (
                   <option key={o.id} value={o.id}>
-                    {o.name}
+                    {o.name}{o.status === 'pending' ? ' (Pending)' : ''}
                   </option>
                 ))}
               </select>
@@ -1017,7 +1017,7 @@ export default function ContentPlannerView({
                 <optgroup label="Cabang Outlet (Region)">
                   {outlets.map((o) => (
                     <option key={o.id} value={o.id}>
-                      {o.name}
+                      {o.name}{o.status === 'pending' ? ' (Pending)' : ''}
                     </option>
                   ))}
                 </optgroup>
@@ -1919,7 +1919,7 @@ export default function ContentPlannerView({
                       className="w-full px-3 py-2 text-xs rounded-xl border border-[#EFE8DE] bg-[#FAF8F5] focus:bg-white text-stone-800 font-semibold"
                     >
                       {outlets.map((o) => (
-                        <option key={o.id} value={o.id}>{o.name}</option>
+                        <option key={o.id} value={o.id}>{o.name}{o.status === 'pending' ? ' (Pending)' : ''}</option>
                       ))}
                     </select>
                   ) : (
@@ -1935,7 +1935,7 @@ export default function ContentPlannerView({
                       </optgroup>
                       <optgroup label="Cabang Outlet">
                         {outlets.map((o) => (
-                          <option key={o.id} value={o.id}>{o.name}</option>
+                          <option key={o.id} value={o.id}>{o.name}{o.status === 'pending' ? ' (Pending)' : ''}</option>
                         ))}
                       </optgroup>
                     </select>
@@ -1955,7 +1955,7 @@ export default function ContentPlannerView({
                     <option value="Luar Outlet / Event">Luar Outlet / Event</option>
                     <optgroup label="Cabang Outlet">
                       {outlets.map((o) => (
-                        <option key={o.id} value={o.name}>{o.name}</option>
+                        <option key={o.id} value={o.name}>{o.name}{o.status === 'pending' ? ' (Pending)' : ''}</option>
                       ))}
                     </optgroup>
                   </select>
@@ -2182,7 +2182,7 @@ export default function ContentPlannerView({
                       </>
                     ) : scope === 'REGION' ? (
                       outlets.map((o) => (
-                        <option key={o.id} value={o.id}>{o.name}</option>
+                        <option key={o.id} value={o.id}>{o.name}{o.status === 'pending' ? ' (Pending)' : ''}</option>
                       ))
                     ) : (
                       <>
@@ -2192,7 +2192,7 @@ export default function ContentPlannerView({
                         </optgroup>
                         <optgroup label="Cabang Outlet">
                           {outlets.map((o) => (
-                            <option key={o.id} value={o.id}>{o.name}</option>
+                            <option key={o.id} value={o.id}>{o.name}{o.status === 'pending' ? ' (Pending)' : ''}</option>
                           ))}
                         </optgroup>
                       </>
@@ -2219,7 +2219,7 @@ export default function ContentPlannerView({
                     )}
                     <optgroup label="Cabang Outlet">
                       {outlets.map((o) => (
-                        <option key={o.id} value={o.name}>{o.name}</option>
+                        <option key={o.id} value={o.name}>{o.name}{o.status === 'pending' ? ' (Pending)' : ''}</option>
                       ))}
                     </optgroup>
                   </select>

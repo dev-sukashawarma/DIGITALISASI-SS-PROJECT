@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
 import { fetchPosOutlets } from '@/lib/supabase-pos'
+import { statusOutletMarcom } from '@/lib/outletAktif'
 import { rencanakanSinkronOutlet } from '@/lib/outletPosSync'
 import { terapkanRencanaSinkronOutlet } from '@/lib/outletPosSyncServer'
 import OutletList, { SerializedOutlet } from './OutletList'
@@ -24,7 +25,7 @@ export default async function OutletsPage() {
     fetchPosOutlets(),
   ])
 
-  // Nama/tipe/outlet baru diedit di admin (tabel outlets POS) — selaraskan salinan MARCOM
+  // Nama/tipe/status/outlet baru diedit di admin (tabel outlets POS) — selaraskan salinan MARCOM
   // setiap halaman dibuka. Biasanya nol baris berubah, jadi tak ada query tulis.
   const plan = rencanakanSinkronOutlet(posOutlets, outlets, 'otomatis')
   let daftarOutlet = outlets
@@ -53,31 +54,33 @@ export default async function OutletsPage() {
     .map((o) => ({ ...o, ...perubahan.get(o.id) }))
     .sort((a, b) => a.name.localeCompare(b.name, 'id'))
 
-  // Serialize BigInt to string to safely pass to Client Component
-  const serializedOutlets: SerializedOutlet[] = outletsTerkini.map((outlet: any) => ({
-    id: outlet.id.toString(),
-    name: outlet.name,
-    type: outlet.type || 'INTERNAL',
-    posOutletId: outlet.posOutletId || null,
-    posName: outlet.posName || null,
-    posType: outlet.posType || null,
-    region: outlet.region || null,
-    address: outlet.address || null,
-    phone: outlet.phone || null,
-    isActive: outlet.isActive ?? true,
-    createdAt: outlet.createdAt.toISOString(),
-    _count: {
-      endorsements: outlet._count.endorsements,
-      ads: outlet._count.ads,
-    },
-  }))
+  const serializedOutlets: SerializedOutlet[] = outletsTerkini.map((outlet: any) => {
+    const status = statusOutletMarcom(outlet)
+    return {
+      id: outlet.id.toString(),
+      name: outlet.name,
+      type: outlet.type || 'INTERNAL',
+      posOutletId: outlet.posOutletId || null,
+      posName: outlet.posName || null,
+      posType: outlet.posType || null,
+      region: outlet.region || null,
+      address: outlet.address || null,
+      phone: outlet.phone || null,
+      status,
+      isActive: status === 'active',
+      createdAt: outlet.createdAt.toISOString(),
+      _count: {
+        endorsements: outlet._count.endorsements,
+        ads: outlet._count.ads,
+      },
+    }
+  })
 
   return (
     <OutletList
       initialOutlets={serializedOutlets}
-      posOutlets={posOutlets}
+      posOutlets={posOutlets.filter((o) => !o.isDeleted)}
       userRole={user?.role || 'MARCOM'}
     />
   )
 }
-

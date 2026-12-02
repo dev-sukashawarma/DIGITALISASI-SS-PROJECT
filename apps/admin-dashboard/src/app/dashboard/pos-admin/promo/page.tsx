@@ -30,7 +30,12 @@ export default async function AdminPromoPage() {
       .select('id, name, price, image_url, outlet_id, is_package, category_id, categories(name)')
       .eq('is_available', true)
       .order('sort_order'),
-    supabase.from('outlets').select('id, name').eq('is_active', true).order('name'),
+    supabase
+      .from('outlets')
+      .select('id, name, status, is_active')
+      .in('status', ['active', 'pending'])
+      .is('deleted_at', null)
+      .order('name'),
     orderOnline
       ? (async () => {
           try {

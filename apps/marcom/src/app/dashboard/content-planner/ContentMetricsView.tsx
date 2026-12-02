@@ -93,7 +93,7 @@ export interface SerializedInternalContent {
 
 interface ContentMetricsViewProps {
   initialContents: SerializedInternalContent[]
-  outlets: Array<{ id: string; name: string }>
+  outlets: Array<{ id: string; name: string; status?: 'active' | 'pending' | 'inactive' }>
   userRole: string
   initialContentTypes?: string[]
   initialLastSyncedAt?: string | null
@@ -2191,7 +2191,7 @@ export default function ContentMetricsView({
               <optgroup label="Cabang Outlet">
                 {outlets.map((o) => (
                   <option key={o.id} value={o.id}>
-                    {o.name}
+                    {o.name}{o.status === 'pending' ? ' (Pending)' : ''}
                   </option>
                 ))}
               </optgroup>
@@ -3268,7 +3268,7 @@ export default function ContentMetricsView({
                     </optgroup>
                     <optgroup label="Cabang Outlet">
                       {outlets.map((o) => (
-                        <option key={o.id} value={o.id}>{o.name}</option>
+                        <option key={o.id} value={o.id}>{o.name}{o.status === 'pending' ? ' (Pending)' : ''}</option>
                       ))}
                     </optgroup>
                   </select>
@@ -3285,7 +3285,7 @@ export default function ContentMetricsView({
                     <option value="Luar Outlet / Event">Luar Outlet / Event</option>
                     <optgroup label="Cabang Outlet">
                       {outlets.map((o) => (
-                        <option key={o.id} value={o.name}>{o.name}</option>
+                        <option key={o.id} value={o.name}>{o.name}{o.status === 'pending' ? ' (Pending)' : ''}</option>
                       ))}
                     </optgroup>
                   </select>
@@ -3561,7 +3561,7 @@ export default function ContentMetricsView({
                     </optgroup>
                     <optgroup label="Cabang Outlet">
                       {outlets.map((o) => (
-                        <option key={o.id} value={o.id}>{o.name}</option>
+                        <option key={o.id} value={o.id}>{o.name}{o.status === 'pending' ? ' (Pending)' : ''}</option>
                       ))}
                     </optgroup>
                   </select>
@@ -3586,7 +3586,7 @@ export default function ContentMetricsView({
                     )}
                     <optgroup label="Cabang Outlet">
                       {outlets.map((o) => (
-                        <option key={o.id} value={o.name}>{o.name}</option>
+                        <option key={o.id} value={o.name}>{o.name}{o.status === 'pending' ? ' (Pending)' : ''}</option>
                       ))}
                     </optgroup>
                   </select>

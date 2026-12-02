@@ -22,6 +22,7 @@ async function resolveOutletId(outletIdStr: string | null): Promise<bigint | nul
         data: {
           name: 'SS Online',
           type: 'INTERNAL',
+          status: 'inactive',
           isActive: false,
         },
       })

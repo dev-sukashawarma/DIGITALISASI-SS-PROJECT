@@ -1561,7 +1561,14 @@ export default function MenuManagementClient({
                                     }}
                                     className="w-3.5 h-3.5 text-amber-600 rounded border-stone-300 focus:ring-amber-500 cursor-pointer"
                                   />
-                                  <span className="truncate">{o.name}</span>
+                                  <span className="truncate flex items-center gap-1.5">
+                                    <span className="truncate">{o.name}</span>
+                                    {o.status === 'pending' && (
+                                      <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                                        Pending
+                                      </span>
+                                    )}
+                                  </span>
                                 </label>
                               )
                             })}

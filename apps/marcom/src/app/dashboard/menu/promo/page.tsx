@@ -7,14 +7,19 @@ export const dynamic = 'force-dynamic'
 export default async function MarcomPromoPage() {
   const supabase = getPosSupabase()
 
-  // Ambil data menu aktif dan outlet aktif
+  // Ambil data menu aktif dan outlet aktif maupun persiapan (pending)
   const [menuRes, outletsRes] = await Promise.all([
     supabase
       .from('menu_items')
       .select('id, name, price')
       .eq('is_available', true)
       .order('sort_order'),
-    supabase.from('outlets').select('id, name').eq('is_active', true).order('name'),
+    supabase
+      .from('outlets')
+      .select('id, name, status, is_active')
+      .in('status', ['active', 'pending'])
+      .is('deleted_at', null)
+      .order('name'),
   ])
 
   const initialMenuItems = menuRes.data || []

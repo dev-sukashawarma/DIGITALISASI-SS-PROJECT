@@ -67,6 +67,7 @@ type OutletPromo = {
 type Outlet = {
   id: string
   name: string
+  status?: 'active' | 'pending' | 'inactive'
 }
 
 interface PromoViewProps {
@@ -262,8 +263,13 @@ function OutletScopePicker({
                       onChange={() => toggle(outlet.id)}
                       className={cn('h-4 w-4 shrink-0 rounded border-stone-300', style.accent)}
                     />
-                    <span className={cn('text-xs sm:text-sm font-semibold', active ? 'text-stone-900 font-bold' : 'text-stone-500')}>
-                      {outlet.name}
+                    <span className={cn('text-xs sm:text-sm font-semibold flex items-center gap-1.5', active ? 'text-stone-900 font-bold' : 'text-stone-500')}>
+                      <span>{outlet.name}</span>
+                      {outlet.status === 'pending' && (
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                          Pending
+                        </span>
+                      )}
                     </span>
                   </label>
                 )

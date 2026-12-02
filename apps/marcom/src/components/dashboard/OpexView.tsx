@@ -24,9 +24,11 @@ import {
   Camera,
   Loader2,
   X,
+  Clock,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { unggahLangsung, type LinkUnggah, type PermintaanLink } from '@/lib/upload'
+import { bisaDipakaiMarcom, statusOutletMarcom, type MarcomOutletStatus } from '@/lib/outletAktif'
 import {
   type OpexSummary,
   type OpexItem,
@@ -67,7 +69,7 @@ async function mintaLinkUnggahNotaViaApi(permintaan: PermintaanLink): Promise<Li
 
 interface OpexViewProps {
   initialSummary: OpexSummary
-  outlets: Array<{ id: string; name: string; type?: string; isActive?: boolean }>
+  outlets: Array<{ id: string; name: string; type?: string; status?: MarcomOutletStatus; isActive?: boolean }>
   userRole: string
 }
 
@@ -118,14 +120,26 @@ export default function OpexView({ initialSummary, outlets, userRole }: OpexView
     []
   )
 
+  const outletStatusById = useMemo(
+    () =>
+      new Map<string, MarcomOutletStatus>(
+        outlets.map((o) => [o.id, statusOutletMarcom(o)])
+      ),
+    [outlets]
+  )
+
   const outletFilterOptions = useMemo<CustomSelectOption[]>(
     () => [
       { value: 'ALL', label: 'Semua Alokasi' },
       { value: 'GLOBAL', label: 'Kantor Pusat / Global' },
-      ...outlets.map((o) => ({
-        value: o.id,
-        label: `${o.name}${o.isActive === false ? ' (Nonaktif)' : ''}`,
-      })),
+      ...outlets.map((o) => {
+        const st = statusOutletMarcom(o)
+        const suffix = st === 'pending' ? ' (Pending)' : st === 'inactive' ? ' (Nonaktif)' : ''
+        return {
+          value: o.id,
+          label: `${o.name}${suffix}`,
+        }
+      }),
     ],
     [outlets]
   )
@@ -134,12 +148,17 @@ export default function OpexView({ initialSummary, outlets, userRole }: OpexView
     () => [
       { value: 'GLOBAL', label: 'Kantor Pusat / Pengeluaran Global' },
       ...outlets
-        .filter((o) => o.isActive !== false || o.id === formOutletId)
+        .filter((o) => bisaDipakaiMarcom(o) || o.id === formOutletId)
         .sort((a, b) => a.name.localeCompare(b.name, 'id'))
-        .map((o) => ({
-          value: o.id,
-          label: o.name,
-        })),
+        .map((o) => {
+          const st = statusOutletMarcom(o)
+          const suffix = st === 'pending' ? ' (Pending)' : st === 'inactive' ? ' (Nonaktif)' : ''
+          return {
+            value: o.id,
+            label: `${o.name}${suffix}`,
+            sublabel: st === 'pending' ? 'Persiapan pembukaan outlet' : undefined,
+          }
+        }),
     ],
     [outlets, formOutletId]
   )
@@ -802,9 +821,15 @@ export default function OpexView({ initialSummary, outlets, userRole }: OpexView
 
                     {/* Alokasi Outlet */}
                     <td className="py-3 px-3.5 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1 text-stone-700">
+                      <span className="inline-flex items-center gap-1.5 text-stone-700">
                         <Store className="w-3 h-3 text-stone-400" />
                         <span>{item.outletName}</span>
+                        {item.outletId && outletStatusById.get(item.outletId) === 'pending' && (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                            <Clock className="w-2.5 h-2.5" />
+                            <span>Pending</span>
+                          </span>
+                        )}
                       </span>
                     </td>
 

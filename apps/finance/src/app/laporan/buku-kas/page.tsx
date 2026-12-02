@@ -1517,7 +1517,7 @@ export default function BukuKasPage() {
               <div className="text-xs font-bold text-indigo-600 uppercase tracking-wider flex items-center gap-1.5 flex-wrap min-w-0">
                 <div className="flex items-center gap-1 shrink-0">
                   <Users size={14} className="shrink-0" />
-                  <span>{isPusat ? 'Gaji Rutin Head Office' : 'Gaji (Rutin)'}</span>
+                  <span>{isPusat ? 'THP Non-Bonus Head Office' : 'THP Non-Bonus'}</span>
                 </div>
                 {hrPayroll?.status === 'draft' && (
                   <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
@@ -1557,10 +1557,10 @@ export default function BukuKasPage() {
               {hasHrPayroll ? (
                 <span>
                   {isPusat ? (
-                    `Gaji Rutin (${hrPayroll!.totalStaff} staf Head Office)`
+                    `THP Non-Bonus (${hrPayroll!.totalStaff} staf Head Office)`
                   ) : (
                     <>
-                      Gaji Rutin ({hrPayroll!.crewCount ?? hrPayroll!.totalStaff} kru{(() => {
+                      THP Non-Bonus ({hrPayroll!.crewCount ?? hrPayroll!.totalStaff} kru{(() => {
                         const parts: string[] = []
                         const reg = hrPayroll!.crewRegularCount ?? 0
                         const bkp = hrPayroll!.crewBackupCount ?? 0
@@ -1573,14 +1573,14 @@ export default function BukuKasPage() {
                         return parts.length > 0 ? `: ${parts.join(', ')}` : ''
                       })()})
                       {Boolean(hrPayroll!.managerAllocation && hrPayroll!.managerAllocation > 0) && (
-                        <span className="text-[10px] text-indigo-600 font-bold ml-1.5" title={`Termasuk alokasi beban rutin AM, RM, & Stock Controller: ${rupiah(hrPayroll!.managerRoutineAllocation ?? hrPayroll!.managerAllocation)}`}>
-                          • Termasuk Rutin AM/RM/SC
+                        <span className="text-[10px] text-indigo-600 font-bold ml-1.5" title={`Termasuk alokasi THP non-bonus AM, RM, & Stock Controller: ${rupiah(hrPayroll!.managerRoutineAllocation ?? hrPayroll!.managerAllocation)}`}>
+                          • Termasuk Non-Bonus AM/RM/SC
                         </span>
                       )}
                     </>
                   )}
                   {effectiveProrataInfo.isProrated && (
-                    <span className="text-[10px] text-amber-700 font-bold ml-1.5" title="Nilai acuan gaji rutin sebulan penuh sebelum prorata">
+                    <span className="text-[10px] text-amber-700 font-bold ml-1.5" title="Nilai acuan THP non-bonus sebulan penuh sebelum prorata">
                       • Baseline 1 bln: {rupiah(baselineRoutineSalary)}
                     </span>
                   )}
@@ -1592,7 +1592,7 @@ export default function BukuKasPage() {
                 </span>
               ) : (
                 <span>
-                  Beban gaji rutin crew & Head Office
+                  Beban THP non-bonus crew & Head Office
                   {baselineRoutineSalary > 0 && effectiveProrataInfo.isProrated && (
                     <span className="text-[10px] text-amber-700 font-bold ml-1.5">
                       • Baseline 1 bln: {rupiah(baselineRoutineSalary)}
@@ -1879,10 +1879,10 @@ export default function BukuKasPage() {
             <div
               className="text-[11px] text-rose-100/90 font-medium mt-0.5 truncate"
               title={isPusat
-                ? `Gaji Rutin: ${rupiah(displayRoutineSalary)} + Lemburan: ${rupiah(displayLembur)} + Opex: ${rupiah(nonSalaryTampil)}`
-                : `Gaji Rutin: ${rupiah(displayRoutineSalary)} + Kru: ${rupiah(displayCrewBonus)} + AM/RM: ${rupiah(displayManagerBonus)} + Lemburan: ${rupiah(displayLembur)} + Opex: ${rupiah(nonSalaryTampil)}`}
+                ? `THP Non-Bonus: ${rupiah(displayRoutineSalary)} + Lemburan: ${rupiah(displayLembur)} + Opex: ${rupiah(nonSalaryTampil)}`
+                : `THP Non-Bonus: ${rupiah(displayRoutineSalary)} + Kru: ${rupiah(displayCrewBonus)} + AM/RM: ${rupiah(displayManagerBonus)} + Lemburan: ${rupiah(displayLembur)} + Opex: ${rupiah(nonSalaryTampil)}`}
             >
-              <span>Rutin: {rupiah(displayRoutineSalary)}</span>
+              <span>THP Non-Bonus: {rupiah(displayRoutineSalary)}</span>
               {!isPusat && (
                 <>
                   <span className="text-rose-300 mx-1">+</span>

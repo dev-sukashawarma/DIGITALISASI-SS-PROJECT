@@ -710,14 +710,14 @@ export default function PayrollPage() {
                 </div>
               </div>
 
-              {/* Card 2: TOTAL GAJI RUTIN (TANPA SALES BONUS) */}
+              {/* Card 2: TOTAL THP NON-BONUS */}
               <div className="bg-white p-4 rounded-2xl border border-suka-gray-200 shadow-sm flex items-center gap-3.5">
                 <div className="w-11 h-11 rounded-xl bg-orange-50 text-suka-orange flex items-center justify-center font-bold shrink-0">
                   <DollarSign size={22} />
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-suka-gray-500 uppercase truncate">
-                    {selectedCompanyTotals ? 'Gaji Rutin (Tanpa Bonus)' : 'Total Gaji Rutin'}
+                    {selectedCompanyTotals ? 'THP Non-Bonus' : 'Total THP Non-Bonus'}
                   </p>
                   <p className="text-xl font-black text-suka-ink mt-0.5 font-mono">
                     {formatRupiah(selectedCompanyTotals ? selectedCompanyTotals.routineAmount : summaryTotals.totalGajiRutin)}
@@ -740,7 +740,7 @@ export default function PayrollPage() {
                   </p>
                   {!selectedCompanyTotals && summaryTotals.totalOvertime > 0 && (
                     <p className="text-[10px] font-semibold text-suka-gray-500 truncate mt-0.5">
-                      Lembur (masuk rutin): {formatRupiah(summaryTotals.totalOvertime)}
+                      Lembur (masuk non-bonus): {formatRupiah(summaryTotals.totalOvertime)}
                     </p>
                   )}
                 </div>
@@ -767,7 +767,7 @@ export default function PayrollPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="text-sm font-black text-suka-brown">Rekap Beban Gaji per PT</h2>
-                    <p className="text-xs text-suka-gray-500 mt-1">Gaji Rutin dipisahkan dari Sales Bonus agar sejajar dengan OPEX. Klik baris PT untuk memfilter kartu &amp; tabel.</p>
+                    <p className="text-xs text-suka-gray-500 mt-1">THP Non-Bonus dipisahkan dari Sales Bonus agar sejajar dengan OPEX. Klik baris PT untuk memfilter kartu &amp; tabel.</p>
                   </div>
                   {selectedCompany && (
                     <button
@@ -787,7 +787,7 @@ export default function PayrollPage() {
                       <th className="text-left px-5 py-3">Badan Usaha</th>
                       <th className="text-right px-5 py-3">Karyawan</th>
                       <th className="text-right px-5 py-3">Gapok</th>
-                      <th className="text-right px-5 py-3">Gaji Rutin</th>
+                      <th className="text-right px-5 py-3">THP Non-Bonus</th>
                       <th className="text-right px-5 py-3">Sales Bonus</th>
                       <th className="text-right px-5 py-3">Total THP</th>
                     </tr>

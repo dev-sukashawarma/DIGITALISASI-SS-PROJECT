@@ -568,7 +568,7 @@ export function OpexCardDetailModals({
                 </div>
                 <div>
                   <h3 className="font-extrabold text-gray-900 text-sm sm:text-base flex items-center gap-2 flex-wrap">
-                    <span>{isPusat ? 'Rincian Gaji & Payroll Staf Head Office' : 'Rincian Gaji & Payroll (Rutin)'}</span>
+                    <span>{isPusat ? 'Rincian THP Non-Bonus Head Office' : 'Rincian THP Non-Bonus'}</span>
                     {isProrated && prorataInfo && (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1 shadow-2xs">
                         <Sparkles size={11} className="text-amber-600" />
@@ -589,8 +589,8 @@ export function OpexCardDetailModals({
                   <p className="text-xs text-gray-500 mt-0.5">
                     {isProrated && prorataInfo
                       ? (isPusat
-                          ? `Beban gaji rutin staf Head Office proporsional ${prorataInfo.overlapDays} hari dari total ${prorataInfo.totalDays} hari bulan ini`
-                          : `Beban gaji rutin proporsional ${prorataInfo.overlapDays} hari dari total ${prorataInfo.totalDays} hari bulan ini`)
+                          ? `Beban THP non-bonus staf Head Office proporsional ${prorataInfo.overlapDays} hari dari total ${prorataInfo.totalDays} hari bulan ini`
+                          : `Beban THP non-bonus proporsional ${prorataInfo.overlapDays} hari dari total ${prorataInfo.totalDays} hari bulan ini`)
                       : (isPusat
                           ? 'Rincian beban gaji pokok dan tunjangan staf Head Office (tanpa beban alokasi pengawas toko)'
                           : 'Rincian beban gaji pokok, tunjangan, dan alokasi manajer (bonus omset dipisahkan)')}
@@ -641,7 +641,7 @@ export function OpexCardDetailModals({
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <span className="text-[11px] font-bold text-indigo-700 uppercase tracking-wider flex items-center gap-1.5">
                       <Wallet size={14} className="text-indigo-600" />
-                      {isProrated ? 'Ringkasan Beban Gaji Rutin' : 'Beban Gaji & Payroll (Rutin)'}
+                      {isProrated ? 'Ringkasan THP Non-Bonus' : 'Total THP Non-Bonus'}
                     </span>
                     {isProrated && prorataInfo && (
                       <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200 flex items-center gap-1 shadow-2xs">
@@ -687,7 +687,7 @@ export function OpexCardDetailModals({
                       </span>
                       <span className="text-[11px] text-indigo-600 font-medium block mt-0.5">
                         {hasHrPayroll
-                          ? (isPusat ? 'Total beban gaji rutin sebulan penuh staf Head Office' : 'Total beban gaji rutin sebulan penuh (Kru + Alokasi AM/RM/SC)')
+                          ? (isPusat ? 'Total THP non-bonus sebulan penuh staf Head Office' : 'Total THP non-bonus sebulan penuh (Kru + Alokasi AM/RM/SC)')
                           : 'Pencatatan Buku Kas'}
                       </span>
                     </div>
@@ -761,7 +761,7 @@ export function OpexCardDetailModals({
                   </div>
 
                   <div className="pt-2 mt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px] text-gray-500">
-                    <span>Total Gaji Rutin (tanpa bonus):</span>
+                    <span>Total THP Non-Bonus:</span>
                     <strong className="text-gray-900 font-black">
                       {rupiah(routineSalary)}
                     </strong>
@@ -990,7 +990,7 @@ export function OpexCardDetailModals({
                                   Komitmen Rutin Tetap
                                 </span>
                                 <span className="text-xs font-black text-indigo-950 uppercase tracking-wide">
-                                  1. Gaji Rutin Fix Bulanan (Baseline 1 Bulan Penuh)
+                                  1. THP Non-Bonus Bulanan (Baseline 1 Bulan Penuh)
                                 </span>
                               </div>
                               <p className="text-[11px] text-indigo-800/80 font-medium mt-1">
@@ -1607,7 +1607,7 @@ export function OpexCardDetailModals({
                                     <span className="font-extrabold text-amber-950 block">2. Kru Reguler vs Backup</span>
                                     <p className="text-gray-700 text-[10.5px]">
                                       • <strong>Kru Reguler</strong>: 100% beban rutin bulanan dibebankan ke cabang ini.<br />
-                                      • <strong>Kru Backup</strong>: Gaji rutin dibagi rata ke cabang penugasan (<span className="font-bold text-purple-800 font-mono">1/N Cbg</span>) sebelum dikalikan faktor hari prorata.
+                                      • <strong>Kru Backup</strong>: THP non-bonus dibagi rata ke cabang penugasan (<span className="font-bold text-purple-800 font-mono">1/N Cbg</span>) sebelum dikalikan faktor hari prorata.
                                     </p>
                                   </div>
 
@@ -1644,7 +1644,7 @@ export function OpexCardDetailModals({
                       <span>Rincian Beban Gaji per Cabang ({hrPayroll.outlets.length} Cabang)</span>
                     </h4>
                     <p className="text-[11px] text-gray-500 mt-0.5">
-                      Distribusi alokasi beban operasional gaji rutin per cabang operasional
+                      Distribusi alokasi THP non-bonus per cabang operasional
                     </p>
                   </div>
 
@@ -1658,11 +1658,11 @@ export function OpexCardDetailModals({
                             <th className="px-3 py-2.5 text-center">Status</th>
                             {isProrated && (
                               <th className="px-3.5 py-2.5 text-right bg-blue-50/80 text-blue-900 border-x border-blue-200">
-                                Rutin 1 Bulan
+                                Non-Bonus 1 Bulan
                               </th>
                             )}
                             <th className="px-3.5 py-2.5 text-right">
-                              {isProrated ? 'Rutin Prorata' : 'Gaji Rutin'}
+                              {isProrated ? 'Non-Bonus Prorata' : 'THP Non-Bonus'}
                             </th>
                             <th className="px-3 py-2.5 text-right">Porsi</th>
                           </tr>
@@ -2801,7 +2801,7 @@ export function OpexCardDetailModals({
                   <div
                     className="h-full bg-indigo-600 transition-all duration-300"
                     style={{ width: `${routineSalaryShare}%` }}
-                    title={`Gaji Rutin: ${routineSalaryShare.toFixed(1)}%`}
+                    title={`THP Non-Bonus: ${routineSalaryShare.toFixed(1)}%`}
                   />
                   {(!isPusat || crewBonusAmount > 0) && (
                     <div
@@ -2836,7 +2836,7 @@ export function OpexCardDetailModals({
                   <div className="flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-full bg-indigo-600 inline-block" />
                     <span className="font-semibold text-gray-700">
-                      Gaji Rutin: <strong className="text-indigo-700">{routineSalaryShare.toFixed(1)}%</strong> ({rupiah(routineSalary)})
+                      THP Non-Bonus: <strong className="text-indigo-700">{routineSalaryShare.toFixed(1)}%</strong> ({rupiah(routineSalary)})
                     </span>
                   </div>
                   {(!isPusat || crewBonusAmount > 0) && (

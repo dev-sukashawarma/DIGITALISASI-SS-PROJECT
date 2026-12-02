@@ -269,7 +269,7 @@ function barisPayrollSatuPeriode(
       })
     }
   }
-  dorong(rutin, 'gaji_crew_outlet', 'gaji', info.isProrated ? `Gaji Rutin (HR Payroll · ${info.label})` : 'Gaji Rutin (HR Payroll)')
+  dorong(rutin, 'gaji_crew_outlet', 'gaji', info.isProrated ? `THP Non-Bonus (HR Payroll · ${info.label})` : 'THP Non-Bonus (HR Payroll)')
   dorong(bonusKru, 'bonus_crew', 'bonus-kru', 'Bonus Kru (HR · realtime penjualan)')
   dorong(bonusMgr, 'bonus_area_manager', 'bonus-am-rm', 'Bonus AM & RM (HR · realtime penjualan)')
   return rows

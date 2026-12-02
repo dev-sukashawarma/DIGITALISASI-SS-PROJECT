@@ -790,6 +790,39 @@ export async function getOwnerDashboardDataFast(
 
 /* ── Fetch REAL Petty Cash (Expenses + Shifts Starting Cash) ─────────── */
 
+function waktuEfektifTopup(r: any): string {
+  if (r.status === 'completed' || r.status === 'forwarded_by_leader') {
+    return r.leader_forwarded_at || r.completed_at || r.approved_at || r.created_at
+  }
+  return r.approved_at || r.created_at
+}
+
+function topupTampilDiLaporan(
+  topup: { outlet_id: string; transaction_date: string },
+  shifts: any[],
+  nowMs = Date.now(),
+): boolean {
+  const tTime = new Date(topup.transaction_date).getTime()
+  if (Number.isNaN(tTime)) return false
+
+  let adaShiftSetelahnya = false
+  for (const s of shifts) {
+    if (s.outlet_id !== topup.outlet_id) continue
+    const sStart = new Date(s.start_time).getTime()
+    if (Number.isNaN(sStart)) continue
+    const sEnd = s.end_time ? new Date(s.end_time).getTime() : nowMs + 86_400_000 * 365
+    if (tTime >= sStart && tTime <= sEnd) return true
+    if (sStart > tTime) adaShiftSetelahnya = true
+  }
+
+  return !adaShiftSetelahnya
+}
+
+function tanggalWibIso(iso: string): string {
+  const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T12:00:00+07:00` : iso)
+  return Number.isNaN(d.getTime()) ? iso.slice(0, 10) : jakartaDate(d)
+}
+
 export async function getPettyCashData(
   filter: PeriodFilterValue,
   outlets: Outlet[]
@@ -827,8 +860,17 @@ export async function getPettyCashData(
     .select('*, outlets(name)')
     .neq('outlet_id', 'eb174b2b-ff69-47eb-97af-b6c824d3ce4a')
     .order('end_time', { ascending: false })
-    .limit(500)
+    .limit(1000)
 
+  if (filter.from) {
+    const fromIso = new Date(`${filter.from}T00:00:00.000+07:00`).toISOString()
+    shiftQuery = shiftQuery.or(`end_time.is.null,end_time.gte.${fromIso}`)
+  }
+  if (filter.to) {
+    // Lebihkan 2 hari supaya shift pembuka berikutnya ikut terbaca untuk cek interim top up.
+    const toPlus2Iso = new Date(new Date(`${filter.to}T23:59:59.999+07:00`).getTime() + 2 * 86_400_000).toISOString()
+    shiftQuery = shiftQuery.lte('start_time', toPlus2Iso)
+  }
   if (filter.outletId && filter.outletId !== 'all') {
     shiftQuery = shiftQuery.eq('outlet_id', filter.outletId)
   }
@@ -863,7 +905,10 @@ export async function getPettyCashData(
     .limit(500)
 
   if (filter.from) {
-    topupQuery = topupQuery.gte('created_at', `${filter.from}T00:00:00.000+07:00`)
+    const fromIso = new Date(`${filter.from}T00:00:00.000+07:00`).toISOString()
+    topupQuery = topupQuery.or(
+      `leader_forwarded_at.gte.${fromIso},completed_at.gte.${fromIso},approved_at.gte.${fromIso},created_at.gte.${fromIso}`
+    )
   }
   if (filter.to) {
     topupQuery = topupQuery.lte('created_at', `${filter.to}T23:59:59.999+07:00`)
@@ -937,41 +982,42 @@ export async function getPettyCashData(
   })
 
   // Map topups from petty_cash_topups as Kas Masuk
-  const topupEntries: PettyCashTransaction[] = (topupRows || []).map((r: any) => {
-    let resolvedStaffName = staffMap.get(r.created_by) || userMap.get(r.created_by)
-    if (!resolvedStaffName && r.outlet_id) {
-      const candidates = staffByOutlet.get(r.outlet_id)
-      if (candidates && candidates.length > 0) resolvedStaffName = candidates[0]
-    }
-    if (!resolvedStaffName) resolvedStaffName = 'Finance Staff'
+  // Waktu efektif mengikuti get_petty_cash_snapshot (leader_forwarded_at/completed_at/approved_at/created_at)
+  // lalu disaring menurut tanggal WIB agar top up lintas hari jatuh di hari dana masuk laci.
+  const topupEntries: PettyCashTransaction[] = (topupRows || [])
+    .map((r: any) => {
+      let resolvedStaffName = staffMap.get(r.created_by) || userMap.get(r.created_by)
+      if (!resolvedStaffName && r.outlet_id) {
+        const candidates = staffByOutlet.get(r.outlet_id)
+        if (candidates && candidates.length > 0) resolvedStaffName = candidates[0]
+      }
+      if (!resolvedStaffName) resolvedStaffName = 'Finance Staff'
 
-    let tDate = r.completed_at || r.created_at
+      const tDate = waktuEfektifTopup(r)
 
-    return {
-      id: r.id,
-      outlet_id: r.outlet_id || outlets[0]?.id || '',
-      outlet_name: r.outlets?.name || 'Global Outlet',
-      transaction_date: tDate,
-      type: 'in',
-      category: 'Top Up Petty Cash',
-      description: r.description || 'Pengisian saldo petty cash',
-      amount: Number(r.amount) || 0,
-      staff_name: resolvedStaffName,
-      receipt_url: r.proof_of_transfer_url || null,
-    }
-  })
-
-  // Filter topupEntries and expenseEntries to only include those that fall WITHIN a shift
-  // Interim transactions are already rolled into the starting_petty_cash of the next shift
-  const activeTopupEntries = topupEntries.filter(t => {
-    return (shiftRows || []).some((s: any) => {
-      if (s.outlet_id !== t.outlet_id) return false
-      const sStart = new Date(s.start_time).getTime()
-      const sEnd = s.end_time ? new Date(s.end_time).getTime() : Date.now() + 86400000 * 365 // Future if open
-      const tTime = new Date(t.transaction_date).getTime()
-      return tTime >= sStart && tTime <= sEnd
+      return {
+        id: r.id,
+        outlet_id: r.outlet_id || outlets[0]?.id || '',
+        outlet_name: r.outlets?.name || 'Global Outlet',
+        transaction_date: tDate,
+        type: 'in' as const,
+        category: 'Top Up Petty Cash',
+        description: r.description || 'Pengisian saldo petty cash',
+        amount: Number(r.amount) || 0,
+        staff_name: resolvedStaffName,
+        receipt_url: r.proof_of_transfer_url || null,
+      }
     })
-  })
+    .filter((t) => {
+      const dateKey = tanggalWibIso(t.transaction_date)
+      if (filter.from && dateKey < filter.from) return false
+      if (filter.to && dateKey > filter.to) return false
+      return true
+    })
+
+  // Filter topupEntries: tampilkan top up yang jatuh di dalam shift, atau yang terjadi
+  // setelah shift terakhir tutup dan belum tergulung ke Modal Awal shift berikutnya.
+  const activeTopupEntries = topupEntries.filter((t) => topupTampilDiLaporan(t, shiftRows || []))
 
   const activeExpenseEntries = expenseEntries.filter(e => {
     return (shiftRows || []).some((s: any) => {
@@ -992,7 +1038,7 @@ export async function getPettyCashData(
   const dailyMap = new Map<string, DailyPettyCashSummary>()
 
   for (const t of allTransactions) {
-    const dateKey = t.transaction_date.slice(0, 10)
+    const dateKey = tanggalWibIso(t.transaction_date)
     const existing = dailyMap.get(dateKey) || {
       date: dateKey,
       total_in: 0,

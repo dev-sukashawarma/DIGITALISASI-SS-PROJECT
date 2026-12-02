@@ -42,6 +42,61 @@ export function jamWib(iso: string): string {
   return d ? JAM_WIB.format(d).replace('.', ':') : ''
 }
 
+export interface BarisTopupWaktu {
+  status?: string | null
+  leader_forwarded_at?: string | null
+  completed_at?: string | null
+  approved_at?: string | null
+  created_at: string
+}
+
+/**
+ * Waktu efektif saat dana top up benar-benar masuk ke laci petty cash outlet.
+ * Diselaraskan dengan `get_petty_cash_snapshot` di Postgres supaya pencocokan
+ * shift dan tanggal laporan tidak meleset saat pengajuan dibuat sebelum shift buka.
+ */
+export function waktuEfektifTopup(r: BarisTopupWaktu): string {
+  if (r.status === 'completed' || r.status === 'forwarded_by_leader') {
+    return r.leader_forwarded_at || r.completed_at || r.approved_at || r.created_at
+  }
+  return r.approved_at || r.created_at
+}
+
+export interface RentangShiftRingkas {
+  outlet_id: string
+  start_time: string
+  end_time: string | null
+}
+
+/**
+ * Top up tampil di mutasi laporan bila:
+ *  - terjadi di dalam rentang suatu shift (belum masuk Modal Awal shift tsb), ATAU
+ *  - terjadi setelah shift terakhir tutup dan belum ada shift berikutnya yang
+ *    menggulungnya ke `starting_petty_cash`.
+ * Top up interim yang sudah tergulung ke Modal Awal shift berikutnya disembunyikan
+ * agar Kas Masuk tidak terhitung ganda.
+ */
+export function topupTampilDiLaporan(
+  topup: { outlet_id: string; transaction_date: string },
+  shifts: RentangShiftRingkas[],
+  nowMs = Date.now(),
+): boolean {
+  const tTime = new Date(topup.transaction_date).getTime()
+  if (Number.isNaN(tTime)) return false
+
+  let adaShiftSetelahnya = false
+  for (const s of shifts) {
+    if (s.outlet_id !== topup.outlet_id) continue
+    const sStart = new Date(s.start_time).getTime()
+    if (Number.isNaN(sStart)) continue
+    const sEnd = s.end_time ? new Date(s.end_time).getTime() : nowMs + 86_400_000 * 365
+    if (tTime >= sStart && tTime <= sEnd) return true
+    if (sStart > tTime) adaShiftSetelahnya = true
+  }
+
+  return !adaShiftSetelahnya
+}
+
 export function labelKategori(kategori: string): string {
   const meta = (CATEGORY_META as Record<string, { label: string }>)[kategori]
   if (meta) return meta.label

@@ -64,7 +64,77 @@ describe('laporan petty cash', () => {
   })
 })
 
-import { statusSaldo, urutkanSaldo, type SaldoOutlet } from './laporan'
+import { statusSaldo, urutkanSaldo, waktuEfektifTopup, topupTampilDiLaporan, type SaldoOutlet } from './laporan'
+
+describe('waktu efektif & tampilan top up petty cash', () => {
+  it('forwarded_by_leader memakai leader_forwarded_at, bukan created_at', () => {
+    expect(
+      waktuEfektifTopup({
+        status: 'forwarded_by_leader',
+        created_at: '2026-11-30T12:53:21+07:00',
+        approved_at: '2026-11-30T15:18:13+07:00',
+        leader_forwarded_at: '2026-11-30T15:19:05+07:00',
+        completed_at: null,
+      }),
+    ).toBe('2026-11-30T15:19:05+07:00')
+  })
+
+  it('fallback berurutan sesuai get_petty_cash_snapshot', () => {
+    expect(
+      waktuEfektifTopup({
+        status: 'completed',
+        created_at: '2026-11-30T10:00:00+07:00',
+        approved_at: '2026-11-30T11:00:00+07:00',
+        leader_forwarded_at: null,
+        completed_at: '2026-11-30T12:00:00+07:00',
+      }),
+    ).toBe('2026-11-30T12:00:00+07:00')
+
+    expect(
+      waktuEfektifTopup({
+        status: 'approved',
+        created_at: '2026-11-30T10:00:00+07:00',
+        approved_at: '2026-11-30T11:00:00+07:00',
+        leader_forwarded_at: '2026-11-30T12:00:00+07:00',
+        completed_at: null,
+      }),
+    ).toBe('2026-11-30T11:00:00+07:00')
+  })
+
+  it('kasus Sawangan 30 Nov: diajukan sebelum shift buka, diteruskan saat shift jalan -> tampil', () => {
+    const shifts = [
+      { outlet_id: 'sawangan', start_time: '2026-11-30T13:53:51+07:00', end_time: '2026-12-01T22:23:27+07:00' },
+      { outlet_id: 'sawangan', start_time: '2026-11-29T12:34:59+07:00', end_time: '2026-11-29T22:09:12+07:00' },
+    ]
+    const tDate = waktuEfektifTopup({
+      status: 'forwarded_by_leader',
+      created_at: '2026-11-30T12:53:21+07:00',
+      approved_at: '2026-11-30T15:18:13+07:00',
+      leader_forwarded_at: '2026-11-30T15:19:05+07:00',
+      completed_at: null,
+    })
+    expect(topupTampilDiLaporan({ outlet_id: 'sawangan', transaction_date: tDate }, shifts)).toBe(true)
+  })
+
+  it('top up interim yang sudah tergulung ke Modal Awal shift berikutnya tidak didobel', () => {
+    const shifts = [
+      { outlet_id: 'cimanggu', start_time: '2026-12-01T13:00:00+07:00', end_time: '2026-12-01T22:00:00+07:00' },
+      { outlet_id: 'cimanggu', start_time: '2026-11-30T13:00:00+07:00', end_time: '2026-11-30T22:00:00+07:00' },
+    ]
+    expect(
+      topupTampilDiLaporan({ outlet_id: 'cimanggu', transaction_date: '2026-12-01T10:43:55+07:00' }, shifts),
+    ).toBe(false)
+  })
+
+  it('top up interim setelah shift terakhir tutup dan belum ada shift baru tetap tampil', () => {
+    const shifts = [
+      { outlet_id: 'cimanggu', start_time: '2026-11-30T13:00:00+07:00', end_time: '2026-11-30T22:00:00+07:00' },
+    ]
+    expect(
+      topupTampilDiLaporan({ outlet_id: 'cimanggu', transaction_date: '2026-12-01T10:43:55+07:00' }, shifts),
+    ).toBe(true)
+  })
+})
 
 describe('saldo petty cash per outlet', () => {
   const s = (nama: string, saldo: number | null): SaldoOutlet => ({ outletId: nama, nama, saldo, shiftAktif: true, dihitungPada: null })

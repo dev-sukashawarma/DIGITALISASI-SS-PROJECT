@@ -1,7 +1,7 @@
 'use server'
 
 import { requireRole, PERAN_KEUANGAN } from '@/lib/authz'
-import { getServiceSupabase } from '@/lib/supabase-service'
+import { createServiceClient } from '@/lib/supabase/server'
 import { isTestOrDevStaff, KANTOR_PUSAT_ID } from '@/lib/staffFilters'
 import { isExcludedOutlet } from '@/lib/outletFilters'
 import {
@@ -62,7 +62,7 @@ export async function getProrataAuxiliaryDataAction({
 }): Promise<ProrataAuxiliaryData> {
   // Memuat slip gaji & gaji master per orang — hanya untuk peran keuangan.
   await requireRole(PERAN_KEUANGAN)
-  const supabase = getServiceSupabase()
+  const supabase = createServiceClient()
 
   const overlap = calculateMonthOverlap(from, to)
   const periods = getPeriodsInRange(from, to)

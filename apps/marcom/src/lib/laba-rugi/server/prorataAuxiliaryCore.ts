@@ -81,6 +81,7 @@ export async function fetchProrataAuxiliaryDataCore(
       total_salary,
       basic_salary,
       bonus,
+      sales_bonus,
       allowance_meal,
       allowance_transport,
       allowance_communication,

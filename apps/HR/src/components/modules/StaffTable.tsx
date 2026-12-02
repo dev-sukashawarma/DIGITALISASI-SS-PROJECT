@@ -478,6 +478,7 @@ export function StaffTable({
                       const mainAlloc = getMainPayrollAllocations(allAlloc)
                       const mealCo = getComponentAllocationCompany(allAlloc, 'meal')
                       const kasbonCo = getComponentAllocationCompany(allAlloc, 'kasbon')
+                      const bonusCo = getComponentAllocationCompany(allAlloc, 'bonus')
                       return (
                         <div className="space-y-1">
                           {mainAlloc.map((allocation) => (
@@ -489,6 +490,11 @@ export function StaffTable({
                           {mealCo && (
                             <div className="whitespace-nowrap text-[11px] text-amber-800">
                               Makan: <span className="font-semibold">{mealCo}</span>
+                            </div>
+                          )}
+                          {bonusCo && (
+                            <div className="whitespace-nowrap text-[11px] text-amber-800">
+                              Reward/Bonus: <span className="font-semibold">{bonusCo}</span>
                             </div>
                           )}
                           {kasbonCo && (

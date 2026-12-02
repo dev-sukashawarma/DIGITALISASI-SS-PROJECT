@@ -94,4 +94,32 @@ describe('payrollCompanyAllocation', () => {
     })
     expect(akbarOnly).toBeNull()
   })
+
+  it('mendukung kasus Yusuf/Fazri: Gapok & Lembur ke Akbar Capital, Uang Makan & Reward Absensi ke SS', () => {
+    const row = applySukaShawarmaShareToPayrollRow({
+      id: 'p-yusuf',
+      basic_salary: 4000000,
+      allowance_meal: 390000,
+      allowance_presence: 390000,
+      allowance_transport: 0,
+      allowance_communication: 0,
+      allowance_position: 0,
+      bonus: 250000, // 200rb lembur (Akbar) + 50rb reward absensi (SS)
+      sales_bonus: 50000,
+      deduction_kasbon: 0,
+      deductions: 0,
+      total_salary: 4640000,
+      payroll_allocations: [
+        { company_name: 'PT Akbar Capital', percentage: 100 },
+        { company_name: 'PT Suka Profit Berkah', percentage: 100, component: 'meal' },
+        { company_name: 'PT Suka Profit Berkah', percentage: 100, component: 'bonus' },
+      ],
+    })
+    expect(row).not.toBeNull()
+    expect(row!.basic_salary).toBe(0)
+    expect(row!.allowance_meal).toBe(390000)
+    expect(row!.bonus).toBe(50000)
+    expect(row!.sales_bonus).toBe(50000)
+    expect(row!.total_salary).toBe(440000)
+  })
 })

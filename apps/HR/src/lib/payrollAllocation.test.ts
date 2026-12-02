@@ -107,4 +107,39 @@ describe('payrollAllocation (per-component PT override)', () => {
       },
     ])
   })
+
+  it('kasus Yusuf/Fazri: Gapok & Lembur ke PT Akbar Capital, Uang Makan & Reward Absensi ke PT Suka Profit Berkah', () => {
+    const allocs = buildPayrollAllocations(
+      [{ company_name: 'PT Akbar Capital', percentage: 100 }],
+      { mealCompany: 'PT Suka Profit Berkah', bonusCompany: 'PT Suka Profit Berkah' },
+    )
+    expect(payrollAllocationError(allocs)).toBeNull()
+    expect(getComponentAllocationCompany(allocs, 'bonus')).toBe('PT Suka Profit Berkah')
+
+    // Gapok 4jt + Lembur 200rb (Akbar) + Makan 390rb (SS) + Reward Absensi 50rb (SS) = THP 4.640.000
+    const split = splitPayrollBreakdown(
+      { basicSalary: 4_000_000, salesBonus: 50_000, takeHomePay: 4_640_000, mealAllowance: 390_000, cashAdvanceDeduction: 0 },
+      allocs,
+    )
+    expect(split).toEqual([
+      {
+        company_name: 'PT Akbar Capital',
+        percentage: 100,
+        amount: 4_200_000,
+        basicAmount: 4_000_000,
+        routineAmount: 4_200_000,
+        salesBonusAmount: 0,
+        label: '100%',
+      },
+      {
+        company_name: 'PT Suka Profit Berkah',
+        percentage: 0,
+        amount: 440_000,
+        basicAmount: 0,
+        routineAmount: 390_000,
+        salesBonusAmount: 50_000,
+        label: 'Uang Makan + Bonus/Reward',
+      },
+    ])
+  })
 })

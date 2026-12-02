@@ -7,7 +7,7 @@ export const DEFAULT_PAYROLL_ALLOCATION: PayrollAllocation[] = [
 ]
 
 function normalizeComponent(raw: unknown): PayrollAllocationComponent | undefined {
-  if (raw === 'meal' || raw === 'kasbon') return raw
+  if (raw === 'meal' || raw === 'kasbon' || raw === 'bonus') return raw
   return undefined
 }
 
@@ -26,16 +26,16 @@ export function normalizePayrollAllocations(value: unknown): PayrollAllocation[]
   return usable.length > 0 ? usable : DEFAULT_PAYROLL_ALLOCATION
 }
 
-/** Mengambil hanya baris alokasi utama (tanpa override `meal`/`kasbon`). */
+/** Mengambil hanya baris alokasi utama (tanpa override `meal`/`kasbon`/`bonus`). */
 export function getMainPayrollAllocations(allocations: PayrollAllocation[]): PayrollAllocation[] {
   const main = allocations.filter((item) => !item.component || item.component === 'all')
   return main.length > 0 ? main : DEFAULT_PAYROLL_ALLOCATION
 }
 
-/** Mengambil nama PT penanggung khusus komponen (`meal` atau `kasbon`), atau '' jika mengikuti alokasi utama. */
+/** Mengambil nama PT penanggung khusus komponen (`meal`, `kasbon`, atau `bonus`), atau '' jika mengikuti alokasi utama. */
 export function getComponentAllocationCompany(
   allocations: PayrollAllocation[],
-  component: 'meal' | 'kasbon',
+  component: 'meal' | 'kasbon' | 'bonus',
 ): string {
   const found = allocations.find(
     (item) => item.component === component && item.company_name.trim() && item.percentage > 0,
@@ -46,7 +46,7 @@ export function getComponentAllocationCompany(
 /** Menggabungkan alokasi utama + override komponen opsional menjadi array `payroll_allocations` bersih. */
 export function buildPayrollAllocations(
   mainAllocations: PayrollAllocation[],
-  overrides?: { mealCompany?: string; kasbonCompany?: string },
+  overrides?: { mealCompany?: string; kasbonCompany?: string; bonusCompany?: string },
 ): PayrollAllocation[] {
   const result: PayrollAllocation[] = mainAllocations
     .filter((item) => !item.component || item.component === 'all')
@@ -63,6 +63,11 @@ export function buildPayrollAllocations(
   const kasbonCompany = (overrides?.kasbonCompany || '').trim()
   if (kasbonCompany) {
     result.push({ company_name: kasbonCompany, percentage: 100, component: 'kasbon' })
+  }
+
+  const bonusCompany = (overrides?.bonusCompany || '').trim()
+  if (bonusCompany) {
+    result.push({ company_name: bonusCompany, percentage: 100, component: 'bonus' })
   }
 
   return result
@@ -84,10 +89,13 @@ export function payrollAllocationError(allocations: PayrollAllocation[]): string
   const total = active.reduce((sum, item) => sum + item.percentage, 0)
   if (Math.abs(total - 100) > 0.0001) return `Total alokasi harus tepat 100% (saat ini ${total}%).`
 
-  const componentOverrides = allocations.filter((item) => item.component === 'meal' || item.component === 'kasbon')
+  const componentOverrides = allocations.filter(
+    (item) => item.component === 'meal' || item.component === 'kasbon' || item.component === 'bonus',
+  )
   for (const ov of componentOverrides) {
     if (!PAYROLL_COMPANIES.includes(ov.company_name.trim() as typeof PAYROLL_COMPANIES[number])) {
-      return `PT penanggung ${ov.component === 'meal' ? 'uang makan' : 'kasbon'} harus dipilih dari: ${PAYROLL_COMPANIES.join(' atau ')}.`
+      const label = ov.component === 'meal' ? 'uang makan' : ov.component === 'kasbon' ? 'kasbon' : 'bonus/reward'
+      return `PT penanggung ${label} harus dipilih dari: ${PAYROLL_COMPANIES.join(' atau ')}.`
     }
   }
   return null
@@ -117,8 +125,9 @@ export interface SplitPayrollBreakdownItem {
 }
 
 /**
- * Membagi THP, Gapok, Gaji Rutin (tanpa Sales Bonus), dan Sales Bonus per PT
- * dengan mendukung override PT khusus untuk Uang Makan (`meal`) dan Potongan Kasbon (`kasbon`).
+ * Membagi THP, Gapok, THP Non-Bonus, dan Sales Bonus / Reward per PT
+ * dengan mendukung override PT khusus untuk Uang Makan (`meal`), Potongan Kasbon (`kasbon`),
+ * dan Bonus / Reward Absensi (`bonus`).
  */
 export function splitPayrollBreakdown(
   breakdown: {
@@ -134,6 +143,7 @@ export function splitPayrollBreakdown(
   const main = getMainPayrollAllocations(normalized)
   const mealCompany = getComponentAllocationCompany(normalized, 'meal')
   const kasbonCompany = getComponentAllocationCompany(normalized, 'kasbon')
+  const bonusCompany = getComponentAllocationCompany(normalized, 'bonus')
   const basicSalary = Math.max(0, Number(breakdown.basicSalary) || 0)
   const salesBonus = Math.max(0, Number(breakdown.salesBonus) || 0)
 
@@ -142,11 +152,17 @@ export function splitPayrollBreakdown(
     basicByCompany.set(item.company_name.toLocaleLowerCase('id-ID'), item.amount)
   }
   const salesBonusByCompany = new Map<string, number>()
-  for (const item of splitPayrollAmount(salesBonus, main)) {
-    salesBonusByCompany.set(item.company_name.toLocaleLowerCase('id-ID'), item.amount)
+  if (bonusCompany) {
+    if (salesBonus > 0) {
+      salesBonusByCompany.set(bonusCompany.toLocaleLowerCase('id-ID'), salesBonus)
+    }
+  } else {
+    for (const item of splitPayrollAmount(salesBonus, main)) {
+      salesBonusByCompany.set(item.company_name.toLocaleLowerCase('id-ID'), item.amount)
+    }
   }
 
-  if (!mealCompany && !kasbonCompany) {
+  if (!mealCompany && !kasbonCompany && !bonusCompany) {
     return splitPayrollAmount(breakdown.takeHomePay, main).map((item) => {
       const key = item.company_name.toLocaleLowerCase('id-ID')
       const bAmt = basicByCompany.get(key) ?? 0
@@ -165,18 +181,19 @@ export function splitPayrollBreakdown(
 
   const mealAmt = mealCompany ? Math.max(0, Number(breakdown.mealAllowance) || 0) : 0
   const kasbonAmt = kasbonCompany ? Math.max(0, Number(breakdown.cashAdvanceDeduction) || 0) : 0
-  const mainBaseAmount = breakdown.takeHomePay - mealAmt + kasbonAmt
+  const bonusAmt = bonusCompany ? salesBonus : 0
+  const mainBaseAmount = breakdown.takeHomePay - mealAmt - bonusAmt + kasbonAmt
 
   const byCompany = new Map<
     string,
-    { company_name: string; percentage: number; amount: number; hasMeal: boolean; hasKasbon: boolean }
+    { company_name: string; percentage: number; amount: number; hasMeal: boolean; hasKasbon: boolean; hasBonus: boolean }
   >()
 
   const getOrCreate = (name: string, pct: number) => {
     const key = name.toLocaleLowerCase('id-ID')
     let cur = byCompany.get(key)
     if (!cur) {
-      cur = { company_name: name, percentage: pct, amount: 0, hasMeal: false, hasKasbon: false }
+      cur = { company_name: name, percentage: pct, amount: 0, hasMeal: false, hasKasbon: false, hasBonus: false }
       byCompany.set(key, cur)
     }
     return cur
@@ -191,6 +208,12 @@ export function splitPayrollBreakdown(
     const cur = getOrCreate(mealCompany, 0)
     cur.amount += mealAmt
     cur.hasMeal = true
+  }
+
+  if (bonusCompany && bonusAmt > 0) {
+    const cur = getOrCreate(bonusCompany, 0)
+    cur.amount += bonusAmt
+    cur.hasBonus = true
   }
 
   if (kasbonCompany && kasbonAmt > 0) {
@@ -208,6 +231,7 @@ export function splitPayrollBreakdown(
       const tags: string[] = []
       if (item.percentage > 0) tags.push(`${item.percentage}%`)
       if (item.hasMeal) tags.push('Uang Makan')
+      if (item.hasBonus) tags.push('Bonus/Reward')
       if (item.hasKasbon) tags.push('Kasbon')
       return {
         company_name: item.company_name,

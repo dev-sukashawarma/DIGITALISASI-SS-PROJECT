@@ -541,7 +541,7 @@ async function hitungRingkasanPayrollHrInti(
       await Promise.all([
         supabase
           .from('payroll_records')
-          .select('id, period_month, period_year, outlet_id, basic_salary, allowance_meal, allowance_transport, allowance_communication, allowance_presence, allowance_position, bonus, deductions, deduction_kasbon, total_salary, status, staff_id, payroll_allocations, outlet_staff:staff_id(id, name, username, outlet_id, role, account_category, email, contract_type, sub_role, onboarding_stage)')
+          .select('id, period_month, period_year, outlet_id, basic_salary, allowance_meal, allowance_transport, allowance_communication, allowance_presence, allowance_position, bonus, sales_bonus, deductions, deduction_kasbon, total_salary, status, staff_id, payroll_allocations, outlet_staff:staff_id(id, name, username, outlet_id, role, account_category, email, contract_type, sub_role, onboarding_stage)')
           .in('period_year', years)
           .in('period_month', months),
         supabase.from('outlets').select('id, name, slug, type, is_active, status, created_at'),
@@ -1045,7 +1045,8 @@ async function hitungSatuPeriodePayrollHr(params: {
           const mainShare = getSukaShawarmaPayrollShare(finRaw?.payroll_allocations)
           const mealShare = getSukaShawarmaComponentShare(finRaw?.payroll_allocations, 'meal')
           const kasbonShare = getSukaShawarmaComponentShare(finRaw?.payroll_allocations, 'kasbon')
-          if (mainShare <= 0 && mealShare <= 0 && kasbonShare <= 0) return false
+          const bonusShare = getSukaShawarmaComponentShare(finRaw?.payroll_allocations, 'bonus')
+          if (mainShare <= 0 && mealShare <= 0 && kasbonShare <= 0 && bonusShare <= 0) return false
           // Jangan bebankan staf yang berpangkalan di outlet yang baru dibuat setelah akhir periode ini
           if (s.outlet_id) {
             const oMeta = outletMetaMap.get(s.outlet_id)
@@ -1061,6 +1062,7 @@ async function hitungSatuPeriodePayrollHr(params: {
           const share = getSukaShawarmaPayrollShare(finRaw?.payroll_allocations)
           const mealShare = getSukaShawarmaComponentShare(finRaw?.payroll_allocations, 'meal')
           const kasbonShare = getSukaShawarmaComponentShare(finRaw?.payroll_allocations, 'kasbon')
+          const bonusShare = getSukaShawarmaComponentShare(finRaw?.payroll_allocations, 'bonus')
           const rawBasicFull = Number(finRaw?.basic_salary || 0)
           const bSalary = scaleAmountByShare(rawBasicFull, share)
           const aMeal = scaleAmountByShare(Number(finRaw?.allowance_meal || 0), mealShare)
@@ -1078,7 +1080,7 @@ async function hitungSatuPeriodePayrollHr(params: {
           const rpcBonus = crewOutletBonus ? crewOutletBonus.bonus : (bonusMap.get(s.id) || 0)
           const bBonus = scaleAmountByShare(
             rpcBonus > 0 ? rpcBonus : (isCrewRole ? 0 : Number(finRaw?.sales_bonus || 0)),
-            share,
+            bonusShare,
           )
           const totalPcs = crewOutletBonus ? crewOutletBonus.pcs : (pcsMap.get(s.id) || (bBonus > 0 ? (s.role === 'area_manager' || s.role === 'regional_manager' ? Math.round(bBonus / 50) : Math.round(bBonus / 100)) : 0))
           const total = Math.max(0, bSalary + effMealOrPres + aTransport + aComm + aPos + bBonus - deductions)

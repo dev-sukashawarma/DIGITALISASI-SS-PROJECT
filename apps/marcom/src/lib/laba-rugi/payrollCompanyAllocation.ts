@@ -1,6 +1,6 @@
 export const SUKA_SHAWARMA_COMPANY_NAME = 'PT Suka Profit Berkah'
 
-export type PayrollAllocationComponent = 'all' | 'meal' | 'kasbon'
+export type PayrollAllocationComponent = 'all' | 'meal' | 'kasbon' | 'bonus'
 
 export interface PayrollAllocationEntry {
   company_name: string
@@ -18,7 +18,7 @@ function parseAllocationEntries(allocations: unknown): Array<{
     .map((item: any) => ({
       company_name: String(item?.company_name ?? '').trim().toLocaleLowerCase('id-ID'),
       percentage: Number(item?.percentage) || 0,
-      component: (item?.component === 'meal' || item?.component === 'kasbon'
+      component: (item?.component === 'meal' || item?.component === 'kasbon' || item?.component === 'bonus'
         ? item.component
         : 'all') as PayrollAllocationComponent,
     }))
@@ -46,13 +46,13 @@ export function getSukaShawarmaPayrollShare(allocations: unknown): number {
 }
 
 /**
- * Menghitung porsi (0..1) untuk komponen tertentu (`meal` atau `kasbon`).
+ * Menghitung porsi (0..1) untuk komponen tertentu (`meal`, `kasbon`, atau `bonus`).
  * Jika ada override eksplisit untuk komponen tersebut, gunakan override itu;
  * jika tidak ada, fallback ke `getSukaShawarmaPayrollShare`.
  */
 export function getSukaShawarmaComponentShare(
   allocations: unknown,
-  component: 'meal' | 'kasbon',
+  component: 'meal' | 'kasbon' | 'bonus',
 ): number {
   const overrides = parseAllocationEntries(allocations).filter((item) => item.component === component)
   if (overrides.length === 0) return getSukaShawarmaPayrollShare(allocations)
@@ -73,7 +73,8 @@ export function scaleAmountByShare(amount: number, share: number): number {
 
 /**
  * Menerapkan porsi beban PT Suka Profit Berkah ke satu baris `payroll_records`,
- * termasuk dukungan override komponen `meal` (Uang Makan) dan `kasbon`.
+ * termasuk dukungan override komponen `meal` (Uang Makan), `kasbon`, dan `bonus`
+ * (Sales Bonus / Reward Absensi; lembur tetap mengikuti porsi utama bersama Gapok).
  * Mengembalikan `null` jika tidak ada porsi sama sekali yang ditanggung PT Suka Profit Berkah.
  */
 export function applySukaShawarmaShareToPayrollRow<T extends Record<string, any>>(
@@ -82,11 +83,12 @@ export function applySukaShawarmaShareToPayrollRow<T extends Record<string, any>
   const mainShare = getSukaShawarmaPayrollShare(row.payroll_allocations)
   const mealShare = getSukaShawarmaComponentShare(row.payroll_allocations, 'meal')
   const kasbonShare = getSukaShawarmaComponentShare(row.payroll_allocations, 'kasbon')
+  const bonusShare = getSukaShawarmaComponentShare(row.payroll_allocations, 'bonus')
 
-  if (mainShare <= 0 && mealShare <= 0 && kasbonShare <= 0) return null
+  if (mainShare <= 0 && mealShare <= 0 && kasbonShare <= 0 && bonusShare <= 0) return null
 
   const unscaledBasic = Number(row.basic_salary) || 0
-  if (mainShare >= 1 && mealShare >= 1 && kasbonShare >= 1) {
+  if (mainShare >= 1 && mealShare >= 1 && kasbonShare >= 1 && bonusShare >= 1) {
     return { ...row, _companyShare: 1, _unscaledBasicSalary: unscaledBasic }
   }
 
@@ -96,7 +98,13 @@ export function applySukaShawarmaShareToPayrollRow<T extends Record<string, any>
   const transport = scaleAmountByShare(Number(row.allowance_transport) || 0, mainShare)
   const comm = scaleAmountByShare(Number(row.allowance_communication) || 0, mainShare)
   const pos = scaleAmountByShare(Number(row.allowance_position) || 0, mainShare)
-  const bonus = scaleAmountByShare(Number(row.bonus) || 0, mainShare)
+
+  const rawBonusTotal = Number(row.bonus) || 0
+  const rawSalesBonus = Math.min(rawBonusTotal, Math.max(0, Number(row.sales_bonus) || 0))
+  const rawOvertime = Math.max(0, rawBonusTotal - rawSalesBonus)
+  const scaledSalesBonus = scaleAmountByShare(rawSalesBonus, bonusShare)
+  const scaledOvertime = scaleAmountByShare(rawOvertime, mainShare)
+  const bonus = scaledOvertime + scaledSalesBonus
 
   const rawTotalDed = Number(row.deductions) || 0
   const rawKasbon = Math.min(rawTotalDed, Math.max(0, Number(row.deduction_kasbon) || 0))
@@ -129,6 +137,7 @@ export function applySukaShawarmaShareToPayrollRow<T extends Record<string, any>
     allowance_communication: comm,
     allowance_position: pos,
     bonus,
+    sales_bonus: scaledSalesBonus,
     deduction_kasbon: scaledKasbon,
     deductions,
     total_salary: totalSalary,

@@ -120,6 +120,7 @@ const getStaffFormSchema = (isEditing: boolean) =>
     payroll_allocations: z.array(z.object({ company_name: z.string(), percentage: z.coerce.number() })).min(1),
     meal_allocation_company: z.string().optional(),
     kasbon_allocation_company: z.string().optional(),
+    bonus_allocation_company: z.string().optional(),
     allowance_meal: z.coerce.number().nullable().optional(),
     allowance_transport: z.coerce.number().nullable().optional(),
     allowance_communication: z.coerce.number().nullable().optional(),
@@ -250,6 +251,10 @@ export function StaffForm({
         normalizePayrollAllocations((initial as any)?.payroll_allocations ?? DEFAULT_PAYROLL_ALLOCATION),
         'kasbon'
       ),
+      bonus_allocation_company: getComponentAllocationCompany(
+        normalizePayrollAllocations((initial as any)?.payroll_allocations ?? DEFAULT_PAYROLL_ALLOCATION),
+        'bonus'
+      ),
       allowance_meal: initial?.allowance_meal ?? (initial?.allowance_presence ?? 0),
       allowance_transport: initial?.allowance_transport ?? 0,
       allowance_communication: initial?.allowance_communication ?? 0,
@@ -355,16 +360,24 @@ export function StaffForm({
 
   const watchMealCompany = watch('meal_allocation_company') || ''
   const watchKasbonCompany = watch('kasbon_allocation_company') || ''
+  const watchBonusCompany = watch('bonus_allocation_company') || ''
   const formEarnings = watchBasic + watchMeal + watchTransport + watchComms + watchBonus + watchPos
   const formDeductions = watchKasbon + watchBpjs
   const formTHP = Math.max(0, formEarnings - formDeductions)
   const effectiveAllocations = buildPayrollAllocations(payrollAllocations as any, {
     mealCompany: watchMealCompany,
     kasbonCompany: watchKasbonCompany,
+    bonusCompany: watchBonusCompany,
   })
   const allocationPreview = Math.abs(allocationTotal - 100) < 0.0001
     ? splitPayrollBreakdown(
-        { takeHomePay: formTHP, mealAllowance: watchMeal, cashAdvanceDeduction: watchKasbon },
+        {
+          basicSalary: watchBasic,
+          salesBonus: watchBonus,
+          takeHomePay: formTHP,
+          mealAllowance: watchMeal,
+          cashAdvanceDeduction: watchKasbon,
+        },
         effectiveAllocations,
       )
     : payrollAllocations
@@ -526,6 +539,7 @@ export function StaffForm({
     const builtAllocations = buildPayrollAllocations(data.payroll_allocations || [], {
       mealCompany: data.meal_allocation_company,
       kasbonCompany: data.kasbon_allocation_company,
+      bonusCompany: data.bonus_allocation_company,
     })
     const allocationError = payrollAllocationError(builtAllocations)
     if (allocationError) {
@@ -1190,7 +1204,7 @@ export function StaffForm({
               <button type="button" onClick={() => appendAllocation({ company_name: '', percentage: 0 })} disabled={allocationFields.length >= PAYROLL_COMPANIES.length} className="mt-3 px-3 py-2 rounded-xl border border-suka-orange/30 text-suka-orange text-xs font-bold hover:bg-orange-50 disabled:opacity-40 disabled:cursor-not-allowed">
                 + Tambah PT
               </button>
-              <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-suka-gray-100">
+              <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-suka-gray-100">
                 <div>
                   <label className={labelCls}>PT Penanggung Uang Makan (Opsional)</label>
                   <select className={inputCls} {...register('meal_allocation_company')}>
@@ -1203,6 +1217,15 @@ export function StaffForm({
                 <div>
                   <label className={labelCls}>PT Penanggung Potongan Kasbon (Opsional)</label>
                   <select className={inputCls} {...register('kasbon_allocation_company')}>
+                    <option value="">Ikuti alokasi utama di atas</option>
+                    {PAYROLL_COMPANIES.map((company) => (
+                      <option key={company} value={company}>{company}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={labelCls}>PT Penanggung Bonus / Reward (Opsional)</label>
+                  <select className={inputCls} {...register('bonus_allocation_company')}>
                     <option value="">Ikuti alokasi utama di atas</option>
                     {PAYROLL_COMPANIES.map((company) => (
                       <option key={company} value={company}>{company}</option>

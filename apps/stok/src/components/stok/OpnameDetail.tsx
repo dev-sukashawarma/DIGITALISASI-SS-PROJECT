@@ -434,7 +434,7 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
                 className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                   isFinalized
                     ? 'bg-emerald-50 text-emerald-700'
-                    : isPendingApproval
+                    : isPending
                       ? 'bg-blue-50 text-blue-700'
                       : isRejected
                         ? 'bg-red-50 text-red-700'
@@ -445,7 +445,7 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
                   className={`size-1.5 rounded-full ${
                     isFinalized
                       ? 'bg-emerald-500'
-                      : isPendingApproval
+                      : isPending
                         ? 'bg-blue-500'
                         : isRejected
                           ? 'bg-red-500'
@@ -454,7 +454,7 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
                 />
                 {isFinalized
                   ? 'Selesai'
-                  : isPendingApproval
+                  : isPending
                     ? 'Menunggu Persetujuan'
                     : isRejected
                       ? 'Ditolak'

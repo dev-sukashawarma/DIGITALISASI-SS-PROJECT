@@ -132,7 +132,7 @@ function AuditHubTabs() {
       : []),
     ...(navAccess.canViewJurnalMutasi(role)
       ? [
-          { href: '/stok/siklus-bahan', label: 'Siklus & Audit', icon: Repeat },
+          { href: '/stok/siklus-bahan', label: 'Siklus Gudang (HQ)', icon: Repeat },
           { href: '/stok/jurnal-mutasi', label: 'Jurnal & Rekonsiliasi', icon: Scale },
         ]
       : []),

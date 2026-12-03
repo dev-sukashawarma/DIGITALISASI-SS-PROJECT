@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { buildFilenameSiklusPdf, STATUS_PO_LABEL_PDF } from './exportSiklusBahanPdf'
 import { buildFilenameSiklusCsv, buildSiklusBahanCsvString } from './exportSiklusBahanCsv'
+import { GUDANG_PUSAT_ID } from '@/lib/stok/outletPapan'
 import type { SiklusBahanReport } from '@/app/actions/siklusBahan'
 
 const MOCK_REPORT: SiklusBahanReport = {
@@ -40,6 +41,8 @@ const MOCK_REPORT: SiklusBahanReport = {
       terima_sj_qty: 118000,
       sj_in_transit_qty: 0,
       sj_in_transit_rp: 0,
+      keluar_hq_qty: 120000,
+      keluar_hq_rp: 6000000,
       pakai_pos_qty: 150000,
       pakai_pos_rp: 7500000,
       waste_hq_qty: 0,
@@ -75,6 +78,7 @@ const MOCK_REPORT: SiklusBahanReport = {
     total_belanja_master_rp: 5000000,
     varian_harga_rp: 200000,
     sj_in_transit_rp: 0,
+    keluar_hq_rp: 6000000,
     pakai_pos_rp: 7500000,
     total_waste_rp: 100000,
     selisih_hq_rp: -50000,
@@ -97,6 +101,12 @@ describe('exportSiklusBahan helpers', () => {
     )
     expect(buildFilenameSiklusCsv(MOCK_REPORT)).toBe(
       'Siklus_Audit_Bahan_Perusahaan_2026-11-01_sd_2026-11-30.csv',
+    )
+    expect(buildFilenameSiklusPdf({ ...MOCK_REPORT, scope_outlet_id: GUDANG_PUSAT_ID })).toBe(
+      'Siklus_Audit_Bahan_Gudang_HQ_2026-11-01_sd_2026-11-30.pdf',
+    )
+    expect(buildFilenameSiklusCsv({ ...MOCK_REPORT, scope_outlet_id: GUDANG_PUSAT_ID })).toBe(
+      'Siklus_Audit_Bahan_Gudang_HQ_2026-11-01_sd_2026-11-30.csv',
     )
     expect(STATUS_PO_LABEL_PDF.KRITIS_PO).toBe('PO Segera!')
   })

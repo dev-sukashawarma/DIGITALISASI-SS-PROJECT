@@ -102,11 +102,13 @@ export interface SiklusBahanItem {
   /** Positif = harga faktur lebih mahal dari master; negatif = lebih hemat */
   varian_harga_rp: number
 
-  // 3. Tengah — Distribusi Surat Jalan HQ -> Outlet
+  // 3. Tengah — Distribusi Surat Jalan & Keluar Gudang HQ -> Outlet
   kirim_sj_qty: number
   terima_sj_qty: number
   sj_in_transit_qty: number
   sj_in_transit_rp: number
+  keluar_hq_qty: number
+  keluar_hq_rp: number
 
   // 4. Hilir — Pemakaian POS & Waste
   pakai_pos_qty: number
@@ -151,6 +153,7 @@ export interface SiklusBahanTotals {
   total_belanja_master_rp: number
   varian_harga_rp: number
   sj_in_transit_rp: number
+  keluar_hq_rp: number
   pakai_pos_rp: number
   total_waste_rp: number
   selisih_hq_rp: number
@@ -356,6 +359,7 @@ export function hitungSiklusBahan(input: HitungSiklusBahanInput): {
     total_belanja_master_rp: 0,
     varian_harga_rp: 0,
     sj_in_transit_rp: 0,
+    keluar_hq_rp: 0,
     pakai_pos_rp: 0,
     total_waste_rp: 0,
     selisih_hq_rp: 0,
@@ -445,6 +449,9 @@ export function hitungSiklusBahan(input: HitungSiklusBahanInput): {
     const terimaSjQty = bulat2(sj?.terima ?? 0)
     const sjInTransitQty = bulat2(sj?.inTransit ?? 0)
     const selisihSjQty = bulat2(sj?.selisihSelesai ?? 0)
+    const keluarHqQty = bulat2(
+      Math.max(kirimSjQty, (hqAgg?.keluarLain ?? 0) + Math.max(0, hqAgg?.pakaiPos ?? 0)),
+    )
 
     const poTerbukaQty = bulat2(poTerbukaByBahan.get(b.id) ?? 0)
 
@@ -453,6 +460,7 @@ export function hitungSiklusBahan(input: HitungSiklusBahanInput): {
       Math.abs(saldoAwalTotal) > 0.01 ||
       totalBelanjaQty > 0.01 ||
       kirimSjQty > 0.01 ||
+      keluarHqQty > 0.01 ||
       pakaiPosTotal > 0.01 ||
       totalWaste > 0.01 ||
       Math.abs(stokAkhirHq) > 0.01 ||
@@ -460,8 +468,13 @@ export function hitungSiklusBahan(input: HitungSiklusBahanInput): {
       poTerbukaQty > 0.01
     if (!adaAktivitas) continue
 
-    const stokSiapPakai = bulat2(Math.max(0, stokAkhirHq) + Math.max(0, stokAkhirOutlet) + sjInTransitQty)
-    const rataPakaiHarian = bulat2(pakaiPosTotal / jumlahHari)
+    const isHqOnly = input.retailOutletIds.length === 0
+    const stokSiapPakai = isHqOnly
+      ? bulat2(Math.max(0, stokAkhirHq))
+      : bulat2(Math.max(0, stokAkhirHq) + Math.max(0, stokAkhirOutlet) + sjInTransitQty)
+    const rataPakaiHarian = isHqOnly
+      ? bulat2(keluarHqQty / jumlahHari)
+      : bulat2(pakaiPosTotal / jumlahHari)
 
     const rek = hitungRekomendasiPo(
       {
@@ -476,6 +489,7 @@ export function hitungSiklusBahan(input: HitungSiklusBahanInput): {
 
     const saldoAwalRp = Math.round(saldoAwalTotal * price)
     const sjInTransitRp = Math.round(sjInTransitQty * price)
+    const keluarHqRp = Math.round(keluarHqQty * price)
     const pakaiPosRp = Math.round(pakaiPosTotal * price)
     const totalWasteRp = Math.round(totalWaste * price)
     const selisihHqRp = Math.round(selisihHq * price)
@@ -490,6 +504,7 @@ export function hitungSiklusBahan(input: HitungSiklusBahanInput): {
     totals.total_belanja_master_rp += totalBelanjaMasterRp
     totals.varian_harga_rp += varianHargaRp
     totals.sj_in_transit_rp += sjInTransitRp
+    totals.keluar_hq_rp += keluarHqRp
     totals.pakai_pos_rp += pakaiPosRp
     totals.total_waste_rp += totalWasteRp
     totals.selisih_hq_rp += selisihHqRp
@@ -531,6 +546,8 @@ export function hitungSiklusBahan(input: HitungSiklusBahanInput): {
       terima_sj_qty: terimaSjQty,
       sj_in_transit_qty: sjInTransitQty,
       sj_in_transit_rp: sjInTransitRp,
+      keluar_hq_qty: keluarHqQty,
+      keluar_hq_rp: keluarHqRp,
       pakai_pos_qty: pakaiPosTotal,
       pakai_pos_rp: pakaiPosRp,
       waste_hq_qty: wasteHq,

@@ -1,6 +1,7 @@
 import type { SiklusBahanReport } from '@/app/actions/siklusBahan'
 import { hitungRekomendasiPo, type SiklusBahanItem, type StatusRekomendasiPo } from '@/lib/stok/siklusBahan'
 import { formatTriUnitSaldoFromGram } from '@/lib/format/compositeUnit'
+import { GUDANG_PUSAT_ID } from '@/lib/stok/outletPapan'
 
 const KATEGORI_ORDER = ['FOOD & BEVERAGE', 'BUMBU', 'PACKAGING', 'OPERASIONAL']
 const kategoriRank = (k: string | null | undefined) => {
@@ -47,7 +48,12 @@ function fmtSignedQty(qty: number, it: SiklusBahanItem): string {
 export function buildFilenameSiklusPdf(
   report: Pick<SiklusBahanReport, 'start_date' | 'end_date' | 'scope_outlet_id'>,
 ): string {
-  const scope = report.scope_outlet_id === 'ALL' ? 'Perusahaan' : report.scope_outlet_id.slice(0, 8)
+  const scope =
+    report.scope_outlet_id === 'ALL'
+      ? 'Perusahaan'
+      : report.scope_outlet_id === GUDANG_PUSAT_ID
+        ? 'Gudang_HQ'
+        : report.scope_outlet_id.slice(0, 8)
   return `Siklus_Audit_Bahan_${scope}_${report.start_date}_sd_${report.end_date}.pdf`
 }
 
@@ -99,7 +105,13 @@ export async function exportSiklusBahanToPdf(
 
   doc.setFontSize(9.5)
   doc.setTextColor(112, 22, 4)
-  doc.text('LAPORAN SIKLUS & AUDIT BAHAN BAKU (END-TO-END: PO -> HQ -> OUTLET -> STOK)', margin + 7, headY + 10.5)
+  doc.text(
+    report.scope_outlet_id === GUDANG_PUSAT_ID
+      ? 'LAPORAN SIKLUS & AUDIT GUDANG PUSAT (HQ: PO -> GUDANG -> KIRIM SJ -> SARAN PO)'
+      : 'LAPORAN SIKLUS & AUDIT BAHAN BAKU (END-TO-END: PO -> HQ -> OUTLET -> STOK)',
+    margin + 7,
+    headY + 10.5,
+  )
 
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(7.2)

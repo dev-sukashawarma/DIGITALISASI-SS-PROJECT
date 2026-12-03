@@ -33,7 +33,7 @@ export default function SiklusBahanPage() {
       <div className="min-h-full bg-suka-canvas text-suka-text">
         <PageHeader
           title="Audit & Pergerakan"
-          subtitle="Siklus end-to-end: PO → HQ → Outlet → POS & Waste → Saran PO"
+          subtitle="Khusus Gudang Pusat (HQ): PO Vendor → Stok Gudang → Kirim SJ → Audit & Saran PO"
           actions={<UserAvatarDropdown />}
         >
           <HubTabs hub="audit" />
@@ -45,7 +45,7 @@ export default function SiklusBahanPage() {
               <ShieldAlert className="size-8 text-suka-danger mx-auto" />
               <h2 className="font-extrabold text-sm text-suka-brown uppercase">Akses Terbatas</h2>
               <p className="text-xs text-suka-text-muted">
-                Halaman Siklus &amp; Audit Bahan khusus untuk Manajemen Pusat (Owner, Admin, Finance, Purchasing, Kitchen, SPV, RM, HR).
+                Halaman Siklus &amp; Audit Gudang HQ khusus untuk Manajemen Pusat (Owner, Admin, Finance, Purchasing, Kitchen, SPV, RM, HR).
               </p>
             </div>
           ) : (

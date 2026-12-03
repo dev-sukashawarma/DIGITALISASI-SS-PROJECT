@@ -1,5 +1,6 @@
 import type { SiklusBahanReport } from '@/app/actions/siklusBahan'
 import { hitungRekomendasiPo, type SiklusBahanItem } from '@/lib/stok/siklusBahan'
+import { GUDANG_PUSAT_ID } from '@/lib/stok/outletPapan'
 import { STATUS_PO_LABEL_PDF } from './exportSiklusBahanPdf'
 
 function csvEscape(val: string | number | null | undefined): string {
@@ -19,7 +20,12 @@ function toSatuanBesar(qtyKecil: number, it: SiklusBahanItem): number {
 export function buildFilenameSiklusCsv(
   report: Pick<SiklusBahanReport, 'start_date' | 'end_date' | 'scope_outlet_id'>,
 ): string {
-  const scope = report.scope_outlet_id === 'ALL' ? 'Perusahaan' : report.scope_outlet_id.slice(0, 8)
+  const scope =
+    report.scope_outlet_id === 'ALL'
+      ? 'Perusahaan'
+      : report.scope_outlet_id === GUDANG_PUSAT_ID
+        ? 'Gudang_HQ'
+        : report.scope_outlet_id.slice(0, 8)
   return `Siklus_Audit_Bahan_${scope}_${report.start_date}_sd_${report.end_date}.csv`
 }
 

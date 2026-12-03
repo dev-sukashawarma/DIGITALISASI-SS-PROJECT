@@ -116,4 +116,44 @@ describe('siklusBahan', () => {
     expect(rek.ketahanan_hari).toBeNull()
     expect(rek.status_stok).toBe('TIDAK_BERGERAK')
   })
+
+  it('mode khusus Gudang HQ menghitung ketahanan & saran PO dari rata-rata keluar HQ serta stok HQ saja', () => {
+    // 10 hari, retailOutletIds kosong (HQ only):
+    // HQ awal 100 kg, masuk PO 50 kg, kirim SJ 120 kg (100 kg selesai, 20 kg in_transit) -> teoritis 30 kg, fisik 30 kg
+    // Rata keluar HQ = 120 kg / 10 hari = 12 kg/hari
+    // Stok siap pakai HQ = 30 kg (TIDAK termasuk 20 kg in-transit), ketahanan = 2.5 hari (< 3 -> KRITIS_PO)
+    // Target 7 hari = 84 kg, PO terbuka = 10 kg -> Saran PO = 84 - 30 - 10 = 44 kg
+    const { items, totals } = hitungSiklusBahan({
+      hqOutletId: HQ,
+      retailOutletIds: [],
+      jumlahHariPeriode: 10,
+      targetHariBuffer: 7,
+      bahanList: [AYAM],
+      saldoAwalMap: new Map([[`${HQ}|ayam`, 100000]]),
+      fisikPenutupMap: new Map([[`${HQ}|ayam`, 30000]]),
+      ledgerRows: [
+        { id: '1', outlet_id: HQ, bahan_baku_id: 'ayam', tipe: 'pembelian_supplier', qty: 50000, created_at: '2026-11-02T03:00:00Z' },
+        { id: '2', outlet_id: HQ, bahan_baku_id: 'ayam', tipe: 'transfer_keluar', qty: -120000, created_at: '2026-11-03T03:00:00Z' },
+      ],
+      poMasukRows: [{ bahan_baku_id: 'ayam', qty_terima_kecil: 50000, nilai_faktur_rp: 2500000 }],
+      poTerbukaRows: [{ bahan_baku_id: 'ayam', sisa_belum_terima_kecil: 10000 }],
+      dropShipRows: [],
+      suratJalanRows: [
+        { bahan_baku_id: 'ayam', status: 'selesai', qty_dikirim_kecil: 100000, qty_terima_kecil: 100000 },
+        { bahan_baku_id: 'ayam', status: 'dikirim', qty_dikirim_kecil: 20000, qty_terima_kecil: null },
+      ],
+    })
+
+    expect(items).toHaveLength(1)
+    const row = items[0]
+    expect(row.keluar_hq_qty).toBe(120000)
+    expect(row.keluar_hq_rp).toBe(6000000)
+    expect(row.stok_siap_pakai_qty).toBe(30000)
+    expect(row.rata_pakai_harian_qty).toBe(12000)
+    expect(row.ketahanan_hari).toBe(2.5)
+    expect(row.saran_po_qty).toBe(44000)
+    expect(row.status_stok).toBe('KRITIS_PO')
+    expect(totals.keluar_hq_rp).toBe(6000000)
+    expect(totals.count_kritis_po).toBe(1)
+  })
 })

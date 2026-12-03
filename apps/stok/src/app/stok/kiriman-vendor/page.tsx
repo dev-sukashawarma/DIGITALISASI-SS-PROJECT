@@ -2,6 +2,8 @@
 import { useAuth } from '@suka/auth'
 import { Loader2 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { PageHeader } from '@/components/common/PageHeader'
+import { HubTabs } from '@/components/common/HubTabs'
 import { UserAvatarDropdown } from '@/components/common/UserAvatarDropdown'
 import { KirimanVendorBoard } from '@/components/stok/KirimanVendorBoard'
 import { canLihatKirimanVendor } from '@/lib/stok/kirimanVendor'
@@ -11,44 +13,41 @@ export default function KirimanVendorPage() {
 
   if (!outletStaff) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-suka-surface-warm">
-        <div className="text-center space-y-4">
-          <Loader2 className="w-12 h-12 animate-spin text-suka-brown mx-auto" />
-          <p className="text-suka-brown font-bold uppercase tracking-wider text-sm">Memuat…</p>
+      <div className="min-h-screen flex items-center justify-center bg-suka-canvas">
+        <div className="text-center space-y-3">
+          <Loader2 className="size-8 animate-spin text-suka-brown mx-auto" />
+          <p className="text-suka-brown font-bold text-xs uppercase tracking-wider">Memuat…</p>
         </div>
       </div>
     )
   }
 
-  // Guard UI saja -- RPC memeriksa ulang peran di DB (_cek_laporan_kiriman_vendor).
   if (!canLihatKirimanVendor(outletStaff.role)) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-suka-surface-warm text-center px-6">
-        <p className="text-xs font-bold text-gray-500">
-          Halaman ini untuk kitchen, purchasing, admin, owner, admin finance, SPV, dan regional manager.
-        </p>
-      </div>
+      <AppLayout>
+        <div className="min-h-[60vh] flex items-center justify-center text-center px-6">
+          <p className="text-xs font-bold text-suka-text-muted">
+            Halaman ini untuk kitchen, purchasing, admin, owner, admin finance, SPV, dan regional manager.
+          </p>
+        </div>
+      </AppLayout>
     )
   }
 
   return (
     <AppLayout>
-      <div className="min-h-screen bg-suka-surface-warm text-suka-text pb-24">
-        <header className="bg-white/95 backdrop-blur-md border-b border-suka-brown/10 px-4 sm:px-6 py-4 flex items-center justify-between shadow-2xs sticky top-0 z-20">
-          <div className="min-w-0">
-            <h1 className="text-lg sm:text-xl font-extrabold text-suka-brown tracking-tight truncate">
-              Kiriman per Vendor
-            </h1>
-            <p className="text-xs text-suka-brown/60 font-bold uppercase tracking-wider mt-0.5">
-              Vendor yang dikirim ke tiap outlet, dari surat jalan
-            </p>
-          </div>
-          <UserAvatarDropdown />
-        </header>
+      <div className="min-h-full bg-suka-canvas text-suka-text">
+        <PageHeader
+          title="Vendor & Penerimaan"
+          subtitle="Rekap kiriman bahan baku per supplier dari surat jalan"
+          actions={<UserAvatarDropdown />}
+        >
+          <HubTabs hub="vendor" />
+        </PageHeader>
 
-        <main className="max-w-3xl mx-auto px-4 sm:px-6 mt-6">
+        <div className="max-w-4xl mx-auto px-4 sm:px-5 py-4">
           <KirimanVendorBoard />
-        </main>
+        </div>
       </div>
     </AppLayout>
   )

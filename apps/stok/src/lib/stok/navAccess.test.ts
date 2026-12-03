@@ -1,5 +1,16 @@
 import { describe, it, expect } from 'vitest'
-import { canApproveWaste, canReceivePO, canViewBudgetOutlet, canViewVendorPrices, canViewWasteList, canViewJurnalMutasi } from './navAccess'
+import {
+  canApproveWaste,
+  canReceivePO,
+  canViewBudgetOutlet,
+  canViewVendorPrices,
+  canViewWasteList,
+  canViewJurnalMutasi,
+  canViewInboundOutbound,
+  canViewHPP,
+  canViewNilaiPersediaan,
+  canManageThreshold,
+} from './navAccess'
 import { canViewPermintaanQueue } from './approver'
 
 describe('navAccess — tab dashboard monitoring', () => {
@@ -42,9 +53,31 @@ describe('navAccess — tab dashboard monitoring', () => {
   })
 
   it('role kosong ditolak semua', () => {
-    for (const fn of [canApproveWaste, canReceivePO, canViewBudgetOutlet, canViewVendorPrices, canViewWasteList]) {
+    for (const fn of [
+      canApproveWaste,
+      canReceivePO,
+      canViewBudgetOutlet,
+      canViewVendorPrices,
+      canViewWasteList,
+      canViewInboundOutbound,
+      canViewHPP,
+      canViewNilaiPersediaan,
+      canManageThreshold,
+    ]) {
       expect(fn(undefined)).toBe(false)
       expect(fn(null)).toBe(false)
     }
+  })
+
+  it('helper hub baru menjaga hak akses sesuai role', () => {
+    expect(canViewInboundOutbound('kitchen')).toBe(true)
+    expect(canViewInboundOutbound('leader')).toBe(false)
+    expect(canViewHPP('spv')).toBe(true)
+    expect(canViewHPP('crew')).toBe(false)
+    expect(canViewNilaiPersediaan('owner')).toBe(true)
+    expect(canViewNilaiPersediaan('spv')).toBe(false)
+    expect(canManageThreshold('admin')).toBe(true)
+    expect(canManageThreshold('developer')).toBe(true)
+    expect(canManageThreshold('kitchen')).toBe(false)
   })
 })

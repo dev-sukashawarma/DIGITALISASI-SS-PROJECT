@@ -2,7 +2,6 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
 import {
   ShoppingBag,
   Banknote,
@@ -12,11 +11,12 @@ import {
   Store,
   Flame,
   UtensilsCrossed,
-  ArrowLeft,
   RefreshCw,
   SlidersHorizontal,
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { PageHeader } from '@/components/common/PageHeader';
+import { UserAvatarDropdown } from '@/components/common/UserAvatarDropdown';
 import { Select } from '@suka/design-system';
 import { toast } from 'sonner';
 import { refreshLaporanPenjualan } from '@/app/actions/laporanPenjualan';
@@ -226,51 +226,31 @@ export default function LaporanPenjualanClient({
 
   return (
     <AppLayout>
-      <div className="min-h-screen bg-suka-surface-warm text-suka-text pb-28">
-      {/* ── Top Header Bar ── */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-suka-border/40 shadow-xs px-4 sm:px-6 py-3.5">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/dashboard"
-              className="w-9 h-9 rounded-xl bg-suka-surface-muted hover:bg-suka-surface-peach text-suka-brown flex items-center justify-center transition-all border border-suka-border/50 active:scale-95 shrink-0"
-              title="Kembali ke Dashboard Stok"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </Link>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-lg sm:text-xl font-black text-suka-brown tracking-tight flex items-center gap-2">
-                  <span>📈</span> Laporan Penjualan Semua Outlet
-                </h1>
-                <span className="text-xs font-black uppercase tracking-wider bg-suka-surface-peach text-suka-brown px-2 py-0.5 rounded-md border border-suka-orange/30">
-                  👨‍🍳 {staffName}
-                </span>
-              </div>
-              <p className="text-xs font-semibold text-suka-text-muted/70 mt-0.5">
-                Pantau volume porsi, omzet kotor, & tren permintaan menu untuk produksi dapur.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5 self-end md:self-auto">
-            <button
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-suka-surface-muted border border-suka-border text-suka-text-muted rounded-xl text-xs font-bold shadow-xs active:scale-95 transition-all cursor-pointer"
-              title="Perbarui Data Transaksi"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-suka-orange' : ''}`} />
-              <span>Refresh</span>
-            </button>
-          </div>
-        </div>
-      </header>
+      <div className="min-h-full bg-suka-canvas text-suka-text">
+        <PageHeader
+          title="Laporan Penjualan"
+          subtitle={`Volume porsi, omzet kotor & tren menu · ${staffName}`}
+          actions={
+            <>
+              <button
+                type="button"
+                onClick={handleRefresh}
+                disabled={isRefreshing}
+                className="h-9 inline-flex items-center gap-1.5 px-3 bg-suka-surface-warm hover:bg-suka-surface-muted border border-suka-border/60 text-suka-brown rounded-lg text-xs font-bold active:scale-95 transition-colors cursor-pointer disabled:opacity-50"
+                title="Perbarui Data Transaksi"
+              >
+                <RefreshCw className={`size-3.5 text-suka-orange ${isRefreshing ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">Segarkan</span>
+              </button>
+              <UserAvatarDropdown />
+            </>
+          }
+        />
 
       {/* ── Main Container ── */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 mt-5 space-y-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-5 py-4 space-y-4">
         {/* ── Control & Filter Bar ── */}
-        <div className="bg-white border border-suka-border/60 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
+        <div className="bg-suka-surface border border-suka-border/60 rounded-xl p-3 sm:p-3.5 shadow-2xs space-y-3">
           {/* Row 1: Date Presets & Outlet Filter */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             {/* Date Preset Buttons & Custom Date Range */}
@@ -910,9 +890,9 @@ export default function LaporanPenjualanClient({
             </div>
           </div>
         </div>
-      </main>
+      </div>
 
-          </div>
+      </div>
     </AppLayout>
   );
 }

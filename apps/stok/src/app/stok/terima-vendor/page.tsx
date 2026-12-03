@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { Skeleton } from '@suka/design-system'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { PageHeader } from '@/components/common/PageHeader'
+import { HubTabs } from '@/components/common/HubTabs'
 import { PromptDialog } from '@/components/common/ConfirmDialog'
 import { UserAvatarDropdown } from '@/components/common/UserAvatarDropdown'
 import { TerimaVendorForm } from '@/components/stok/TerimaVendorForm'
@@ -63,12 +64,14 @@ export default function TerimaVendorPage() {
     <AppLayout>
       <div className="min-h-full bg-suka-canvas text-suka-text">
         <PageHeader
-          title="Terima dari Vendor"
-          subtitle="Catat bahan yang diantar langsung vendor ke outlet"
+          title="Vendor & Penerimaan"
+          subtitle="Catat bahan drop-ship yang diantar langsung vendor ke outlet"
           actions={<UserAvatarDropdown />}
-        />
+        >
+          <HubTabs hub="vendor" />
+        </PageHeader>
 
-        <div className="max-w-2xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <div className="max-w-2xl mx-auto px-4 sm:px-5 py-4 space-y-4">
           {!outletStaff ? (
             <div className="space-y-4">
               <Skeleton className="h-56 w-full rounded-2xl" />

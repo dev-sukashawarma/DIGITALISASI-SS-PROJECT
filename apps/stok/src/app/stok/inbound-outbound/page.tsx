@@ -6,9 +6,10 @@ import { useOutletScope } from '@/hooks/useOutletScope';
 import { useInboundOutbound } from '@/hooks/useInboundOutbound';
 import { useBahanBaku } from '@/hooks/useBahanBaku';
 import { InboundOutboundList, getDistribusiCalculation } from '@/components/stok/InboundOutboundList';
-import { OutletSwitcher } from '@/components/common/OutletSwitcher';
 import { UserAvatarDropdown } from '@/components/common/UserAvatarDropdown';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { PageHeader } from '@/components/common/PageHeader';
+import { HubTabs } from '@/components/common/HubTabs';
 import { Select } from '@suka/design-system';
 import { 
   Loader2, 
@@ -269,30 +270,16 @@ export default function InboundOutboundPage() {
 
   return (
     <AppLayout>
-      <div className="min-h-screen bg-suka-surface-warm text-suka-text pb-24">
-        {/* Header Banner */}
-        <header className="bg-white/95 backdrop-blur-md border-b border-suka-brown/10 px-4 sm:px-6 lg:px-8 xl:px-10 py-4 flex items-center justify-between shadow-2xs sticky top-0 z-20">
-          <div>
-            <h1 className="text-lg sm:text-xl font-extrabold text-suka-brown tracking-tight truncate">
-              Inbound / Outbound
-            </h1>
-            <p className="text-xs text-suka-brown/60 font-bold uppercase tracking-wider mt-0.5">
-              Barang Masuk dari Vendor & Keluar ke Outlet
-            </p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <OutletSwitcher
-              allowAll
-              allLabel="Semua Outlet"
-              value={currentOutletId}
-              onChange={handleOutletChange}
-            />
-            <UserAvatarDropdown />
-          </div>
-        </header>
+      <div className="min-h-full bg-suka-canvas text-suka-text">
+        <PageHeader
+          title="Audit & Pergerakan"
+          subtitle="Arus barang masuk dari vendor & keluar ke outlet"
+          actions={<UserAvatarDropdown />}
+        >
+          <HubTabs hub="audit" />
+        </PageHeader>
 
-        {/* Main Container */}
-        <main className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 mt-6 space-y-5">
+        <div className="w-full px-4 sm:px-5 py-4 space-y-4">
           {/* Top Action & Search Bar */}
           <div className="flex flex-col gap-3">
             <div className="flex flex-col lg:flex-row gap-3 items-stretch justify-between">
@@ -391,60 +378,36 @@ export default function InboundOutboundPage() {
             </div>
           </div>
 
-          {/* Date Filter Bar */}
-          <div className="bg-white border border-suka-brown/10 rounded-2xl p-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3">
-            {/* Quick Presets */}
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <div className="flex items-center gap-1.5 mr-1 text-xs font-black text-suka-brown">
-                <Calendar className="w-4 h-4 text-suka-orange" />
-                <span className="hidden sm:inline">Periode:</span>
-              </div>
-              <button
-                onClick={() => applyPreset('ALL')}
-                className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
-                  activePreset === 'ALL'
-                    ? 'bg-suka-orange text-white border-suka-orange shadow-2xs'
-                    : 'bg-white text-suka-brown/70 border-suka-brown/10 hover:border-suka-brown/30'
-                }`}
-              >
-                Semua
-              </button>
-              <button
-                onClick={() => applyPreset('TODAY')}
-                className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
-                  activePreset === 'TODAY'
-                    ? 'bg-suka-orange text-white border-suka-orange shadow-2xs'
-                    : 'bg-white text-suka-brown/70 border-suka-brown/10 hover:border-suka-brown/30'
-                }`}
-              >
-                Hari Ini
-              </button>
-              <button
-                onClick={() => applyPreset('7DAYS')}
-                className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
-                  activePreset === '7DAYS'
-                    ? 'bg-suka-orange text-white border-suka-orange shadow-2xs'
-                    : 'bg-white text-suka-brown/70 border-suka-brown/10 hover:border-suka-brown/30'
-                }`}
-              >
-                7 Hari Terakhir
-              </button>
-              <button
-                onClick={() => applyPreset('THIS_MONTH')}
-                className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
-                  activePreset === 'THIS_MONTH'
-                    ? 'bg-suka-orange text-white border-suka-orange shadow-2xs'
-                    : 'bg-white text-suka-brown/70 border-suka-brown/10 hover:border-suka-brown/30'
-                }`}
-              >
-                Bulan Ini
-              </button>
+          {/* Date Filter Bar (Compact) */}
+          <div className="bg-suka-surface border border-suka-border/60 rounded-xl px-3 py-2 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1 flex-wrap">
+              <Calendar className="size-3.5 text-suka-orange mr-0.5 shrink-0" />
+              {(
+                [
+                  { k: 'ALL', l: 'Semua' },
+                  { k: 'TODAY', l: 'Hari Ini' },
+                  { k: '7DAYS', l: '7 Hari' },
+                  { k: 'THIS_MONTH', l: 'Bulan Ini' },
+                ] as const
+              ).map(({ k, l }) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => applyPreset(k)}
+                  className={`px-2.5 py-1 text-xs font-bold rounded-lg border transition-colors cursor-pointer ${
+                    activePreset === k
+                      ? 'bg-suka-orange text-white border-suka-orange shadow-2xs'
+                      : 'bg-suka-surface-warm text-suka-text-muted border-suka-border/50 hover:text-suka-brown'
+                  }`}
+                >
+                  {l}
+                </button>
+              ))}
             </div>
 
-            {/* Custom Date Range Picker */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="flex items-center gap-1.5 bg-[#fcfaf8] border border-suka-brown/15 rounded-xl px-2.5 py-1">
-                <span className="text-xs font-extrabold text-suka-brown/60 uppercase">Dari</span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="flex items-center gap-1 bg-suka-surface-warm border border-suka-border/60 rounded-lg px-2 py-1">
+                <span className="text-[10px] font-bold text-suka-text-muted uppercase">Dari</span>
                 <input
                   type="date"
                   value={startDate}
@@ -452,11 +415,9 @@ export default function InboundOutboundPage() {
                   className="bg-transparent text-xs font-bold text-suka-brown focus:outline-none cursor-pointer"
                 />
               </div>
-
-              <span className="text-xs font-black text-suka-brown/40">—</span>
-
-              <div className="flex items-center gap-1.5 bg-[#fcfaf8] border border-suka-brown/15 rounded-xl px-2.5 py-1">
-                <span className="text-xs font-extrabold text-suka-brown/60 uppercase">Sampai</span>
+              <span className="text-xs font-bold text-suka-text-muted">—</span>
+              <div className="flex items-center gap-1 bg-suka-surface-warm border border-suka-border/60 rounded-lg px-2 py-1">
+                <span className="text-[10px] font-bold text-suka-text-muted uppercase">Sampai</span>
                 <input
                   type="date"
                   value={endDate}
@@ -467,134 +428,90 @@ export default function InboundOutboundPage() {
 
               {isFiltered && (
                 <button
+                  type="button"
                   onClick={resetAllFilters}
                   title="Reset Semua Filter"
-                  className="p-1.5 text-suka-brown/50 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer flex items-center gap-1 text-xs font-bold"
+                  className="px-2 py-1 text-suka-text-muted hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1 text-xs font-bold"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateCcw className="size-3" />
                   <span className="hidden md:inline">Reset</span>
                 </button>
               )}
             </div>
           </div>
 
-          {/* Kartu Ringkasan (Inbound, Outbound, Selisih) saat Filter Tipe = Semua */}
+          {/* Compact 3-Column Summary Strip (Inbound, Outbound, Selisih) */}
           {filterTipe === 'ALL' && !loading && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-4 animate-fade-in">
-              {/* Card Inbound */}
-              <div className="bg-white border border-green-200/80 rounded-2xl p-4 sm:p-5 shadow-xs relative overflow-hidden flex flex-col justify-between">
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-green-100/80 text-green-700 flex items-center justify-center shrink-0">
-                      <ArrowDownCircle className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <span className="text-xs font-black uppercase tracking-wider text-green-700 block">
-                        Arus Masuk
-                      </span>
-                      <h3 className="text-sm font-black text-suka-brown">Total Inbound</h3>
-                    </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 animate-fade-in">
+              <div className="bg-suka-surface border border-green-200/80 rounded-xl p-3 shadow-2xs space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <ArrowDownCircle className="size-4 text-green-700 shrink-0" />
+                    <span className="text-xs font-extrabold text-suka-brown">Total Inbound</span>
                   </div>
-                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-green-50 text-green-700 border border-green-200">
-                    {summary.inCount} Transaksi
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-green-50 text-green-700 border border-green-200 tabular-nums">
+                    {summary.inCount} trx
                   </span>
                 </div>
-
-                <div className="space-y-1.5 pt-2 border-t border-suka-brown/5">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs font-bold text-suka-brown/60">Total Harga:</span>
-                    <span className="text-base sm:text-lg font-black text-green-700 tracking-tight">
-                      Rp {Math.round(summary.inTotalNilai).toLocaleString('id-ID')}
-                    </span>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs font-bold text-suka-brown/60">Total Volume:</span>
-                    <span className="text-xs sm:text-sm font-extrabold text-suka-brown">
-                      {summary.inKgDisplay}
-                    </span>
-                  </div>
+                <div className="flex items-baseline justify-between gap-2 pt-1.5 border-t border-suka-border/40">
+                  <span className="text-sm sm:text-base font-extrabold text-green-700 tabular-nums">
+                    Rp {Math.round(summary.inTotalNilai).toLocaleString('id-ID')}
+                  </span>
+                  <span className="text-xs font-bold text-suka-text-muted tabular-nums">
+                    {summary.inKgDisplay}
+                  </span>
                 </div>
               </div>
 
-              {/* Card Outbound */}
-              <div className="bg-white border border-red-200/80 rounded-2xl p-4 sm:p-5 shadow-xs relative overflow-hidden flex flex-col justify-between">
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-red-100/80 text-red-600 flex items-center justify-center shrink-0">
-                      <ArrowUpCircle className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <span className="text-xs font-black uppercase tracking-wider text-red-600 block">
-                        Arus Keluar
-                      </span>
-                      <h3 className="text-sm font-black text-suka-brown">Total Outbound</h3>
-                    </div>
+              <div className="bg-suka-surface border border-red-200/80 rounded-xl p-3 shadow-2xs space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <ArrowUpCircle className="size-4 text-red-600 shrink-0" />
+                    <span className="text-xs font-extrabold text-suka-brown">Total Outbound</span>
                   </div>
-                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-600 border border-red-200">
-                    {summary.outCount} Transaksi
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-600 border border-red-200 tabular-nums">
+                    {summary.outCount} trx
                   </span>
                 </div>
-
-                <div className="space-y-1.5 pt-2 border-t border-suka-brown/5">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs font-bold text-suka-brown/60">Total Harga:</span>
-                    <span className="text-base sm:text-lg font-black text-red-600 tracking-tight">
-                      Rp {Math.round(summary.outTotalNilai).toLocaleString('id-ID')}
-                    </span>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs font-bold text-suka-brown/60">Total Volume:</span>
-                    <span className="text-xs sm:text-sm font-extrabold text-suka-brown">
-                      {summary.outKgDisplay}
-                    </span>
-                  </div>
+                <div className="flex items-baseline justify-between gap-2 pt-1.5 border-t border-suka-border/40">
+                  <span className="text-sm sm:text-base font-extrabold text-red-600 tabular-nums">
+                    Rp {Math.round(summary.outTotalNilai).toLocaleString('id-ID')}
+                  </span>
+                  <span className="text-xs font-bold text-suka-text-muted tabular-nums">
+                    {summary.outKgDisplay}
+                  </span>
                 </div>
               </div>
 
-              {/* Card Total / Selisih */}
-              <div className="bg-white border border-suka-orange/30 rounded-2xl p-4 sm:p-5 shadow-xs relative overflow-hidden flex flex-col justify-between">
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-amber-100 text-suka-orange flex items-center justify-center shrink-0">
-                      <Scale className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <span className="text-xs font-black uppercase tracking-wider text-suka-orange block">
-                        Net Mutasi
-                      </span>
-                      <h3 className="text-sm font-black text-suka-brown">Total / Selisih</h3>
-                    </div>
+              <div className="bg-suka-surface border border-suka-orange/30 rounded-xl p-3 shadow-2xs space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <Scale className="size-4 text-suka-orange shrink-0" />
+                    <span className="text-xs font-extrabold text-suka-brown">Net Mutasi</span>
                   </div>
-                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-suka-cream text-suka-brown/70 border border-suka-brown/10">
-                    Masuk - Keluar
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-suka-surface-warm text-suka-text-muted border border-suka-border/50">
+                    In − Out
                   </span>
                 </div>
-
-                <div className="space-y-1.5 pt-2 border-t border-suka-brown/5">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs font-bold text-suka-brown/60">Selisih Harga:</span>
-                    <span className={`text-base sm:text-lg font-black tracking-tight ${
-                      summary.diffNilai > 0
-                        ? 'text-green-700'
-                        : summary.diffNilai < 0
-                        ? 'text-red-600'
-                        : 'text-suka-brown'
-                    }`}>
-                      {summary.diffNilai > 0 ? '+' : ''}Rp {Math.round(summary.diffNilai).toLocaleString('id-ID')}
-                    </span>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs font-bold text-suka-brown/60">Selisih Volume:</span>
-                    <span className={`text-xs sm:text-sm font-extrabold ${
-                      summary.diffKg > 0
-                        ? 'text-green-700'
-                        : summary.diffKg < 0
-                        ? 'text-red-600'
-                        : 'text-suka-brown'
-                    }`}>
-                      {summary.diffKgDisplay}
-                    </span>
-                  </div>
+                <div className="flex items-baseline justify-between gap-2 pt-1.5 border-t border-suka-border/40">
+                  <span className={`text-sm sm:text-base font-extrabold tabular-nums ${
+                    summary.diffNilai > 0
+                      ? 'text-green-700'
+                      : summary.diffNilai < 0
+                      ? 'text-red-600'
+                      : 'text-suka-brown'
+                  }`}>
+                    {summary.diffNilai > 0 ? '+' : ''}Rp {Math.round(summary.diffNilai).toLocaleString('id-ID')}
+                  </span>
+                  <span className={`text-xs font-bold tabular-nums ${
+                    summary.diffKg > 0
+                      ? 'text-green-700'
+                      : summary.diffKg < 0
+                      ? 'text-red-600'
+                      : 'text-suka-text-muted'
+                  }`}>
+                    {summary.diffKgDisplay}
+                  </span>
                 </div>
               </div>
             </div>
@@ -640,7 +557,7 @@ export default function InboundOutboundPage() {
               )}
             </>
           )}
-        </main>
+        </div>
       </div>
     </AppLayout>
   );

@@ -11,7 +11,7 @@ interface HargaBahanSummaryCardsProps {
 export function HargaBahanSummaryCards({
   items,
   activeStatusFilter,
-  onStatusFilterChange
+  onStatusFilterChange,
 }: HargaBahanSummaryCardsProps) {
   const totalBahan = items.length
 
@@ -30,56 +30,48 @@ export function HargaBahanSummaryCards({
   const cards = [
     {
       id: 'all' as const,
-      label: 'Total Bahan Baku',
+      label: 'Total Bahan',
       count: totalBahan,
-      desc: 'Semua item aktif dalam katalog',
       icon: Package,
       iconColor: 'text-suka-brown',
-      bgColor: 'bg-suka-surface-muted',
-      borderColor: 'border-suka-border/50',
+      bgColor: 'bg-suka-surface',
+      borderColor: 'border-suka-border/60',
       activeBorder: 'ring-2 ring-suka-brown border-suka-brown',
-      badgeColor: 'bg-white text-suka-brown'
     },
     {
       id: 'naik' as const,
-      label: 'Harga Mengalami Kenaikan',
+      label: 'Harga Naik',
       count: naikItems.length,
-      desc: 'Lebih mahal dibanding pembelian sebelumnya',
       icon: TrendingUp,
       iconColor: 'text-red-600',
-      bgColor: 'bg-red-50/80',
+      bgColor: 'bg-red-50/70',
       borderColor: 'border-red-200',
       activeBorder: 'ring-2 ring-red-500 border-red-500',
-      badgeColor: 'bg-red-600 text-white'
     },
     {
       id: 'turun' as const,
-      label: 'Harga Mengalami Penurunan',
+      label: 'Harga Turun',
       count: turunItems.length,
-      desc: 'Lebih hemat dibanding pembelian sebelumnya',
       icon: TrendingDown,
       iconColor: 'text-emerald-600',
-      bgColor: 'bg-emerald-50/80',
+      bgColor: 'bg-emerald-50/70',
       borderColor: 'border-emerald-200',
       activeBorder: 'ring-2 ring-emerald-500 border-emerald-500',
-      badgeColor: 'bg-emerald-600 text-white'
     },
     {
       id: 'stabil' as const,
-      label: 'Harga Tetap / Stabil',
+      label: 'Harga Stabil',
       count: stabilItems.length,
-      desc: 'Harga sama dengan pembelian sebelumnya',
       icon: CheckCircle2,
       iconColor: 'text-blue-600',
-      bgColor: 'bg-blue-50/70',
+      bgColor: 'bg-blue-50/60',
       borderColor: 'border-blue-200',
       activeBorder: 'ring-2 ring-blue-500 border-blue-500',
-      badgeColor: 'bg-blue-600 text-white'
-    }
+    },
   ]
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
       {cards.map((card) => {
         const Icon = card.icon
         const isSelected = activeStatusFilter === card.id
@@ -89,33 +81,23 @@ export function HargaBahanSummaryCards({
             key={card.id}
             type="button"
             onClick={() => onStatusFilterChange(card.id)}
-            className={`p-4 rounded-2xl border text-left transition-all duration-200 relative overflow-hidden shadow-xs hover:shadow-md cursor-pointer ${
+            className={`px-3 py-2.5 rounded-xl border text-left transition-all flex items-center gap-2.5 cursor-pointer relative overflow-hidden ${
               card.bgColor
-            } ${card.borderColor} ${isSelected ? `${card.activeBorder} shadow-md scale-[1.01]` : 'hover:border-suka-brown/30'}`}
+            } ${card.borderColor} ${
+              isSelected ? `${card.activeBorder} shadow-xs` : 'hover:border-suka-brown/30'
+            }`}
           >
-            <div className="flex items-start justify-between">
-              <div className="p-2.5 rounded-xl bg-white/90 shadow-2xs border border-black/5">
-                <Icon className={`w-5 h-5 ${card.iconColor}`} />
-              </div>
-              <span className={`text-xs font-black px-2.5 py-0.5 rounded-full ${card.badgeColor} shadow-2xs`}>
-                {card.count} Item
-              </span>
+            <div className="size-8 rounded-lg bg-white/90 border border-black/5 flex items-center justify-center shrink-0">
+              <Icon className={`size-4 ${card.iconColor}`} />
             </div>
-
-            <div className="mt-3">
-              <div className="text-xl font-black text-suka-brown font-display tracking-tight">
-                {card.count}
-              </div>
-              <div className="text-xs font-bold text-suka-brown/80 mt-0.5">
-                {card.label}
-              </div>
-              <div className="text-xs text-suka-brown/60 mt-1 font-medium line-clamp-1">
-                {card.desc}
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-bold text-suka-text-muted truncate">{card.label}</div>
+              <div className="text-base font-extrabold text-suka-brown leading-tight tabular-nums">
+                {card.count} <span className="text-[11px] font-semibold text-suka-text-muted">item</span>
               </div>
             </div>
-
             {isSelected && (
-              <div className="absolute bottom-0 left-0 right-0 h-1 bg-suka-orange" />
+              <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-suka-orange" />
             )}
           </button>
         )

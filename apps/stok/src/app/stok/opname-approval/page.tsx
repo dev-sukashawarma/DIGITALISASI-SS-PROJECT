@@ -8,6 +8,8 @@ import { canViewJurnalMutasi } from '@/lib/stok/navAccess'
 import { approveOpname, rejectOpname, fetchPendingOpnameApprovals } from '@/app/actions/opname'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { PageHeader } from '@/components/common/PageHeader'
+import { HubTabs } from '@/components/common/HubTabs'
+import { UserAvatarDropdown } from '@/components/common/UserAvatarDropdown'
 import { AppModal } from '@/components/common/AppModal'
 import { Skeleton } from '@suka/design-system'
 import {
@@ -90,24 +92,27 @@ export default function OpnameApprovalPage() {
     <AppLayout>
       <div className="min-h-full bg-suka-canvas text-suka-text">
         <PageHeader
-          title="Persetujuan Opname"
-          subtitle={outletStaff ? `Pemeriksa: ${outletStaff.name}` : undefined}
-          backHref="/stok/opname"
-          backLabel="Kembali ke Daftar Opname"
+          title="Stok Opname"
+          subtitle={outletStaff ? `Persetujuan · Pemeriksa: ${outletStaff.name}` : 'Persetujuan Opname'}
           actions={
-            <button
-              type="button"
-              onClick={load}
-              disabled={loading}
-              className="min-h-11 px-3.5 py-2 bg-suka-surface border border-suka-border/70 rounded-xl text-xs font-bold text-suka-brown hover:bg-suka-surface-muted active:scale-95 transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              <RefreshCw className={`size-4 text-suka-orange ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-              <span>Segarkan</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={load}
+                disabled={loading}
+                className="h-9 px-3 bg-suka-surface border border-suka-border/70 rounded-lg text-xs font-bold text-suka-brown hover:bg-suka-surface-muted active:scale-95 transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`size-3.5 text-suka-orange ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span>Segarkan</span>
+              </button>
+              <UserAvatarDropdown />
+            </>
           }
-        />
+        >
+          <HubTabs hub="opname" />
+        </PageHeader>
 
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-4">
+        <div className="max-w-4xl mx-auto px-4 sm:px-5 py-4 space-y-3">
           {!outletStaff || loading ? (
             <div className="space-y-4">
               <Skeleton className="h-44 w-full rounded-2xl" />

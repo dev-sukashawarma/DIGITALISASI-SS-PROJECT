@@ -14,11 +14,13 @@ import { UserAvatarDropdown } from '@/components/common/UserAvatarDropdown'
 interface HargaBahanBoardProps {
   showBackButton?: boolean
   backUrl?: string
+  hideHeader?: boolean
 }
 
 export function HargaBahanBoard({
   showBackButton = true,
-  backUrl = '/dashboard'
+  backUrl = '/dashboard',
+  hideHeader = false,
 }: HargaBahanBoardProps) {
   // State Filters
   const [daysFilter, setDaysFilter] = useState<number | null>(30)
@@ -129,31 +131,33 @@ export function HargaBahanBoard({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Top Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          {showBackButton && (
-            <Link
-              href={backUrl}
-              className="p-2.5 rounded-2xl bg-white border border-suka-brown/10 text-suka-brown hover:bg-suka-cream transition-all shadow-xs"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </Link>
-          )}
-          <div>
-            <h1 className="text-xl md:text-2xl font-black text-suka-brown font-display flex items-center gap-2">
-              <span>Master Harga Bahan Baku</span>
-            </h1>
-            <p className="text-xs text-suka-brown/70 mt-0.5">
-              Pantau pergerakan harga beli bahan baku. Data master diubah di Admin Dashboard › Master Bahan Baku.
-            </p>
+      {!hideHeader && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            {showBackButton && (
+              <Link
+                href={backUrl}
+                className="p-2.5 rounded-2xl bg-white border border-suka-brown/10 text-suka-brown hover:bg-suka-cream transition-all shadow-xs"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </Link>
+            )}
+            <div>
+              <h1 className="text-xl md:text-2xl font-black text-suka-brown font-display flex items-center gap-2">
+                <span>Master Harga Bahan Baku</span>
+              </h1>
+              <p className="text-xs text-suka-brown/70 mt-0.5">
+                Pantau pergerakan harga beli bahan baku. Data master diubah di Admin Dashboard › Master Bahan Baku.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <UserAvatarDropdown />
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <UserAvatarDropdown />
-        </div>
-      </div>
+      )}
 
       {/* KPI Metric Summary Cards */}
       <HargaBahanSummaryCards

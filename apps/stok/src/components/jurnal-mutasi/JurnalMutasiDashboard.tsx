@@ -303,100 +303,25 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
   const formatRp = (n: number) => `Rp ${Math.round(n).toLocaleString('id-ID')}`
 
   return (
-    <div className="space-y-5 pb-20">
-      {/* ========================================================================= */}
-      {/* 1. KONTROL UTAMA: PEMILIH OUTLET, SESI OPNAME, & TOMBOL AKSI EKSPOR      */}
-      {/* ========================================================================= */}
-      <div className="bg-white rounded-3xl p-5 border border-suka-brown/10 shadow-xs space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          {/* Outlet & Title */}
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-suka-orange/15 text-suka-orange">
-                Audit Persediaan Bahan Baku
-              </span>
-              <span className="text-xs font-black text-suka-brown/60">
-                • {currentOutletId === 'ALL' ? (data?.outlet.name || `Konsolidasi Semua Outlet (${outlets.length} Cabang)`) : (data?.outlet.name || 'Pilih Cabang')}
-              </span>
-            </div>
-            <h2 className="text-xl font-black text-suka-brown tracking-tight mt-1">
-              Rekonsiliasi Mutasi & Jurnal Bahan Baku
-            </h2>
-            <p className="text-xs text-suka-brown/60 font-medium mt-0.5">
-              {currentOutletId === 'ALL'
-                ? 'Rekapitulasi konsolidasi seluruh outlet: Masuk (Inbound), Pemakaian POS, dan Waste Bahan Baku.'
-                : 'Melacak alur stok: Saldo Awal + Masuk − Pemakaian − Waste = Seharusnya Ada, dibandingkan dengan Hasil Hitung Opname.'}
-            </p>
-          </div>
-
-          {/* Action Buttons: Ekspor PDF, Excel, Catatan Audit, Refresh */}
-          <div className="flex items-center gap-2 flex-wrap shrink-0">
-            <button
-              onClick={() => loadReconciliationData(true)}
-              disabled={loading}
-              className="p-2.5 bg-suka-cream/40 hover:bg-suka-cream text-suka-brown border border-suka-brown/15 rounded-2xl transition-all active:scale-95 cursor-pointer"
-              title="Refresh Data"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-suka-orange' : ''}`} />
-            </button>
-
-            {data && (
-              <>
-                {currentOutletId !== 'ALL' && (
-                  <button
-                    onClick={() => setShowNotesModal(true)}
-                    className="px-3.5 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 rounded-2xl font-black text-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 shadow-2xs"
-                  >
-                    <FileEdit className="w-4 h-4 text-amber-600" />
-                    <span>Catatan Audit</span>
-                  </button>
-                )}
-
-                <button
-                  onClick={handleExportPdf}
-                  disabled={pdfExporting}
-                  className="px-4 py-2.5 bg-suka-brown hover:bg-[#8B1E06] text-white rounded-2xl font-black text-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 shadow-2xs"
-                >
-                  {pdfExporting ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-amber-300" />
-                  ) : (
-                    <Printer className="w-4 h-4 text-amber-300" />
-                  )}
-                  <span>Cetak PDF</span>
-                </button>
-
-                <button
-                  onClick={() => exportReconciliationToCsv(data)}
-                  className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black text-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 shadow-2xs"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Excel/CSV</span>
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Filter Controls: Pilih Outlet & Cut-off Periode */}
-        <div className="pt-3 border-t border-suka-brown/10 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-          {/* Dropdown Pemilih Outlet */}
-          <div className="flex items-center gap-2 w-full md:w-auto">
-            <span className="text-xs font-black text-suka-brown/70 whitespace-nowrap flex items-center gap-1.5">
-              <Store className="w-4 h-4 text-suka-orange shrink-0" />
-              Cabang:
-            </span>
+    <div className="space-y-3.5">
+      {/* 1. KONTROL UTAMA COMPACT: OUTLET, MODE, PERIODE & AKSI EKSPOR */}
+      <div className="bg-suka-surface rounded-xl p-3 border border-suka-border/60 shadow-2xs space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Outlet Picker */}
+          <div className="flex items-center gap-2 flex-1 min-w-[220px] max-w-sm">
+            <Store className="size-4 text-suka-orange shrink-0" />
             {outletsLoading && outlets.length === 0 ? (
-              <span className="text-xs text-suka-brown/40">Memuat cabang...</span>
+              <span className="text-xs text-suka-text-muted">Memuat cabang...</span>
             ) : (
               <Select
                 value={currentOutletId}
                 onChange={handleSelectOutlet}
                 aria-label="Pilih Cabang"
                 searchPlaceholder="Cari cabang..."
-                className="flex-1 md:w-64"
-                triggerClassName="bg-suka-cream/30 border-suka-brown/20 rounded-2xl font-black shadow-none"
+                className="flex-1"
+                triggerClassName="bg-suka-surface-warm border-suka-border/70 rounded-lg font-bold shadow-none py-1.5 text-xs"
                 options={[
-                  { value: 'ALL', label: 'Semua Outlet (Konsolidasi)' },
+                  { value: 'ALL', label: `Semua Outlet (${outlets.length} Cabang)` },
                   ...outlets.map((o) => ({
                     value: o.id,
                     label: o.name,
@@ -406,32 +331,87 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
             )}
           </div>
 
-          {/* Sesi Opname / Date Range */}
+          {/* Action Buttons Compact */}
+          <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+            <button
+              type="button"
+              onClick={() => loadReconciliationData(true)}
+              disabled={loading}
+              className="p-1.5 bg-suka-surface-warm hover:bg-suka-surface-muted text-suka-brown border border-suka-border/60 rounded-lg transition-colors cursor-pointer"
+              title="Refresh Data"
+            >
+              <RefreshCw className={`size-3.5 ${loading ? 'animate-spin text-suka-orange' : ''}`} />
+            </button>
+
+            {data && (
+              <>
+                {currentOutletId !== 'ALL' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowNotesModal(true)}
+                    className="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 rounded-lg font-bold text-xs transition-colors inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <FileEdit className="size-3.5 text-amber-600" />
+                    <span>Catatan</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleExportPdf}
+                  disabled={pdfExporting}
+                  className="px-2.5 py-1.5 bg-suka-brown hover:bg-[#8B1E06] text-white rounded-lg font-bold text-xs transition-colors inline-flex items-center gap-1 cursor-pointer"
+                >
+                  {pdfExporting ? (
+                    <Loader2 className="size-3.5 animate-spin text-amber-300" />
+                  ) : (
+                    <Printer className="size-3.5 text-amber-300" />
+                  )}
+                  <span>PDF</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => exportReconciliationToCsv(data)}
+                  className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-xs transition-colors inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Download className="size-3.5" />
+                  <span>CSV</span>
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Row 2: Mode Switcher + Sesi Opname / Date Range */}
+        <div className="pt-2 border-t border-suka-border/40 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 flex-wrap">
             {/* Mode Switcher */}
-            <div className="flex items-center p-1 bg-suka-cream/30 rounded-xl border border-suka-brown/15">
+            <div className="flex items-center p-0.5 bg-suka-surface-warm rounded-lg border border-suka-border/50">
               <button
+                type="button"
                 onClick={() => {
                   if (currentOutletId !== 'ALL') setMode('opname_session')
                 }}
                 disabled={currentOutletId === 'ALL'}
                 title={currentOutletId === 'ALL' ? 'Mode Sesi Opname hanya tersedia untuk pilihan satu cabang' : undefined}
-                className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all ${
+                className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors ${
                   currentOutletId === 'ALL'
-                    ? 'opacity-40 cursor-not-allowed text-suka-brown/40'
+                    ? 'opacity-40 cursor-not-allowed text-suka-text-muted'
                     : mode === 'opname_session'
-                    ? 'bg-white text-suka-brown shadow-2xs cursor-pointer'
-                    : 'text-suka-brown/60 hover:text-suka-brown cursor-pointer'
+                    ? 'bg-suka-brown text-white shadow-2xs cursor-pointer'
+                    : 'text-suka-text-muted hover:text-suka-brown cursor-pointer'
                 }`}
               >
                 Sesi Opname
               </button>
               <button
+                type="button"
                 onClick={() => setMode('date_range')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
                   mode === 'date_range' || currentOutletId === 'ALL'
-                    ? 'bg-white text-suka-brown shadow-2xs'
-                    : 'text-suka-brown/60 hover:text-suka-brown'
+                    ? 'bg-suka-brown text-white shadow-2xs'
+                    : 'text-suka-text-muted hover:text-suka-brown'
                 }`}
               >
                 Rentang Tanggal

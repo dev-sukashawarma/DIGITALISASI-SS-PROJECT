@@ -258,29 +258,28 @@ export function SPVTable({
         className="hover:bg-suka-cream/20 cursor-pointer transition-colors group"
       >
         {/* Nama Bahan Baku */}
-        <td className="py-3.5 px-5">
-          <div className="font-extrabold text-sm text-suka-brown group-hover:text-suka-orange transition-colors">
-            {item.item_name}
-          </div>
-          <div className="flex items-center gap-2 text-xs text-suka-brown/60 mt-0.5">
-            <span className="text-xs font-medium">{getKategoriLabel(item.kategori)}</span>
+        <td className="py-2 px-3.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="font-bold text-xs text-suka-brown group-hover:text-suka-orange transition-colors">
+              {item.item_name}
+            </span>
+            <span className="text-[10px] font-medium text-suka-brown/55">
+              {getKategoriLabel(item.kategori)}
+            </span>
             {source !== 'UNKNOWN' && (
-              <>
-                <span>·</span>
-                <span className={`text-xs font-bold px-1.5 py-0.5 rounded-md ${
-                  source === 'KITCHEN' || source === 'GUDANG_PUSAT'
-                    ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                    : 'bg-blue-50 text-blue-700 border border-blue-200'
-                }`}>
-                  {source === 'KITCHEN' || source === 'GUDANG_PUSAT' ? 'Pusat' : 'Outlet'}
-                </span>
-              </>
+              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                source === 'KITCHEN' || source === 'GUDANG_PUSAT'
+                  ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                  : 'bg-blue-50 text-blue-700 border border-blue-200'
+              }`}>
+                {source === 'KITCHEN' || source === 'GUDANG_PUSAT' ? 'Pusat' : 'Outlet'}
+              </span>
             )}
           </div>
         </td>
 
         {/* Batas Minimum (Threshold) */}
-        <td className="py-3.5 px-3 text-right" onClick={(e) => e.stopPropagation()}>
+        <td className="py-2 px-2.5 text-right" onClick={(e) => e.stopPropagation()}>
           {isEditing ? (
             <div className="flex items-center gap-1 justify-end">
               <input
@@ -307,18 +306,18 @@ export function SPVTable({
             </div>
           ) : (
             <div className="flex items-center gap-1 justify-end">
-              <span className="font-bold text-suka-brown/80 text-xs">
-                {item.threshold} <span className="text-xs font-normal text-suka-brown/50">{formatUnit(item.satuan)}</span>
+              <span className="font-bold text-suka-brown/80 text-xs tabular-nums">
+                {item.threshold} <span className="text-[11px] font-normal text-suka-brown/50">{formatUnit(item.satuan)}</span>
               </span>
               {onThresholdChange && (
                 <button
                   type="button"
                   onClick={(e) => startEditing(item, e)}
                   aria-label={`Ubah batas minimum ${item.item_name}`}
-                  className="size-8 inline-flex items-center justify-center text-suka-text-muted/60 hover:text-suka-orange hover:bg-suka-surface-muted rounded-lg opacity-70 group-hover:opacity-100 transition-colors cursor-pointer"
+                  className="size-6 inline-flex items-center justify-center text-suka-text-muted/60 hover:text-suka-orange hover:bg-suka-surface-muted rounded-md opacity-70 group-hover:opacity-100 transition-colors cursor-pointer"
                   title="Ubah Nilai Threshold"
                 >
-                  <Edit3 className="size-3.5" aria-hidden="true" />
+                  <Edit3 className="size-3" aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -326,44 +325,44 @@ export function SPVTable({
         </td>
 
         {/* Satuan Besar */}
-        <td className={`py-3.5 px-3 text-right font-bold text-xs ${statusTextColor}`}>
-          {formatNum(large)} <span className="text-xs font-normal opacity-70">{formatUnit(item.satuan)}</span>
+        <td className={`py-2 px-2.5 text-right font-bold text-xs tabular-nums ${statusTextColor}`}>
+          {formatNum(large)} <span className="text-[11px] font-normal opacity-70">{formatUnit(item.satuan)}</span>
         </td>
 
         {/* Satuan Tengah */}
-        <td className={`py-3.5 px-3 text-right font-bold text-xs ${statusTextColor}`}>
+        <td className={`py-2 px-2.5 text-right font-bold text-xs tabular-nums ${statusTextColor}`}>
           {item.satuan_tengah ? (
-            <>{formatNum(medium)} <span className="text-xs font-normal opacity-70">{formatUnit(item.satuan_tengah)}</span></>
+            <>{formatNum(medium)} <span className="text-[11px] font-normal opacity-70">{formatUnit(item.satuan_tengah)}</span></>
           ) : (
             <span className="text-suka-brown/30 font-normal">—</span>
           )}
         </td>
 
         {/* Satuan Kecil */}
-        <td className={`py-3.5 px-3 text-right font-bold text-xs ${statusTextColor}`}>
+        <td className={`py-2 px-2.5 text-right font-bold text-xs tabular-nums ${statusTextColor}`}>
           {item.satuan_kecil ? (
-            <>{formatNum(small)} <span className="text-xs font-normal opacity-70">{formatUnit(item.satuan_kecil)}</span></>
+            <>{formatNum(small)} <span className="text-[11px] font-normal opacity-70">{formatUnit(item.satuan_kecil)}</span></>
           ) : (
             <span className="text-suka-brown/30 font-normal">—</span>
           )}
         </td>
 
         {/* Status Badge */}
-        <td className="py-3.5 px-3 text-center">
+        <td className="py-2 px-2.5 text-center">
           {item.status === 'below' && (
-            <span className="inline-flex items-center gap-1 bg-red-50 text-red-600 border border-red-200/80 px-2 py-0.5 rounded-full font-black text-xs uppercase tracking-wider shadow-2xs">
+            <span className="inline-flex items-center gap-1 bg-red-50 text-red-600 border border-red-200/80 px-2 py-0.5 rounded-full font-extrabold text-[11px] uppercase tracking-wide">
               <span className="w-1.5 h-1.5 rounded-full bg-red-600 animate-pulse" />
               Kritis
             </span>
           )}
           {item.status === 'warning' && (
-            <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200/80 px-2 py-0.5 rounded-full font-black text-xs uppercase tracking-wider shadow-2xs">
+            <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200/80 px-2 py-0.5 rounded-full font-extrabold text-[11px] uppercase tracking-wide">
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
               Menipis
             </span>
           )}
           {item.status === 'ok' && (
-            <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200/80 px-2 py-0.5 rounded-full font-black text-xs uppercase tracking-wider shadow-2xs">
+            <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200/80 px-2 py-0.5 rounded-full font-extrabold text-[11px] uppercase tracking-wide">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               Aman
             </span>
@@ -371,19 +370,19 @@ export function SPVTable({
         </td>
 
         {/* Opname Terakhir */}
-        <td className="py-3.5 px-3 text-right text-xs font-medium text-suka-brown/60 whitespace-nowrap">
+        <td className="py-2 px-2.5 text-right text-[11px] font-medium text-suka-brown/60 whitespace-nowrap">
           {getRelativeTimeString(item.last_opname_date)}
         </td>
 
         {/* Aksi Button */}
-        <td className="py-3.5 pr-5 pl-2 text-center">
+        <td className="py-2 pr-3.5 pl-1.5 text-center">
           <button
             type="button"
             onClick={() => onRowClick(item)}
             title="Lihat Detail Riwayat Stok"
-            className="p-1.5 rounded-xl bg-white border border-suka-brown/15 text-suka-brown hover:bg-suka-cream hover:text-suka-orange transition-all shadow-2xs cursor-pointer active:scale-95"
+            className="p-1 rounded-lg bg-white border border-suka-brown/15 text-suka-brown hover:bg-suka-cream hover:text-suka-orange transition-colors cursor-pointer active:scale-95"
           >
-            <Eye className="w-3.5 h-3.5" />
+            <Eye className="size-3.5" />
           </button>
         </td>
       </tr>
@@ -396,26 +395,26 @@ export function SPVTable({
       <div className="hidden md:block overflow-hidden border border-suka-brown/10 rounded-2xl shadow-xs bg-white">
         <table className="w-full text-left border-collapse min-w-[840px]">
           <thead>
-            <tr className="bg-suka-cream/40 text-suka-brown/70 border-b border-suka-brown/10 text-xs font-black uppercase tracking-widest">
-              <th className="py-3.5 px-5 cursor-pointer group" onClick={() => handleSort('item_name')}>
+            <tr className="bg-suka-cream/40 text-suka-brown/70 border-b border-suka-brown/10 text-[11px] font-extrabold uppercase tracking-wider">
+              <th className="py-2.5 px-3.5 cursor-pointer group" onClick={() => handleSort('item_name')}>
                 <div className="flex items-center gap-1.5">
                   <span>Nama Bahan Baku</span>
                   {renderSortIcon('item_name')}
                 </div>
               </th>
-              <th className="py-3.5 px-3 text-right">
+              <th className="py-2.5 px-2.5 text-right">
                 <span>Threshold</span>
               </th>
-              <th className="py-3.5 px-3 text-right cursor-pointer group" onClick={() => handleSort('current_qty')}>
+              <th className="py-2.5 px-2.5 text-right cursor-pointer group" onClick={() => handleSort('current_qty')}>
                 <div className="flex items-center justify-end gap-1.5">
                   <span>Sat. Besar</span>
                   {renderSortIcon('current_qty')}
                 </div>
               </th>
-              <th className="py-3.5 px-3 text-right">
+              <th className="py-2.5 px-2.5 text-right">
                 <span>Sat. Tengah</span>
               </th>
-              <th className="py-3.5 px-3 text-right">
+              <th className="py-2.5 px-2.5 text-right">
                 <span>Sat. Kecil</span>
               </th>
               <th className="py-3.5 px-3 text-center cursor-pointer group" onClick={() => handleSort('status')}>

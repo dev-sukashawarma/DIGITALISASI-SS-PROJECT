@@ -274,16 +274,13 @@ export function SiklusBahanDashboard() {
   }
 
   return (
-    <div className="space-y-5">
-      {/* 1. Filter Periode, Lokasi, & Export */}
-      <div className="bg-white rounded-2xl border border-[#d9c2b2]/45 p-4 shadow-2xs space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-[#701604]">
-              <CalendarRange className="w-4 h-4 text-[#f29744]" />
-              Periode:
-            </span>
-            <div className="inline-flex items-center gap-0.5 p-1 bg-[#faf2e9] rounded-xl border border-[#d9c2b2]/40">
+    <div className="space-y-3.5">
+      {/* 1. Filter Periode, Lokasi, & Export (Compact) */}
+      <div className="bg-suka-surface rounded-xl border border-suka-border/60 p-3 shadow-2xs space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <CalendarRange className="size-3.5 text-suka-orange shrink-0" />
+            <div className="inline-flex items-center gap-0.5 p-0.5 bg-suka-surface-warm rounded-lg border border-suka-border/50">
               {(
                 [
                   { k: 'bulan_ini', l: 'Bulan Ini' },
@@ -296,8 +293,8 @@ export function SiklusBahanDashboard() {
                   key={k}
                   type="button"
                   onClick={() => handlePresetChange(k)}
-                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                    timePreset === k ? 'bg-[#701604] text-white shadow-xs' : 'text-[#544437]/80 hover:text-[#701604]'
+                  className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                    timePreset === k ? 'bg-suka-brown text-white shadow-2xs' : 'text-suka-text-muted hover:text-suka-brown'
                   }`}
                 >
                   {l}
@@ -306,18 +303,18 @@ export function SiklusBahanDashboard() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5">
-              <Building2 className="w-4 h-4 text-[#701604]" />
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex items-center gap-1">
+              <Building2 className="size-3.5 text-suka-brown shrink-0" />
               <select
                 value={scopeOutletId}
                 onChange={(e) => {
                   setScopeOutletId(e.target.value)
                   setExpandedId(null)
                 }}
-                className="px-3 py-1.5 rounded-xl border border-[#d9c2b2]/50 bg-[#fff8f1]/60 text-xs font-bold text-[#1e1b15]"
+                className="px-2.5 py-1.5 rounded-lg border border-suka-border/60 bg-suka-surface-warm text-xs font-bold text-suka-text"
               >
-                <option value="ALL">Semua Lokasi (Gudang HQ + Outlet)</option>
+                <option value="ALL">Semua Lokasi (HQ + Outlet)</option>
                 {report?.outlets.map((o) => (
                   <option key={o.id} value={o.id}>
                     {o.is_hq ? `Gudang: ${o.name}` : `Outlet: ${o.name}`}
@@ -330,132 +327,134 @@ export function SiklusBahanDashboard() {
               type="button"
               onClick={() => refetch()}
               disabled={isFetching}
-              className="p-2 rounded-xl border border-[#d9c2b2]/50 bg-[#faf2e9]/60 hover:bg-[#faf2e9] text-[#701604] cursor-pointer"
+              className="p-1.5 rounded-lg border border-suka-border/60 bg-suka-surface-warm hover:bg-suka-surface-muted text-suka-brown cursor-pointer"
               title="Muat ulang data"
             >
-              <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`size-3.5 ${isFetching ? 'animate-spin' : ''}`} />
             </button>
 
             <button
               type="button"
               onClick={handleExportCsv}
               disabled={!report || isLoading}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-[11px] font-bold shadow-xs cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-bold shadow-2xs cursor-pointer"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>Excel / CSV</span>
+              <FileSpreadsheet className="size-3.5" />
+              <span>CSV</span>
             </button>
 
             <button
               type="button"
               onClick={handleExportPdf}
               disabled={!report || exportingPdf || isLoading}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#701604] hover:bg-[#581002] disabled:opacity-50 text-white text-[11px] font-bold shadow-xs cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-suka-brown hover:bg-[#581002] disabled:opacity-50 text-white text-xs font-bold shadow-2xs cursor-pointer"
             >
-              {exportingPdf ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" />}
-              <span>Export PDF</span>
+              {exportingPdf ? <Loader2 className="size-3.5 animate-spin" /> : <FileDown className="size-3.5" />}
+              <span>PDF</span>
             </button>
           </div>
         </div>
 
         {timePreset === 'custom' && (
-          <div className="flex items-center gap-2 pt-2 border-t border-[#d9c2b2]/25">
-            <span className="text-xs font-bold text-[#544437]">Dari:</span>
+          <div className="flex items-center gap-2 pt-2 border-t border-suka-border/40">
+            <span className="text-xs font-bold text-suka-text-muted">Dari:</span>
             <input
               type="date"
               value={activeRange.startDate}
               max={activeRange.endDate}
               onChange={(e) => setCustomRange({ startDate: e.target.value, endDate: activeRange.endDate })}
-              className="px-2.5 py-1 rounded-lg border border-[#d9c2b2]/50 bg-[#fff8f1]/50 text-xs font-bold text-[#1e1b15]"
+              className="px-2 py-1 rounded-lg border border-suka-border/60 bg-suka-surface-warm text-xs font-bold text-suka-text"
             />
-            <span className="text-xs font-bold text-[#544437]">Sampai:</span>
+            <span className="text-xs font-bold text-suka-text-muted">Sampai:</span>
             <input
               type="date"
               value={activeRange.endDate}
               min={activeRange.startDate}
               onChange={(e) => setCustomRange({ startDate: activeRange.startDate, endDate: e.target.value })}
-              className="px-2.5 py-1 rounded-lg border border-[#d9c2b2]/50 bg-[#fff8f1]/50 text-xs font-bold text-[#1e1b15]"
+              className="px-2 py-1 rounded-lg border border-suka-border/60 bg-suka-surface-warm text-xs font-bold text-suka-text"
             />
           </div>
         )}
       </div>
 
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-xs font-bold text-[#ba1a1a]">
+        <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-xs font-bold text-[#ba1a1a]">
           {(error as Error).message}
         </div>
       )}
 
       {isLoading ? (
-        <div className="flex flex-col items-center justify-center py-24 bg-white/80 rounded-2xl border border-[#d9c2b2]/40">
-          <Loader2 className="w-10 h-10 animate-spin text-suka-orange" />
-          <p className="text-xs font-bold uppercase tracking-wider text-suka-brown/70 mt-3 animate-pulse">
+        <div className="flex flex-col items-center justify-center py-16 bg-suka-surface rounded-xl border border-suka-border/50">
+          <Loader2 className="size-8 animate-spin text-suka-orange" />
+          <p className="text-xs font-bold uppercase tracking-wider text-suka-text-muted mt-2.5">
             Menyusun ringkasan siklus bahan...
           </p>
         </div>
       ) : report ? (
         <>
-          {/* 2. Ringkasan Bahasa Sehari-hari (4 Kartu Besar yang Jelas) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="bg-white border border-[#d9c2b2]/45 rounded-2xl p-4 shadow-2xs">
-              <p className="text-[11px] font-bold text-emerald-700">1. Total Belanja Masuk (PO &amp; Vendor)</p>
-              <p className="text-xl font-black text-emerald-800 mt-1">
+          {/* 2. Compact 4-Column KPI Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div className="bg-suka-surface border border-suka-border/60 rounded-xl p-3 shadow-2xs">
+              <p className="text-[11px] font-bold text-emerald-700 truncate">1. Belanja Masuk (PO/Vendor)</p>
+              <p className="text-base sm:text-lg font-extrabold text-emerald-800 mt-0.5 tabular-nums">
                 {fmtRpCompact(report.totals.total_belanja_faktur_rp)}
               </p>
-              <p className="text-[11px] text-[#544437]/75 mt-1">
-                Stok awal periode: <strong>{fmtRpCompact(report.totals.saldo_awal_rp)}</strong>
+              <p className="text-[11px] text-suka-text-muted mt-0.5 truncate">
+                Awal: <strong>{fmtRpCompact(report.totals.saldo_awal_rp)}</strong>
               </p>
             </div>
 
-            <div className="bg-white border border-[#d9c2b2]/45 rounded-2xl p-4 shadow-2xs">
-              <p className="text-[11px] font-bold text-[#701604]">2. Total Terpakai Jualan (POS)</p>
-              <p className="text-xl font-black text-[#701604] mt-1">{fmtRpCompact(report.totals.pakai_pos_rp)}</p>
-              <p className="text-[11px] text-[#544437]/75 mt-1">
-                Terbuang (Waste): <strong>{fmtRpCompact(report.totals.total_waste_rp)}</strong>
+            <div className="bg-suka-surface border border-suka-border/60 rounded-xl p-3 shadow-2xs">
+              <p className="text-[11px] font-bold text-suka-brown truncate">2. Terpakai Jualan (POS)</p>
+              <p className="text-base sm:text-lg font-extrabold text-suka-brown mt-0.5 tabular-nums">
+                {fmtRpCompact(report.totals.pakai_pos_rp)}
+              </p>
+              <p className="text-[11px] text-suka-text-muted mt-0.5 truncate">
+                Waste: <strong>{fmtRpCompact(report.totals.total_waste_rp)}</strong>
               </p>
             </div>
 
             <button
               type="button"
               onClick={() => setViewLens('audit_bocor')}
-              className="text-left bg-white hover:bg-red-50/40 border border-[#d9c2b2]/45 hover:border-red-300 rounded-2xl p-4 shadow-2xs transition-all cursor-pointer"
+              className="text-left bg-suka-surface hover:bg-red-50/40 border border-suka-border/60 hover:border-red-300 rounded-xl p-3 shadow-2xs transition-colors cursor-pointer"
             >
-              <p className="text-[11px] font-bold text-[#ba1a1a]">3. Selisih / Kebocoran Opname</p>
+              <p className="text-[11px] font-bold text-[#ba1a1a] truncate">3. Selisih / Bocor Opname</p>
               <p
-                className={`text-xl font-black mt-1 ${
+                className={`text-base sm:text-lg font-extrabold mt-0.5 tabular-nums ${
                   report.totals.total_selisih_rp < 0 ? 'text-[#ba1a1a]' : 'text-emerald-700'
                 }`}
               >
                 {fmtRpSigned(report.totals.total_selisih_rp)}
               </p>
-              <p className="text-[11px] text-[#544437]/75 mt-1">
-                HQ {fmtRpCompact(report.totals.selisih_hq_rp)} • Outlet {fmtRpCompact(report.totals.selisih_outlet_rp)}
+              <p className="text-[11px] text-suka-text-muted mt-0.5 truncate">
+                HQ {fmtRpCompact(report.totals.selisih_hq_rp)} · Outlet {fmtRpCompact(report.totals.selisih_outlet_rp)}
               </p>
             </button>
 
             <button
               type="button"
               onClick={() => setViewLens('rencana_po')}
-              className={`text-left border rounded-2xl p-4 shadow-2xs transition-all cursor-pointer ${
+              className={`text-left border rounded-xl p-3 shadow-2xs transition-colors cursor-pointer ${
                 summaryCounts.kritisPo > 0
                   ? 'bg-red-50/60 border-red-200 hover:border-red-400'
                   : 'bg-blue-50/50 border-blue-200 hover:border-blue-400'
               }`}
             >
-              <p className="text-[11px] font-bold text-blue-900">4. Sisa Stok Sekarang &amp; Aksi PO</p>
-              <p className="text-xl font-black text-blue-900 mt-1">
+              <p className="text-[11px] font-bold text-blue-900 truncate">4. Sisa Stok &amp; Aksi PO</p>
+              <p className="text-base sm:text-lg font-extrabold text-blue-900 mt-0.5 tabular-nums">
                 {fmtRpCompact(report.totals.stok_akhir_total_rp)}
               </p>
-              <p className="text-[11px] font-bold text-[#ba1a1a] mt-1">
+              <p className="text-[11px] font-bold text-[#ba1a1a] mt-0.5 truncate">
                 {summaryCounts.kritisPo > 0
-                  ? `${summaryCounts.kritisPo} bahan mau habis — klik cek PO`
-                  : `${summaryCounts.butuhPo} bahan masuk rencana PO (${targetHariBuffer} hari)`}
+                  ? `${summaryCounts.kritisPo} bahan kritis — cek PO`
+                  : `${summaryCounts.butuhPo} rencana PO (${targetHariBuffer} hari)`}
               </p>
             </button>
           </div>
 
-          {/* 3. Pilihan Lensa Baca (4 Tab Sesuai Pertanyaan User) */}
-          <div className="bg-white rounded-2xl border border-[#d9c2b2]/45 p-3.5 shadow-2xs space-y-3">
+          {/* 3. Pilihan Lensa Baca (Compact) */}
+          <div className="bg-suka-surface rounded-xl border border-suka-border/60 p-3 shadow-2xs space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 {(

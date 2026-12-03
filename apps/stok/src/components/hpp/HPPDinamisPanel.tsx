@@ -43,7 +43,7 @@ export function HPPDinamisPanel() {
   const ringkas = useMemo(() => (data ? ringkasHppDinamis(data.menu, data.bahan) : null), [data])
 
   return (
-    <section className="mt-10 rounded-2xl border border-suka-brown/10 bg-white p-4 sm:p-6">
+    <section className="rounded-2xl border border-suka-brown/10 bg-suka-surface p-4 sm:p-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="font-display text-lg font-black text-suka-brown">HPP Dinamis (pembanding)</h2>

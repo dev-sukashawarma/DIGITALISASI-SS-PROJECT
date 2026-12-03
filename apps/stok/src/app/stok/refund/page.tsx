@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@suka/auth'
 import {
-  RotateCcw,
   Plus,
   Clock,
   CheckCircle2,
@@ -14,6 +13,7 @@ import {
   PackageX,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { PageHeader } from '@/components/common/PageHeader'
 import { UserAvatarDropdown } from '@/components/common/UserAvatarDropdown'
 import { useDaftarRetur } from '@/hooks/useRetur'
 import { CardReturItem } from '@/components/refund/CardReturItem'
@@ -78,54 +78,42 @@ export default function ReturRefundPage() {
 
   return (
     <AppLayout>
-      <div className="min-h-screen bg-suka-surface-warm text-suka-text pb-24">
-        {/* Sticky Header */}
-        <header className="bg-white/95 backdrop-blur-md border-b border-suka-brown/10 px-4 sm:px-6 py-4 flex items-center justify-between shadow-2xs sticky top-0 z-20">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-800 text-white flex items-center justify-center shadow-xs">
-              <RotateCcw className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-lg sm:text-xl font-extrabold text-suka-brown tracking-tight">
-                Retur & Refund Bahan
-              </h1>
-              <p className="text-xs text-suka-brown/60 font-bold uppercase tracking-wider mt-0.5">
-                Kompensasi Ganti Fisik 100% · Sapi, Ayam & Kulit
-              </p>
-            </div>
-          </div>
+      <div className="min-h-full bg-suka-canvas text-suka-text">
+        <PageHeader
+          title="Retur & Refund Bahan"
+          subtitle="Kompensasi ganti fisik 100% · Sapi, Ayam & Kulit"
+          actions={
+            <>
+              <Link
+                href="/stok/refund/new"
+                className="h-9 px-3 rounded-lg text-xs font-bold text-white bg-suka-orange hover:bg-orange-600 shadow-2xs inline-flex items-center gap-1.5 transition-colors"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                <span>Ajukan Retur</span>
+              </Link>
+              <UserAvatarDropdown />
+            </>
+          }
+        />
 
-          <div className="flex items-center gap-3">
-            <Link
-              href="/stok/refund/new"
-              className="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-amber-800 hover:bg-amber-900 shadow-xs flex items-center gap-1.5 transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              <span className="hidden sm:inline">Ajukan Retur</span>
-            </Link>
-            <UserAvatarDropdown />
-          </div>
-        </header>
-
-        {/* Main Content */}
-        <main className="max-w-3xl mx-auto px-4 sm:px-6 mt-6 space-y-5">
+        <div className="max-w-4xl mx-auto px-4 sm:px-5 py-4 space-y-4">
           {/* Tab Navigation */}
-          <div className="flex items-center gap-1.5 p-1 bg-white rounded-2xl border border-suka-border/40 shadow-2xs overflow-x-auto text-xs font-bold">
+          <div className="inline-flex items-center gap-1 p-1 bg-suka-surface rounded-xl border border-suka-border/60 shadow-2xs overflow-x-auto max-w-full text-xs font-bold">
             <button
               type="button"
               onClick={() => setActiveTab('aktif')}
-              className={`px-3.5 py-2 rounded-xl transition-all flex items-center gap-1.5 shrink-0 ${
+              className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer ${
                 activeTab === 'aktif'
-                  ? 'bg-amber-800 text-white shadow-xs'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                  ? 'bg-suka-brown text-white shadow-2xs'
+                  : 'text-suka-text-muted hover:text-suka-brown hover:bg-suka-surface-muted'
               }`}
             >
-              <Clock className="w-3.5 h-3.5" />
+              <Clock className="size-3.5" />
               <span>Klaim Berjalan</span>
               {listAktif.length > 0 && (
                 <span
-                  className={`text-xs px-1.5 py-0.5 rounded-full ${
-                    activeTab === 'aktif' ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-700'
+                  className={`text-[10px] px-1.5 py-0.5 rounded-full tabular-nums ${
+                    activeTab === 'aktif' ? 'bg-white/20 text-white' : 'bg-suka-brown/10 text-suka-brown'
                   }`}
                 >
                   {listAktif.length}
@@ -137,20 +125,20 @@ export default function ReturRefundPage() {
               <button
                 type="button"
                 onClick={() => setActiveTab('manager')}
-                className={`px-3.5 py-2 rounded-xl transition-all flex items-center gap-1.5 shrink-0 ${
+                className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer ${
                   activeTab === 'manager'
-                    ? 'bg-amber-800 text-white shadow-xs'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                    ? 'bg-suka-brown text-white shadow-2xs'
+                    : 'text-suka-text-muted hover:text-suka-brown hover:bg-suka-surface-muted'
                 }`}
               >
-                <ShieldCheck className="w-3.5 h-3.5" />
+                <ShieldCheck className="size-3.5" />
                 <span>Persetujuan AM/RM</span>
                 {listManager.length > 0 && (
                   <span
-                    className={`text-xs px-1.5 py-0.5 rounded-full ${
+                    className={`text-[10px] px-1.5 py-0.5 rounded-full tabular-nums ${
                       activeTab === 'manager'
                         ? 'bg-red-500 text-white'
-                        : 'bg-red-100 text-red-700 font-black'
+                        : 'bg-red-100 text-red-700 font-extrabold'
                     }`}
                   >
                     {listManager.length}
@@ -163,20 +151,20 @@ export default function ReturRefundPage() {
               <button
                 type="button"
                 onClick={() => setActiveTab('kitchen')}
-                className={`px-3.5 py-2 rounded-xl transition-all flex items-center gap-1.5 shrink-0 ${
+                className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer ${
                   activeTab === 'kitchen'
-                    ? 'bg-amber-800 text-white shadow-xs'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                    ? 'bg-suka-brown text-white shadow-2xs'
+                    : 'text-suka-text-muted hover:text-suka-brown hover:bg-suka-surface-muted'
                 }`}
               >
-                <Building2 className="w-3.5 h-3.5" />
+                <Building2 className="size-3.5" />
                 <span>Antrean Kitchen</span>
                 {listKitchen.length > 0 && (
                   <span
-                    className={`text-xs px-1.5 py-0.5 rounded-full ${
+                    className={`text-[10px] px-1.5 py-0.5 rounded-full tabular-nums ${
                       activeTab === 'kitchen'
                         ? 'bg-purple-500 text-white'
-                        : 'bg-purple-100 text-purple-700 font-black'
+                        : 'bg-purple-100 text-purple-700 font-extrabold'
                     }`}
                   >
                     {listKitchen.length}
@@ -188,18 +176,18 @@ export default function ReturRefundPage() {
             <button
               type="button"
               onClick={() => setActiveTab('riwayat')}
-              className={`px-3.5 py-2 rounded-xl transition-all flex items-center gap-1.5 shrink-0 ${
+              className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer ${
                 activeTab === 'riwayat'
-                  ? 'bg-amber-800 text-white shadow-xs'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                  ? 'bg-suka-brown text-white shadow-2xs'
+                  : 'text-suka-text-muted hover:text-suka-brown hover:bg-suka-surface-muted'
               }`}
             >
-              <CheckCircle2 className="w-3.5 h-3.5" />
+              <CheckCircle2 className="size-3.5" />
               <span>Riwayat Selesai</span>
               {listRiwayat.length > 0 && (
                 <span
-                  className={`text-xs px-1.5 py-0.5 rounded-full ${
-                    activeTab === 'riwayat' ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-700'
+                  className={`text-[10px] px-1.5 py-0.5 rounded-full tabular-nums ${
+                    activeTab === 'riwayat' ? 'bg-white/20 text-white' : 'bg-suka-brown/10 text-suka-brown'
                   }`}
                 >
                   {listRiwayat.length}
@@ -252,7 +240,7 @@ export default function ReturRefundPage() {
               ))}
             </div>
           )}
-        </main>
+        </div>
       </div>
     </AppLayout>
   )

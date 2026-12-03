@@ -400,11 +400,11 @@ export function SPVDashboard({ allowedOutletIds }: { allowedOutletIds?: string[]
         aria-haspopup="true"
         aria-label={`Notifikasi (${totalNotificationCount})`}
         title="Notifikasi"
-        className="size-11 text-suka-text-muted hover:text-suka-orange rounded-xl transition-colors relative flex items-center justify-center hover:bg-suka-surface-muted cursor-pointer"
+        className="size-9 text-suka-text-muted hover:text-suka-orange rounded-lg transition-colors relative flex items-center justify-center hover:bg-suka-surface-muted cursor-pointer"
       >
-        <Bell className="size-5" aria-hidden="true" />
+        <Bell className="size-4" aria-hidden="true" />
         {totalNotificationCount > 0 && (
-          <span className="absolute top-1 right-1 bg-suka-danger text-white text-[10px] min-w-5 h-5 px-1 rounded-full flex items-center justify-center font-extrabold border-2 border-suka-surface leading-none tabular-nums">
+          <span className="absolute top-0.5 right-0.5 bg-suka-danger text-white text-[10px] min-w-4 h-4 px-1 rounded-full flex items-center justify-center font-extrabold border-2 border-suka-surface leading-none tabular-nums">
             {totalNotificationCount > 99 ? '99+' : totalNotificationCount}
           </span>
         )}
@@ -562,18 +562,18 @@ export function SPVDashboard({ allowedOutletIds }: { allowedOutletIds?: string[]
     <div className="flex flex-col text-suka-brown w-full">
       <PageHeader
         title="Monitoring Stok Bahan Baku"
-        subtitle="Pantauan saldo real-time & kontrol batas minimum outlet"
+        subtitle="Saldo real-time & batas minimum outlet"
         actions={
           <>
             <button
               type="button"
               onClick={handleRefresh}
               disabled={isRefreshing}
-              className="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 bg-suka-surface-warm hover:bg-suka-surface-muted text-suka-brown border border-suka-border/60 rounded-xl text-xs font-bold transition-colors cursor-pointer active:scale-95 disabled:opacity-60"
+              className="h-9 inline-flex items-center gap-1.5 px-3 bg-suka-surface-warm hover:bg-suka-surface-muted text-suka-brown border border-suka-border/60 rounded-lg text-xs font-bold transition-colors cursor-pointer active:scale-95 disabled:opacity-60"
               title="Segarkan Data"
             >
               <RefreshCw
-                className={`size-4 text-suka-orange ${isRefreshing ? 'animate-spin' : ''}`}
+                className={`size-3.5 text-suka-orange ${isRefreshing ? 'animate-spin' : ''}`}
                 aria-hidden="true"
               />
               <span className="hidden sm:inline">Segarkan</span>
@@ -620,32 +620,22 @@ export function SPVDashboard({ allowedOutletIds }: { allowedOutletIds?: string[]
           </div>
         )}
 
-        {/* Manager Retur Approval Alert Banner */}
+        {/* Compact Manager Retur Alert Strip */}
         {isManagerRole && pendingReturCount > 0 && (
-          <div className="mx-4 sm:mx-6 mt-4 p-4 bg-amber-50 border border-amber-300 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[var(--shadow-card)]">
-            <div className="flex items-start sm:items-center gap-3">
-              <div className="size-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0">
-                <RotateCcw className="size-5" aria-hidden="true" />
-              </div>
-              <div>
-                <div className="text-sm font-extrabold text-amber-950 flex flex-wrap items-center gap-2">
-                  <span>Persetujuan Retur Bahan Baku ({pendingReturCount} Tiket)</span>
-                  <span className="bg-amber-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">
-                    Menunggu AM/RM
-                  </span>
-                </div>
-                <p className="text-xs text-amber-900 mt-0.5 leading-relaxed">
-                  Terdapat pengajuan retur barang core dari outlet yang menunggu verifikasi bukti timbangan.
-                </p>
-              </div>
+          <div className="mx-4 sm:mx-5 mt-3 px-3.5 py-2 bg-amber-50 border border-amber-300 rounded-xl flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <RotateCcw className="size-4 text-amber-700 shrink-0" aria-hidden="true" />
+              <span className="text-xs font-extrabold text-amber-950 truncate">
+                {pendingReturCount} pengajuan retur bahan menunggu verifikasi AM/RM
+              </span>
             </div>
             <button
               type="button"
               onClick={() => router.push('/stok/refund?tab=manager')}
-              className="min-h-11 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors shrink-0 cursor-pointer inline-flex items-center justify-center gap-2"
+              className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg transition-colors shrink-0 cursor-pointer inline-flex items-center gap-1.5"
             >
-              <span>Tinjau &amp; Setujui</span>
-              <span className="bg-white/25 text-white text-xs px-2 py-0.5 rounded-full font-extrabold leading-none">
+              <span>Tinjau</span>
+              <span className="bg-white/25 text-white text-[10px] px-1.5 py-0.5 rounded-full font-extrabold leading-none tabular-nums">
                 {pendingReturCount}
               </span>
             </button>
@@ -660,10 +650,10 @@ export function SPVDashboard({ allowedOutletIds }: { allowedOutletIds?: string[]
           </div>
         ) : (
           <div className="flex-1 flex flex-col">
-            {/* Workspace Toolbar: Outlet Filter + Search + Status Filter Pills */}
-            <div className="p-4 sm:p-6 bg-suka-surface border-b border-suka-border-subtle flex flex-col gap-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-2 flex-1 max-w-md">
+            {/* Compact Workspace Toolbar: Outlet + Search + Status Pills + Health */}
+            <div className="px-4 sm:px-5 py-2.5 bg-suka-surface border-b border-suka-border-subtle flex flex-col gap-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2 flex-1 max-w-sm">
                   <Select
                     value={selectedOutletId || ''}
                     onChange={(val) => setSelectedOutletId(val)}
@@ -671,7 +661,7 @@ export function SPVDashboard({ allowedOutletIds }: { allowedOutletIds?: string[]
                     searchPlaceholder="Cari outlet atau wilayah..."
                     leadingIcon={<Store className="size-4 text-suka-orange" />}
                     className="w-full"
-                    triggerClassName="bg-suka-surface-warm border-suka-border/70 rounded-xl font-bold hover:border-suka-orange shadow-none"
+                    triggerClassName="bg-suka-surface-warm border-suka-border/70 rounded-lg font-bold hover:border-suka-orange shadow-none py-1.5 text-xs"
                     groups={[
                       'Central Kitchen',
                       'Bogor',
@@ -712,10 +702,10 @@ export function SPVDashboard({ allowedOutletIds }: { allowedOutletIds?: string[]
                   />
                 </div>
 
-                {/* Search Bar */}
-                <div className="relative w-full sm:w-72">
+                {/* Compact Search Bar */}
+                <div className="relative w-full sm:w-64">
                   <Search
-                    className="size-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-suka-text-muted/60"
+                    className="size-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-suka-text-muted/60"
                     aria-hidden="true"
                   />
                   <input
@@ -724,26 +714,26 @@ export function SPVDashboard({ allowedOutletIds }: { allowedOutletIds?: string[]
                     placeholder="Cari nama bahan baku..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full min-h-11 pl-10 pr-10 py-2 bg-suka-surface-warm border border-suka-border/60 rounded-xl text-sm font-medium text-suka-text focus:border-suka-orange placeholder:text-suka-text-muted/60"
+                    className="w-full h-9 pl-8 pr-8 py-1.5 bg-suka-surface-warm border border-suka-border/60 rounded-lg text-xs font-medium text-suka-text focus:border-suka-orange placeholder:text-suka-text-muted/60"
                   />
                   {searchTerm && (
                     <button
                       type="button"
                       onClick={() => setSearchTerm('')}
                       aria-label="Hapus pencarian"
-                      className="size-9 absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-lg text-suka-text-muted hover:text-suka-brown hover:bg-suka-surface-muted cursor-pointer"
+                      className="size-7 absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-md text-suka-text-muted hover:text-suka-brown hover:bg-suka-surface-muted cursor-pointer"
                     >
-                      <X className="size-4" aria-hidden="true" />
+                      <X className="size-3.5" aria-hidden="true" />
                     </button>
                   )}
                 </div>
               </div>
 
-              {/* Row 2: Status Filter Pills + Proactive Stats */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-suka-border-subtle">
-                <div className="flex items-center gap-2 overflow-x-auto scrollbar-none">
+              {/* Row 2: Compact Status Filter Pills + Inline Stats */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
                   {[
-                    { id: 'all', label: 'Semua Bahan', icon: null, count: currentOutletItems.length },
+                    { id: 'all', label: 'Semua', icon: null, count: currentOutletItems.length },
                     { id: 'below', label: 'Kritis', icon: AlertOctagon, count: criticalCount },
                     { id: 'warning', label: 'Menipis', icon: AlertTriangle, count: warningCount },
                     { id: 'ok', label: 'Aman', icon: CheckCircle2, count: okCount },
@@ -755,15 +745,15 @@ export function SPVDashboard({ allowedOutletIds }: { allowedOutletIds?: string[]
                         key={btn.id}
                         type="button"
                         onClick={() => setFilterStatus(btn.id as 'all' | 'below' | 'warning' | 'ok')}
-                        className={`min-h-10 px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                        className={`h-8 px-2.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                           isActive
-                            ? 'bg-suka-brown text-white shadow-xs'
+                            ? 'bg-suka-brown text-white shadow-2xs'
                             : 'bg-suka-surface-warm text-suka-text-muted hover:bg-suka-surface-muted hover:text-suka-brown border border-suka-border-subtle'
                         }`}
                       >
                         {Icon && (
                           <Icon
-                            className={`size-3.5 shrink-0 ${
+                            className={`size-3 shrink-0 ${
                               isActive
                                 ? 'text-white'
                                 : btn.id === 'below'
@@ -777,7 +767,7 @@ export function SPVDashboard({ allowedOutletIds }: { allowedOutletIds?: string[]
                         )}
                         <span>{btn.label}</span>
                         <span
-                          className={`text-xs px-1.5 py-0.5 rounded-full leading-none tabular-nums ${
+                          className={`text-[10px] px-1.5 py-0.5 rounded-full leading-none tabular-nums ${
                             isActive ? 'bg-white/20 text-white' : 'bg-black/5 text-suka-brown'
                           }`}
                         >
@@ -788,23 +778,23 @@ export function SPVDashboard({ allowedOutletIds }: { allowedOutletIds?: string[]
                   })}
                 </div>
 
-                <div className="flex items-center gap-2.5 text-xs font-bold">
+                <div className="flex items-center gap-2 text-[11px] font-bold">
                   {outletWasteCount > 0 && (
-                    <span className="inline-flex items-center gap-1.5 text-suka-brown bg-suka-surface-warm px-2.5 py-1.5 rounded-xl border border-suka-border-subtle">
-                      <Trash2 className="size-3.5 text-suka-orange" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1 text-suka-brown bg-suka-surface-warm px-2 py-1 rounded-lg border border-suka-border-subtle">
+                      <Trash2 className="size-3 text-suka-orange" aria-hidden="true" />
                       <span>{outletWasteCount} waste hari ini</span>
                     </span>
                   )}
-                  <span className="text-suka-success inline-flex items-center gap-1.5 bg-emerald-50 px-2.5 py-1.5 rounded-xl border border-emerald-200 tabular-nums">
-                    <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                    <span>Kesehatan Stok: {healthScore}%</span>
+                  <span className="text-suka-success inline-flex items-center gap-1 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200 tabular-nums">
+                    <CheckCircle2 className="size-3" aria-hidden="true" />
+                    <span>Sehat: {healthScore}%</span>
                   </span>
                 </div>
               </div>
             </div>
 
             {/* Table View */}
-            <div className="flex-1 p-4 sm:p-6">
+            <div className="flex-1 px-4 sm:px-5 py-3">
               <SPVTable
                 items={items}
                 tab="overview"

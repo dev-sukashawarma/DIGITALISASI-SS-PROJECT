@@ -170,110 +170,110 @@ export function HPPMenuBoard() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* ── KPI Metric Summary Cards ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {/* Total Menu */}
-        <div className="bg-white p-4 rounded-3xl border border-suka-brown/10 shadow-xs flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-suka-cream/60 border border-suka-brown/10 flex items-center justify-center text-suka-orange shrink-0">
-            <ChefHat className="w-5 h-5" />
+    <div className="space-y-3.5">
+      {/* ── Compact KPI Metric Strip ── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div className="bg-suka-surface p-3 rounded-xl border border-suka-border/60 shadow-2xs flex items-center gap-2.5">
+          <div className="size-9 rounded-lg bg-suka-surface-warm border border-suka-border/50 flex items-center justify-center text-suka-orange shrink-0">
+            <ChefHat className="size-4" />
           </div>
           <div className="min-w-0">
-            <p className="text-xs font-black uppercase tracking-wider text-suka-brown/60">Total Menu Resep</p>
-            <p className="text-xl sm:text-2xl font-black text-suka-brown font-display mt-0.5">
-              {metrics.total} <span className="text-xs font-bold text-suka-brown/50">Item</span>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-suka-text-muted truncate">
+              Total Menu Resep
+            </p>
+            <p className="text-base sm:text-lg font-extrabold text-suka-brown tabular-nums leading-tight">
+              {metrics.total} <span className="text-[11px] font-semibold text-suka-text-muted">Item</span>
             </p>
           </div>
         </div>
 
-        {/* Rata-rata Food Cost */}
-        <div className="bg-white p-4 rounded-3xl border border-suka-brown/10 shadow-xs flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200/60 flex items-center justify-center text-amber-600 shrink-0">
-            <Percent className="w-5 h-5" />
+        <div className="bg-suka-surface p-3 rounded-xl border border-suka-border/60 shadow-2xs flex items-center gap-2.5">
+          <div className="size-9 rounded-lg bg-amber-50 border border-amber-200/60 flex items-center justify-center text-amber-600 shrink-0">
+            <Percent className="size-4" />
           </div>
           <div className="min-w-0">
-            <p className="text-xs font-black uppercase tracking-wider text-suka-brown/60">Rata-rata Food Cost</p>
-            <p className="text-xl sm:text-2xl font-black text-suka-brown font-display mt-0.5">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-suka-text-muted truncate">
+              Rata-rata Food Cost
+            </p>
+            <p className="text-base sm:text-lg font-extrabold text-suka-brown tabular-nums leading-tight">
               {metrics.avgFc}%
             </p>
           </div>
         </div>
 
-        {/* Margin Sehat */}
         <button
+          type="button"
           onClick={() => setStatusFilter(statusFilter === 'optimal' ? 'all' : 'optimal')}
-          className={`p-4 rounded-3xl border text-left transition-all cursor-pointer active:scale-98 ${
+          className={`p-3 rounded-xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
             statusFilter === 'optimal'
-              ? 'bg-emerald-600 text-white border-emerald-600 shadow-md ring-2 ring-emerald-400/40'
-              : 'bg-white border-suka-brown/10 hover:border-emerald-500 shadow-xs'
+              ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+              : 'bg-suka-surface border-suka-border/60 hover:border-emerald-500 shadow-2xs'
           }`}
         >
-          <div className="flex items-center justify-between mb-1.5">
-            <span className={`text-xs font-black uppercase tracking-wider ${statusFilter === 'optimal' ? 'text-emerald-100' : 'text-emerald-700'}`}>
+          <div className="min-w-0">
+            <span className={`text-[10px] font-bold uppercase tracking-wider block ${statusFilter === 'optimal' ? 'text-emerald-100' : 'text-emerald-700'}`}>
               Sehat (&lt;35%)
             </span>
-            <CheckCircle2 className={`w-4 h-4 ${statusFilter === 'optimal' ? 'text-white' : 'text-emerald-600'}`} />
+            <p className={`text-base sm:text-lg font-extrabold tabular-nums leading-tight ${statusFilter === 'optimal' ? 'text-white' : 'text-emerald-950'}`}>
+              {metrics.optimalCount} <span className="text-[11px] font-semibold opacity-80">Menu</span>
+            </p>
           </div>
-          <p className={`text-xl sm:text-2xl font-black font-display ${statusFilter === 'optimal' ? 'text-white' : 'text-emerald-950'}`}>
-            {metrics.optimalCount} <span className="text-xs font-bold opacity-80">Menu</span>
-          </p>
+          <CheckCircle2 className={`size-4 shrink-0 ${statusFilter === 'optimal' ? 'text-white' : 'text-emerald-600'}`} />
         </button>
 
-        {/* Margin Kritis */}
         <button
+          type="button"
           onClick={() => setStatusFilter(statusFilter === 'critical' ? 'all' : 'critical')}
-          className={`p-4 rounded-3xl border text-left transition-all cursor-pointer active:scale-98 ${
+          className={`p-3 rounded-xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
             statusFilter === 'critical'
-              ? 'bg-red-600 text-white border-red-600 shadow-md ring-2 ring-red-400/40'
-              : 'bg-white border-suka-brown/10 hover:border-red-500 shadow-xs'
+              ? 'bg-red-600 text-white border-red-600 shadow-xs'
+              : 'bg-suka-surface border-suka-border/60 hover:border-red-500 shadow-2xs'
           }`}
         >
-          <div className="flex items-center justify-between mb-1.5">
-            <span className={`text-xs font-black uppercase tracking-wider ${statusFilter === 'critical' ? 'text-red-100' : 'text-red-700'}`}>
+          <div className="min-w-0">
+            <span className={`text-[10px] font-bold uppercase tracking-wider block ${statusFilter === 'critical' ? 'text-red-100' : 'text-red-700'}`}>
               Kritis (&gt;45%)
             </span>
-            <AlertTriangle className={`w-4 h-4 ${statusFilter === 'critical' ? 'text-white' : 'text-red-600'}`} />
+            <p className={`text-base sm:text-lg font-extrabold tabular-nums leading-tight ${statusFilter === 'critical' ? 'text-white' : 'text-red-950'}`}>
+              {metrics.criticalCount} <span className="text-[11px] font-semibold opacity-80">Menu</span>
+            </p>
           </div>
-          <p className={`text-xl sm:text-2xl font-black font-display ${statusFilter === 'critical' ? 'text-white' : 'text-red-950'}`}>
-            {metrics.criticalCount} <span className="text-xs font-bold opacity-80">Menu</span>
-          </p>
+          <AlertTriangle className={`size-4 shrink-0 ${statusFilter === 'critical' ? 'text-white' : 'text-red-600'}`} />
         </button>
       </div>
 
-      {/* ── Toolbar & Filters ── */}
-      <div className="p-4 sm:p-5 bg-white rounded-3xl border border-suka-brown/10 shadow-2xs space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          {/* Search Box */}
+      {/* ── Compact Toolbar & Filters ── */}
+      <div className="p-3 bg-suka-surface rounded-xl border border-suka-border/60 shadow-2xs space-y-2.5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
           <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-suka-brown/40" />
+            <Search className="size-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-suka-text-muted/60" />
             <input
               type="text"
               placeholder="Cari menu, resep, atau nama bahan..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-9 py-2.5 bg-suka-cream/40 border border-suka-brown/10 rounded-2xl text-xs font-bold text-suka-brown placeholder:text-suka-brown/40 focus:outline-none focus:border-suka-orange transition-all"
+              className="w-full h-9 pl-8 pr-8 py-1.5 bg-suka-surface-warm border border-suka-border/60 rounded-lg text-xs font-semibold text-suka-brown placeholder:text-suka-text-muted/60 focus:outline-none focus:border-suka-orange"
             />
             {searchTerm && (
               <button
+                type="button"
                 onClick={() => setSearchTerm('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-suka-brown/40 hover:text-suka-brown"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-suka-text-muted hover:text-suka-brown cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="size-3.5" />
               </button>
             )}
           </div>
 
-          {/* Action Buttons: Sort & Export */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Sort Selector */}
+          <div className="flex flex-wrap items-center gap-1.5">
             <Select
               value={sortBy}
               onChange={(val) => setSortBy(val as any)}
               aria-label="Urutkan Menu HPP"
-              leadingIcon={<SlidersHorizontal className="w-3.5 h-3.5" />}
+              leadingIcon={<SlidersHorizontal className="size-3.5" />}
               searchPlaceholder="Cari urutan..."
-              className="min-w-[210px]"
-              triggerClassName="bg-suka-cream/40 border-suka-brown/10 rounded-2xl shadow-none"
+              className="min-w-[195px]"
+              triggerClassName="bg-suka-surface-warm border-suka-border/60 rounded-lg shadow-none py-1.5 text-xs"
               options={[
                 { value: 'fc_desc', label: 'Food Cost Tertinggi (%)' },
                 { value: 'fc_asc', label: 'Food Cost Terendah (%)' },
@@ -284,39 +284,40 @@ export function HPPMenuBoard() {
               ]}
             />
 
-            {/* Refresh Button */}
             <button
+              type="button"
               onClick={() => refetch()}
               disabled={isRefetching}
-              className="p-2.5 rounded-2xl bg-suka-cream/40 hover:bg-suka-cream border border-suka-brown/10 text-suka-brown transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+              className="h-9 px-2.5 rounded-lg bg-suka-surface-warm hover:bg-suka-surface-muted border border-suka-border/60 text-suka-brown transition-colors cursor-pointer disabled:opacity-50"
               title="Refresh Data"
             >
-              <RefreshCw className={`w-4 h-4 text-suka-orange ${isRefetching ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`size-3.5 text-suka-orange ${isRefetching ? 'animate-spin' : ''}`} />
             </button>
 
-            {/* Export CSV Button */}
             <button
+              type="button"
               onClick={handleExportCsv}
               disabled={filteredItems.length === 0}
-              className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-suka-brown hover:bg-[#3d3128] text-white text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95 disabled:opacity-50"
+              className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg bg-suka-brown hover:bg-[#3d3128] text-white text-xs font-bold transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
             >
-              <Download className="w-3.5 h-3.5 text-suka-orange" />
-              <span className="hidden sm:inline">Export CSV</span>
+              <Download className="size-3.5 text-suka-orange" />
+              <span className="hidden sm:inline">CSV</span>
             </button>
           </div>
         </div>
 
         {/* Category Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none border-t border-suka-brown/5 pt-3">
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none border-t border-suka-border/40 pt-2">
           <button
+            type="button"
             onClick={() => setSelectedCategory('all')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors shrink-0 cursor-pointer ${
               selectedCategory === 'all'
                 ? 'bg-suka-brown text-white shadow-2xs'
-                : 'bg-suka-cream/40 text-suka-brown/70 hover:bg-suka-cream hover:text-suka-brown'
+                : 'bg-suka-surface-warm text-suka-text-muted hover:bg-suka-surface-muted hover:text-suka-brown'
             }`}
           >
-            Semua Kategori ({menuList.length})
+            Semua ({menuList.length})
           </button>
           {categories.map((cat) => {
             const count = menuList.filter((m) => m.kategori_nama === cat).length

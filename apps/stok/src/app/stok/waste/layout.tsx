@@ -51,7 +51,7 @@ export default function WasteLayout({ children }: { children: React.ReactNode })
             </>
           }
         >
-          <nav aria-label="Submenu Pengelolaan Waste" className="flex items-center gap-2 overflow-x-auto scrollbar-none">
+          <nav aria-label="Submenu Pengelolaan Waste" className="flex items-center gap-1 overflow-x-auto scrollbar-none -mb-px">
             {tabs.map((tab) => {
               const active = pathname.startsWith(tab.href)
               const Icon = tab.icon
@@ -61,20 +61,20 @@ export default function WasteLayout({ children }: { children: React.ReactNode })
                   key={tab.href}
                   href={tab.href}
                   aria-current={active ? 'page' : undefined}
-                  className={`min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
                     active
-                      ? 'bg-suka-brown text-white shadow-xs'
-                      : 'bg-suka-surface text-suka-text-muted hover:bg-suka-surface-muted hover:text-suka-brown border border-suka-border/60'
+                      ? 'bg-suka-brown text-white shadow-2xs'
+                      : 'text-suka-text-muted hover:bg-suka-surface-muted hover:text-suka-brown'
                   }`}
                 >
                   <Icon
-                    className={`size-4 shrink-0 ${active ? 'text-white' : 'text-suka-text-muted'}`}
+                    className={`size-3.5 shrink-0 ${active ? 'text-white' : 'text-suka-text-muted'}`}
                     aria-hidden="true"
                   />
                   <span>{tab.label}</span>
                   {typeof tab.badge === 'number' && tab.badge > 0 && (
                     <span
-                      className={`text-xs font-extrabold px-2 py-0.5 rounded-full leading-none ${
+                      className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full leading-none tabular-nums ${
                         active ? 'bg-white text-suka-brown' : 'bg-suka-danger text-white'
                       }`}
                     >
@@ -88,7 +88,7 @@ export default function WasteLayout({ children }: { children: React.ReactNode })
         </PageHeader>
 
         {/* Page Content (tanpa nested <main> karena AppLayout sudah memiliki <main>) */}
-        <div className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-6">
+        <div className="flex-1 w-full px-4 sm:px-5 py-4">
           {children}
         </div>
       </div>

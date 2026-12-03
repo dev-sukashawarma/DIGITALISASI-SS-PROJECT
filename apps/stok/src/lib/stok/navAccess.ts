@@ -37,3 +37,18 @@ const PEMBACA_JURNAL_MUTASI = [
 export const canViewJurnalMutasi = (role: Role) => has(PEMBACA_JURNAL_MUTASI, role)
 // Plafon & Belanja Outlet ikut grup Laporan Penjualan di sidebar.
 export const canViewBudgetOutlet = canViewSales
+
+const PEMBACA_INBOUND_OUTBOUND = ['kitchen', 'admin', 'purchasing', 'developer'] as const
+const PEMBACA_HPP = [
+  'kitchen', 'purchasing', 'admin_finance', 'admin', 'owner', 'spv', 'regional_manager', 'developer',
+] as const
+const PEMBACA_NILAI_PERSEDIAAN = [
+  'admin', 'owner', 'kitchen', 'purchasing', 'admin_finance', 'developer',
+] as const
+const PENGATUR_THRESHOLD = ['admin', 'developer'] as const
+
+export const canViewInboundOutbound = (role: Role) => has(PEMBACA_INBOUND_OUTBOUND, role)
+export const canViewHPP = (role: Role) => has(PEMBACA_HPP, role)
+export const canViewNilaiPersediaan = (role: Role) => has(PEMBACA_NILAI_PERSEDIAAN, role)
+export const canManageThreshold = (role: Role) => has(PENGATUR_THRESHOLD, role)
+

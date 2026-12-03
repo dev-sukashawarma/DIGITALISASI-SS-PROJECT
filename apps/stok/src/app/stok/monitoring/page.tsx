@@ -1,12 +1,5 @@
-'use client'
+import { redirect } from 'next/navigation'
 
-import { AppLayout } from '@/components/layout/AppLayout'
-import { MonitoringPage } from '@/components/monitoring/MonitoringPage'
-
-export default function Page() {
-  return (
-    <AppLayout>
-      <MonitoringPage />
-    </AppLayout>
-  )
+export default function OldMonitoringPage() {
+  redirect('/dashboard')
 }

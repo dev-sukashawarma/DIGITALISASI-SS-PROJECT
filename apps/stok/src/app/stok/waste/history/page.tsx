@@ -234,71 +234,45 @@ export default function WasteHistoryPage() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Filter Section Card */}
-      <div className="bg-white border border-suka-border/60 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-suka-border/20">
-          <div>
-            <h2 className="text-base sm:text-lg font-black text-suka-brown flex items-center gap-2">
-              <span>🔍</span> Filter Riwayat Waste
-            </h2>
-            <p className="text-xs text-suka-text-muted/70 font-semibold mt-0.5">
-              Tentukan periode tanggal, status persetujuan, outlet, bahan baku, dan urutan data
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 self-start sm:self-auto">
-            <button
-              type="button"
-              onClick={handleReset}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-suka-border/60 bg-suka-surface-muted/50 text-xs font-bold text-suka-text-muted hover:bg-suka-surface-muted active:scale-95 transition-all cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset</span>
-            </button>
-          </div>
-        </div>
-
+    <div className="space-y-4">
+      {/* Compact Filter Toolbar */}
+      <div className="bg-suka-surface border border-suka-border/60 rounded-xl p-3 sm:p-3.5 shadow-2xs space-y-2.5">
         {/* Date Inputs, Outlet, Bahan Baku & Sort Dropdown */}
-        <div className={`grid grid-cols-1 sm:grid-cols-2 ${outlets.length > 1 ? 'lg:grid-cols-3 xl:grid-cols-5' : 'lg:grid-cols-2 xl:grid-cols-4'} gap-3.5`}>
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${outlets.length > 1 ? 'lg:grid-cols-3 xl:grid-cols-5' : 'lg:grid-cols-2 xl:grid-cols-4'} gap-2.5`}>
           <div>
-            <label className="text-xs font-bold text-suka-text-muted uppercase tracking-wider block mb-1">
-              Dari Tanggal
+            <label className="text-[10px] font-bold text-suka-text-muted uppercase tracking-wider block mb-0.5">
+              Dari
             </label>
-            <div className="relative">
-              <input
-                type="date"
-                value={from}
-                onChange={(e) => {
-                  setFrom(e.target.value)
-                  setPage(1)
-                }}
-                className="w-full bg-suka-surface-muted/40 border border-suka-border/60 rounded-xl px-3 py-2 text-xs font-bold text-suka-brown focus:ring-2 focus:ring-suka-orange focus:outline-none"
-              />
-            </div>
+            <input
+              type="date"
+              value={from}
+              onChange={(e) => {
+                setFrom(e.target.value)
+                setPage(1)
+              }}
+              className="w-full bg-suka-surface-warm border border-suka-border/60 rounded-lg px-2.5 py-1.5 text-xs font-bold text-suka-brown focus:ring-1 focus:ring-suka-orange focus:outline-none"
+            />
           </div>
 
           <div>
-            <label className="text-xs font-bold text-suka-text-muted uppercase tracking-wider block mb-1">
-              Sampai Tanggal
+            <label className="text-[10px] font-bold text-suka-text-muted uppercase tracking-wider block mb-0.5">
+              Sampai
             </label>
-            <div className="relative">
-              <input
-                type="date"
-                value={to}
-                onChange={(e) => {
-                  setTo(e.target.value)
-                  setPage(1)
-                }}
-                className="w-full bg-suka-surface-muted/40 border border-suka-border/60 rounded-xl px-3 py-2 text-xs font-bold text-suka-brown focus:ring-2 focus:ring-suka-orange focus:outline-none"
-              />
-            </div>
+            <input
+              type="date"
+              value={to}
+              onChange={(e) => {
+                setTo(e.target.value)
+                setPage(1)
+              }}
+              className="w-full bg-suka-surface-warm border border-suka-border/60 rounded-lg px-2.5 py-1.5 text-xs font-bold text-suka-brown focus:ring-1 focus:ring-suka-orange focus:outline-none"
+            />
           </div>
 
           {outlets.length > 1 && (
             <div>
-              <label className="text-xs font-bold text-suka-text-muted uppercase tracking-wider block mb-1">
-                Pilih Outlet
+              <label className="text-[10px] font-bold text-suka-text-muted uppercase tracking-wider block mb-0.5">
+                Outlet
               </label>
               <Select
                 value={selectedOutlet}
@@ -308,9 +282,9 @@ export default function WasteHistoryPage() {
                 }}
                 aria-label="Pilih Outlet"
                 searchPlaceholder="Cari outlet..."
-                triggerClassName="bg-suka-surface-muted/40 border-suka-border/60 py-2"
+                triggerClassName="bg-suka-surface-warm border-suka-border/60 py-1.5 text-xs rounded-lg"
                 options={[
-                  { value: '', label: 'Semua Outlet Akses' },
+                  { value: '', label: 'Semua Outlet' },
                   ...outlets.map((o) => ({
                     value: o.id,
                     label: o.name.replace('SUKA SHAWARMA ', ''),
@@ -321,10 +295,10 @@ export default function WasteHistoryPage() {
           )}
 
           <div>
-            <label className="text-xs font-bold text-suka-text-muted uppercase tracking-wider block mb-1 flex items-center justify-between">
+            <label className="text-[10px] font-bold text-suka-text-muted uppercase tracking-wider mb-0.5 flex items-center justify-between">
               <span className="flex items-center gap-1">
-                <Package className="w-3 h-3 text-suka-orange" />
-                Pilih Bahan Baku
+                <Package className="size-3 text-suka-orange" />
+                Bahan Baku
               </span>
               {isCustomBahan && (
                 <button
@@ -333,7 +307,7 @@ export default function WasteHistoryPage() {
                     setSelectedBahanId('ALL')
                     setPage(1)
                   }}
-                  className="text-xs lowercase font-bold text-suka-orange hover:underline cursor-pointer"
+                  className="text-[10px] lowercase font-bold text-suka-orange hover:underline cursor-pointer"
                 >
                   semua
                 </button>
@@ -347,7 +321,7 @@ export default function WasteHistoryPage() {
               }}
               aria-label="Pilih Bahan Baku"
               searchPlaceholder="Cari bahan baku..."
-              triggerClassName="bg-suka-surface-muted/40 border-suka-border/60 py-2"
+              triggerClassName="bg-suka-surface-warm border-suka-border/60 py-1.5 text-xs rounded-lg"
               options={[
                 { value: 'ALL', label: 'Semua Bahan Baku' },
                 ...bahanBaku.map((b) => ({
@@ -359,10 +333,10 @@ export default function WasteHistoryPage() {
           </div>
 
           <div>
-            <label className="text-xs font-bold text-suka-text-muted uppercase tracking-wider block mb-1 flex items-center justify-between">
+            <label className="text-[10px] font-bold text-suka-text-muted uppercase tracking-wider mb-0.5 flex items-center justify-between">
               <span className="flex items-center gap-1">
-                <ArrowUpDown className="w-3 h-3 text-suka-orange" />
-                Urutkan Data
+                <ArrowUpDown className="size-3 text-suka-orange" />
+                Urutkan
               </span>
               {isCustomSort && (
                 <button
@@ -372,7 +346,7 @@ export default function WasteHistoryPage() {
                     setSortOrder('desc')
                     setPage(1)
                   }}
-                  className="text-xs lowercase font-bold text-suka-orange hover:underline cursor-pointer"
+                  className="text-[10px] lowercase font-bold text-suka-orange hover:underline cursor-pointer"
                 >
                   reset
                 </button>
@@ -383,39 +357,47 @@ export default function WasteHistoryPage() {
               onChange={(val) => handleSortChange(val)}
               aria-label="Urutkan Data"
               searchPlaceholder="Cari urutan..."
-              triggerClassName="bg-suka-surface-muted/40 border-suka-border/60 py-2"
+              triggerClassName="bg-suka-surface-warm border-suka-border/60 py-1.5 text-xs rounded-lg"
               options={sortOptions}
             />
           </div>
         </div>
 
-        {/* Quick Date Presets & Status Pills */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
-          {/* Quick Dates */}
+        {/* Quick Date Presets, Status Pills & Reset */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-suka-border/40">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-xs font-black uppercase text-suka-text-muted/50 tracking-wider mr-1">
+            <span className="text-[10px] font-extrabold uppercase text-suka-text-muted/60 tracking-wider mr-0.5">
               Preset:
             </span>
             <button
               type="button"
               onClick={() => handlePreset(0)}
-              className="px-2.5 py-1 text-xs font-bold rounded-lg border border-suka-border/40 bg-white hover:bg-suka-surface-muted text-suka-text-muted transition-colors cursor-pointer"
+              className="px-2 py-1 text-xs font-bold rounded-md border border-suka-border/50 bg-suka-surface-warm hover:bg-suka-surface-muted text-suka-text-muted transition-colors cursor-pointer"
             >
               Hari Ini
             </button>
             <button
               type="button"
               onClick={() => handlePreset(7)}
-              className="px-2.5 py-1 text-xs font-bold rounded-lg border border-suka-border/40 bg-white hover:bg-suka-surface-muted text-suka-text-muted transition-colors cursor-pointer"
+              className="px-2 py-1 text-xs font-bold rounded-md border border-suka-border/50 bg-suka-surface-warm hover:bg-suka-surface-muted text-suka-text-muted transition-colors cursor-pointer"
             >
               7 Hari
             </button>
             <button
               type="button"
               onClick={() => handlePreset(30)}
-              className="px-2.5 py-1 text-xs font-bold rounded-lg border border-suka-border/40 bg-white hover:bg-suka-surface-muted text-suka-text-muted transition-colors cursor-pointer"
+              className="px-2 py-1 text-xs font-bold rounded-md border border-suka-border/50 bg-suka-surface-warm hover:bg-suka-surface-muted text-suka-text-muted transition-colors cursor-pointer"
             >
               30 Hari
+            </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-suka-border/50 text-xs font-bold text-suka-text-muted hover:text-suka-danger hover:border-red-200 transition-colors cursor-pointer"
+              title="Reset semua filter"
+            >
+              <RotateCcw className="size-3" />
+              <span>Reset</span>
             </button>
           </div>
 

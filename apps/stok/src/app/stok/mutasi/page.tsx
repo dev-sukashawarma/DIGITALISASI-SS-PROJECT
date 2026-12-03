@@ -1,95 +1,97 @@
-'use client';
+'use client'
 
-import { useState } from 'react';
-import Link from 'next/link';
-import { useAuth } from '@suka/auth';
-import { useOutletScope } from '@/hooks/useOutletScope';
-import { useMutasiList, useMutasiBadge } from '@/hooks/useMutasi';
-import { MutasiList } from '@/components/stok/MutasiList';
-import { OutletSwitcher } from '@/components/common/OutletSwitcher';
-import { UserAvatarDropdown } from '@/components/common/UserAvatarDropdown';
-import { AppLayout } from '@/components/layout/AppLayout';
-import { isMutasiActionable } from '@/lib/stok/mutasiBadge';
-import { Plus, Loader2, Clock, CheckCircle2, ListFilter } from 'lucide-react';
+import { useState } from 'react'
+import Link from 'next/link'
+import { useAuth } from '@suka/auth'
+import { useOutletScope } from '@/hooks/useOutletScope'
+import { useMutasiList, useMutasiBadge } from '@/hooks/useMutasi'
+import { MutasiList } from '@/components/stok/MutasiList'
+import { OutletSwitcher } from '@/components/common/OutletSwitcher'
+import { UserAvatarDropdown } from '@/components/common/UserAvatarDropdown'
+import { AppLayout } from '@/components/layout/AppLayout'
+import { PageHeader } from '@/components/common/PageHeader'
+import { HubTabs } from '@/components/common/HubTabs'
+import { isMutasiActionable } from '@/lib/stok/mutasiBadge'
+import { Plus, Loader2, Clock, CheckCircle2, ListFilter } from 'lucide-react'
 
 export default function MutasiPage() {
-  const { outletStaff } = useAuth();
-  const { selectedOutletId, boundOutlets } = useOutletScope();
-  const [activeTab, setActiveTab] = useState<'actionable' | 'all' | 'selesai'>('all');
-  
-  const isGudangSelected = boundOutlets.find(o => o.id === selectedOutletId)?.name?.toUpperCase().includes('GUDANG');
-  const queryOutletId = isGudangSelected ? undefined : (selectedOutletId || undefined);
-  
-  const { mutasi, loading, error } = useMutasiList(queryOutletId);
-  const { badgeCount: pendingCount } = useMutasiBadge(queryOutletId);
+  const { outletStaff } = useAuth()
+  const { selectedOutletId, boundOutlets } = useOutletScope()
+  const [activeTab, setActiveTab] = useState<'actionable' | 'all' | 'selesai'>('all')
+
+  const isGudangSelected = boundOutlets
+    .find((o) => o.id === selectedOutletId)
+    ?.name?.toUpperCase()
+    .includes('GUDANG')
+  const queryOutletId = isGudangSelected ? undefined : selectedOutletId || undefined
+
+  const { mutasi, loading, error } = useMutasiList(queryOutletId)
+  const { badgeCount: pendingCount } = useMutasiBadge(queryOutletId)
 
   if (!outletStaff) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-suka-surface-warm">
-        <div className="text-center space-y-4">
-          <Loader2 className="w-12 h-12 animate-spin text-suka-orange mx-auto" />
-          <p className="text-suka-brown font-bold uppercase tracking-wider text-sm">Memuat Data...</p>
+      <div className="min-h-screen flex items-center justify-center bg-suka-canvas">
+        <div className="text-center space-y-3">
+          <Loader2 className="size-8 animate-spin text-suka-orange mx-auto" />
+          <p className="text-suka-brown font-bold uppercase tracking-wider text-xs">Memuat Data...</p>
         </div>
       </div>
-    );
+    )
   }
 
   const actionableItems = (mutasi || []).filter((item) =>
     isMutasiActionable(item, outletStaff.role, queryOutletId)
-  );
+  )
   const selesaiItems = (mutasi || []).filter(
     (item) => item.status === 'selesai' || item.status === 'ditolak'
-  );
+  )
 
   const displayItems =
     activeTab === 'actionable'
       ? actionableItems
       : activeTab === 'selesai'
       ? selesaiItems
-      : mutasi || [];
+      : mutasi || []
 
   return (
     <AppLayout>
-      <div className="min-h-screen bg-suka-surface-warm text-suka-text pb-24">
-        {/* Header Banner */}
-        <header className="bg-white/95 backdrop-blur-md border-b border-suka-brown/10 px-4 sm:px-6 py-4 flex items-center justify-between shadow-2xs sticky top-0 z-20">
-          <div>
-            <h1 className="text-lg sm:text-xl font-extrabold text-suka-brown tracking-tight truncate">
-              Mutasi Antar Outlet
-            </h1>
-            <p className="text-xs text-suka-brown/60 font-bold uppercase tracking-wider mt-0.5">
-              Transfer & Perpindahan Stok Fisik
-            </p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <OutletSwitcher />
-            <UserAvatarDropdown />
-          </div>
-        </header>
+      <div className="min-h-full bg-suka-canvas text-suka-text">
+        <PageHeader
+          title="Permintaan & Mutasi"
+          subtitle="Transfer & perpindahan stok antar outlet"
+          actions={
+            <>
+              <Link
+                href="/stok/mutasi/new"
+                className="h-9 px-3 bg-suka-orange hover:bg-orange-600 active:scale-95 text-white rounded-lg font-bold text-xs transition-all inline-flex items-center gap-1.5 shadow-2xs"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                <span>Mutasi Baru</span>
+              </Link>
+              <OutletSwitcher />
+              <UserAvatarDropdown />
+            </>
+          }
+        >
+          <HubTabs hub="permintaan-mutasi" />
+        </PageHeader>
 
-        {/* Main Container */}
-        <main className="max-w-4xl mx-auto px-4 sm:px-6 mt-6 space-y-6">
-          <Link href="/stok/mutasi/new" className="block">
-            <button className="w-full py-3.5 bg-suka-orange hover:bg-orange-600 active:bg-orange-700 text-white rounded-2xl font-black text-sm transition-all shadow-xs uppercase tracking-wider active:scale-95 flex items-center justify-center gap-2 cursor-pointer">
-              <Plus className="w-5 h-5" /> Buat Mutasi Baru
-            </button>
-          </Link>
-
-          {/* Sub Tabs Filter with Badges */}
-          <div className="flex bg-white p-1.5 rounded-2xl shadow-xs border border-suka-brown/10 max-w-lg mx-auto sm:mx-0">
+        <div className="max-w-5xl mx-auto px-4 sm:px-5 py-4 space-y-4">
+          <div className="inline-flex bg-suka-surface p-1 rounded-xl shadow-2xs border border-suka-border/60 w-full sm:w-auto">
             <button
+              type="button"
               onClick={() => setActiveTab('all')}
-              className={`flex-1 py-2 px-3 text-xs font-extrabold uppercase tracking-wider rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`flex-1 sm:flex-none py-1.5 px-3 text-xs font-bold rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer ${
                 activeTab === 'all'
                   ? 'bg-suka-orange text-white shadow-2xs'
-                  : 'text-suka-brown/70 hover:bg-suka-cream/50'
+                  : 'text-suka-text-muted hover:text-suka-brown hover:bg-suka-surface-muted'
               }`}
             >
-              <ListFilter className="w-3.5 h-3.5" />
+              <ListFilter className="size-3.5" />
               <span>Semua</span>
               <span
-                className={`text-xs font-bold px-1.5 py-0.5 rounded-full ${
-                  activeTab === 'all' ? 'bg-white/25 text-white' : 'bg-suka-brown/10 text-suka-brown/80'
+                className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums ${
+                  activeTab === 'all' ? 'bg-white/25 text-white' : 'bg-suka-brown/10 text-suka-brown'
                 }`}
               >
                 {mutasi?.length || 0}
@@ -97,58 +99,62 @@ export default function MutasiPage() {
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveTab('actionable')}
-              className={`flex-1 py-2 px-3 text-xs font-extrabold uppercase tracking-wider rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`flex-1 sm:flex-none py-1.5 px-3 text-xs font-bold rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer ${
                 activeTab === 'actionable'
                   ? 'bg-suka-orange text-white shadow-2xs'
-                  : 'text-suka-brown/70 hover:bg-suka-cream/50'
+                  : 'text-suka-text-muted hover:text-suka-brown hover:bg-suka-surface-muted'
               }`}
             >
-              <Clock className="w-3.5 h-3.5" />
+              <Clock className="size-3.5" />
               <span className="truncate">Perlu Tindakan</span>
               {pendingCount > 0 && (
                 <span
-                  className={`text-xs font-black min-w-4 h-4 px-1 flex items-center justify-center rounded-full animate-scale-in ${
+                  className={`text-[10px] font-extrabold min-w-4 h-4 px-1 inline-flex items-center justify-center rounded-full tabular-nums ${
                     activeTab === 'actionable'
                       ? 'bg-white text-suka-orange'
-                      : 'bg-red-500 text-white'
+                      : 'bg-suka-danger text-white'
                   }`}
                 >
-                  {pendingCount > 9 ? '9+' : pendingCount}
+                  {pendingCount > 99 ? '99+' : pendingCount}
                 </span>
               )}
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveTab('selesai')}
-              className={`flex-1 py-2 px-3 text-xs font-extrabold uppercase tracking-wider rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`flex-1 sm:flex-none py-1.5 px-3 text-xs font-bold rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer ${
                 activeTab === 'selesai'
                   ? 'bg-suka-orange text-white shadow-2xs'
-                  : 'text-suka-brown/70 hover:bg-suka-cream/50'
+                  : 'text-suka-text-muted hover:text-suka-brown hover:bg-suka-surface-muted'
               }`}
             >
-              <CheckCircle2 className="w-3.5 h-3.5" />
+              <CheckCircle2 className="size-3.5" />
               <span>Selesai</span>
               <span
-                className={`text-xs font-bold px-1.5 py-0.5 rounded-full ${
-                  activeTab === 'selesai' ? 'bg-white/25 text-white' : 'bg-suka-brown/10 text-suka-brown/80'
+                className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums ${
+                  activeTab === 'selesai' ? 'bg-white/25 text-white' : 'bg-suka-brown/10 text-suka-brown'
                 }`}
               >
                 {selesaiItems.length}
               </span>
             </button>
           </div>
-          
+
           {error && (
-            <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-xs font-bold text-red-700">
-              🚨 Error: {error}
+            <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-xs font-bold text-red-700">
+              Error: {error}
             </div>
           )}
 
           {loading ? (
-            <div className="flex flex-col items-center justify-center py-20 text-center">
-              <Loader2 className="w-10 h-10 animate-spin text-suka-orange mx-auto" />
-              <p className="text-suka-brown/70 font-bold uppercase tracking-wider text-xs mt-4 animate-pulse">Memuat data mutasi...</p>
+            <div className="flex flex-col items-center justify-center py-16 text-center">
+              <Loader2 className="size-8 animate-spin text-suka-orange mx-auto" />
+              <p className="text-suka-text-muted font-bold uppercase tracking-wider text-xs mt-3">
+                Memuat data mutasi...
+              </p>
             </div>
           ) : (
             <MutasiList
@@ -162,8 +168,8 @@ export default function MutasiPage() {
               }
             />
           )}
-        </main>
+        </div>
       </div>
     </AppLayout>
-  );
+  )
 }

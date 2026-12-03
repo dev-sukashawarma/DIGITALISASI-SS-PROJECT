@@ -61,11 +61,11 @@ export function CrewDashboard() {
               type="button"
               onClick={handleRefresh}
               disabled={isRefreshing}
-              className="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 bg-suka-surface-warm hover:bg-suka-surface-muted text-suka-brown border border-suka-border/60 rounded-xl text-xs font-bold transition-colors cursor-pointer active:scale-95 disabled:opacity-60"
+              className="h-9 inline-flex items-center gap-1.5 px-3 bg-suka-surface-warm hover:bg-suka-surface-muted text-suka-brown border border-suka-border/60 rounded-lg text-xs font-bold transition-colors cursor-pointer active:scale-95 disabled:opacity-60"
               title="Segarkan Data"
             >
               <RefreshCw
-                className={`size-4 text-suka-orange ${isRefreshing ? 'animate-spin' : ''}`}
+                className={`size-3.5 text-suka-orange ${isRefreshing ? 'animate-spin' : ''}`}
                 aria-hidden="true"
               />
               <span className="hidden sm:inline">Segarkan</span>
@@ -76,7 +76,7 @@ export function CrewDashboard() {
       />
 
       {/* Konten utama tanpa nested <main> & tanpa double pb-24 */}
-      <div className="px-4 sm:px-6 flex flex-col gap-5 py-5 max-w-7xl mx-auto w-full">
+      <div className="px-4 sm:px-5 flex flex-col gap-3.5 py-3.5 max-w-7xl mx-auto w-full">
         {/* Error state ramah pengguna dengan tombol Coba Lagi */}
         {isError && (
           <div className="w-full p-4 bg-red-50 text-suka-danger rounded-2xl border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

@@ -142,66 +142,61 @@ export function HargaBahanTable({
         className="hover:bg-suka-cream/20 transition-colors duration-150"
       >
         {/* Bahan Baku */}
-        <td className="py-3.5 px-5">
-          <div className="font-extrabold text-suka-brown text-sm">
-            {item.nama}
-          </div>
-          <div className="flex items-center gap-1.5 text-xs text-suka-brown/60 font-medium mt-0.5">
-            <span className="px-1.5 py-0.5 rounded bg-suka-cream/80 text-suka-brown/80 font-mono text-xs font-bold">
+        <td className="py-2 px-3.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="font-bold text-suka-brown text-xs">{item.nama}</span>
+            <span className="px-1.5 py-0.5 rounded bg-suka-cream/80 text-suka-brown/80 font-mono text-[10px] font-bold">
               {item.satuan ? item.satuan.toUpperCase() : 'PCS'}
             </span>
-            <span>·</span>
-            <span className="text-suka-brown/70">{item.kategori_nama}</span>
+            <span className="text-[11px] text-suka-text-muted">{item.kategori_nama}</span>
           </div>
         </td>
 
         {/* Supplier & Tanggal PO */}
-        <td className="py-3.5 px-4">
+        <td className="py-2 px-3">
           {item.supplier_terakhir ? (
             <div>
-              <div className="font-bold text-suka-brown flex items-center gap-1">
-                <Building2 className="w-3.5 h-3.5 text-suka-brown/50 shrink-0" />
+              <div className="font-bold text-xs text-suka-brown flex items-center gap-1">
+                <Building2 className="size-3 text-suka-text-muted/60 shrink-0" />
                 <span className="truncate max-w-[180px]">{item.supplier_terakhir}</span>
               </div>
-              <div className="text-xs text-suka-brown/60 font-medium mt-0.5">
+              <div className="text-[11px] text-suka-text-muted">
                 {item.tgl_po_terakhir
                   ? new Date(item.tgl_po_terakhir).toLocaleDateString('id-ID', {
                       day: 'numeric',
                       month: 'short',
-                      year: 'numeric'
+                      year: 'numeric',
                     })
                   : ''}{' '}
                 · {item.nomor_po_terakhir}
               </div>
             </div>
           ) : (
-            <span className="text-suka-brown/40 text-xs italic">Belum ada PO</span>
+            <span className="text-suka-text-muted/50 text-xs italic">Belum ada PO</span>
           )}
         </td>
 
         {/* Harga Terakhir / Master */}
-        <td className="py-3.5 px-4 text-right">
-          <div className="font-black text-suka-brown text-sm">
+        <td className="py-2 px-3 text-right">
+          <div className="font-extrabold text-suka-brown text-xs tabular-nums">
             {formatRupiah(item.harga_terakhir ?? item.harga_master)}
+            {item.satuan && <span className="font-normal text-[11px] text-suka-text-muted">/{item.satuan}</span>}
           </div>
-          <div className="flex items-center justify-end gap-1 text-xs text-suka-brown/50 font-bold">
-            {item.harga_terakhir === null && item.harga_master !== null && (
-              <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 font-bold text-xs border border-amber-200">
-                Master
-              </span>
-            )}
-            {item.satuan && <span>/{item.satuan}</span>}
-          </div>
+          {item.harga_terakhir === null && item.harga_master !== null && (
+            <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 font-bold text-[10px] border border-amber-200">
+              Master
+            </span>
+          )}
         </td>
 
         {/* Harga Pembelian Sebelumnya */}
-        <td className="py-3.5 px-4 text-right">
+        <td className="py-2 px-3 text-right">
           {item.harga_sebelumnya !== null ? (
             <div>
-              <div className="font-bold text-suka-brown/70 text-xs">
+              <div className="font-bold text-suka-brown/75 text-xs tabular-nums">
                 {formatRupiah(item.harga_sebelumnya)}
               </div>
-              <div className="text-xs text-suka-brown/40 font-mono mt-0.5">
+              <div className="text-[10px] text-suka-text-muted/70 font-mono">
                 {item.nomor_po_sebelumnya || ''}
               </div>
             </div>
@@ -211,11 +206,11 @@ export function HargaBahanTable({
         </td>
 
         {/* Perubahan / Fluktuasi */}
-        <td className="py-3.5 px-5 text-right">
+        <td className="py-2 px-3 text-right">
           {item.selisih_pct_prev !== null ? (
-            <div>
+            <div className="inline-flex flex-col items-end">
               <span
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black tracking-wider border shadow-2xs ${
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold border tabular-nums ${
                   isUp
                     ? 'bg-red-50 text-red-600 border-red-200'
                     : isDown
@@ -223,35 +218,33 @@ export function HargaBahanTable({
                     : 'bg-gray-50 text-gray-600 border-gray-200'
                 }`}
               >
-                {isUp && <TrendingUp className="w-3 h-3" />}
-                {isDown && <TrendingDown className="w-3 h-3" />}
-                {isFlat && <Minus className="w-3 h-3" />}
+                {isUp && <TrendingUp className="size-3" />}
+                {isDown && <TrendingDown className="size-3" />}
+                {isFlat && <Minus className="size-3" />}
                 {isUp ? '+' : ''}
                 {(item.selisih_pct_prev * 100).toFixed(1)}%
               </span>
-              <div className="text-xs text-suka-brown/70 font-bold mt-1">
-                {item.selisih_nominal_prev !== null && (
-                  <span>
-                    {item.selisih_nominal_prev > 0 ? '+' : ''}
-                    {formatRupiah(item.selisih_nominal_prev)}
-                  </span>
-                )}
-              </div>
+              {item.selisih_nominal_prev !== null && (
+                <span className="text-[10px] text-suka-text-muted font-semibold mt-0.5 tabular-nums">
+                  {item.selisih_nominal_prev > 0 ? '+' : ''}
+                  {formatRupiah(item.selisih_nominal_prev)}
+                </span>
+              )}
             </div>
           ) : (
-            <span className="text-suka-brown/40 text-xs font-medium italic">Pembelian Pertama</span>
+            <span className="text-suka-text-muted/60 text-[11px] italic">Baru</span>
           )}
         </td>
 
         {/* Action Button: Lihat Riwayat Detail */}
-        <td className="py-3.5 pr-5 pl-3 text-center">
+        <td className="py-2 pr-3.5 pl-2 text-center">
           <button
             type="button"
             onClick={() => onOpenDetail(item)}
             title="Lihat Riwayat & Grafik Pembelian"
-            className="px-3 py-1.5 rounded-xl bg-white border border-suka-brown/15 text-suka-brown hover:bg-suka-cream hover:border-suka-orange text-xs font-bold transition-all shadow-2xs active:scale-95 flex items-center gap-1.5 mx-auto cursor-pointer"
+            className="px-2.5 py-1 rounded-lg bg-suka-surface border border-suka-border/70 text-suka-brown hover:bg-suka-cream hover:border-suka-orange text-xs font-bold transition-colors inline-flex items-center gap-1 cursor-pointer"
           >
-            <Eye className="w-3.5 h-3.5 text-suka-orange" />
+            <Eye className="size-3 text-suka-orange" />
             <span>Riwayat</span>
           </button>
         </td>
@@ -303,29 +296,26 @@ export function HargaBahanTable({
       </div>
 
       {/* Main Table Container */}
-      <div className="bg-white rounded-3xl border border-suka-brown/10 shadow-xs overflow-hidden">
+      <div className="bg-suka-surface rounded-xl border border-suka-border/60 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[850px]">
+          <table className="w-full text-left border-collapse min-w-[820px]">
             <thead>
-              <tr className="bg-suka-cream/50 text-suka-brown/70 text-xs uppercase font-black tracking-widest border-b border-suka-brown/10">
-                {/* Bahan Baku */}
-                <th className="py-4 px-5 cursor-pointer group" onClick={() => handleSort('nama')}>
+              <tr className="bg-suka-cream/50 text-suka-brown/75 text-[11px] uppercase font-extrabold tracking-wider border-b border-suka-brown/10">
+                <th className="py-2.5 px-3.5 cursor-pointer group" onClick={() => handleSort('nama')}>
                   <div className="flex items-center gap-1.5">
                     <span>Nama Bahan Baku</span>
                     {renderSortIcon('nama')}
                   </div>
                 </th>
 
-                {/* Supplier Terakhir */}
-                <th className="py-4 px-4 cursor-pointer group" onClick={() => handleSort('tgl_po_terakhir')}>
+                <th className="py-2.5 px-3 cursor-pointer group" onClick={() => handleSort('tgl_po_terakhir')}>
                   <div className="flex items-center gap-1.5">
                     <span>Vendor Terakhir</span>
                     {renderSortIcon('tgl_po_terakhir')}
                   </div>
                 </th>
 
-                {/* Harga Beli Terakhir */}
-                <th className="py-4 px-4 text-right cursor-pointer group" onClick={() => handleSort('harga_terakhir')}>
+                <th className="py-2.5 px-3 text-right cursor-pointer group" onClick={() => handleSort('harga_terakhir')}>
                   <div className="flex items-center justify-end gap-1.5">
                     <span>Harga Terakhir</span>
                     {renderSortIcon('harga_terakhir')}

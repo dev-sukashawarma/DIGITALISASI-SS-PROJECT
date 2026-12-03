@@ -31,7 +31,7 @@ const rupiahRingkas = (n: number) => {
 const angka = (n: number, desimal = 1) =>
   n.toLocaleString('id-ID', { maximumFractionDigits: desimal })
 
-export function NilaiPersediaanBoard() {
+export function NilaiPersediaanBoard({ compactHeader = false }: { compactHeader?: boolean } = {}) {
   const { outlets, total, loading, error, refresh } = useNilaiPersediaan()
   const [terbuka, setTerbuka] = useState<Set<string>>(new Set())
 
@@ -81,23 +81,39 @@ export function NilaiPersediaanBoard() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-suka-brown">Nilai Persediaan</h1>
-          <p className="mt-1 max-w-2xl text-sm text-[#8b6f5c]">
-            Uang yang sedang berbentuk barang — bahan baku yang sudah dibayar tapi
-            belum terjual, di gudang maupun di outlet.
+    <div className="space-y-4">
+      {compactHeader ? (
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs text-suka-text-muted">
+            Nilai stok bahan baku yang sudah dibayar tapi belum terjual, di gudang maupun outlet.
           </p>
+          <button
+            type="button"
+            onClick={() => refresh()}
+            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-suka-border bg-suka-surface px-2.5 py-1.5 text-xs font-bold text-suka-brown hover:bg-suka-surface-muted cursor-pointer"
+          >
+            <RefreshCw className="size-3.5 text-suka-orange" />
+            Muat ulang
+          </button>
         </div>
-        <button
-          onClick={() => refresh()}
-          className="flex shrink-0 items-center gap-2 rounded-lg border border-suka-border bg-white px-3 py-2 text-sm text-suka-brown hover:bg-suka-surface-muted"
-        >
-          <RefreshCw className="h-4 w-4" />
-          Muat ulang
-        </button>
-      </div>
+      ) : (
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-suka-brown">Nilai Persediaan</h1>
+            <p className="mt-1 max-w-2xl text-sm text-[#8b6f5c]">
+              Uang yang sedang berbentuk barang — bahan baku yang sudah dibayar tapi
+              belum terjual, di gudang maupun di outlet.
+            </p>
+          </div>
+          <button
+            onClick={() => refresh()}
+            className="flex shrink-0 items-center gap-2 rounded-lg border border-suka-border bg-white px-3 py-2 text-sm text-suka-brown hover:bg-suka-surface-muted"
+          >
+            <RefreshCw className="h-4 w-4" />
+            Muat ulang
+          </button>
+        </div>
+      )}
 
       {/* Kartu ringkasan.
           Nilai pasti dan belum-pasti sengaja TIDAK digabung jadi satu angka

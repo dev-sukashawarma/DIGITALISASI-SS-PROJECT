@@ -14,6 +14,8 @@ import { ThresholdTable } from './ThresholdTable'
 import { useAuth } from '@suka/auth'
 import { Select, Skeleton } from '@suka/design-system'
 import { PageHeader } from '@/components/common/PageHeader'
+import { HubTabs } from '@/components/common/HubTabs'
+import { UserAvatarDropdown } from '@/components/common/UserAvatarDropdown'
 import { AlertTriangle } from 'lucide-react'
 
 export function ThresholdPage() {
@@ -69,13 +71,14 @@ export function ThresholdPage() {
   return (
     <div className="min-h-full bg-suka-canvas text-suka-text">
       <PageHeader
-        title="Pengaturan Batas Minimum Stok"
-        subtitle="Atur ambang batas peringatan kritis dan menipis per outlet"
-        backHref="/dashboard"
-        backLabel="Kembali ke Monitoring"
-      />
+        title="Monitoring Stok"
+        subtitle="Pengaturan ambang batas kritis & menipis per outlet"
+        actions={<UserAvatarDropdown />}
+      >
+        <HubTabs hub="monitoring-settings" />
+      </PageHeader>
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <div className="max-w-5xl mx-auto px-4 sm:px-5 py-4 space-y-4">
         <div className="bg-suka-surface border border-suka-border/60 rounded-2xl p-4 sm:p-5 shadow-[var(--shadow-card)]">
           <label className="block text-xs font-bold text-suka-brown mb-2">Pilih Outlet</label>
           <Select

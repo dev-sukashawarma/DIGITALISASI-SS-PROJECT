@@ -1,9 +1,10 @@
 'use client'
 import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
-import { Scale } from 'lucide-react'
+import { Scale, FileDown, Loader2, SearchCheck } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { useAuth } from '@suka/auth'
+import { toast } from 'sonner'
 import type { Opname, OpnameItem } from '@/types/stok'
 import { useBahanBaku } from '@/hooks/useBahanBaku'
 import { formatTriUnitSaldoFromGram } from '@/lib/format/compositeUnit'
@@ -20,6 +21,10 @@ import {
   SUSUT_POS_SAOS_PERSEN,
 } from '@/lib/stok/selisih'
 import { fetchPemakaianPosOpnameAction } from '@/app/actions/opname'
+import { fetchAnalisaOpnameHqAction, type OpnameHqSessionReport } from '@/app/actions/opnameHqReport'
+import { exportOpnameHqDetailToPdf } from '@/lib/export/exportOpnameHqPdf'
+import type { KemungkinanSelisihHq } from '@/lib/stok/diagnosaSelisihHq'
+import { GUDANG_PUSAT_ID } from '@/lib/stok/outletPapan'
 import { isBahanOpname } from '@/lib/stok/opnameScope'
 import { ringkasWasteOpname, type WasteReportRow, type WasteOpnameRingkas } from '@/lib/stok/wasteOpname'
 import { canViewJurnalMutasi } from '@/lib/stok/navAccess'
@@ -42,7 +47,72 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
     reports: WasteReportRow[]; approvedAt: Record<string, string>; start: string; cutoff: string
   } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [hqReport, setHqReport] = useState<OpnameHqSessionReport | null>(null)
+  const [hqLoading, setHqLoading] = useState(false)
+  const [exportingPdf, setExportingPdf] = useState(false)
   const { bahanBaku, loading: bahanLoading } = useBahanBaku()
+
+  const isHq = opname?.outlet_id === GUDANG_PUSAT_ID
+  const canViewHqAnalysis = isHq && canViewJurnalMutasi(role)
+
+  const kemungkinanByBahan = useMemo(() => {
+    const map: Record<string, KemungkinanSelisihHq[]> = {}
+    if (!hqReport) return map
+    for (const it of hqReport.items) {
+      if (it.kemungkinan && it.kemungkinan.length > 0) {
+        map[it.bahan_baku_id] = it.kemungkinan
+      }
+    }
+    return map
+  }, [hqReport])
+
+  useEffect(() => {
+    if (!canViewHqAnalysis || !opname?.id) {
+      setHqReport(null)
+      return
+    }
+    let cancelled = false
+    setHqLoading(true)
+    fetchAnalisaOpnameHqAction(opname.id)
+      .then((res) => {
+        if (cancelled) return
+        if (!res.error && res.data) {
+          setHqReport(res.data)
+        }
+      })
+      .catch((e) => {
+        console.warn('[OpnameDetail] fetchAnalisaOpnameHqAction:', e)
+      })
+      .finally(() => {
+        if (!cancelled) setHqLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [canViewHqAnalysis, opname?.id])
+
+  const handleExportPdfHq = async () => {
+    if (!opname?.id || exportingPdf) return
+    setExportingPdf(true)
+    try {
+      let report = hqReport
+      if (!report) {
+        const res = await fetchAnalisaOpnameHqAction(opname.id)
+        if (res.error || !res.data) {
+          toast.error(res.error || 'Gagal menyiapkan data laporan PDF HQ')
+          return
+        }
+        report = res.data
+        setHqReport(report)
+      }
+      await exportOpnameHqDetailToPdf(report)
+      toast.success('Laporan PDF Opname HQ berhasil diunduh.')
+    } catch (e: any) {
+      toast.error(e?.message || 'Gagal membuat PDF Opname HQ')
+    } finally {
+      setExportingPdf(false)
+    }
+  }
 
   const bahanMap = useMemo(() => {
     const map: Record<string, {
@@ -348,10 +418,30 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
           )}
 
           {canViewJurnalMutasi(role) && (
-            <div className="pt-2 border-t border-[#d9c2b2]/10">
+            <div className="pt-2 border-t border-[#d9c2b2]/10 flex flex-col sm:flex-row gap-2">
+              {canViewHqAnalysis && (
+                <button
+                  type="button"
+                  onClick={handleExportPdfHq}
+                  disabled={exportingPdf}
+                  className="flex-1 py-2.5 px-4 bg-[#701604] hover:bg-[#581002] disabled:opacity-50 text-white rounded-xl font-black text-xs transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer active:scale-98"
+                >
+                  {exportingPdf ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Menyiapkan PDF HQ...</span>
+                    </>
+                  ) : (
+                    <>
+                      <FileDown className="w-4 h-4" />
+                      <span>Export PDF Opname HQ</span>
+                    </>
+                  )}
+                </button>
+              )}
               <Link
                 href={`/stok/jurnal-mutasi?outletId=${opname.outlet_id}&opnameId=${opname.id}`}
-                className="w-full py-2.5 px-4 bg-suka-orange hover:bg-orange-600 active:bg-orange-700 text-white rounded-xl font-black text-xs transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer active:scale-98"
+                className="flex-1 py-2.5 px-4 bg-suka-orange hover:bg-orange-600 active:bg-orange-700 text-white rounded-xl font-black text-xs transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer active:scale-98"
               >
                 <Scale className="w-4 h-4" />
                 <span>🔍 Audit Jurnal & Rekonsiliasi Bahan</span>
@@ -651,6 +741,57 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
                                       : '✅ Dalam Batas'}
                                 </span>
                               )}
+                            </div>
+                          )}
+
+                          {/* Analisa Kemungkinan Penyebab Selisih — Khusus Gudang Pusat (HQ) */}
+                          {canViewHqAnalysis && it.qty_fisik !== null && Math.abs(it.selisih) > 0.01 && (
+                            <div className="mt-2 pt-2 border-t border-[#d9c2b2]/30 space-y-1.5">
+                              <div className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-wider text-[#701604]">
+                                <SearchCheck className="w-3 h-3 text-[#f29744]" />
+                                <span>Kemungkinan Penyebab Selisih (HQ)</span>
+                              </div>
+                              {hqLoading && !kemungkinanByBahan[it.bahan_baku_id] ? (
+                                <p className="text-[9px] text-[#544437]/60 italic animate-pulse">
+                                  Menganalisa jejak transaksi & pola input...
+                                </p>
+                              ) : (kemungkinanByBahan[it.bahan_baku_id] ?? []).length > 0 ? (
+                                <div className="space-y-1">
+                                  {(kemungkinanByBahan[it.bahan_baku_id] ?? []).slice(0, 3).map((k, kIdx) => (
+                                    <div
+                                      key={`${k.kategori}-${kIdx}`}
+                                      className={`rounded-lg px-2 py-1.5 border text-[9px] leading-snug ${
+                                        k.tingkat === 'tinggi'
+                                          ? 'bg-red-50/75 border-red-200/80 text-[#701604]'
+                                          : k.tingkat === 'sedang'
+                                            ? 'bg-amber-50/80 border-amber-200/80 text-[#7c3f00]'
+                                            : 'bg-slate-50 border-slate-200/80 text-slate-700'
+                                      }`}
+                                    >
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span
+                                          className={`px-1.5 py-0.2 rounded text-[7.5px] font-black uppercase tracking-wider ${
+                                            k.tingkat === 'tinggi'
+                                              ? 'bg-[#ba1a1a] text-white'
+                                              : k.tingkat === 'sedang'
+                                                ? 'bg-amber-600 text-white'
+                                                : 'bg-slate-500 text-white'
+                                          }`}
+                                        >
+                                          {k.tingkat}
+                                        </span>
+                                        <span className="font-extrabold">{k.judul}</span>
+                                      </div>
+                                      <p className="mt-0.5 text-[9px] font-medium opacity-90">{k.ringkas}</p>
+                                    </div>
+                                  ))}
+                                  <p className="text-[8px] text-[#544437]/55 italic">
+                                    {(kemungkinanByBahan[it.bahan_baku_id] ?? []).length > 3
+                                      ? `+${(kemungkinanByBahan[it.bahan_baku_id] ?? []).length - 3} kemungkinan lainnya & rincian nomor dokumen tersedia di Export PDF HQ.`
+                                      : 'Rincian bukti dokumen & analisa lengkap tersedia di Export PDF HQ.'}
+                                  </p>
+                                </div>
+                              ) : null}
                             </div>
                           )}
                         </div>

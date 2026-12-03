@@ -4,7 +4,28 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { Opname } from '@/types/stok';
 import { getTodayWIB } from '@/lib/stok/opnameDate';
-import { Search, Calendar, User, Package, Scale, FileText, Clock, AlertTriangle, Inbox } from 'lucide-react';
+import {
+  formatLabelPeriodeOpname,
+  type ModeFilterWaktuOpname,
+  type RentangTanggalOpname,
+} from '@/lib/stok/periodeOpname';
+import { fetchRekapOpnameHqPdfAction } from '@/app/actions/opnameHqReport';
+import { exportOpnameHqRekapToPdf } from '@/lib/export/exportOpnameHqPdf';
+import { toast } from 'sonner';
+import {
+  Search,
+  Calendar,
+  User,
+  Package,
+  Scale,
+  FileText,
+  Clock,
+  AlertTriangle,
+  Inbox,
+  FileDown,
+  Loader2,
+  CalendarRange,
+} from 'lucide-react';
 
 const TIPE_LABEL: Record<string, string> = {
   harian: 'Harian',
@@ -20,9 +41,36 @@ const FILTER_LABELS: Record<string, string> = {
   draft: 'Draft',
 };
 
-export function OpnameList({ items }: { items: Opname[] }) {
+const TIME_MODE_LABELS: Array<{ key: ModeFilterWaktuOpname; label: string }> = [
+  { key: 'bulan_ini', label: 'Bulan Ini' },
+  { key: 'bulan_lalu', label: 'Bulan Lalu' },
+  { key: 'custom', label: 'Custom' },
+];
+
+export interface OpnameListProps {
+  items: Opname[];
+  loading?: boolean;
+  timeMode?: ModeFilterWaktuOpname;
+  dateRange?: RentangTanggalOpname;
+  onTimeModeChange?: (mode: ModeFilterWaktuOpname) => void;
+  onCustomRangeChange?: (range: RentangTanggalOpname) => void;
+  isHq?: boolean;
+  canExportPdf?: boolean;
+}
+
+export function OpnameList({
+  items,
+  loading = false,
+  timeMode = 'bulan_ini',
+  dateRange,
+  onTimeModeChange,
+  onCustomRangeChange,
+  isHq = false,
+  canExportPdf = false,
+}: OpnameListProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeFilter, setActiveFilter] = useState('all');
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   const draftCount = useMemo(() => items.filter((o) => o.status === 'draft').length, [items]);
   const pendingCount = useMemo(() => items.filter((o) => o.status === 'pending_approval').length, [items]);
@@ -71,6 +119,47 @@ export function OpnameList({ items }: { items: Opname[] }) {
     });
   }, [items, searchTerm, activeFilter]);
 
+  const periodeLabel = useMemo(() => {
+    if (!dateRange) return '';
+    return formatLabelPeriodeOpname(timeMode, dateRange);
+  }, [timeMode, dateRange]);
+
+  const handleExportPdfHq = async () => {
+    if (!dateRange || exportingPdf) return;
+    if (filteredItems.length === 0) {
+      toast.error('Tidak ada data opname pada periode & filter ini untuk diekspor.');
+      return;
+    }
+
+    setExportingPdf(true);
+    try {
+      const res = await fetchRekapOpnameHqPdfAction({
+        startDate: dateRange.startDate,
+        endDate: dateRange.endDate,
+        statusFilter: activeFilter,
+        searchTerm: searchTerm.trim() || undefined,
+        periodeLabel,
+      });
+
+      if (res.error || !res.data) {
+        toast.error(res.error || 'Gagal menyiapkan data laporan PDF HQ');
+        return;
+      }
+
+      if (res.data.sessions.length === 0) {
+        toast.error('Tidak ada sesi opname HQ yang cocok untuk diekspor.');
+        return;
+      }
+
+      await exportOpnameHqRekapToPdf(res.data);
+      toast.success(`PDF Rekap Opname HQ (${res.data.sessions.length} sesi) berhasil diunduh.`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal membuat dokumen PDF');
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Stats Summary Cards */}
@@ -101,7 +190,110 @@ export function OpnameList({ items }: { items: Opname[] }) {
         </div>
       </div>
 
-      {/* Search and Filters */}
+      {/* Filter Waktu & Export PDF HQ */}
+      {dateRange && onTimeModeChange && (
+        <div className="bg-white rounded-2xl border border-[#d9c2b2]/45 p-3.5 shadow-[0px_4px_12px_rgba(144,77,0,0.03)] space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-[#701604]">
+                <CalendarRange className="w-3.5 h-3.5 text-[#f29744]" />
+                Periode:
+              </span>
+              <div className="inline-flex items-center gap-1 p-0.5 bg-[#faf2e9] rounded-xl border border-[#d9c2b2]/40">
+                {TIME_MODE_LABELS.map(({ key, label }) => {
+                  const active = timeMode === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => onTimeModeChange(key)}
+                      className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                        active
+                          ? 'bg-[#701604] text-white shadow-xs'
+                          : 'text-[#544437]/80 hover:text-[#701604]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="text-[10px] font-semibold text-[#544437]/70 hidden sm:inline">
+                {periodeLabel}
+              </span>
+            </div>
+
+            {isHq && canExportPdf && (
+              <button
+                type="button"
+                onClick={handleExportPdfHq}
+                disabled={exportingPdf || loading || filteredItems.length === 0}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#701604] hover:bg-[#581002] disabled:opacity-50 disabled:cursor-not-allowed text-white text-[10px] font-black uppercase tracking-wider transition-all shadow-xs active:scale-95 cursor-pointer"
+                title="Ekspor rekap & analisa kemungkinan selisih Gudang Pusat (HQ) ke PDF"
+              >
+                {exportingPdf ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Menyiapkan PDF...</span>
+                  </>
+                ) : (
+                  <>
+                    <FileDown className="w-3.5 h-3.5" />
+                    <span>Export PDF HQ ({filteredItems.length})</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+
+          {/* Custom Date Inputs */}
+          {timeMode === 'custom' && onCustomRangeChange && (
+            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-[#d9c2b2]/25">
+              <label className="flex flex-col gap-1">
+                <span className="text-[9px] font-bold uppercase tracking-wider text-[#544437]/65">
+                  Dari Tanggal
+                </span>
+                <input
+                  type="date"
+                  value={dateRange.startDate}
+                  max={dateRange.endDate}
+                  onChange={(e) =>
+                    onCustomRangeChange({
+                      startDate: e.target.value,
+                      endDate: dateRange.endDate,
+                    })
+                  }
+                  className="px-3 py-1.5 rounded-xl border border-[#d9c2b2]/50 bg-[#fff8f1]/50 text-xs font-bold text-[#1e1b15] focus:outline-none focus:ring-1 focus:ring-[#f29744] focus:border-[#f29744]"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[9px] font-bold uppercase tracking-wider text-[#544437]/65">
+                  Sampai Tanggal
+                </span>
+                <input
+                  type="date"
+                  value={dateRange.endDate}
+                  min={dateRange.startDate}
+                  onChange={(e) =>
+                    onCustomRangeChange({
+                      startDate: dateRange.startDate,
+                      endDate: e.target.value,
+                    })
+                  }
+                  className="px-3 py-1.5 rounded-xl border border-[#d9c2b2]/50 bg-[#fff8f1]/50 text-xs font-bold text-[#1e1b15] focus:outline-none focus:ring-1 focus:ring-[#f29744] focus:border-[#f29744]"
+                />
+              </label>
+            </div>
+          )}
+
+          {/* Periode label on mobile */}
+          <p className="text-[10px] font-semibold text-[#544437]/65 sm:hidden">
+            Menampilkan: <strong className="text-[#701604]">{periodeLabel}</strong>
+          </p>
+        </div>
+      )}
+
+      {/* Search and Status Filters */}
       <div className="space-y-3">
         {/* Search */}
         <div className="relative">
@@ -138,107 +330,122 @@ export function OpnameList({ items }: { items: Opname[] }) {
       </div>
 
       {/* Opname List Cards */}
-      <div className="space-y-3">
-        {filteredItems.map((o) => {
-          const formattedDate = formatOpnameDate(o.tanggal);
-          
-          const totalCounted = o.opname_item?.filter((item) => item.qty_fisik !== null).length || 0;
-          const discrepancyCount = o.opname_item?.filter((item) => item.qty_fisik !== null && item.selisih !== 0).length || 0;
-          const flaggedCount = o.opname_item?.filter((item) => item.qty_fisik !== null && item.flagged).length || 0;
+      {loading ? (
+        <div className="flex flex-col items-center justify-center py-16 text-center bg-white/70 rounded-2xl border border-[#d9c2b2]/30">
+          <Loader2 className="w-9 h-9 animate-spin text-suka-orange mx-auto" />
+          <p className="text-suka-brown/70 font-bold uppercase tracking-wider text-xs mt-3 animate-pulse">
+            Memuat riwayat opname...
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filteredItems.map((o) => {
+            const formattedDate = formatOpnameDate(o.tanggal);
 
-          return (
-            <Link key={o.id} href={`/stok/opname/${o.id}`}>
-              <div className="bg-white rounded-2xl border border-[#d9c2b2]/45 p-4 flex justify-between items-center shadow-[0px_4px_12px_rgba(144,77,0,0.03)] hover:border-[#f29744]/45 hover:shadow-md active:scale-[0.98] transition-all duration-200 cursor-pointer mb-2.5">
-                {/* Left Section */}
-                <div className="space-y-2 min-w-0 flex-1 pr-4">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1 text-[8px] font-bold uppercase tracking-wider text-[#701604] bg-[#faf2e9] px-2 py-0.5 rounded border border-[#d9c2b2]/30">
-                      <Calendar className="w-2.5 h-2.5" />
-                      {TIPE_LABEL[o.tipe] || o.tipe}
-                    </span>
-                  </div>
-                  
-                  <div className="space-y-1">
-                    <h4 className="font-bold text-[#1e1b15] text-xs uppercase tracking-wide">
-                      {formattedDate}
-                    </h4>
+            const totalCounted = o.opname_item?.filter((item) => item.qty_fisik !== null).length || 0;
+            const discrepancyCount =
+              o.opname_item?.filter((item) => item.qty_fisik !== null && item.selisih !== 0).length || 0;
+            const flaggedCount =
+              o.opname_item?.filter((item) => item.qty_fisik !== null && item.flagged).length || 0;
 
-                    {/* Metadata Info Row */}
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] text-[#544437]/65 font-bold mt-1">
-                      {o.outlet_staff?.name && (
-                        <span className="flex items-center gap-1 bg-[#faf2e9] text-[#701604] px-2 py-0.5 rounded border border-[#d9c2b2]/30">
-                          <User className="w-2.5 h-2.5" /> {o.outlet_staff.name}
-                        </span>
-                      )}
-                      
-                      {o.opname_item && o.opname_item.length > 0 ? (
-                        <>
-                          <span className="flex items-center gap-1 text-[#544437]/70 bg-gray-50 px-2 py-0.5 rounded border border-gray-100">
-                            <Package className="w-2.5 h-2.5" /> {totalCounted} Bahan
-                          </span>
-                          {discrepancyCount > 0 && (
-                            <span className={`flex items-center gap-1 px-2 py-0.5 rounded border ${
-                              flaggedCount > 0
-                                ? 'bg-red-50 text-red-700 border-red-100'
-                                : 'bg-amber-50 text-amber-700 border-amber-100'
-                            }`}>
-                              <Scale className="w-2.5 h-2.5" /> {discrepancyCount} Selisih
-                              {flaggedCount > 0 && (
-                                <span className="ml-0.5 px-1.5 py-0.2 text-[7px] bg-[#ba1a1a] text-white font-extrabold rounded-full">
-                                  {flaggedCount} Kritis
-                                </span>
-                              )}
-                            </span>
-                          )}
-                        </>
-                      ) : (
-                        <span className="text-gray-400 font-medium italic">Belum ada item terhitung</span>
-                      )}
+            return (
+              <Link key={o.id} href={`/stok/opname/${o.id}`}>
+                <div className="bg-white rounded-2xl border border-[#d9c2b2]/45 p-4 flex justify-between items-center shadow-[0px_4px_12px_rgba(144,77,0,0.03)] hover:border-[#f29744]/45 hover:shadow-md active:scale-[0.98] transition-all duration-200 cursor-pointer mb-2.5">
+                  {/* Left Section */}
+                  <div className="space-y-2 min-w-0 flex-1 pr-4">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1 text-[8px] font-bold uppercase tracking-wider text-[#701604] bg-[#faf2e9] px-2 py-0.5 rounded border border-[#d9c2b2]/30">
+                        <Calendar className="w-2.5 h-2.5" />
+                        {TIPE_LABEL[o.tipe] || o.tipe}
+                      </span>
                     </div>
+
+                    <div className="space-y-1">
+                      <h4 className="font-bold text-[#1e1b15] text-xs uppercase tracking-wide">
+                        {formattedDate}
+                      </h4>
+
+                      {/* Metadata Info Row */}
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] text-[#544437]/65 font-bold mt-1">
+                        {o.outlet_staff?.name && (
+                          <span className="flex items-center gap-1 bg-[#faf2e9] text-[#701604] px-2 py-0.5 rounded border border-[#d9c2b2]/30">
+                            <User className="w-2.5 h-2.5" /> {o.outlet_staff.name}
+                          </span>
+                        )}
+
+                        {o.opname_item && o.opname_item.length > 0 ? (
+                          <>
+                            <span className="flex items-center gap-1 text-[#544437]/70 bg-gray-50 px-2 py-0.5 rounded border border-gray-100">
+                              <Package className="w-2.5 h-2.5" /> {totalCounted} Bahan
+                            </span>
+                            {discrepancyCount > 0 && (
+                              <span
+                                className={`flex items-center gap-1 px-2 py-0.5 rounded border ${
+                                  flaggedCount > 0
+                                    ? 'bg-red-50 text-red-700 border-red-100'
+                                    : 'bg-amber-50 text-amber-700 border-amber-100'
+                                }`}
+                              >
+                                <Scale className="w-2.5 h-2.5" /> {discrepancyCount} Selisih
+                                {flaggedCount > 0 && (
+                                  <span className="ml-0.5 px-1.5 py-0.2 text-[7px] bg-[#ba1a1a] text-white font-extrabold rounded-full">
+                                    {flaggedCount} Kritis
+                                  </span>
+                                )}
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <span className="text-gray-400 font-medium italic">Belum ada item terhitung</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {o.notes && (
+                      <p className="text-[9px] text-[#544437]/60 font-medium truncate mt-1 max-w-md flex items-center gap-1">
+                        <FileText className="w-2.5 h-2.5 shrink-0" /> {o.notes}
+                      </p>
+                    )}
                   </div>
 
-                  {o.notes && (
-                    <p className="text-[9px] text-[#544437]/60 font-medium truncate mt-1 max-w-md flex items-center gap-1">
-                      <FileText className="w-2.5 h-2.5 shrink-0" /> {o.notes}
-                    </p>
-                  )}
+                  {/* Right Section: Status Badge */}
+                  <div className="flex-shrink-0 pl-2">
+                    {o.status === 'finalized' ? (
+                      <span className="bg-[#93f997]/15 text-[#006e24] border border-[#93f997]/25 px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider">
+                        Selesai
+                      </span>
+                    ) : o.status === 'pending_approval' ? (
+                      <span className="bg-amber-100 text-amber-800 border border-amber-200 px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider animate-pulse flex items-center gap-1">
+                        <Clock className="w-2.5 h-2.5" /> Menunggu
+                      </span>
+                    ) : o.status === 'rejected' ? (
+                      <span className="bg-red-50 text-[#ba1a1a] border border-red-200 px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider flex items-center gap-1">
+                        <AlertTriangle className="w-2.5 h-2.5" /> Ditolak
+                      </span>
+                    ) : (
+                      <span className="bg-[#ffdcc2] text-[#904d00] border border-[#ffdcc2]/10 px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider">
+                        Draft
+                      </span>
+                    )}
+                  </div>
                 </div>
+              </Link>
+            );
+          })}
 
-                {/* Right Section: Status Badge */}
-                <div className="flex-shrink-0 pl-2">
-                  {o.status === 'finalized' ? (
-                    <span className="bg-[#93f997]/15 text-[#006e24] border border-[#93f997]/25 px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider">
-                      Selesai
-                    </span>
-                  ) : o.status === 'pending_approval' ? (
-                    <span className="bg-amber-100 text-amber-800 border border-amber-200 px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider animate-pulse flex items-center gap-1">
-                      <Clock className="w-2.5 h-2.5" /> Menunggu
-                    </span>
-                  ) : o.status === 'rejected' ? (
-                    <span className="bg-red-50 text-[#ba1a1a] border border-red-200 px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider flex items-center gap-1">
-                      <AlertTriangle className="w-2.5 h-2.5" /> Ditolak
-                    </span>
-                  ) : (
-                    <span className="bg-[#ffdcc2] text-[#904d00] border border-[#ffdcc2]/10 px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider">
-                      Draft
-                    </span>
-                  )}
-                </div>
+          {filteredItems.length === 0 && (
+            <div className="flex flex-col items-center justify-center py-12 bg-white rounded-2xl border border-[#d9c2b2]/40 p-8 shadow-[0px_4px_12px_rgba(144,77,0,0.03)]">
+              <div className="w-12 h-12 bg-[#faf2e9] rounded-2xl flex items-center justify-center mb-3">
+                <Inbox className="w-6 h-6 text-[#701604]/50" />
               </div>
-            </Link>
-          );
-        })}
-
-        {filteredItems.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-12 bg-white rounded-2xl border border-[#d9c2b2]/40 p-8 shadow-[0px_4px_12px_rgba(144,77,0,0.03)]">
-            <div className="w-12 h-12 bg-[#faf2e9] rounded-2xl flex items-center justify-center mb-3">
-              <Inbox className="w-6 h-6 text-[#701604]/50" />
+              <p className="font-bold text-sm text-[#701604]">Belum Ada Catatan Opname</p>
+              <p className="text-xs text-gray-500 mt-1 text-center">
+                Tidak ada opname yang cocok dengan periode waktu, pencarian, atau filter status.
+              </p>
             </div>
-            <p className="font-bold text-sm text-[#701604]">Belum Ada Catatan Opname</p>
-            <p className="text-xs text-gray-500 mt-1">Tidak ada opname yang cocok dengan pencarian atau filter.</p>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

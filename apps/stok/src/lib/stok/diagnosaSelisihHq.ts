@@ -1,0 +1,640 @@
+/**
+ * Mesin analisa kemungkinan penyebab selisih opname khusus Gudang Pusat (HQ).
+ *
+ * Murni (tanpa React/Supabase) supaya deterministik dan mudah diuji.
+ * Menggabungkan dua kelompok sinyal:
+ * 1. Pola Salah Input / Salah Hitung:
+ *    - SALAH_INPUT_SATUAN : rasio fisik vs sistem mendekati faktor konversi satuan
+ *    - SALAH_INPUT_KOMA   : rasio fisik vs sistem ~10x atau ~100x (kelebihan/kurang 0 / koma)
+ *    - SALAH_INPUT_NOL    : fisik diisi 0 padahal stok sistem masih signifikan
+ *    - REBOUND_OPNAME_LALU: selisih berbalik arah & besarnya mirip opname HQ sebelumnya
+ *    - TUKAR_BAHAN        : selisih berlawanan antar bahan sejenis / substitusi
+ *    - KELIPATAN_KEMASAN  : selisih pas kelipatan 1 satuan besar/kemasan utuh
+ * 2. Jejak Transaksi Gudang HQ:
+ *    - WASTE_PENDING      : laporan waste di HQ belum disetujui saat opname
+ *    - SJ_PENDING         : Surat Jalan keluar ke outlet masih berjalan/pending atau qty kirim != terima
+ *    - SJ_KELUAR_COCOK    : Surat Jalan keluar sekitar opname dengan qty cocok besarnya selisih
+ *    - PO_TERBUKA         : PO vendor terbuka / belum diterima penuh di gudang
+ *    - PO_MASUK_COCOK     : Penerimaan PO sekitar waktu opname dengan qty cocok selisih
+ *    - RETUR_PENDING      : Retur dari outlet belum diverifikasi terima di kitchen HQ
+ *    - ADJUSTMENT_MANUAL  : Penyesuaian / koreksi manual di ledger periode opname
+ * 3. Fallback:
+ *    - SUSUT_TIDAK_TERCATAT: bila tak ada sinyal spesifik di atas
+ */
+
+import { cariTukarBahan, isKelipatanKemasan } from './diagnosaSelisih'
+import { formatTriUnitSaldoFromGram } from '@/lib/format/compositeUnit'
+
+export type KategoriPenyebabHq =
+  | 'SALAH_INPUT_SATUAN'
+  | 'SALAH_INPUT_NOL'
+  | 'SALAH_INPUT_KOMA'
+  | 'TUKAR_BAHAN'
+  | 'KELIPATAN_KEMASAN'
+  | 'REBOUND_OPNAME_LALU'
+  | 'WASTE_PENDING'
+  | 'SJ_PENDING'
+  | 'SJ_KELUAR_COCOK'
+  | 'PO_TERBUKA'
+  | 'PO_MASUK_COCOK'
+  | 'RETUR_PENDING'
+  | 'ADJUSTMENT_MANUAL'
+  | 'SUSUT_TIDAK_TERCATAT'
+
+export type TingkatKeyakinan = 'tinggi' | 'sedang' | 'rendah'
+
+export interface KemungkinanSelisihHq {
+  kategori: KategoriPenyebabHq
+  /** Skor 0–100 untuk mengurutkan kemungkinan terkuat di atas */
+  skor: number
+  tingkat: TingkatKeyakinan
+  /** Judul singkat untuk badge / UI */
+  judul: string
+  /** Penjelasan ringkas 1 baris untuk UI Detail Opname */
+  ringkas: string
+  /** Penjelasan lengkap beserta bukti dokumen/angka untuk PDF detail */
+  detail: string
+  /** Kode bukti pendukung (nomor SJ, PO, Retur, tanggal opname pembanding) */
+  bukti: string[]
+}
+
+export interface BahanInfoHq {
+  id: string
+  nama: string
+  kategori: string | null
+  satuan: string
+  satuan_tengah: string | null
+  faktor_tengah: number | null
+  satuan_kecil: string | null
+  faktor_tampilan: number | null
+}
+
+export interface OpnameItemInputHq {
+  bahan_baku_id: string
+  qty_fisik: number | null
+  qty_system: number
+  selisih: number
+  flagged: boolean
+  catatan?: string | null
+}
+
+export interface PrevOpnameItemHq {
+  bahan_baku_id: string
+  selisih: number
+  tanggal: string
+}
+
+export interface WastePendingHq {
+  bahan_baku_id: string
+  qty_kecil: number
+  jumlah_laporan: number
+  alasan_list?: string[]
+}
+
+export interface SuratJalanBuktiHq {
+  id: string
+  document_number: string
+  outlet_tujuan: string
+  status: string
+  created_at: string
+  bahan_baku_id: string
+  /** Qty dikirim dalam satuan kecil */
+  qty_dikirim_kecil: number
+  /** Qty diterima dalam satuan kecil (null bila belum diverifikasi) */
+  qty_terima_kecil: number | null
+  /** True bila dibuat sesudah waktu cutoff opname (dalam jendela dekat) */
+  setelah_opname?: boolean
+}
+
+export interface PoBuktiHq {
+  id: string
+  nomor_po: string
+  supplier_nama: string
+  status: string
+  tanggal_po: string
+  bahan_baku_id: string
+  /** Qty pesan dalam satuan kecil */
+  qty_pesan_kecil: number
+  /** Qty sudah diterima dalam satuan kecil */
+  qty_terima_kecil: number
+  /** True bila ada penerimaan setelah cutoff opname (dalam jendela dekat) */
+  terima_setelah_opname?: boolean
+}
+
+export interface ReturBuktiHq {
+  id: string
+  nomor_retur: string
+  outlet_asal: string
+  status: string
+  created_at: string
+  bahan_baku_id: string
+  /** Qty klaim dalam satuan kecil */
+  qty_klaim_kecil: number
+}
+
+export interface AdjustmentBuktiHq {
+  id: string
+  created_at: string
+  bahan_baku_id: string
+  /** Qty bertanda dalam satuan kecil */
+  qty_kecil: number
+  catatan: string | null
+}
+
+export interface DiagnosaHqContext {
+  items: OpnameItemInputHq[]
+  bahanMap: Record<string, BahanInfoHq>
+  pasanganSubstitusi?: [string, string][]
+  prevOpnameItems?: PrevOpnameItemHq[]
+  wastePending?: WastePendingHq[]
+  suratJalan?: SuratJalanBuktiHq[]
+  purchaseOrders?: PoBuktiHq[]
+  returPending?: ReturBuktiHq[]
+  adjustments?: AdjustmentBuktiHq[]
+}
+
+function tingkatDariSkor(skor: number): TingkatKeyakinan {
+  if (skor >= 75) return 'tinggi'
+  if (skor >= 45) return 'sedang'
+  return 'rendah'
+}
+
+function fmtQty(qty: number, b: BahanInfoHq | undefined): string {
+  if (!b) return String(Math.round(qty * 100) / 100)
+  return formatTriUnitSaldoFromGram(
+    qty,
+    b.satuan,
+    b.satuan_tengah,
+    b.faktor_tengah,
+    b.satuan_kecil,
+    b.faktor_tampilan,
+    false,
+  )
+}
+
+function fmtSignedQty(qty: number, b: BahanInfoHq | undefined): string {
+  const prefix = qty > 0 ? '+' : qty < 0 ? '-' : ''
+  return `${prefix}${fmtQty(Math.abs(qty), b)}`
+}
+
+function fmtTanggalSingkat(iso: string | null | undefined): string {
+  if (!iso) return '-'
+  const d = String(iso).slice(0, 10)
+  const [y, m, day] = d.split('-').map(Number)
+  if (!y || !m || !day) return d
+  return new Date(Date.UTC(y, m - 1, day)).toLocaleDateString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+}
+
+function dekatDengan(nilai: number, target: number, toleransiRasio: number): boolean {
+  if (!(target > 0) || !(nilai > 0)) return false
+  return Math.abs(nilai - target) / target <= toleransiRasio
+}
+
+function rasioKemiripan(a: number, b: number): number {
+  const aa = Math.abs(a)
+  const bb = Math.abs(b)
+  if (aa === 0 || bb === 0) return 0
+  return Math.min(aa, bb) / Math.max(aa, bb)
+}
+
+const SJ_STATUS_TERBUKA = new Set(['draft', 'pending', 'dikirim', 'in_transit', 'menunggu_verifikasi'])
+const PO_STATUS_TERBUKA = new Set(['draft', 'dikirim_ke_supplier', 'sebagian_diterima'])
+const RETUR_STATUS_BELUM_DITERIMA = new Set(['diajukan', 'disetujui_manager', 'dalam_pengiriman'])
+
+/**
+ * Jalankan analisa kemungkinan penyebab selisih untuk seluruh bahan berselisih
+ * pada satu sesi opname Gudang Pusat (HQ).
+ *
+ * Hasil: Record<bahan_baku_id, KemungkinanSelisihHq[]> terurut dari skor tertinggi.
+ */
+export function analisaSelisihOpnameHq(ctx: DiagnosaHqContext): Record<string, KemungkinanSelisihHq[]> {
+  const hasil: Record<string, KemungkinanSelisihHq[]> = {}
+
+  const itemsBerselisih = ctx.items.filter(
+    (it) => it.qty_fisik !== null && Math.abs(Number(it.selisih || 0)) > 0.01,
+  )
+  if (itemsBerselisih.length === 0) return hasil
+
+  // Pre-index data pendukung per bahan_baku_id
+  const prevByBahan = new Map<string, PrevOpnameItemHq>()
+  for (const p of ctx.prevOpnameItems ?? []) {
+    if (!prevByBahan.has(p.bahan_baku_id)) prevByBahan.set(p.bahan_baku_id, p)
+  }
+
+  const wasteByBahan = new Map<string, WastePendingHq>()
+  for (const w of ctx.wastePending ?? []) {
+    if (w.qty_kecil > 0) wasteByBahan.set(w.bahan_baku_id, w)
+  }
+
+  const sjByBahan = new Map<string, SuratJalanBuktiHq[]>()
+  for (const sj of ctx.suratJalan ?? []) {
+    const arr = sjByBahan.get(sj.bahan_baku_id) ?? []
+    arr.push(sj)
+    sjByBahan.set(sj.bahan_baku_id, arr)
+  }
+
+  const poByBahan = new Map<string, PoBuktiHq[]>()
+  for (const po of ctx.purchaseOrders ?? []) {
+    const arr = poByBahan.get(po.bahan_baku_id) ?? []
+    arr.push(po)
+    poByBahan.set(po.bahan_baku_id, arr)
+  }
+
+  const returByBahan = new Map<string, ReturBuktiHq[]>()
+  for (const r of ctx.returPending ?? []) {
+    const arr = returByBahan.get(r.bahan_baku_id) ?? []
+    arr.push(r)
+    returByBahan.set(r.bahan_baku_id, arr)
+  }
+
+  const adjByBahan = new Map<string, AdjustmentBuktiHq[]>()
+  for (const a of ctx.adjustments ?? []) {
+    const arr = adjByBahan.get(a.bahan_baku_id) ?? []
+    arr.push(a)
+    adjByBahan.set(a.bahan_baku_id, arr)
+  }
+
+  // Deteksi lintas-bahan: Tukar Bahan (selisih berlawanan antar bahan sekeluarga / substitusi)
+  const tukarMap = cariTukarBahan(
+    itemsBerselisih.map((it) => {
+      const b = ctx.bahanMap[it.bahan_baku_id]
+      return {
+        id: it.bahan_baku_id,
+        nama: b?.nama ?? it.bahan_baku_id,
+        satuan: b?.satuan ?? '',
+        selisih: Number(it.selisih),
+        kemasan: Number(b?.faktor_tampilan) || 1,
+      }
+    }),
+    ctx.pasanganSubstitusi ?? [],
+  )
+
+  for (const it of itemsBerselisih) {
+    const b = ctx.bahanMap[it.bahan_baku_id]
+    const qtyFisik = Number(it.qty_fisik ?? 0)
+    const qtySystem = Number(it.qty_system ?? 0)
+    const selisih = Number(it.selisih ?? 0)
+    const absSelisih = Math.abs(selisih)
+    const kemasanQty = Number(b?.faktor_tampilan) || 1
+    const faktorTengah = Number(b?.faktor_tengah) || 0
+
+    const list: KemungkinanSelisihHq[] = []
+    const tambah = (k: Omit<KemungkinanSelisihHq, 'tingkat'>) => {
+      list.push({ ...k, tingkat: tingkatDariSkor(k.skor) })
+    }
+
+    // ── 1. Salah Input: Terinput 0 padahal stok sistem masih signifikan ──
+    const ambangNolSignifikan = kemasanQty > 1 ? kemasanQty * 0.5 : 5
+    if (qtyFisik === 0 && qtySystem >= ambangNolSignifikan) {
+      const skor = qtySystem >= kemasanQty * 2 ? 84 : 68
+      tambah({
+        kategori: 'SALAH_INPUT_NOL',
+        skor,
+        judul: 'Salah Input (Terisi 0)',
+        ringkas: `Fisik diisi 0 padahal stok sistem masih ${fmtQty(qtySystem, b)}.`,
+        detail: `Stok fisik diinput 0 sementara saldo sistem tercatat ${fmtQty(qtySystem, b)}. Periksa apakah bahan ini lupa dihitung, tidak sengaja terisi 0, atau habis tanpa pencatatan keluar.`,
+        bukti: [`Sistem: ${fmtQty(qtySystem, b)}`, 'Fisik: 0'],
+      })
+    }
+
+    // ── 2. Salah Input: Salah Kolom / Satuan (Besar <-> Tengah <-> Kecil) ──
+    let cocokSatuan = false
+    if (qtyFisik > 0 && qtySystem > 0 && b) {
+      const kandidatFaktor: Array<{ faktor: number; satA: string; satB: string }> = []
+      if (faktorTengah > 1 && b.satuan_tengah) {
+        kandidatFaktor.push({ faktor: faktorTengah, satA: b.satuan, satB: b.satuan_tengah })
+      }
+      if (kemasanQty > 1 && b.satuan_kecil) {
+        kandidatFaktor.push({ faktor: kemasanQty, satA: b.satuan, satB: b.satuan_kecil })
+      }
+      if (faktorTengah > 1 && kemasanQty > faktorTengah && b.satuan_tengah && b.satuan_kecil) {
+        kandidatFaktor.push({
+          faktor: kemasanQty / faktorTengah,
+          satA: b.satuan_tengah,
+          satB: b.satuan_kecil,
+        })
+      }
+
+      const rasioBesar = Math.max(qtyFisik / qtySystem, qtySystem / qtyFisik)
+      let terbaik: { faktor: number; satA: string; satB: string; err: number } | null = null
+      for (const k of kandidatFaktor) {
+        if (k.faktor <= 1.5) continue
+        const err = Math.abs(rasioBesar - k.faktor) / k.faktor
+        if (err <= 0.15 && (!terbaik || err < terbaik.err)) {
+          terbaik = { ...k, err }
+        }
+      }
+
+      if (terbaik) {
+        cocokSatuan = true
+        const skor = terbaik.err <= 0.05 ? 89 : 79
+        const arah = qtyFisik > qtySystem ? 'lebih besar' : 'lebih kecil'
+        const faktorStr = Number.isInteger(terbaik.faktor)
+          ? String(terbaik.faktor)
+          : terbaik.faktor.toFixed(1)
+        tambah({
+          kategori: 'SALAH_INPUT_SATUAN',
+          skor,
+          judul: 'Salah Input Satuan / Kolom',
+          ringkas: `Fisik ~${faktorStr}× ${arah} dari sistem (cek kolom ${terbaik.satA} vs ${terbaik.satB}).`,
+          detail: `Rasio Fisik (${fmtQty(qtyFisik, b)}) dibanding Sistem (${fmtQty(qtySystem, b)}) mendekati faktor konversi ${faktorStr}× antara ${terbaik.satA} dan ${terbaik.satB}. Sangat mungkin angka diketik pada kolom satuan yang tertukar saat input opname.`,
+          bukti: [`Konversi ${terbaik.satA}/${terbaik.satB}: ${faktorStr}×`],
+        })
+      }
+    }
+
+    // ── 3. Salah Input: Salah Ketik Koma / Kelebihan atau Kurang Nol (~10x / ~100x) ──
+    if (!cocokSatuan && qtyFisik > 0 && qtySystem > 0) {
+      const rasioBesar = Math.max(qtyFisik / qtySystem, qtySystem / qtyFisik)
+      const faktorKoma = [10, 100].find((f) => Math.abs(rasioBesar - f) / f <= 0.1)
+      if (faktorKoma) {
+        const err = Math.abs(rasioBesar - faktorKoma) / faktorKoma
+        const skor = err <= 0.05 ? 81 : 69
+        const arah = qtyFisik > qtySystem ? 'kelebihan nol / salah koma' : 'kurang nol / salah koma'
+        tambah({
+          kategori: 'SALAH_INPUT_KOMA',
+          skor,
+          judul: 'Salah Ketik Koma / Angka Nol',
+          ringkas: `Fisik berselisih ~${faktorKoma}× terhadap sistem (${arah}).`,
+          detail: `Stok Fisik (${fmtQty(qtyFisik, b)}) berbeda sekitar ${faktorKoma}× dibanding Sistem (${fmtQty(qtySystem, b)}). Periksa kemungkinan ${arah} saat mengetik angka opname.`,
+          bukti: [`Rasio Fisik/Sistem: ~${faktorKoma}×`],
+        })
+      }
+    }
+
+    // ── 4. Efek Pantul (Rebound) dari Opname Sebelumnya ──
+    const prev = prevByBahan.get(it.bahan_baku_id)
+    if (prev && Math.abs(prev.selisih) > 0.01 && Math.sign(prev.selisih) !== Math.sign(selisih)) {
+      const sim = rasioKemiripan(selisih, prev.selisih)
+      if (sim >= 0.5) {
+        const skor = sim >= 0.85 ? 91 : sim >= 0.65 ? 77 : 64
+        const tglPrev = fmtTanggalSingkat(prev.tanggal)
+        tambah({
+          kategori: 'REBOUND_OPNAME_LALU',
+          skor,
+          judul: 'Salah Input Opname Lalu (Efek Pantul)',
+          ringkas: `Opname ${tglPrev} selisih berlawanan ${fmtSignedQty(prev.selisih, b)} (mirip ${Math.round(sim * 100)}%).`,
+          detail: `Opname HQ sebelumnya (${tglPrev}) mencatat selisih ${fmtSignedQty(prev.selisih, b)}, lalu opname ini berbalik ${fmtSignedQty(selisih, b)} dengan kemiripan ${Math.round(sim * 100)}%. Pola pantul ini kuat menandakan kesalahan hitung/input pada opname sebelumnya.`,
+          bukti: [`Opname ${tglPrev}: ${fmtSignedQty(prev.selisih, b)}`],
+        })
+      }
+    }
+
+    // ── 5. Tukar Bahan (Salah Pilih Bahan Sejenis / Substitusi) ──
+    const pasangan = tukarMap.get(it.bahan_baku_id)
+    if (pasangan && pasangan.length > 0) {
+      const ringkasPasangan = pasangan
+        .map((p) => {
+          const pb = ctx.bahanMap[p.id]
+          return `${p.nama} (${fmtSignedQty(p.selisih, pb)})`
+        })
+        .join(', ')
+      tambah({
+        kategori: 'TUKAR_BAHAN',
+        skor: 86,
+        judul: 'Salah Pilih Bahan (Tukar Catatan)',
+        ringkas: `Selisih berlawanan dengan ${ringkasPasangan}.`,
+        detail: `Selisih ${fmtSignedQty(selisih, b)} berlawanan arah dengan bahan sejenis/substitusi: ${ringkasPasangan}. Sangat mungkin stok fisik dihitung atau dicatat di bawah nama bahan yang tertukar.`,
+        bukti: pasangan.map((p) => `${p.nama}: ${fmtSignedQty(p.selisih, ctx.bahanMap[p.id])}`),
+      })
+    }
+
+    // ── 6. Waste Belum Disetujui saat Opname (khusus selisih minus) ──
+    const waste = wasteByBahan.get(it.bahan_baku_id)
+    if (waste && waste.qty_kecil > 0 && selisih < 0) {
+      const sim = rasioKemiripan(absSelisih, waste.qty_kecil)
+      const skor = sim >= 0.8 ? 92 : waste.qty_kecil >= absSelisih * 0.25 ? 74 : 52
+      const alasanStr =
+        waste.alasan_list && waste.alasan_list.length > 0
+          ? ` (alasan: ${waste.alasan_list.slice(0, 2).join('; ')})`
+          : ''
+      tambah({
+        kategori: 'WASTE_PENDING',
+        skor,
+        judul: 'Waste Belum Disetujui',
+        ringkas: `${waste.jumlah_laporan} laporan waste (${fmtQty(waste.qty_kecil, b)}) masih pending saat opname.`,
+        detail: `Ada ${waste.jumlah_laporan} laporan waste sebesar ${fmtQty(waste.qty_kecil, b)}${alasanStr} yang belum disetujui saat opname sehingga belum memotong stok sistem, namun fisik sudah berkurang.`,
+        bukti: [`Waste pending: ${fmtQty(waste.qty_kecil, b)} (${waste.jumlah_laporan} laporan)`],
+      })
+    }
+
+    // ── 7 & 8. Surat Jalan Keluar ke Outlet (Pending / Selisih Terima / Qty Cocok) ──
+    const sjList = sjByBahan.get(it.bahan_baku_id) ?? []
+    if (sjList.length > 0) {
+      const sjTerbuka = sjList.filter((s) => SJ_STATUS_TERBUKA.has(s.status.toLowerCase()))
+      const sjBedaTerima = sjList.filter(
+        (s) => s.qty_terima_kecil !== null && Math.abs(s.qty_dikirim_kecil - s.qty_terima_kecil) > 0.01,
+      )
+
+      if (sjTerbuka.length > 0 || sjBedaTerima.length > 0) {
+        const gabungan = [...sjTerbuka, ...sjBedaTerima.filter((x) => !sjTerbuka.some((t) => t.id === x.id))]
+        const cocokLangsung = gabungan.some(
+          (s) =>
+            dekatDengan(s.qty_dikirim_kecil, absSelisih, 0.2) ||
+            (s.qty_terima_kecil !== null &&
+              dekatDengan(Math.abs(s.qty_dikirim_kecil - s.qty_terima_kecil), absSelisih, 0.2)),
+        )
+        const totalTerbuka = sjTerbuka.reduce((acc, s) => acc + s.qty_dikirim_kecil, 0)
+        const cocokTotal = totalTerbuka > 0 && dekatDengan(totalTerbuka, absSelisih, 0.2)
+        const skor = cocokLangsung || cocokTotal ? 88 : sjBedaTerima.length > 0 ? 64 : 58
+
+        const buktiSj = gabungan.slice(0, 4).map((s) => {
+          const beda =
+            s.qty_terima_kecil !== null && Math.abs(s.qty_dikirim_kecil - s.qty_terima_kecil) > 0.01
+              ? `kirim ${fmtQty(s.qty_dikirim_kecil, b)} / terima ${fmtQty(s.qty_terima_kecil, b)}`
+              : `kirim ${fmtQty(s.qty_dikirim_kecil, b)}`
+          return `${s.document_number} -> ${s.outlet_tujuan} (${s.status}, ${beda})`
+        })
+
+        const penjelasanArah =
+          selisih < 0
+            ? 'barang fisik mungkin sudah keluar/disiapkan ke outlet tetapi belum terpotong sesuai surat jalan'
+            : 'surat jalan sudah memotong sistem tetapi barang fisik masih berada di gudang atau ada kelebihan kirim/retur belum tercatat'
+
+        tambah({
+          kategori: 'SJ_PENDING',
+          skor,
+          judul: sjBedaTerima.length > 0 ? 'Surat Jalan Pending / Beda Terima' : 'Surat Jalan Keluar Belum Selesai',
+          ringkas: `${gabungan.length} SJ ke outlet terkait (${gabungan[0].document_number}${gabungan.length > 1 ? ` +${gabungan.length - 1}` : ''}).`,
+          detail: `Terdapat ${gabungan.length} Surat Jalan keluar belum tuntas/beda qty terima (${buktiSj.join('; ')}). Kemungkinan ${penjelasanArah}.`,
+          bukti: buktiSj,
+        })
+      }
+
+      // Cek SJ selesai yang qty-nya persis cocok dengan selisih (terutama dibuat setelah opname / mepet)
+      const sjSelesaiCocok = sjList.filter(
+        (s) =>
+          !SJ_STATUS_TERBUKA.has(s.status.toLowerCase()) &&
+          dekatDengan(s.qty_dikirim_kecil, absSelisih, 0.05),
+      )
+      if (sjSelesaiCocok.length > 0) {
+        const adaSetelah = sjSelesaiCocok.some((s) => s.setelah_opname)
+        const skor = adaSetelah && selisih < 0 ? 84 : 62
+        const buktiCocok = sjSelesaiCocok
+          .slice(0, 3)
+          .map(
+            (s) =>
+              `${s.document_number} -> ${s.outlet_tujuan} (${fmtQty(s.qty_dikirim_kecil, b)}, ${fmtTanggalSingkat(s.created_at)}${s.setelah_opname ? ', setelah opname' : ''})`,
+          )
+        tambah({
+          kategori: 'SJ_KELUAR_COCOK',
+          skor,
+          judul: adaSetelah ? 'Barang Sudah Keluar Sebelum SJ Dibuat' : 'Qty Selisih Cocok dengan Surat Jalan',
+          ringkas: `Besarnya selisih cocok dengan ${sjSelesaiCocok[0].document_number} (${fmtQty(sjSelesaiCocok[0].qty_dikirim_kecil, b)}).`,
+          detail: adaSetelah
+            ? `Ada Surat Jalan yang dibuat sesudah waktu opname dengan qty sama persis (${buktiCocok.join('; ')}). Sangat mungkin fisik barang sudah diambil untuk dikirim sebelum SJ diinput ke sistem.`
+            : `Besarnya selisih cocok dengan pengiriman pada periode ini (${buktiCocok.join('; ')}). Periksa apakah barang belum diambil dari rak, salah potong, atau salah input qty pengiriman.`,
+          bukti: buktiCocok,
+        })
+      }
+    }
+
+    // ── 9. Purchase Order (PO Terbuka / Penerimaan Vendor Sekitar Opname) ──
+    const poList = poByBahan.get(it.bahan_baku_id) ?? []
+    if (poList.length > 0) {
+      const poTerbuka = poList.filter(
+        (p) => PO_STATUS_TERBUKA.has(p.status.toLowerCase()) && p.qty_pesan_kecil - p.qty_terima_kecil > 0.01,
+      )
+      if (poTerbuka.length > 0) {
+        const sisaCocok = poTerbuka.some((p) =>
+          dekatDengan(p.qty_pesan_kecil - p.qty_terima_kecil, absSelisih, 0.2),
+        )
+        const skor = selisih > 0 ? (sisaCocok ? 90 : 62) : sisaCocok ? 56 : 42
+        const buktiPo = poTerbuka
+          .slice(0, 3)
+          .map(
+            (p) =>
+              `${p.nomor_po} (${p.supplier_nama}, sisa belum diterima ${fmtQty(p.qty_pesan_kecil - p.qty_terima_kecil, b)})`,
+          )
+        tambah({
+          kategori: 'PO_TERBUKA',
+          skor,
+          judul: 'PO Vendor Belum Diterima di Sistem',
+          ringkas: `${poTerbuka.length} PO terbuka (${poTerbuka[0].nomor_po} — ${poTerbuka[0].supplier_nama}).`,
+          detail:
+            selisih > 0
+              ? `Terdapat PO terbuka (${buktiPo.join('; ')}). Kemungkinan barang kiriman vendor sudah masuk fisik ke gudang HQ tetapi belum diverifikasi Terima PO di sistem sehingga stok fisik tampak surplus.`
+              : `Terdapat PO terbuka (${buktiPo.join('; ')}); periksa kesesuaian penerimaan barang vendor dengan pencatatan PO.`,
+          bukti: buktiPo,
+        })
+      }
+
+      const poTerimaCocok = poList.filter(
+        (p) => p.qty_terima_kecil > 0 && dekatDengan(p.qty_terima_kecil, absSelisih, 0.1),
+      )
+      if (poTerimaCocok.length > 0) {
+        const adaSetelah = poTerimaCocok.some((p) => p.terima_setelah_opname)
+        const skor = adaSetelah && selisih > 0 ? 85 : 64
+        const buktiTerima = poTerimaCocok
+          .slice(0, 3)
+          .map(
+            (p) =>
+              `${p.nomor_po} (${p.supplier_nama}, terima ${fmtQty(p.qty_terima_kecil, b)}, ${fmtTanggalSingkat(p.tanggal_po)})`,
+          )
+        tambah({
+          kategori: 'PO_MASUK_COCOK',
+          skor,
+          judul: adaSetelah ? 'Barang Vendor Masuk Sebelum Terima PO' : 'Qty Selisih Cocok dengan Terima PO',
+          ringkas: `Selisih cocok dengan penerimaan ${poTerimaCocok[0].nomor_po} (${fmtQty(poTerimaCocok[0].qty_terima_kecil, b)}).`,
+          detail: adaSetelah
+            ? `Penerimaan PO dicatat sesudah opname dengan qty cocok (${buktiTerima.join('; ')}). Kemungkinan barang fisik sudah tiba dan ikut terhitung sebelum tombol Terima PO diproses.`
+            : `Besarnya selisih cocok dengan qty penerimaan PO (${buktiTerima.join('; ')}). Periksa kemungkinan salah input satuan/qty saat terima PO atau pencatatan ganda.`,
+          bukti: buktiTerima,
+        })
+      }
+    }
+
+    // ── 10. Retur Outlet Belum Diterima Kitchen HQ ──
+    const returList = (returByBahan.get(it.bahan_baku_id) ?? []).filter((r) =>
+      RETUR_STATUS_BELUM_DITERIMA.has(r.status.toLowerCase()),
+    )
+    if (returList.length > 0) {
+      const cocok = returList.some((r) => dekatDengan(r.qty_klaim_kecil, absSelisih, 0.2))
+      const skor = selisih > 0 ? (cocok ? 85 : 58) : cocok ? 52 : 40
+      const buktiRetur = returList
+        .slice(0, 3)
+        .map((r) => `${r.nomor_retur} dari ${r.outlet_asal} (${r.status}, ${fmtQty(r.qty_klaim_kecil, b)})`)
+      tambah({
+        kategori: 'RETUR_PENDING',
+        skor,
+        judul: 'Retur Outlet Belum Diverifikasi',
+        ringkas: `${returList.length} tiket retur (${returList[0].nomor_retur} dari ${returList[0].outlet_asal}) belum diterima sistem.`,
+        detail: `Ada ${returList.length} retur outlet belum diverifikasi terima oleh Kitchen HQ (${buktiRetur.join('; ')}). Jika fisik barang retur sudah sampai di gudang dan ikut dihitung, stok fisik akan tampak lebih tinggi dari sistem.`,
+        bukti: buktiRetur,
+      })
+    }
+
+    // ── 11. Adjustment / Koreksi Manual di Ledger Periode Opname ──
+    const adjList = adjByBahan.get(it.bahan_baku_id) ?? []
+    if (adjList.length > 0) {
+      const totalAdj = adjList.reduce((acc, a) => acc + a.qty_kecil, 0)
+      const cocok =
+        adjList.some((a) => dekatDengan(Math.abs(a.qty_kecil), absSelisih, 0.2)) ||
+        dekatDengan(Math.abs(totalAdj), absSelisih, 0.2)
+      const skor = cocok ? 80 : 54
+      const buktiAdj = adjList.slice(0, 3).map((a) => {
+        const note = a.catatan ? ` — "${a.catatan.slice(0, 60)}"` : ''
+        return `${fmtTanggalSingkat(a.created_at)}: ${fmtSignedQty(a.qty_kecil, b)}${note}`
+      })
+      tambah({
+        kategori: 'ADJUSTMENT_MANUAL',
+        skor,
+        judul: 'Adjustment / Koreksi Manual di Periode Ini',
+        ringkas: `Ada ${adjList.length} adjustment manual (total ${fmtSignedQty(totalAdj, b)}) sebelum opname.`,
+        detail: `Tercatat ${adjList.length} penyesuaian manual pada periode opname ini (${buktiAdj.join('; ')}). Periksa apakah adjustment tersebut salah input qty/tanda, dobel, atau tidak sesuai kondisi fisik gudang.`,
+        bukti: buktiAdj,
+      })
+    }
+
+    // ── 12. Kelipatan Kemasan Utuh (Salah Hitung 1 Dus / Box / Tabung) ──
+    if (isKelipatanKemasan(selisih, kemasanQty)) {
+      const nKemasan = Math.round(absSelisih / kemasanQty)
+      const satuanLabel = b?.satuan || 'kemasan'
+      const sign = selisih > 0 ? '+' : '-'
+      tambah({
+        kategori: 'KELIPATAN_KEMASAN',
+        skor: 70,
+        judul: 'Salah Hitung Kemasan Utuh',
+        ringkas: `Selisih pas ${sign}${nKemasan} ${satuanLabel}; cek kemasan utuh terlewat atau terhitung ganda.`,
+        detail: `Selisih tepat kelipatan kemasan penuh (${sign}${nKemasan} ${satuanLabel} = ${fmtSignedQty(selisih, b)}). Pola ini sering disebabkan kemasan utuh yang terlewat dihitung, dihitung dua kali, atau dus/tabung kosong ikut masuk hitungan.`,
+        bukti: [`Kelipatan tepat: ${sign}${nKemasan} ${satuanLabel}`],
+      })
+    }
+
+    // ── 13. Fallback bila belum ada satu pun sinyal spesifik ──
+    if (list.length === 0) {
+      if (selisih < 0) {
+        tambah({
+          kategori: 'SUSUT_TIDAK_TERCATAT',
+          skor: 30,
+          judul: 'Susut / Keluar Belum Tercatat',
+          ringkas: 'Belum ada dokumen gantung cocok — cek susut, produksi HQ, atau pengambilan tanpa SJ.',
+          detail:
+            'Tidak ditemukan dokumen gantung (SJ/PO/Retur/Waste) atau pola salah input yang cocok. Kemungkinan berasal dari susut timbangan/penyimpanan, pemakaian dapur produksi HQ yang belum dicatat, atau pengambilan barang tanpa Surat Jalan.',
+          bukti: [],
+        })
+      } else {
+        tambah({
+          kategori: 'SUSUT_TIDAK_TERCATAT',
+          skor: 30,
+          judul: 'Surplus Tanpa Dokumen Masuk',
+          ringkas: 'Belum ada dokumen masuk gantung — cek barang masuk belum terinput atau kelebihan timbang.',
+          detail:
+            'Tidak ditemukan PO/retur gantung atau pola salah input yang cocok. Kemungkinan ada barang masuk yang belum diinput ke sistem, kelebihan timbang dari vendor, atau salah hitung fisik.',
+          bukti: [],
+        })
+      }
+    }
+
+    // Urutkan dari skor tertinggi ke terendah
+    list.sort((a, bItem) => bItem.skor - a.skor)
+    hasil[it.bahan_baku_id] = list
+  }
+
+  return hasil
+}

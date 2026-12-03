@@ -15,15 +15,35 @@ import { getTodayWIB, getEffectiveTodayWIB } from '@/lib/stok/opnameDate'
 
 export { getTodayWIB, getEffectiveTodayWIB }
 
-export function useOpnameList(outletId: string | null | undefined) {
+export function useOpnameList(
+  outletId: string | null | undefined,
+  range?: { startDate?: string; endDate?: string },
+) {
+  const startDate = range?.startDate
+  const endDate = range?.endDate
+
   const { data, isLoading } = useQuery({
-    queryKey: ['opname', outletId],
+    queryKey: ['opname', outletId, startDate ?? 'all', endDate ?? 'all'],
     queryFn: async () => {
       const supabase = createClient()
-      const { data } = await supabase.from('opname')
+      let query = supabase
+        .from('opname')
         .select('*, outlet_staff!opname_created_by_fkey(name), opname_item(qty_fisik, qty_system, selisih, flagged)')
         .eq('outlet_id', outletId)
-        .order('tanggal', { ascending: false }).limit(60)
+        .order('tanggal', { ascending: false })
+        .order('created_at', { ascending: false })
+
+      if (startDate) {
+        query = query.gte('tanggal', startDate)
+      }
+      if (endDate) {
+        query = query.lte('tanggal', endDate)
+      }
+      if (!startDate && !endDate) {
+        query = query.limit(60)
+      }
+
+      const { data } = await query
       return (data as Opname[]) ?? []
     },
     enabled: !!outletId,

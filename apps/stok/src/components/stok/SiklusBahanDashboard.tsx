@@ -1,7 +1,9 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
+import { useAuth } from '@suka/auth'
 import { toast } from 'sonner'
 import {
   CalendarRange,
@@ -23,6 +25,9 @@ import {
   Table2,
   BarChart3,
   Info,
+  ExternalLink,
+  SlidersHorizontal,
+  ClipboardCheck,
 } from 'lucide-react'
 import {
   formatLabelPeriodeOpname,
@@ -34,12 +39,18 @@ import {
 } from '@/lib/stok/periodeOpname'
 import { fetchSiklusBahanAction } from '@/app/actions/siklusBahan'
 import { hitungRekomendasiPo, type SiklusBahanItem, type StatusRekomendasiPo } from '@/lib/stok/siklusBahan'
+import {
+  DEFAULT_BUFFER_PER_KATEGORI,
+  getTargetBufferHari,
+} from '@/lib/stok/siklusHqInsights'
+import { getCrossAppUrl } from '@/lib/navigation'
 import { exportSiklusBahanToPdf } from '@/lib/export/exportSiklusBahanPdf'
 import { exportSiklusBahanToCsv } from '@/lib/export/exportSiklusBahanCsv'
 import { formatTriUnitSaldoFromGram } from '@/lib/format/compositeUnit'
 import { GUDANG_PUSAT_ID } from '@/lib/stok/outletPapan'
 import { SiklusBahanDrillDown } from './SiklusBahanDrillDown'
 import { MutasiBulananHqView } from './MutasiBulananHqView'
+import { BuatPoDariSiklusModal } from './BuatPoDariSiklusModal'
 
 type TimePreset = 'bulan_ini' | 'bulan_lalu' | '7_hari' | 'custom'
 type ViewLens = 'ringkas' | 'rencana_po' | 'audit_bocor' | 'mutasi_bulanan' | 'lengkap'
@@ -130,17 +141,36 @@ function ringkasTitikSelisihHq(it: SiklusBahanItem): { label: string; tone: 'red
   }
 }
 
+const PO_MANAGER_ROLES = new Set(['admin', 'owner', 'kitchen', 'purchasing', 'admin_finance', 'developer'])
+
 export function SiklusBahanDashboard() {
+  const { outletStaff } = useAuth()
+  const canManagePo = PO_MANAGER_ROLES.has(String(outletStaff?.role || '').toLowerCase())
+
   const [viewLens, setViewLens] = useState<ViewLens>('ringkas')
   const [timePreset, setTimePreset] = useState<TimePreset>('bulan_ini')
   const [customRange, setCustomRange] = useState<RentangTanggalOpname>(() =>
     hitungRentangPresetOpname('bulan_ini'),
   )
   const [targetHariBuffer, setTargetHariBuffer] = useState<number>(7)
+  const [modeBuffer, setModeBuffer] = useState<'seragam' | 'per_kategori'>('seragam')
+  const [bufferPerKategori, setBufferPerKategori] = useState<Record<string, number>>(() => ({
+    ...DEFAULT_BUFFER_PER_KATEGORI,
+  }))
+  const [selectedPoIds, setSelectedPoIds] = useState<Record<string, boolean>>({})
+  const [showBuatPoModal, setShowBuatPoModal] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedKategori, setSelectedKategori] = useState('ALL')
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [exportingPdf, setExportingPdf] = useState(false)
+
+  // Reset centang Draft PO setiap kali periode atau aturan buffer berubah agar tidak mengirim rekomendasi basi
+  useEffect(() => {
+    setSelectedPoIds({})
+  }, [timePreset, customRange.startDate, customRange.endDate, modeBuffer, targetHariBuffer, bufferPerKategori])
+
+  const getItemTargetHari = (kategori: string | null | undefined) =>
+    getTargetBufferHari(kategori, modeBuffer, targetHariBuffer, bufferPerKategori)
 
   const activeRange = useMemo<RentangTanggalOpname>(() => {
     if (timePreset === '7_hari') return hitung7HariWIB()
@@ -185,7 +215,8 @@ export function SiklusBahanDashboard() {
   const reactiveItems = useMemo(() => {
     if (!report) return []
     return report.items.map((it) => {
-      const rek = hitungRekomendasiPo(it, targetHariBuffer)
+      const targetHari = getTargetBufferHari(it.kategori, modeBuffer, targetHariBuffer, bufferPerKategori)
+      const rek = hitungRekomendasiPo(it, targetHari)
       return {
         ...it,
         ketahanan_hari: rek.ketahanan_hari,
@@ -194,7 +225,7 @@ export function SiklusBahanDashboard() {
         status_stok: rek.status_stok,
       }
     })
-  }, [report, targetHariBuffer])
+  }, [report, modeBuffer, targetHariBuffer, bufferPerKategori])
 
   const summaryCounts = useMemo(() => {
     let kritisPo = 0
@@ -256,11 +287,20 @@ export function SiklusBahanDashboard() {
       })
   }, [reactiveItems, searchTerm, selectedKategori, viewLens])
 
+  // Hanya kirim item yang sedang terlihat & masih butuh PO agar item tersembunyi oleh filter tidak diam-diam ikut dibuatkan PO
+  const selectedPoItems = useMemo(
+    () => visibleItems.filter((it) => selectedPoIds[it.bahan_baku_id] && it.saran_po_qty > 0.01),
+    [visibleItems, selectedPoIds],
+  )
+
   const handleExportPdf = async () => {
     if (!report || exportingPdf) return
     setExportingPdf(true)
     try {
-      await exportSiklusBahanToPdf(report, targetHariBuffer)
+      await exportSiklusBahanToPdf(report, targetHariBuffer, {
+        mode: modeBuffer,
+        bufferPerKategori,
+      })
       toast.success('PDF Siklus & Audit Gudang HQ berhasil diunduh.')
     } catch (e: any) {
       toast.error(e?.message || 'Gagal mengekspor PDF')
@@ -272,7 +312,10 @@ export function SiklusBahanDashboard() {
   const handleExportCsv = () => {
     if (!report) return
     try {
-      exportSiklusBahanToCsv(report, targetHariBuffer)
+      exportSiklusBahanToCsv(report, targetHariBuffer, {
+        mode: modeBuffer,
+        bufferPerKategori,
+      })
       toast.success('File CSV/Excel berhasil diunduh.')
     } catch (e: any) {
       toast.error(e?.message || 'Gagal mengekspor CSV')
@@ -420,28 +463,84 @@ export function SiklusBahanDashboard() {
           </div>
 
           {viewLens !== 'audit_bocor' && viewLens !== 'mutasi_bulanan' && (
-            <div className="flex items-center gap-1.5 bg-amber-50 border border-suka-orange/40 rounded-lg px-2 py-1">
-              <span className="text-[10px] font-bold text-amber-900">Target Buffer PO:</span>
-              {[5, 7, 14].map((h) => (
+            <div className="flex flex-wrap items-center gap-1.5 bg-amber-50 border border-suka-orange/40 rounded-lg px-2 py-1">
+              <span className="text-[10px] font-bold text-amber-900 inline-flex items-center gap-1">
+                <SlidersHorizontal className="size-3" />
+                <span>Buffer PO:</span>
+              </span>
+
+              <div className="flex items-center bg-white/80 rounded p-0.5 border border-suka-border/40">
                 <button
-                  key={h}
                   type="button"
-                  onClick={() => setTargetHariBuffer(h)}
-                  className={`px-2 py-0.5 rounded text-[10px] font-extrabold cursor-pointer ${
-                    targetHariBuffer === h ? 'bg-suka-brown text-white' : 'bg-white text-suka-brown'
+                  onClick={() => setModeBuffer('seragam')}
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                    modeBuffer === 'seragam' ? 'bg-suka-brown text-white' : 'text-suka-text-muted'
                   }`}
                 >
-                  {h} hr
+                  Seragam
                 </button>
-              ))}
-              <input
-                type="number"
-                min={1}
-                max={60}
-                value={targetHariBuffer}
-                onChange={(e) => setTargetHariBuffer(Math.max(1, Math.min(60, Number(e.target.value) || 7)))}
-                className="w-10 px-1 py-0.5 rounded border border-suka-border/60 bg-white text-center text-[11px] font-extrabold text-suka-text"
-              />
+                <button
+                  type="button"
+                  onClick={() => setModeBuffer('per_kategori')}
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                    modeBuffer === 'per_kategori' ? 'bg-suka-brown text-white' : 'text-suka-text-muted'
+                  }`}
+                >
+                  Per Kategori
+                </button>
+              </div>
+
+              {modeBuffer === 'seragam' ? (
+                <>
+                  {[5, 7, 14].map((h) => (
+                    <button
+                      key={h}
+                      type="button"
+                      onClick={() => setTargetHariBuffer(h)}
+                      className={`px-2 py-0.5 rounded text-[10px] font-extrabold cursor-pointer ${
+                        targetHariBuffer === h ? 'bg-suka-brown text-white' : 'bg-white text-suka-brown'
+                      }`}
+                    >
+                      {h} hr
+                    </button>
+                  ))}
+                  <input
+                    type="number"
+                    min={1}
+                    max={60}
+                    value={targetHariBuffer}
+                    onChange={(e) => setTargetHariBuffer(Math.max(1, Math.min(60, Number(e.target.value) || 7)))}
+                    className="w-10 px-1 py-0.5 rounded border border-suka-border/60 bg-white text-center text-[11px] font-extrabold text-suka-text"
+                  />
+                </>
+              ) : (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { k: 'FOOD & BEVERAGE', l: 'F&B' },
+                      { k: 'BUMBU', l: 'Bumbu' },
+                      { k: 'PACKAGING', l: 'Pack' },
+                      { k: 'OPERASIONAL', l: 'Ops' },
+                    ] as const
+                  ).map(({ k, l }) => (
+                    <label key={k} className="inline-flex items-center gap-1 text-[10px] font-bold text-suka-brown">
+                      <span>{l}</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={60}
+                        value={bufferPerKategori[k] ?? 7}
+                        onChange={(e) => {
+                          const val = Math.max(1, Math.min(60, Number(e.target.value) || 1))
+                          setBufferPerKategori((prev) => ({ ...prev, [k]: val }))
+                        }}
+                        className="w-9 px-1 py-0.5 rounded border border-suka-border/60 bg-white text-center text-[10px] font-extrabold text-suka-text"
+                      />
+                      <span className="text-suka-text-muted font-medium">hr</span>
+                    </label>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -457,7 +556,9 @@ export function SiklusBahanDashboard() {
               )}
               {viewLens === 'rencana_po' && (
                 <span>
-                  Ketahanan stok gudang dihitung dari <strong>rata-rata kirim/keluar HQ per hari</strong> untuk target <strong>{targetHariBuffer} hari</strong>, otomatis dikurangi PO terbuka.
+                  Ketahanan stok gudang dihitung dari <strong>rata-rata kirim/keluar HQ per hari</strong> untuk target{' '}
+                  <strong>{modeBuffer === 'per_kategori' ? 'buffer per kategori' : `${targetHariBuffer} hari`}</strong>,
+                  otomatis dikurangi PO terbuka.
                 </span>
               )}
               {viewLens === 'audit_bocor' && (
@@ -524,6 +625,69 @@ export function SiklusBahanDashboard() {
             </div>
           ) : report ? (
             <>
+              {/* Strip Tindak Lanjut Dokumen HQ (Live Backlog — hanya tampil jika ada item aktif) */}
+              {report.hq_insights &&
+                (report.hq_insights.tindak_lanjut.sj_selisih_belum_resolusi > 0 ||
+                  report.hq_insights.tindak_lanjut.sj_tiba_belum_verif > 0 ||
+                  report.hq_insights.tindak_lanjut.po_terbuka_count > 0) && (
+                  <div className="bg-white border border-suka-border/60 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center gap-2 shadow-2xs">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-suka-text-muted mr-1">
+                      Perlu Tindak Lanjut:
+                    </span>
+
+                    {report.hq_insights.tindak_lanjut.sj_selisih_belum_resolusi > 0 && (
+                      <a
+                        href={getCrossAppUrl('/distribusi/surat-jalan?tab=selisih')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-50 hover:bg-red-100 border border-red-200 text-xs font-bold text-red-700 transition-colors"
+                      >
+                        <span className="size-1.5 rounded-full bg-red-600" />
+                        <span>
+                          {report.hq_insights.tindak_lanjut.sj_selisih_belum_resolusi} SJ terima selisih belum diresolusi
+                        </span>
+                        <ExternalLink className="size-3 opacity-70" />
+                      </a>
+                    )}
+
+                    {report.hq_insights.tindak_lanjut.sj_tiba_belum_verif > 0 && (
+                      <a
+                        href={getCrossAppUrl('/distribusi/surat-jalan?tab=belum_verif')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-purple-50 hover:bg-purple-100 border border-purple-200 text-xs font-bold text-purple-700 transition-colors"
+                      >
+                        <span className="size-1.5 rounded-full bg-purple-600" />
+                        <span>
+                          {report.hq_insights.tindak_lanjut.sj_tiba_belum_verif} SJ tiba di outlet belum verif akhir
+                        </span>
+                        <ExternalLink className="size-3 opacity-70" />
+                      </a>
+                    )}
+
+                    {report.hq_insights.tindak_lanjut.po_terlambat_count > 0 ? (
+                      <Link
+                        href="/stok/penerimaan-po"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-bold text-amber-800 transition-colors"
+                      >
+                        <span className="size-1.5 rounded-full bg-amber-600" />
+                        <span>
+                          {report.hq_insights.tindak_lanjut.po_terlambat_count} PO melewati estimasi tiba (dari{' '}
+                          {report.hq_insights.tindak_lanjut.po_terbuka_count} PO berjalan)
+                        </span>
+                      </Link>
+                    ) : report.hq_insights.tindak_lanjut.po_terbuka_count > 0 ? (
+                      <Link
+                        href="/stok/penerimaan-po"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 border border-blue-200 text-xs font-bold text-blue-700 transition-colors"
+                      >
+                        <span className="size-1.5 rounded-full bg-blue-600" />
+                        <span>{report.hq_insights.tindak_lanjut.po_terbuka_count} PO terbuka sedang berjalan</span>
+                      </Link>
+                    ) : null}
+                  </div>
+                )}
+
               {/* 4-Column KPI Strip Khusus Gudang HQ */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                 <div className="bg-suka-surface border border-suka-border/60 rounded-xl p-3 shadow-2xs">
@@ -580,7 +744,7 @@ export function SiklusBahanDashboard() {
                   <p className="text-[11px] font-bold text-[#ba1a1a] mt-0.5 truncate">
                     {summaryCounts.kritisPo > 0
                       ? `${summaryCounts.kritisPo} bahan kritis — cek PO`
-                      : `${summaryCounts.butuhPo} rencana PO (${targetHariBuffer} hr)`}
+                      : `${summaryCounts.butuhPo} rencana PO (${modeBuffer === 'per_kategori' ? 'per kategori' : `${targetHariBuffer} hr`})`}
                   </p>
                 </button>
               </div>
@@ -678,107 +842,300 @@ export function SiklusBahanDashboard() {
                               {isExpanded && (
                                 <tr className="bg-suka-surface-warm/60">
                                   <td colSpan={7} className="p-3.5 border-t border-suka-border/40">
-                                    <SiklusBahanDrillDown
-                                      item={it}
-                                      startDate={activeRange.startDate}
-                                      endDate={activeRange.endDate}
-                                      targetHariBuffer={targetHariBuffer}
-                                    />
-                                  </td>
-                                </tr>
-                              )}
-                            </React.Fragment>
-                          )
-                        })}
-                      </tbody>
-                    </table>
+                                      <SiklusBahanDrillDown
+                                        item={it}
+                                        startDate={activeRange.startDate}
+                                        endDate={activeRange.endDate}
+                                        targetHariBuffer={getItemTargetHari(it.kategori)}
+                                      />
+                                    </td>
+                                  </tr>
+                                )}
+                              </React.Fragment>
+                            )
+                          })}
+                        </tbody>
+                      </table>
                   )}
 
                   {/* LENSA 2: HARUS PO APA? (BERBASIS DISTRIBUSI KELUAR HQ) */}
                   {viewLens === 'rencana_po' && (
-                    <table className="w-full text-left border-collapse min-w-[760px]">
-                      <thead>
-                        <tr className="bg-suka-brown text-white text-[11px] font-extrabold">
-                          <th className="py-2.5 px-3 w-8"></th>
-                          <th className="py-2.5 px-3">Nama Bahan</th>
-                          <th className="py-2.5 px-3 text-right">Rata Keluar HQ / Hari</th>
-                          <th className="py-2.5 px-3 text-right">Sisa Gudang HQ</th>
-                          <th className="py-2.5 px-3 text-center">Habis Dalam</th>
-                          <th className="py-2.5 px-3 text-right">PO Berjalan</th>
-                          <th className="py-2.5 px-3 text-right">Saran Beli (PO)</th>
-                          <th className="py-2.5 px-3 text-center">Prioritas</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-suka-border/35 text-xs">
-                        {visibleItems.map((it) => {
-                          const isExpanded = expandedId === it.bahan_baku_id
-                          return (
-                            <React.Fragment key={it.bahan_baku_id}>
-                              <tr
-                                onClick={() => setExpandedId(isExpanded ? null : it.bahan_baku_id)}
-                                className={`cursor-pointer transition-colors ${
-                                  isExpanded ? 'bg-suka-surface-warm' : 'hover:bg-suka-surface-warm/60'
-                                }`}
+                    <>
+                      {/* Action bar Buat Draft PO langsung dari rekomendasi (hanya untuk role yang diizinkan can_manage_po) */}
+                      {canManagePo && (
+                        <div className="px-3.5 py-2.5 bg-suka-surface-warm/70 border-b border-suka-border/40 flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="font-bold text-suka-brown">
+                              {selectedPoItems.length > 0
+                                ? `${selectedPoItems.length} bahan dipilih (Est. ${fmtRpPlain(
+                                    selectedPoItems.reduce((acc, x) => acc + x.saran_po_rp, 0),
+                                  )})`
+                                : 'Centang bahan yang perlu dibeli untuk membuat Draft PO sekaligus.'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next: Record<string, boolean> = {}
+                                for (const it of visibleItems) {
+                                  if (it.status_stok === 'KRITIS_PO' && it.saran_po_qty > 0.01) {
+                                    next[it.bahan_baku_id] = true
+                                  }
+                                }
+                                setSelectedPoIds(next)
+                              }}
+                              className="px-2 py-0.5 rounded-md bg-white border border-suka-border/60 hover:border-red-300 text-[11px] font-bold text-[#ba1a1a] cursor-pointer"
+                            >
+                              Pilih Semua Kritis
+                            </button>
+                            {selectedPoItems.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setSelectedPoIds({})}
+                                className="text-[11px] font-semibold text-suka-text-muted hover:text-suka-text cursor-pointer"
                               >
-                                <td className="py-2 px-3 text-suka-brown/70">
-                                  {isExpanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
-                                </td>
-                                <td className="py-2 px-3">
-                                  <div className="font-bold text-suka-text">{it.nama}</div>
-                                  <div className="text-[10px] text-suka-text-muted">{it.kategori}</div>
-                                </td>
-                                <td className="py-2 px-3 text-right font-semibold text-suka-text-muted tabular-nums">
-                                  {fmtQty(it.rata_pakai_harian_qty, it)} / hr
-                                </td>
-                                <td className="py-2 px-3 text-right font-bold text-suka-text tabular-nums">
-                                  {fmtQty(it.stok_akhir_hq_qty, it)}
-                                </td>
-                                <td className="py-2 px-3 text-center tabular-nums">
-                                  <span
-                                    className={`font-extrabold text-xs ${
-                                      (it.ketahanan_hari ?? 99) < 3 ? 'text-[#ba1a1a]' : 'text-amber-800'
-                                    }`}
-                                  >
-                                    {it.ketahanan_hari !== null ? `${it.ketahanan_hari.toFixed(1)} hari` : '-'}
-                                  </span>
-                                </td>
-                                <td className="py-2 px-3 text-right font-semibold text-blue-700 tabular-nums">
-                                  {it.po_terbuka_qty > 0.01 ? fmtQty(it.po_terbuka_qty, it) : '-'}
-                                </td>
-                                <td className="py-2 px-3 text-right tabular-nums">
-                                  <div className="font-extrabold text-suka-brown">
-                                    {it.saran_po_qty > 0.01 ? `+${fmtQty(it.saran_po_qty, it)}` : 'Cukup oleh PO berjalan'}
-                                  </div>
-                                  {it.saran_po_rp > 0 && (
-                                    <div className="text-[10px] text-suka-text-muted">Est. {fmtRpPlain(it.saran_po_rp)}</div>
+                                Reset
+                              </button>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={selectedPoItems.length === 0}
+                            onClick={() => setShowBuatPoModal(true)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-suka-brown hover:bg-[#581002] disabled:opacity-40 text-white text-xs font-bold shadow-2xs cursor-pointer disabled:cursor-not-allowed"
+                          >
+                            <ShoppingCart className="size-3.5" />
+                            <span>Buat Draft PO ({selectedPoItems.length})</span>
+                          </button>
+                        </div>
+                      )}
+
+                      <table className="w-full text-left border-collapse min-w-[780px]">
+                        <thead>
+                          <tr className="bg-suka-brown text-white text-[11px] font-extrabold">
+                            {canManagePo && (
+                              <th className="py-2.5 pl-3 pr-1 w-8 text-center">
+                                <input
+                                  type="checkbox"
+                                  aria-label="Pilih semua bahan saran PO"
+                                  checked={
+                                    visibleItems.some((it) => it.saran_po_qty > 0.01) &&
+                                    visibleItems
+                                      .filter((it) => it.saran_po_qty > 0.01)
+                                      .every((it) => selectedPoIds[it.bahan_baku_id])
+                                  }
+                                  onChange={(e) => {
+                                    const checked = e.target.checked
+                                    const next: Record<string, boolean> = {}
+                                    if (checked) {
+                                      for (const it of visibleItems) {
+                                        if (it.saran_po_qty > 0.01) next[it.bahan_baku_id] = true
+                                      }
+                                    }
+                                    setSelectedPoIds(next)
+                                  }}
+                                  className="rounded cursor-pointer accent-suka-orange"
+                                />
+                              </th>
+                            )}
+                            <th className="py-2.5 px-2 w-7"></th>
+                            <th className="py-2.5 px-3">Nama Bahan</th>
+                            <th className="py-2.5 px-3 text-right">Rata Keluar HQ / Hari</th>
+                            <th className="py-2.5 px-3 text-right">Sisa Gudang HQ</th>
+                            <th className="py-2.5 px-3 text-center">Habis Dalam</th>
+                            <th className="py-2.5 px-3 text-right">PO Berjalan</th>
+                            <th className="py-2.5 px-3 text-right">Saran Beli (PO)</th>
+                            <th className="py-2.5 px-3 text-center">Prioritas</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-suka-border/35 text-xs">
+                          {visibleItems.map((it) => {
+                            const isExpanded = expandedId === it.bahan_baku_id
+                            const itemTargetHari = getItemTargetHari(it.kategori)
+                            const bisaDipilih = it.saran_po_qty > 0.01
+                            return (
+                              <React.Fragment key={it.bahan_baku_id}>
+                                <tr
+                                  onClick={() => setExpandedId(isExpanded ? null : it.bahan_baku_id)}
+                                  className={`cursor-pointer transition-colors ${
+                                    isExpanded ? 'bg-suka-surface-warm' : 'hover:bg-suka-surface-warm/60'
+                                  }`}
+                                >
+                                  {canManagePo && (
+                                    <td
+                                      className="py-2 pl-3 pr-1 text-center"
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        disabled={!bisaDipilih}
+                                        checked={bisaDipilih && Boolean(selectedPoIds[it.bahan_baku_id])}
+                                        onChange={(e) =>
+                                          setSelectedPoIds((prev) => ({
+                                            ...prev,
+                                            [it.bahan_baku_id]: e.target.checked,
+                                          }))
+                                        }
+                                        className="rounded cursor-pointer disabled:opacity-30 accent-suka-orange"
+                                      />
+                                    </td>
                                   )}
-                                </td>
-                                <td className="py-2 px-3 text-center">
-                                  <StatusPoBadge status={it.status_stok} />
-                                </td>
-                              </tr>
-                              {isExpanded && (
-                                <tr className="bg-suka-surface-warm/60">
-                                  <td colSpan={8} className="p-3.5 border-t border-suka-border/40">
-                                    <SiklusBahanDrillDown
-                                      item={it}
-                                      startDate={activeRange.startDate}
-                                      endDate={activeRange.endDate}
-                                      targetHariBuffer={targetHariBuffer}
-                                    />
+                                  <td className="py-2 px-2 text-suka-brown/70">
+                                    {isExpanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+                                  </td>
+                                  <td className="py-2 px-3">
+                                    <div className="font-bold text-suka-text">{it.nama}</div>
+                                    <div className="text-[10px] text-suka-text-muted">
+                                      {it.kategori}
+                                      {modeBuffer === 'per_kategori' && ` · Target ${itemTargetHari} hr`}
+                                    </div>
+                                  </td>
+                                  <td className="py-2 px-3 text-right font-semibold text-suka-text-muted tabular-nums">
+                                    {fmtQty(it.rata_pakai_harian_qty, it)} / hr
+                                  </td>
+                                  <td className="py-2 px-3 text-right font-bold text-suka-text tabular-nums">
+                                    {fmtQty(it.stok_akhir_hq_qty, it)}
+                                  </td>
+                                  <td className="py-2 px-3 text-center tabular-nums">
+                                    <span
+                                      className={`font-extrabold text-xs ${
+                                        (it.ketahanan_hari ?? 99) < 3 ? 'text-[#ba1a1a]' : 'text-amber-800'
+                                      }`}
+                                    >
+                                      {it.ketahanan_hari !== null ? `${it.ketahanan_hari.toFixed(1)} hari` : '-'}
+                                    </span>
+                                  </td>
+                                  <td className="py-2 px-3 text-right font-semibold text-blue-700 tabular-nums">
+                                    {it.po_terbuka_qty > 0.01 ? fmtQty(it.po_terbuka_qty, it) : '-'}
+                                  </td>
+                                  <td className="py-2 px-3 text-right tabular-nums">
+                                    <div className="font-extrabold text-suka-brown">
+                                      {it.saran_po_qty > 0.01 ? `+${fmtQty(it.saran_po_qty, it)}` : 'Cukup oleh PO berjalan'}
+                                    </div>
+                                    {it.saran_po_rp > 0 && (
+                                      <div className="text-[10px] text-suka-text-muted">Est. {fmtRpPlain(it.saran_po_rp)}</div>
+                                    )}
+                                  </td>
+                                  <td className="py-2 px-3 text-center">
+                                    <StatusPoBadge status={it.status_stok} />
                                   </td>
                                 </tr>
-                              )}
-                            </React.Fragment>
-                          )
-                        })}
-                      </tbody>
-                    </table>
+                                {isExpanded && (
+                                  <tr className="bg-suka-surface-warm/60">
+                                    <td colSpan={canManagePo ? 9 : 8} className="p-3.5 border-t border-suka-border/40">
+                                      <SiklusBahanDrillDown
+                                        item={it}
+                                        startDate={activeRange.startDate}
+                                        endDate={activeRange.endDate}
+                                        targetHariBuffer={itemTargetHari}
+                                      />
+                                    </td>
+                                  </tr>
+                                )}
+                              </React.Fragment>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    </>
                   )}
 
                   {/* LENSA 3: AUDIT SELISIH HQ & SJ */}
                   {viewLens === 'audit_bocor' && (
-                    <table className="w-full text-left border-collapse min-w-[680px]">
+                    <>
+                      {/* Rekap Resolusi Selisih SJ + Kepatuhan Opname HQ */}
+                      {report.hq_insights && (
+                        <div className="p-3.5 bg-suka-surface-warm/50 border-b border-suka-border/40 grid grid-cols-1 lg:grid-cols-2 gap-3">
+                          {/* Card A: Rekap Resolusi Selisih SJ */}
+                          <div className="bg-white border border-suka-border/50 rounded-xl p-3 space-y-2">
+                            <div className="text-[11px] font-extrabold uppercase tracking-wider text-suka-brown">
+                              Rekap Resolusi Selisih Terima SJ (Periode Ini)
+                            </div>
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                              <div className="rounded-lg bg-emerald-50/70 border border-emerald-200/70 p-2">
+                                <div className="text-[10px] font-bold text-emerald-800">Kembali HQ</div>
+                                <div className="font-extrabold text-emerald-900 tabular-nums mt-0.5">
+                                  {report.hq_insights.resolusi_sj_periode.kembali_gudang_count} item
+                                </div>
+                                <div className="text-[10px] text-emerald-700 tabular-nums">
+                                  {fmtRpCompact(report.hq_insights.resolusi_sj_periode.kembali_gudang_rp)}
+                                </div>
+                              </div>
+
+                              <div className="rounded-lg bg-rose-50/70 border border-rose-200/70 p-2">
+                                <div className="text-[10px] font-bold text-rose-800">Loss Jalan</div>
+                                <div className="font-extrabold text-rose-900 tabular-nums mt-0.5">
+                                  {report.hq_insights.resolusi_sj_periode.loss_perjalanan_count} item
+                                </div>
+                                <div className="text-[10px] text-rose-700 tabular-nums">
+                                  {fmtRpCompact(report.hq_insights.resolusi_sj_periode.loss_perjalanan_rp)}
+                                </div>
+                              </div>
+
+                              <div className="rounded-lg bg-blue-50/70 border border-blue-200/70 p-2">
+                                <div className="text-[10px] font-bold text-blue-800">Salah Input</div>
+                                <div className="font-extrabold text-blue-900 tabular-nums mt-0.5">
+                                  {report.hq_insights.resolusi_sj_periode.salah_input_outlet_count} item
+                                </div>
+                                <div className="text-[10px] text-blue-700 tabular-nums">
+                                  {fmtRpCompact(report.hq_insights.resolusi_sj_periode.salah_input_outlet_rp)}
+                                </div>
+                              </div>
+
+                              <div className="rounded-lg bg-amber-50/70 border border-amber-200/70 p-2">
+                                <div className="text-[10px] font-bold text-amber-900">Belum Resolusi</div>
+                                <div className="font-extrabold text-amber-950 tabular-nums mt-0.5">
+                                  {report.hq_insights.resolusi_sj_periode.belum_diresolusi_count} item
+                                </div>
+                                <div className="text-[10px] text-amber-800 tabular-nums">
+                                  {fmtRpCompact(report.hq_insights.resolusi_sj_periode.belum_diresolusi_rp)}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Card B: Kepatuhan Opname HQ & Pola Pas-0-Lalu-Loncat */}
+                          <div className="bg-white border border-suka-border/50 rounded-xl p-3 space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-extrabold uppercase tracking-wider text-suka-brown inline-flex items-center gap-1.5">
+                                <ClipboardCheck className="size-3.5 text-suka-orange" />
+                                <span>Kepatuhan Opname HQ</span>
+                              </span>
+                              <span className="text-xs font-extrabold text-suka-brown tabular-nums">
+                                {report.hq_insights.kepatuhan_opname.hari_opname} /{' '}
+                                {report.hq_insights.kepatuhan_opname.total_hari_periode} hari
+                              </span>
+                            </div>
+
+                            {report.hq_insights.kepatuhan_opname.bahan_pola_loncat.length === 0 ? (
+                              <p className="text-[11px] text-suka-text-muted">
+                                Tidak terdeteksi pola bahan yang berturut-turut pas 0 lalu tiba-tiba loncat selisih pada periode ini.
+                              </p>
+                            ) : (
+                              <div className="space-y-1.5">
+                                <p className="text-[11px] text-amber-900">
+                                  <strong>Pola Pas 0 Beruntun → Loncat:</strong> cek apakah opname sebelumnya benar-benar dihitung fisik:
+                                </p>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {report.hq_insights.kepatuhan_opname.bahan_pola_loncat.map((b) => (
+                                    <button
+                                      key={b.bahan_baku_id}
+                                      type="button"
+                                      onClick={() => setSearchTerm(b.nama)}
+                                      className="px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 border border-amber-200 text-[11px] font-bold text-amber-900 cursor-pointer tabular-nums"
+                                    >
+                                      {b.nama}: {b.streak_nol}× pas 0 → {b.selisih_loncat_qty > 0 ? '+' : ''}
+                                      {b.selisih_loncat_qty} {b.satuan}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      <table className="w-full text-left border-collapse min-w-[680px]">
                       <thead>
                         <tr className="bg-suka-brown text-white text-[11px] font-extrabold">
                           <th className="py-2.5 px-3 w-8"></th>
@@ -856,20 +1213,21 @@ export function SiklusBahanDashboard() {
                               {isExpanded && (
                                 <tr className="bg-suka-surface-warm/60">
                                   <td colSpan={5} className="p-3.5 border-t border-suka-border/40">
-                                    <SiklusBahanDrillDown
-                                      item={it}
-                                      startDate={activeRange.startDate}
-                                      endDate={activeRange.endDate}
-                                      targetHariBuffer={targetHariBuffer}
-                                    />
-                                  </td>
-                                </tr>
-                              )}
-                            </React.Fragment>
-                          )
-                        })}
-                      </tbody>
-                    </table>
+                                      <SiklusBahanDrillDown
+                                        item={it}
+                                        startDate={activeRange.startDate}
+                                        endDate={activeRange.endDate}
+                                        targetHariBuffer={getItemTargetHari(it.kategori)}
+                                      />
+                                    </td>
+                                  </tr>
+                                )}
+                              </React.Fragment>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    </>
                   )}
 
                   {/* LENSA 4: TABEL LENGKAP KHUSUS GUDANG HQ */}
@@ -886,7 +1244,9 @@ export function SiklusBahanDashboard() {
                           <th className="py-2.5 px-2 text-right">Waste HQ</th>
                           <th className="py-2.5 px-2 text-right">Selisih HQ/SJ</th>
                           <th className="py-2.5 px-2 text-right">Sisa HQ</th>
-                          <th className="py-2.5 px-2.5 text-right">Saran PO ({targetHariBuffer}h)</th>
+                          <th className="py-2.5 px-2.5 text-right">
+                            {modeBuffer === 'per_kategori' ? 'Saran PO (Kat)' : `Saran PO (${targetHariBuffer}h)`}
+                          </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-suka-border/35 text-xs">
@@ -943,26 +1303,28 @@ export function SiklusBahanDashboard() {
                               {isExpanded && (
                                 <tr className="bg-suka-surface-warm/60">
                                   <td colSpan={10} className="p-3.5 border-t border-suka-border/40">
-                                    <SiklusBahanDrillDown
-                                      item={it}
-                                      startDate={activeRange.startDate}
-                                      endDate={activeRange.endDate}
-                                      targetHariBuffer={targetHariBuffer}
-                                    />
-                                  </td>
-                                </tr>
-                              )}
-                            </React.Fragment>
-                          )
-                        })}
-                      </tbody>
-                    </table>
+                                      <SiklusBahanDrillDown
+                                        item={it}
+                                        startDate={activeRange.startDate}
+                                        endDate={activeRange.endDate}
+                                        targetHariBuffer={getItemTargetHari(it.kategori)}
+                                      />
+                                    </td>
+                                  </tr>
+                                )}
+                              </React.Fragment>
+                            )
+                          })}
+                        </tbody>
+                      </table>
                   )}
 
                   {visibleItems.length === 0 && (
                     <div className="py-10 text-center text-xs font-bold text-suka-text-muted">
                       {viewLens === 'rencana_po'
-                        ? `Semua stok Gudang HQ aman untuk ${targetHariBuffer} hari ke depan.`
+                        ? modeBuffer === 'per_kategori'
+                          ? 'Semua stok Gudang HQ aman sesuai target buffer per kategori.'
+                          : `Semua stok Gudang HQ aman untuk ${targetHariBuffer} hari ke depan.`
                         : viewLens === 'audit_bocor'
                           ? 'Tidak ada selisih opname HQ atau surat jalan gantung pada periode ini.'
                           : 'Tidak ada bahan yang cocok dengan pencarian atau kategori.'}
@@ -973,6 +1335,19 @@ export function SiklusBahanDashboard() {
             </>
           ) : null}
         </>
+      )}
+
+      {canManagePo && showBuatPoModal && report && selectedPoItems.length > 0 && (
+        <BuatPoDariSiklusModal
+          items={selectedPoItems}
+          suppliers={report.suppliers ?? []}
+          onClose={() => setShowBuatPoModal(false)}
+          onSuccess={() => {
+            setShowBuatPoModal(false)
+            setSelectedPoIds({})
+            refetch()
+          }}
+        />
       )}
     </div>
   )

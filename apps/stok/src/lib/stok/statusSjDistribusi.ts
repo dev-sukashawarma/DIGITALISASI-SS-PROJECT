@@ -89,7 +89,7 @@ export function bandingkanJamSjDenganOpname(params: {
   }
 
   const verifIso = params.verif_gudang_at
-  if (!verifIso || s === 'draft') {
+  if (s === 'draft') {
     return {
       posisi: 'belum_verif',
       selisihMenit: null,
@@ -100,6 +100,10 @@ export function bandingkanJamSjDenganOpname(params: {
       pillClass: 'bg-amber-50 text-amber-800 border-amber-200/80',
     }
   }
+
+  // Untuk SJ non-draft yang kehilangan timestamp verifikasi (mis. data lama/fallback tidak ditemukan),
+  // jangan tampilkan label palsu "Belum dikirim Gudang (draft ...)" di sebelah badge Selesai/Transit.
+  if (!verifIso) return null
 
   const verifMs = Date.parse(verifIso)
   const verifWib = toWibParts(verifIso)

@@ -123,6 +123,8 @@ export interface SuratJalanBuktiHq {
   qty_dikirim_kecil: number
   /** Qty diterima dalam satuan kecil (null bila belum diverifikasi) */
   qty_terima_kecil: number | null
+  /** Resolusi selisih terima oleh Pusat (jika sudah diselesaikan) */
+  resolusi_selisih?: string | null
   /** True bila diverif kirim / dibuat sesudah waktu cutoff opname (dalam jendela dekat) */
   setelah_opname?: boolean
 }
@@ -453,9 +455,13 @@ export function analisaSelisihOpnameHq(ctx: DiagnosaHqContext): Record<string, K
     const sjList = sjByBahan.get(it.bahan_baku_id) ?? []
     if (sjList.length > 0) {
       const sjTerbuka = sjList.filter((s) => SJ_STATUS_TERBUKA.has(s.status.toLowerCase()))
-      const sjBedaTerima = sjList.filter(
-        (s) => s.qty_terima_kecil !== null && Math.abs(s.qty_dikirim_kecil - s.qty_terima_kecil) > 0.01,
-      )
+      const sjBedaTerima = sjList.filter((s) => {
+        const st = s.status.toLowerCase()
+        if (st === 'dibatalkan' || st === 'cancelled' || st === 'draft') return false
+        // Bila Pusat sudah menetapkan resolusi selisih pada item SJ ini, jangan lagi dituduh SJ_PENDING
+        if (s.resolusi_selisih) return false
+        return s.qty_terima_kecil !== null && Math.abs(s.qty_dikirim_kecil - s.qty_terima_kecil) > 0.01
+      })
 
       if (sjTerbuka.length > 0 || sjBedaTerima.length > 0) {
         const gabungan = [...sjTerbuka, ...sjBedaTerima.filter((x) => !sjTerbuka.some((t) => t.id === x.id))]

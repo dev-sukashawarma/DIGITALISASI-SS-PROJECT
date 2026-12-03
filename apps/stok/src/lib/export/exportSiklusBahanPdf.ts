@@ -1,7 +1,13 @@
 import type { SiklusBahanReport } from '@/app/actions/siklusBahan'
 import { hitungRekomendasiPo, type SiklusBahanItem, type StatusRekomendasiPo } from '@/lib/stok/siklusBahan'
+import { DEFAULT_BUFFER_PER_KATEGORI, getTargetBufferHari } from '@/lib/stok/siklusHqInsights'
 import { formatTriUnitSaldoFromGram } from '@/lib/format/compositeUnit'
 import { GUDANG_PUSAT_ID } from '@/lib/stok/outletPapan'
+
+export interface SiklusBufferConfig {
+  mode: 'seragam' | 'per_kategori'
+  bufferPerKategori?: Record<string, number>
+}
 
 const KATEGORI_ORDER = ['FOOD & BEVERAGE', 'BUMBU', 'PACKAGING', 'OPERASIONAL']
 const kategoriRank = (k: string | null | undefined) => {
@@ -60,6 +66,7 @@ export function buildFilenameSiklusPdf(
 export async function exportSiklusBahanToPdf(
   report: SiklusBahanReport,
   targetHariBuffer: number = report.target_hari_buffer,
+  bufferConfig?: SiklusBufferConfig,
 ): Promise<void> {
   const { jsPDF } = await import('jspdf')
   const autoTable = (await import('jspdf-autotable')).default
@@ -69,9 +76,18 @@ export async function exportSiklusBahanToPdf(
   const pageHeight = doc.internal.pageSize.getHeight()
   const margin = 10
 
-  // Hitung ulang rekomendasi PO sesuai targetHariBuffer aktif di layar
+  const isHqOnly = report.scope_outlet_id === GUDANG_PUSAT_ID
+  const modeBuffer = bufferConfig?.mode ?? 'seragam'
+  const bufferMap = bufferConfig?.bufferPerKategori ?? DEFAULT_BUFFER_PER_KATEGORI
+  const isPerKategori = modeBuffer === 'per_kategori'
+  const bufferSubtitle = isPerKategori
+    ? `Per Kategori (F&B ${bufferMap['FOOD & BEVERAGE'] ?? 5}h / Bumbu ${bufferMap.BUMBU ?? 7}h / Pack ${bufferMap.PACKAGING ?? 14}h / Ops ${bufferMap.OPERASIONAL ?? 10}h)`
+    : `${targetHariBuffer} Hari`
+
+  // Hitung ulang rekomendasi PO sesuai mode buffer & target hari aktif di layar
   const enrichedItems = report.items.map((it) => {
-    const rek = hitungRekomendasiPo(it, targetHariBuffer)
+    const itemTarget = getTargetBufferHari(it.kategori, modeBuffer, targetHariBuffer, bufferMap)
+    const rek = hitungRekomendasiPo(it, itemTarget)
     return {
       ...it,
       ketahanan_hari: rek.ketahanan_hari,
@@ -106,7 +122,7 @@ export async function exportSiklusBahanToPdf(
   doc.setFontSize(9.5)
   doc.setTextColor(112, 22, 4)
   doc.text(
-    report.scope_outlet_id === GUDANG_PUSAT_ID
+    isHqOnly
       ? 'LAPORAN SIKLUS & AUDIT GUDANG PUSAT (HQ: PO -> GUDANG -> KIRIM SJ -> SARAN PO)'
       : 'LAPORAN SIKLUS & AUDIT BAHAN BAKU (END-TO-END: PO -> HQ -> OUTLET -> STOK)',
     margin + 7,
@@ -117,7 +133,7 @@ export async function exportSiklusBahanToPdf(
   doc.setFontSize(7.2)
   doc.setTextColor(100, 116, 139)
   doc.text(
-    `Cakupan: ${report.scope_label}  |  Target Buffer Re-Order: ${targetHariBuffer} Hari  |  Valuasi: Hybrid (Faktur PO & Harga Master)`,
+    `Cakupan: ${report.scope_label}  |  Target Buffer Re-Order: ${bufferSubtitle}  |  Valuasi: Hybrid (Faktur PO & Harga Master)`,
     margin + 7,
     headY + 15.3,
   )
@@ -137,11 +153,13 @@ export async function exportSiklusBahanToPdf(
 
   // ── 6 KPI Alur End-to-End ──
   const t = report.totals
+  const totalSelisihHqSj = t.selisih_hq_rp + t.selisih_sj_rp
+  const selisihKpiVal = isHqOnly ? totalSelisihHqSj : t.total_selisih_rp
   const kpis: Array<{ label: string; value: string; sub: string; fill: [number, number, number]; text: [number, number, number] }> = [
     {
       label: '1. Saldo Awal',
       value: fmtRpPlain(t.saldo_awal_rp),
-      sub: 'HQ + Outlet',
+      sub: isHqOnly ? 'Gudang HQ' : 'HQ + Outlet',
       fill: [248, 250, 252],
       text: [30, 41, 59],
     },
@@ -153,21 +171,23 @@ export async function exportSiklusBahanToPdf(
       text: [16, 149, 106],
     },
     {
-      label: '3. Pakai POS',
-      value: fmtRpPlain(t.pakai_pos_rp),
+      label: isHqOnly ? '3. Keluar HQ (SJ)' : '3. Pakai POS',
+      value: fmtRpPlain(isHqOnly ? t.keluar_hq_rp : t.pakai_pos_rp),
       sub: `Waste: ${fmtRpPlain(t.total_waste_rp)}`,
       fill: [255, 248, 241],
       text: [112, 22, 4],
     },
     {
-      label: '4. Selisih 3 Titik',
-      value: fmtRpSigned(t.total_selisih_rp),
-      sub: `HQ ${fmtRpSigned(t.selisih_hq_rp)} | Out ${fmtRpSigned(t.selisih_outlet_rp)}`,
-      fill: t.total_selisih_rp < 0 ? [254, 242, 242] : [248, 250, 252],
-      text: t.total_selisih_rp < 0 ? [185, 28, 28] : [16, 149, 106],
+      label: isHqOnly ? '4. Selisih HQ & SJ' : '4. Selisih 3 Titik',
+      value: fmtRpSigned(selisihKpiVal),
+      sub: isHqOnly
+        ? `HQ ${fmtRpSigned(t.selisih_hq_rp)} | SJ ${fmtRpSigned(t.selisih_sj_rp)}`
+        : `HQ ${fmtRpSigned(t.selisih_hq_rp)} | Out ${fmtRpSigned(t.selisih_outlet_rp)}`,
+      fill: selisihKpiVal < 0 ? [254, 242, 242] : [248, 250, 252],
+      text: selisihKpiVal < 0 ? [185, 28, 28] : [16, 149, 106],
     },
     {
-      label: '5. Sisa Stok Akhir',
+      label: isHqOnly ? '5. Sisa Stok HQ' : '5. Sisa Stok Akhir',
       value: fmtRpPlain(t.stok_akhir_total_rp),
       sub: `In-Transit: ${fmtRpPlain(t.sj_in_transit_rp)}`,
       fill: [239, 246, 255],
@@ -230,7 +250,7 @@ export async function exportSiklusBahanToPdf(
     const selisih3Titik = [
       it.ada_opname_hq && Math.abs(it.selisih_hq_qty) > 0.01 ? `HQ: ${fmtSignedQty(it.selisih_hq_qty, it)}` : null,
       Math.abs(it.selisih_sj_qty) > 0.01 ? `SJ: ${fmtSignedQty(it.selisih_sj_qty, it)}` : null,
-      it.outlet_opname_count > 0 && Math.abs(it.selisih_outlet_qty) > 0.01
+      !isHqOnly && it.outlet_opname_count > 0 && Math.abs(it.selisih_outlet_qty) > 0.01
         ? `Out: ${fmtSignedQty(it.selisih_outlet_qty, it)}`
         : null,
     ]
@@ -241,18 +261,20 @@ export async function exportSiklusBahanToPdf(
     body.push([
       ++no,
       it.nama,
-      fmtQty(it.saldo_awal_total_qty, it),
+      fmtQty(isHqOnly ? it.saldo_awal_hq_qty : it.saldo_awal_total_qty, it),
       it.total_belanja_qty > 0
         ? `${fmtQty(it.total_belanja_qty, it)}\n(${fmtRpPlain(it.total_belanja_faktur_rp)})`
         : '0',
       it.kirim_sj_qty > 0
         ? `${fmtQty(it.kirim_sj_qty, it)}${it.sj_in_transit_qty > 0 ? `\n(Jalan: ${fmtQty(it.sj_in_transit_qty, it)})` : ''}`
         : '0',
-      fmtQty(it.pakai_pos_qty, it),
+      fmtQty(isHqOnly ? it.keluar_hq_qty : it.pakai_pos_qty, it),
       fmtQty(it.total_waste_qty, it),
       selisih3Titik,
-      fmtRpSigned(it.total_selisih_rp),
-      `${fmtQty(it.stok_siap_pakai_qty, it)}\n(HQ: ${fmtQty(it.stok_akhir_hq_qty, it)})`,
+      fmtRpSigned(isHqOnly ? it.selisih_hq_rp + it.selisih_sj_rp : it.total_selisih_rp),
+      isHqOnly
+        ? fmtQty(it.stok_akhir_hq_qty, it)
+        : `${fmtQty(it.stok_siap_pakai_qty, it)}\n(HQ: ${fmtQty(it.stok_akhir_hq_qty, it)})`,
       it.ketahanan_hari !== null ? `${it.ketahanan_hari.toFixed(1)} hr` : '-',
       it.saran_po_qty > 0 ? `+${fmtQty(it.saran_po_qty, it)}` : '-',
       STATUS_PO_LABEL_PDF[it.status_stok],
@@ -264,16 +286,16 @@ export async function exportSiklusBahanToPdf(
       [
         'No',
         'Bahan Baku',
-        'Awal Total',
-        'Belanja PO / DS',
+        isHqOnly ? 'Awal HQ' : 'Awal Total',
+        isHqOnly ? 'Masuk PO' : 'Belanja PO / DS',
         'Kirim SJ',
-        'Pakai POS',
+        isHqOnly ? 'Keluar HQ' : 'Pakai POS',
         'Waste',
-        'Selisih (HQ/SJ/Out)',
+        isHqOnly ? 'Selisih (HQ/SJ)' : 'Selisih (HQ/SJ/Out)',
         'Selisih (Rp)',
-        'Sisa Akhir',
+        isHqOnly ? 'Sisa HQ' : 'Sisa Akhir',
         'Tahan',
-        `Saran PO (${targetHariBuffer}h)`,
+        isPerKategori ? 'Saran PO (Kat)' : `Saran PO (${targetHariBuffer}h)`,
         'Status',
       ],
     ],
@@ -285,10 +307,10 @@ export async function exportSiklusBahanToPdf(
         fmtRpPlain(t.saldo_awal_rp),
         fmtRpPlain(t.total_belanja_faktur_rp),
         `Jalan: ${fmtRpPlain(t.sj_in_transit_rp)}`,
-        fmtRpPlain(t.pakai_pos_rp),
+        fmtRpPlain(isHqOnly ? t.keluar_hq_rp : t.pakai_pos_rp),
         fmtRpPlain(t.total_waste_rp),
         '',
-        fmtRpSigned(t.total_selisih_rp),
+        fmtRpSigned(selisihKpiVal),
         fmtRpPlain(t.stok_akhir_total_rp),
         '',
         fmtRpPlain(totalSaranPoRp),
@@ -375,7 +397,11 @@ export async function exportSiklusBahanToPdf(
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(10)
     doc.setTextColor(112, 22, 4)
-    doc.text(`DAFTAR PRIORITAS RE-ORDER PO (TARGET BUFFER ${targetHariBuffer} HARI)`, margin + 7, y + 4.5)
+    doc.text(
+      `DAFTAR PRIORITAS RE-ORDER PO (TARGET BUFFER ${isPerKategori ? 'PER KATEGORI' : `${targetHariBuffer} HARI`})`,
+      margin + 7,
+      y + 4.5,
+    )
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(7.2)
     doc.setTextColor(100, 116, 139)
@@ -390,8 +416,8 @@ export async function exportSiklusBahanToPdf(
         [
           'No',
           'Bahan Baku',
-          'Rata Pakai / Hari',
-          'Stok Siap Pakai (HQ+Out)',
+          isHqOnly ? 'Rata Keluar HQ / Hari' : 'Rata Pakai / Hari',
+          isHqOnly ? 'Stok Gudang HQ' : 'Stok Siap Pakai (HQ+Out)',
           'PO Terbuka',
           'Ketahanan',
           'Saran Qty PO Baru',

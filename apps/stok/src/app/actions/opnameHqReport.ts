@@ -324,7 +324,12 @@ async function buildHqSessionReports(
     status: string
     created_at: string
     outlet_tujuan: string
-    items: Array<{ bahan_baku_id: string; qty_dikirim: number; qty_terima: number | null }>
+    items: Array<{
+      bahan_baku_id: string
+      qty_dikirim: number
+      qty_terima: number | null
+      resolusi_selisih: string | null
+    }>
   }> = []
   let poRows: Array<{
     id: string
@@ -364,7 +369,7 @@ async function buildHqSessionReports(
       supabase
         .from('surat_jalan')
         .select(
-          'id, document_number, status, created_at, outlets(name), surat_jalan_item(bahan_baku_id, qty_dikirim, qty_terima)',
+          'id, document_number, status, created_at, outlets(name), surat_jalan_item(bahan_baku_id, qty_dikirim, qty_terima, resolusi_selisih)',
         )
         .gte('created_at', globalQueryStart)
         .lte('created_at', globalQueryEnd)
@@ -436,6 +441,7 @@ async function buildHqSessionReports(
           bahan_baku_id: it.bahan_baku_id,
           qty_dikirim: Number(it.qty_dikirim) || 0,
           qty_terima: it.qty_terima !== null && it.qty_terima !== undefined ? Number(it.qty_terima) : null,
+          resolusi_selisih: it.resolusi_selisih ?? null,
         })),
     }))
 
@@ -443,16 +449,28 @@ async function buildHqSessionReports(
     const sjVerifGudangAt: Record<string, string> = {}
     const sjIdsRelevan = sjRows.filter((s) => s.items.length > 0).map((s) => s.id)
     if (sjIdsRelevan.length > 0) {
-      const { data: sjLed } = await supabase
-        .from('ledger_stok')
-        .select('ref_shipment_id, created_at')
-        .eq('outlet_id', GUDANG_PUSAT_ID)
-        .eq('tipe', 'transfer_keluar')
-        .in('ref_shipment_id', sjIdsRelevan)
-      for (const l of sjLed ?? []) {
-        const sid = l.ref_shipment_id as string
-        if (sid && (!sjVerifGudangAt[sid] || l.created_at < sjVerifGudangAt[sid])) {
-          sjVerifGudangAt[sid] = l.created_at
+      // Chunk per 25 SJ agar tidak terkena batas 1.000 baris PostgREST pada ledger transfer_keluar
+      const chunks: string[][] = []
+      for (let i = 0; i < sjIdsRelevan.length; i += 25) {
+        chunks.push(sjIdsRelevan.slice(i, i + 25))
+      }
+      const ledResults = await Promise.all(
+        chunks.map((ids) =>
+          supabase
+            .from('ledger_stok')
+            .select('ref_shipment_id, created_at')
+            .eq('outlet_id', GUDANG_PUSAT_ID)
+            .eq('tipe', 'transfer_keluar')
+            .in('ref_shipment_id', ids),
+        ),
+      )
+      for (const res of ledResults) {
+        if (res.error) console.warn('Gagal memuat ledger transfer_keluar SJ (opname HQ):', res.error.message)
+        for (const l of res.data ?? []) {
+          const sid = l.ref_shipment_id as string
+          if (sid && (!sjVerifGudangAt[sid] || l.created_at < sjVerifGudangAt[sid])) {
+            sjVerifGudangAt[sid] = l.created_at
+          }
         }
       }
 
@@ -463,7 +481,7 @@ async function buildHqSessionReports(
           return s.items.length > 0 && st !== 'draft' && st !== 'dibatalkan' && !sjVerifGudangAt[s.id]
         })
         .map((s) => s.id)
-        .slice(0, 25)
+        .slice(0, 50)
       if (sjTanpaLedger.length > 0) {
         const { data: sigRows } = await supabase
           .from('surat_jalan')
@@ -603,6 +621,7 @@ async function buildHqSessionReports(
           bahan_baku_id: it.bahan_baku_id,
           qty_dikirim_kecil: it.qty_dikirim * f,
           qty_terima_kecil: it.qty_terima !== null ? it.qty_terima * f : null,
+          resolusi_selisih: it.resolusi_selisih ?? null,
           setelah_opname: effMs > cutoffMs,
         })
       }

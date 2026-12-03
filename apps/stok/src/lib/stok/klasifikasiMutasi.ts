@@ -32,19 +32,20 @@ export interface BarisKlasifikasi {
   ref_waste_id?: string | null
   ref_opname_id?: string | null
   ref_terima_vendor_id?: string | null
+  ref_shipment_id?: string | null
 }
 
 const INTERNAL_ADJUSTMENT_NOTE_RE =
-  /(^penyesuaian stok:|koreksi|kesalahan input|salah input|belum opname|opname|matang|mateng|baru masak|reorder|\btest\b)/i
+  /(^penyesuaian stok:|koreksi|kesalahan input|salah input|belum opname|opname|matang|mateng|baru masak|reorder|pengembalian selisih|surat jalan|\btest\b)/i
 
 /**
  * Membedakan adjustment inbound riil (mis. Inbound manual purchasing) dari
  * penyesuaian internal dapur/opname (mis. ayam matang, salah input, koreksi opname,
- * atau pembalik laporan waste/order).
+ * pengembalian selisih surat jalan, atau pembalik laporan waste/order).
  */
 export function isInboundAdjustment(row: BarisKlasifikasi): boolean {
   if (row.tipe !== 'adjustment' || Number(row.qty || 0) <= 0) return false
-  if (row.ref_order_id || row.ref_waste_id || row.ref_opname_id) return false
+  if (row.ref_order_id || row.ref_waste_id || row.ref_opname_id || row.ref_shipment_id) return false
   if (INTERNAL_ADJUSTMENT_NOTE_RE.test(String(row.catatan || '').trim())) return false
   return true
 }

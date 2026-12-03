@@ -35,6 +35,7 @@ export interface LedgerBarisSiklus {
   ref_waste_id?: string | null
   ref_opname_id?: string | null
   ref_terima_vendor_id?: string | null
+  ref_shipment_id?: string | null
   created_at: string
 }
 
@@ -63,6 +64,8 @@ export interface SuratJalanSiklusRow {
   status: string
   qty_dikirim_kecil: number
   qty_terima_kecil: number | null
+  /** Resolusi Pusat bila terjadi selisih terima: kembali_gudang | loss_perjalanan | salah_input_outlet */
+  resolusi_selisih?: string | null
 }
 
 export interface RekomendasiPoResult {
@@ -180,6 +183,8 @@ export interface HitungSiklusBahanInput {
   saldoAwalMap: Map<string, number>
   /** Key: `${outletId}|${bahanId}` -> fisik opname penutup satuan kecil (jika ada) */
   fisikPenutupMap: Map<string, number>
+  /** Key: `${outletId}|${bahanId}` -> ISO timestamp cutoff opname penutup (untuk memisahkan mutasi pasca opname) */
+  fisikPenutupCutoffMap?: Map<string, string>
   /** Seluruh baris ledger_stok dalam periode untuk outlet terkait */
   ledgerRows: LedgerBarisSiklus[]
   /** Data faktur PO masuk dalam periode */
@@ -194,8 +199,10 @@ export interface HitungSiklusBahanInput {
 
 const bulat2 = (n: number) => Math.round(n * 100) / 100
 const kunciOB = (outletId: string, bahanId: string) => `${outletId}|${bahanId}`
-const SJ_STATUS_IN_TRANSIT = new Set(['draft', 'pending', 'dikirim', 'in_transit', 'menunggu_verifikasi'])
-const SJ_STATUS_SELESAI = new Set(['diterima', 'selesai', 'verified', 'completed'])
+// Draft belum pernah meninggalkan gudang HQ & belum memotong stok, jadi tidak masuk in-transit maupun keluar HQ.
+const SJ_STATUS_IN_TRANSIT = new Set(['pending', 'dikirim', 'dikirim_lengkap', 'in_transit', 'menunggu_verifikasi'])
+const SJ_STATUS_SELESAI = new Set(['diterima', 'diterima_lengkap', 'diterima_sebagian', 'selesai', 'verified', 'completed'])
+const SJ_STATUS_DIABAIKAN = new Set(['draft', 'dibatalkan', 'cancelled'])
 
 /**
  * Single source of truth untuk menghitung ketahanan stok (hari) & saran qty PO baru.
@@ -264,13 +271,15 @@ export function hitungSiklusBahan(input: HitungSiklusBahanInput): {
     keluarLain: number
     waste: number
     adj: number
+    /** Mutasi netto yang terjadi SETELAH timestamp opname penutup (agar tidak jadi selisih semu) */
+    pascaOpnameNetto: number
   }
   const aggOB = new Map<string, LedgerAgg>()
   const getAgg = (oId: string, bId: string): LedgerAgg => {
     const k = kunciOB(oId, bId)
     let a = aggOB.get(k)
     if (!a) {
-      a = { masuk: 0, pakaiPos: 0, keluarLain: 0, waste: 0, adj: 0 }
+      a = { masuk: 0, pakaiPos: 0, keluarLain: 0, waste: 0, adj: 0, pascaOpnameNetto: 0 }
       aggOB.set(k, a)
     }
     return a
@@ -283,15 +292,20 @@ export function hitungSiklusBahan(input: HitungSiklusBahanInput): {
     if (tipe === 'opname_selisih') continue
 
     const a = getAgg(r.outlet_id, r.bahan_baku_id)
+    let delta = 0
     if (isMutasiOrder({ tipe, ref_order_id: r.ref_order_id })) {
       // Order normal qty negatif -> pemakaian positif; batal order qty positif -> mengurangi pemakaian
       a.pakaiPos += -qty
+      delta = qty
     } else if (tipe === 'pemakaian') {
       a.pakaiPos += Math.abs(qty)
+      delta = -Math.abs(qty)
     } else if (tipe === 'waste') {
       a.waste += Math.abs(qty)
+      delta = -Math.abs(qty)
     } else if (tipe === 'rejected_kiriman' && r.ref_terima_vendor_id) {
       a.masuk -= Math.abs(qty)
+      delta = -Math.abs(qty)
     } else if (
       tipe === 'pembelian_supplier' ||
       tipe === 'terima_kiriman' ||
@@ -300,10 +314,22 @@ export function hitungSiklusBahan(input: HitungSiklusBahanInput): {
       isInboundAdjustment(r)
     ) {
       a.masuk += Math.abs(qty)
+      delta = Math.abs(qty)
     } else if (tipe === 'transfer_keluar' || tipe === 'retur_ke_vendor' || tipe === 'retur_ke_pusat') {
       a.keluarLain += Math.abs(qty)
+      delta = -Math.abs(qty)
     } else {
       a.adj += qty
+      delta = qty
+    }
+
+    const cutoffIso = input.fisikPenutupCutoffMap?.get(kunciOB(r.outlet_id, r.bahan_baku_id))
+    if (cutoffIso) {
+      const rMs = Date.parse(r.created_at)
+      const cMs = Date.parse(cutoffIso)
+      if (Number.isFinite(rMs) && Number.isFinite(cMs) && rMs > cMs) {
+        a.pascaOpnameNetto += delta
+      }
     }
   }
 
@@ -332,9 +358,12 @@ export function hitungSiklusBahan(input: HitungSiklusBahanInput): {
 
   const sjByBahan = new Map<string, { kirim: number; terima: number; inTransit: number; selisihSelesai: number }>()
   for (const s of input.suratJalanRows) {
+    const status = (s.status || '').toLowerCase().trim()
+    // SJ draft belum keluar gudang; SJ dibatalkan tidak pernah terjadi — jangan hitung di kirim/keluar HQ.
+    if (SJ_STATUS_DIABAIKAN.has(status)) continue
+
     const cur = sjByBahan.get(s.bahan_baku_id) ?? { kirim: 0, terima: 0, inTransit: 0, selisihSelesai: 0 }
     const kirim = Math.max(0, Number(s.qty_dikirim_kecil) || 0)
-    const status = (s.status || '').toLowerCase()
     cur.kirim += kirim
     if (SJ_STATUS_IN_TRANSIT.has(status)) {
       cur.inTransit += kirim
@@ -344,8 +373,13 @@ export function hitungSiklusBahan(input: HitungSiklusBahanInput): {
           ? Math.max(0, Number(s.qty_terima_kecil) || 0)
           : kirim
       cur.terima += terima
-      // Negatif bila barang diterima outlet lebih sedikit daripada dikirim HQ
-      cur.selisihSelesai += terima - kirim
+      const resolusi = (s.resolusi_selisih || '').toLowerCase().trim()
+      // Bila selisih sudah diselesaikan sebagai kembali_gudang (masuk HQ lagi) atau
+      // salah_input_outlet (dikoreksi ke stok outlet), itu bukan susut/loss di perjalanan.
+      if (resolusi !== 'kembali_gudang' && resolusi !== 'salah_input_outlet') {
+        // Negatif bila barang diterima outlet lebih sedikit daripada dikirim HQ
+        cur.selisihSelesai += terima - kirim
+      }
     }
     sjByBahan.set(s.bahan_baku_id, cur)
   }
@@ -387,8 +421,10 @@ export function hitungSiklusBahan(input: HitungSiklusBahanInput): {
     )
     const adaOpnameHq = input.fisikPenutupMap.has(hqKey)
     const fisikHq = adaOpnameHq ? bulat2(input.fisikPenutupMap.get(hqKey)!) : null
-    const selisihHq = adaOpnameHq ? bulat2((fisikHq as number) - teoritisHq) : 0
-    const stokAkhirHq = adaOpnameHq ? (fisikHq as number) : teoritisHq
+    const pascaHq = bulat2(hqAgg?.pascaOpnameNetto ?? 0)
+    const teoritisSaatOpnameHq = bulat2(teoritisHq - pascaHq)
+    const selisihHq = adaOpnameHq ? bulat2((fisikHq as number) - teoritisSaatOpnameHq) : 0
+    const stokAkhirHq = adaOpnameHq ? bulat2((fisikHq as number) + pascaHq) : teoritisHq
 
     // Posisi Outlet Ritel (agregasi apel-ke-apel untuk selisih)
     let saldoAwalOutlet = 0
@@ -414,9 +450,10 @@ export function hitungSiklusBahan(input: HitungSiklusBahanInput): {
 
       if (input.fisikPenutupMap.has(oKey)) {
         const fisikO = input.fisikPenutupMap.get(oKey)!
+        const pascaO = oAgg?.pascaOpnameNetto ?? 0
         outletOpnameCount += 1
-        selisihOutlet += fisikO - teoritisO
-        stokAkhirOutlet += fisikO
+        selisihOutlet += fisikO - (teoritisO - pascaO)
+        stokAkhirOutlet += fisikO + pascaO
       } else {
         stokAkhirOutlet += teoritisO
       }

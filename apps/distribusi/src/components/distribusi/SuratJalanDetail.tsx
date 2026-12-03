@@ -41,6 +41,7 @@ import { bisaLihatSemuaSj, isDriver } from '@/lib/peran'
 import { BarisPelacakanSj } from '@/components/pelacakan/BarisPelacakanSj'
 import { bisaLacakDriver } from '@/lib/peran'
 import {
+  ambilItemRusakTanpaKurang,
   ambilItemSelisihKurang,
   getLabelResolusiSelisih,
   OPSI_RESOLUSI_SELISIH,
@@ -156,6 +157,10 @@ export function SuratJalanDetail({ id }: { id: string }) {
 
   const itemSelisihList = useMemo(
     () => ambilItemSelisihKurang(data?.surat_jalan_item),
+    [data?.surat_jalan_item]
+  )
+  const itemRusakList = useMemo(
+    () => ambilItemRusakTanpaKurang(data?.surat_jalan_item),
     [data?.surat_jalan_item]
   )
   const validasiResolusi = useMemo(
@@ -337,11 +342,16 @@ export function SuratJalanDetail({ id }: { id: string }) {
       if (rpcErr) {
         // Fallback aman hanya jika tidak ada item selisih & RPC migrasi belum diterapkan
         if (itemSelisihList.length === 0 && rpcErr.code === 'PGRST202') {
-          const { error: updErr } = await supabase
+          const { data: updRows, error: updErr } = await supabase
             .from('surat_jalan')
             .update({ status: 'selesai', updated_at: new Date().toISOString() })
             .eq('id', id)
+            .in('status', ['diterima_lengkap', 'diterima_sebagian'])
+            .select('id')
           if (updErr) throw updErr
+          if (!updRows || updRows.length === 0) {
+            throw new Error('Status Surat Jalan sudah berubah atau tidak memenuhi syarat verifikasi akhir.')
+          }
         } else {
           throw rpcErr
         }
@@ -1345,7 +1355,7 @@ export function SuratJalanDetail({ id }: { id: string }) {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
           <div
             className={`bg-white rounded-3xl p-6 w-full shadow-2xl border border-suka-brown/10 space-y-4 max-h-[90vh] overflow-y-auto ${
-              itemSelisihList.length > 0 ? 'max-w-lg text-left' : 'max-w-sm text-center'
+              itemSelisihList.length > 0 || itemRusakList.length > 0 ? 'max-w-lg text-left' : 'max-w-sm text-center'
             }`}
           >
             {itemSelisihList.length === 0 ? (
@@ -1353,7 +1363,7 @@ export function SuratJalanDetail({ id }: { id: string }) {
                 <div className="w-14 h-14 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
                   <ShieldCheck size={28} />
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1 text-center">
                   <h4 className="font-black text-sm text-suka-brown uppercase tracking-wide font-display">
                     Konfirmasi Verifikasi Pusat
                   </h4>
@@ -1398,8 +1408,15 @@ export function SuratJalanDetail({ id }: { id: string }) {
                         key={it.id}
                         className="rounded-2xl border border-suka-brown/15 bg-[#fff8f1]/50 p-3.5 space-y-2.5"
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-black text-suka-ink">{it.nama}</span>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                            <span className="text-xs font-black text-suka-ink">{it.nama}</span>
+                            {it.vendorNama && (
+                              <span className="text-[10px] font-bold text-suka-brown bg-white border border-suka-brown/15 px-2 py-0.5 rounded-full">
+                                {it.vendorNama}
+                              </span>
+                            )}
+                          </div>
                           <span className="text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full tabular-nums">
                             Kirim {it.qtyDikirim} · Terima {it.qtyTerima} · Kurang {qtyLabel}
                           </span>
@@ -1460,6 +1477,31 @@ export function SuratJalanDetail({ id }: { id: string }) {
                   })}
                 </div>
               </>
+            )}
+
+            {itemRusakList.length > 0 && (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-3.5 space-y-1.5 text-left">
+                <div className="flex items-center gap-1.5 text-amber-800 text-xs font-black">
+                  <AlertTriangle size={14} className="shrink-0" />
+                  <span>Perhatian: {itemRusakList.length} item dilaporkan rusak (qty terima tetap penuh)</span>
+                </div>
+                <ul className="space-y-1 text-[11px] text-amber-900/90">
+                  {itemRusakList.map((r) => (
+                    <li key={r.id} className="flex flex-wrap items-baseline justify-between gap-1.5">
+                      <span className="font-bold">
+                        {r.nama}
+                        {r.vendorNama ? ` (${r.vendorNama})` : ''}
+                      </span>
+                      <span className="text-[10px] font-semibold">
+                        {r.catatan || 'Kondisi rusak'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-[10px] text-amber-800/80">
+                  Pastikan tindak lanjut retur/waste outlet sudah dicatat terpisah bila barang rusak tidak dapat dipakai.
+                </p>
+              </div>
             )}
 
             <div className="flex gap-2 pt-2">

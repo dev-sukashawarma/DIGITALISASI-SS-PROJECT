@@ -356,6 +356,50 @@ describe('analisaSelisihOpnameHq', () => {
     })
   })
 
+  it('tidak menuduh SJ yang dibatalkan atau sudah diresolusi Pusat sebagai SJ_PENDING', () => {
+    const res = analisaSelisihOpnameHq({
+      items: [
+        {
+          bahan_baku_id: 'ayam',
+          qty_system: 50000,
+          qty_fisik: 45000,
+          selisih: -5000,
+          flagged: true,
+        },
+      ],
+      bahanMap: BAHAN_MAP,
+      opname_cutoff_at: '2026-12-02T13:40:00Z',
+      suratJalan: [
+        {
+          id: 'sj-resolved',
+          document_number: 'SJ-RESOLVED',
+          outlet_tujuan: 'MITRA PEKAYON',
+          status: 'selesai',
+          created_at: '2026-12-02T01:00:00Z',
+          verif_gudang_at: '2026-12-02T02:00:00Z',
+          bahan_baku_id: 'ayam',
+          qty_dikirim_kecil: 10000,
+          qty_terima_kecil: 5000,
+          resolusi_selisih: 'kembali_gudang',
+          setelah_opname: false,
+        },
+        {
+          id: 'sj-cancelled',
+          document_number: 'SJ-CANCEL',
+          outlet_tujuan: 'MITRA PEKAYON',
+          status: 'dibatalkan',
+          created_at: '2026-12-02T01:00:00Z',
+          bahan_baku_id: 'ayam',
+          qty_dikirim_kecil: 10000,
+          qty_terima_kecil: 0,
+          setelah_opname: false,
+        },
+      ],
+    })
+
+    expect(res['ayam'].some((k) => k.kategori === 'SJ_PENDING')).toBe(false)
+  })
+
   it('memberikan fallback SUSUT_TIDAK_TERCATAT bila tidak ada sinyal cocok', () => {
     const res = analisaSelisihOpnameHq({
       items: [

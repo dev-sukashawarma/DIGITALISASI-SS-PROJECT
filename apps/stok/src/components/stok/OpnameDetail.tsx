@@ -432,11 +432,33 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
             <div className="flex items-center gap-2">
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                  isFinalized ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'
+                  isFinalized
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : isPendingApproval
+                      ? 'bg-blue-50 text-blue-700'
+                      : isRejected
+                        ? 'bg-red-50 text-red-700'
+                        : 'bg-amber-50 text-amber-800'
                 }`}
               >
-                <span className={`size-1.5 rounded-full ${isFinalized ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-                {isFinalized ? 'Selesai' : 'Draft'}
+                <span
+                  className={`size-1.5 rounded-full ${
+                    isFinalized
+                      ? 'bg-emerald-500'
+                      : isPendingApproval
+                        ? 'bg-blue-500'
+                        : isRejected
+                          ? 'bg-red-500'
+                          : 'bg-amber-500'
+                  }`}
+                />
+                {isFinalized
+                  ? 'Selesai'
+                  : isPendingApproval
+                    ? 'Menunggu Persetujuan'
+                    : isRejected
+                      ? 'Ditolak'
+                      : 'Draft'}
               </span>
               <span className="text-suka-text-muted font-semibold">
                 {TIPE_LABEL[opname.tipe] || opname.tipe}
@@ -899,11 +921,20 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
                             )
                           : `${qty} ${unit}`
 
-                      const hqSjList = canViewHqAnalysis
-                        ? (kemungkinanByBahan[it.bahan_baku_id] ?? [])
-                            .flatMap((k) => k.surat_jalan_terkait ?? [])
-                            .slice(0, 2)
-                        : []
+                      const wasteInfo = wasteByBahan[it.bahan_baku_id]
+                      const hqCauses =
+                        canViewHqAnalysis && it.qty_fisik !== null && Math.abs(it.selisih) > 0.01
+                          ? (kemungkinanByBahan[it.bahan_baku_id] ?? []).slice(0, 2)
+                          : []
+                      const hqSjSeen = new Set<string>()
+                      const hqSjList = hqCauses
+                        .flatMap((k) => k.surat_jalan_terkait ?? [])
+                        .filter((sj) => {
+                          if (hqSjSeen.has(sj.id)) return false
+                          hqSjSeen.add(sj.id)
+                          return true
+                        })
+                        .slice(0, 2)
 
                       return (
                         <div
@@ -918,16 +949,58 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
                               </div>
                             </div>
                             <div className="text-right shrink-0 tabular-nums">
-                              {it.selisih === 0 ? (
+                              {it.qty_fisik === null ? (
+                                <span className="text-[11px] text-suka-text-muted">Belum hitung</span>
+                              ) : it.selisih === 0 ? (
                                 <span className="text-xs text-suka-text-muted">Pas</span>
                               ) : (
-                                <span className={`text-xs font-bold ${isFlagged ? 'text-red-700' : 'text-amber-700'}`}>
+                                <span
+                                  className={`text-xs font-bold ${
+                                    isFlagged
+                                      ? 'text-red-700'
+                                      : it.selisih < 0
+                                        ? 'text-amber-700'
+                                        : 'text-emerald-700'
+                                  }`}
+                                >
                                   {it.selisih > 0 ? '+' : ''}
                                   {formatGram(it.selisih)}
                                 </span>
                               )}
                             </div>
                           </div>
+
+                          {wasteInfo?.belum > 0 && (
+                            <div className="text-[11px] text-red-700">
+                              Waste pending: <strong>{formatGram(wasteInfo.belum)}</strong> ({wasteInfo.jmlBelum} laporan)
+                            </div>
+                          )}
+
+                          {it.catatan && !it.catatan.startsWith('[RAW]') && (
+                            <div className="text-[11px] text-suka-text-muted italic">{it.catatan}</div>
+                          )}
+
+                          {hqCauses.length > 0 && (
+                            <div className="space-y-0.5">
+                              {hqCauses.map((k, idx) => (
+                                <div key={`${k.kategori}-${idx}`} className="text-[11px] leading-snug text-suka-text-muted">
+                                  <span
+                                    className={`font-bold ${
+                                      k.tingkat === 'tinggi'
+                                        ? 'text-red-700'
+                                        : k.tingkat === 'sedang'
+                                          ? 'text-amber-700'
+                                          : 'text-suka-text'
+                                    }`}
+                                  >
+                                    {k.judul}:
+                                  </span>{' '}
+                                  <span>{k.ringkas}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
                           {hqSjList.length > 0 && <SuratJalanDistribusiChips list={hqSjList} compact />}
                         </div>
                       )

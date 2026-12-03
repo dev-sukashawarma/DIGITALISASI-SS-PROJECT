@@ -1,7 +1,8 @@
 import type { SiklusBahanReport } from '@/app/actions/siklusBahan'
 import { hitungRekomendasiPo, type SiklusBahanItem } from '@/lib/stok/siklusBahan'
+import { DEFAULT_BUFFER_PER_KATEGORI, getTargetBufferHari } from '@/lib/stok/siklusHqInsights'
 import { GUDANG_PUSAT_ID } from '@/lib/stok/outletPapan'
-import { STATUS_PO_LABEL_PDF } from './exportSiklusBahanPdf'
+import { STATUS_PO_LABEL_PDF, type SiklusBufferConfig } from './exportSiklusBahanPdf'
 
 function csvEscape(val: string | number | null | undefined): string {
   if (val === null || val === undefined) return ''
@@ -35,7 +36,13 @@ export function buildFilenameSiklusCsv(
 export function buildSiklusBahanCsvString(
   report: SiklusBahanReport,
   targetHariBuffer: number = report.target_hari_buffer,
+  bufferConfig?: SiklusBufferConfig,
 ): string {
+  const isHqOnly = report.scope_outlet_id === GUDANG_PUSAT_ID
+  const modeBuffer = bufferConfig?.mode ?? 'seragam'
+  const bufferMap = bufferConfig?.bufferPerKategori ?? DEFAULT_BUFFER_PER_KATEGORI
+  const saranPoHeader = modeBuffer === 'per_kategori' ? 'Saran PO (Per Kategori)' : `Saran PO (${targetHariBuffer}h)`
+
   const headers = [
     'No',
     'Bahan Baku',
@@ -54,8 +61,8 @@ export function buildSiklusBahanCsvString(
     'Kirim SJ Qty',
     'Terima SJ Qty',
     'SJ In-Transit Qty',
-    'Pakai POS Qty',
-    'Pakai POS (Rp)',
+    isHqOnly ? 'Keluar HQ Qty' : 'Pakai POS Qty',
+    isHqOnly ? 'Keluar HQ (Rp)' : 'Pakai POS (Rp)',
     'Waste Total Qty',
     'Waste Total (Rp)',
     'Selisih HQ Qty',
@@ -69,16 +76,17 @@ export function buildSiklusBahanCsvString(
     'Sisa Akhir Outlet',
     'Stok Siap Pakai Total',
     'Nilai Sisa Stok (Rp)',
-    'Rata Pakai / Hari',
+    isHqOnly ? 'Rata Keluar HQ / Hari' : 'Rata Pakai / Hari',
     'PO Terbuka',
     'Ketahanan (Hari)',
-    `Saran PO (${targetHariBuffer}h)`,
+    saranPoHeader,
     'Estimasi Nilai Saran PO (Rp)',
     'Status Re-Order',
   ]
 
   const rows = report.items.map((it, idx) => {
-    const rek = hitungRekomendasiPo(it, targetHariBuffer)
+    const itemTarget = getTargetBufferHari(it.kategori, modeBuffer, targetHariBuffer, bufferMap)
+    const rek = hitungRekomendasiPo(it, itemTarget)
     return [
       idx + 1,
       it.nama,
@@ -97,8 +105,8 @@ export function buildSiklusBahanCsvString(
       toSatuanBesar(it.kirim_sj_qty, it),
       toSatuanBesar(it.terima_sj_qty, it),
       toSatuanBesar(it.sj_in_transit_qty, it),
-      toSatuanBesar(it.pakai_pos_qty, it),
-      it.pakai_pos_rp,
+      toSatuanBesar(isHqOnly ? it.keluar_hq_qty : it.pakai_pos_qty, it),
+      isHqOnly ? it.keluar_hq_rp : it.pakai_pos_rp,
       toSatuanBesar(it.total_waste_qty, it),
       it.total_waste_rp,
       toSatuanBesar(it.selisih_hq_qty, it),
@@ -129,8 +137,9 @@ export function buildSiklusBahanCsvString(
 export function exportSiklusBahanToCsv(
   report: SiklusBahanReport,
   targetHariBuffer: number = report.target_hari_buffer,
+  bufferConfig?: SiklusBufferConfig,
 ): void {
-  const csv = buildSiklusBahanCsvString(report, targetHariBuffer)
+  const csv = buildSiklusBahanCsvString(report, targetHariBuffer, bufferConfig)
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')

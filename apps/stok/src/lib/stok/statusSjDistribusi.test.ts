@@ -64,6 +64,16 @@ describe('statusSjDistribusi', () => {
     expect(res?.labelRingkas).toBe('Belum dikirim Gudang (draft 19:50)')
   })
 
+  it('mengembalikan null untuk SJ non-draft tanpa verif_gudang_at agar tidak salah dilabel draft', () => {
+    const res = bandingkanJamSjDenganOpname({
+      status: 'selesai',
+      created_at: '2026-12-02T10:00:00Z',
+      verif_gudang_at: null,
+      opname_cutoff_at: '2026-12-02T13:40:00Z',
+    })
+    expect(res).toBeNull()
+  })
+
   it('menampilkan tanggal jika kirim gudang berbeda hari WIB dari opname', () => {
     const res = bandingkanJamSjDenganOpname({
       status: 'dikirim',

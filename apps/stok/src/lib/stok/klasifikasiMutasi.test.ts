@@ -61,6 +61,8 @@ describe('isInboundAdjustment', () => {
     expect(isInboundAdjustment(r('adjustment', 5))).toBe(true)
     expect(isInboundAdjustment(r('adjustment', -5))).toBe(false)
     expect(isInboundAdjustment(r('adjustment', 5, { ref_opname_id: 'x' }))).toBe(false)
+    expect(isInboundAdjustment(r('adjustment', 5, { ref_shipment_id: 'sj-1' }))).toBe(false)
+    expect(isInboundAdjustment(r('adjustment', 5, { catatan: 'Pengembalian selisih surat jalan #SJ-1' }))).toBe(false)
     expect(isInboundAdjustment(r('adjustment', 5, { catatan: 'Ayam matang' }))).toBe(false)
     expect(isInboundAdjustment(r('terima_kiriman', 5))).toBe(false)
   })

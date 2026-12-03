@@ -119,4 +119,31 @@ describe('exportSiklusBahan helpers', () => {
     // 14 hari * 5 kg = 70 kg - 15 kg siap pakai - 5 kg PO terbuka = 50 kg saran PO
     expect(csv).toContain(',50,2500000,')
   })
+
+  it('menghormati mode buffer per kategori & kolom Keluar HQ pada cakupan Gudang Pusat (HQ)', () => {
+    const hqReport: SiklusBahanReport = {
+      ...MOCK_REPORT,
+      scope_outlet_id: GUDANG_PUSAT_ID,
+      scope_label: 'GUDANG PUSAT (HQ)',
+      items: [
+        {
+          ...MOCK_REPORT.items[0],
+          pakai_pos_qty: 0,
+          pakai_pos_rp: 0,
+          keluar_hq_qty: 120000,
+          keluar_hq_rp: 6000000,
+        },
+      ],
+    }
+    const csv = buildSiklusBahanCsvString(hqReport, 7, {
+      mode: 'per_kategori',
+      bufferPerKategori: { 'FOOD & BEVERAGE': 10 },
+    })
+    expect(csv).toContain('Keluar HQ Qty')
+    expect(csv).toContain('Keluar HQ (Rp)')
+    expect(csv).toContain('Saran PO (Per Kategori)')
+    // 10 hari * 5 kg = 50 kg - 15 kg siap pakai - 5 kg PO terbuka = 30 kg -> Rp 1.500.000
+    expect(csv).toContain(',120,6000000,')
+    expect(csv).toContain(',30,1500000,')
+  })
 })

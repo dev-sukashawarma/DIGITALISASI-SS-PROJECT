@@ -371,7 +371,7 @@ export async function fetchMutasiBulananHqAction(params: {
         serviceClient
           .from('surat_jalan')
           .select(
-            'id, document_number, status, created_at, outlets(name), surat_jalan_item(bahan_baku_id, qty_dikirim, qty_terima)',
+            'id, document_number, status, created_at, outlets(name), surat_jalan_item(bahan_baku_id, qty_dikirim, qty_terima, resolusi_selisih)',
           )
           .gte('created_at', buktiSjPoStartIso)
           .lte('created_at', buktiEndIso)
@@ -441,16 +441,53 @@ export async function fetchMutasiBulananHqAction(params: {
         .map((sj) => sj.id as string)
       const sjVerifGudangAt: Record<string, string> = {}
       if (sjIdsRelevan.length > 0) {
-        const { data: sjLed } = await serviceClient
-          .from('ledger_stok')
-          .select('ref_shipment_id, created_at')
-          .eq('outlet_id', GUDANG_PUSAT_ID)
-          .eq('tipe', 'transfer_keluar')
-          .in('ref_shipment_id', sjIdsRelevan)
-        for (const l of sjLed ?? []) {
-          const sid = l.ref_shipment_id as string
-          if (sid && (!sjVerifGudangAt[sid] || l.created_at < sjVerifGudangAt[sid])) {
-            sjVerifGudangAt[sid] = l.created_at
+        // Chunk per 25 SJ agar tidak terkena batas 1.000 baris PostgREST pada ledger transfer_keluar
+        const chunks: string[][] = []
+        for (let i = 0; i < sjIdsRelevan.length; i += 25) {
+          chunks.push(sjIdsRelevan.slice(i, i + 25))
+        }
+        const ledResults = await Promise.all(
+          chunks.map((ids) =>
+            serviceClient
+              .from('ledger_stok')
+              .select('ref_shipment_id, created_at')
+              .eq('outlet_id', GUDANG_PUSAT_ID)
+              .eq('tipe', 'transfer_keluar')
+              .in('ref_shipment_id', ids),
+          ),
+        )
+        for (const res of ledResults) {
+          if (res.error) console.warn('Gagal memuat ledger transfer_keluar SJ (mutasi bulanan):', res.error.message)
+          for (const l of res.data ?? []) {
+            const sid = l.ref_shipment_id as string
+            if (sid && (!sjVerifGudangAt[sid] || l.created_at < sjVerifGudangAt[sid])) {
+              sjVerifGudangAt[sid] = l.created_at
+            }
+          }
+        }
+
+        // Fallback ringan: untuk SJ non-draft/non-batal yang belum punya baris ledger, cek timestamp TTD pengirim
+        const sjTanpaLedger = sjRaw
+          .filter((sj) => {
+            const st = String(sj.status || '').toLowerCase()
+            const hasRel = (sj.surat_jalan_item ?? []).some((it: any) => selisihBahanIds.has(it.bahan_baku_id))
+            return hasRel && st !== 'draft' && st !== 'dibatalkan' && !sjVerifGudangAt[sj.id]
+          })
+          .map((sj) => sj.id as string)
+          .slice(0, 50)
+        if (sjTanpaLedger.length > 0) {
+          const { data: sigRows } = await serviceClient
+            .from('surat_jalan')
+            .select('id, signatures')
+            .in('id', sjTanpaLedger)
+          for (const r of (sigRows ?? []) as Array<{ id: string; signatures?: Array<{ signed_at?: string }> | null }>) {
+            const times = (Array.isArray(r.signatures) ? r.signatures : [])
+              .map((sg) => sg?.signed_at)
+              .filter((t): t is string => Boolean(t))
+              .sort()
+            if (times.length > 0) {
+              sjVerifGudangAt[r.id] = times[times.length - 1]
+            }
           }
         }
       }
@@ -473,6 +510,7 @@ export async function fetchMutasiBulananHqAction(params: {
             qty_dikirim_kecil: (Number(it.qty_dikirim) || 0) * f,
             qty_terima_kecil:
               it.qty_terima !== null && it.qty_terima !== undefined ? Number(it.qty_terima) * f : null,
+            resolusi_selisih: it.resolusi_selisih ?? null,
             setelah_opname: effMs > endMs,
           })
         }

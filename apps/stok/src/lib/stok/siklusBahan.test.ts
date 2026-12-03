@@ -156,4 +156,79 @@ describe('siklusBahan', () => {
     expect(totals.keluar_hq_rp).toBe(6000000)
     expect(totals.count_kritis_po).toBe(1)
   })
+
+  it('tidak menjadikan PO/SJ pasca opname terakhir sebagai selisih opname semu & tetap memperbarui stok akhir HQ', () => {
+    // Reproduksi kasus AYAM 1-3 Des:
+    // Awal 360 kg, keluar 1-2 Des = 251 kg, fisik opname 2 Des 20:40 WIB = 64.5 kg -> selisih riil = -44.5 kg.
+    // Lalu 3 Des pagi: PO masuk +400 kg, SJ keluar -160 kg (netto pasca opname = +240 kg).
+    // Hasil yang benar: selisih_hq = -44.5 kg (BUKAN -284.5 kg!), stok_akhir_hq = 304.5 kg (BUKAN 64.5 kg!).
+    const { items } = hitungSiklusBahan({
+      hqOutletId: HQ,
+      retailOutletIds: [],
+      jumlahHariPeriode: 3,
+      targetHariBuffer: 7,
+      bahanList: [AYAM],
+      saldoAwalMap: new Map([[`${HQ}|ayam`, 360000]]),
+      fisikPenutupMap: new Map([[`${HQ}|ayam`, 64500]]),
+      fisikPenutupCutoffMap: new Map([[`${HQ}|ayam`, '2026-12-02T13:40:00Z']]),
+      ledgerRows: [
+        { id: 'l1', outlet_id: HQ, bahan_baku_id: 'ayam', tipe: 'transfer_keluar', qty: -129000, created_at: '2026-12-01T02:00:00Z' },
+        { id: 'l2', outlet_id: HQ, bahan_baku_id: 'ayam', tipe: 'opname_selisih', qty: -13000, created_at: '2026-12-01T13:29:00Z' },
+        { id: 'l3', outlet_id: HQ, bahan_baku_id: 'ayam', tipe: 'transfer_keluar', qty: -122000, created_at: '2026-12-02T02:00:00Z' },
+        { id: 'l4', outlet_id: HQ, bahan_baku_id: 'ayam', tipe: 'opname_selisih', qty: -31500, created_at: '2026-12-02T13:40:00Z' },
+        // Transaksi pasca opname terakhir (3 Des pagi)
+        { id: 'l5', outlet_id: HQ, bahan_baku_id: 'ayam', tipe: 'pembelian_supplier', qty: 400000, created_at: '2026-12-03T01:36:00Z' },
+        { id: 'l6', outlet_id: HQ, bahan_baku_id: 'ayam', tipe: 'transfer_keluar', qty: -160000, created_at: '2026-12-03T01:49:00Z' },
+      ],
+      poMasukRows: [{ bahan_baku_id: 'ayam', qty_terima_kecil: 400000, nilai_faktur_rp: 19800000 }],
+      poTerbukaRows: [],
+      dropShipRows: [],
+      suratJalanRows: [],
+    })
+
+    const row = items[0]
+    expect(row.selisih_hq_qty).toBe(-44500)
+    expect(row.stok_akhir_hq_qty).toBe(304500)
+    expect(row.stok_siap_pakai_qty).toBe(304500)
+  })
+
+  it('mengabaikan SJ draft & dibatalkan dari kirim/keluar HQ dan tidak menghitung selisih SJ yang sudah diresolusi kembali_gudang/salah_input_outlet', () => {
+    const { items } = hitungSiklusBahan({
+      hqOutletId: HQ,
+      retailOutletIds: [],
+      jumlahHariPeriode: 5,
+      targetHariBuffer: 7,
+      bahanList: [AYAM],
+      saldoAwalMap: new Map([[`${HQ}|ayam`, 100000]]),
+      fisikPenutupMap: new Map(),
+      ledgerRows: [
+        { id: 'l1', outlet_id: HQ, bahan_baku_id: 'ayam', tipe: 'transfer_keluar', qty: -20000, created_at: '2026-12-01T02:00:00Z' },
+        {
+          id: 'l2',
+          outlet_id: HQ,
+          bahan_baku_id: 'ayam',
+          tipe: 'adjustment',
+          qty: 5000,
+          ref_shipment_id: 'sj-ok',
+          catatan: 'Koreksi pengembalian selisih surat jalan #SJ-1',
+          created_at: '2026-12-02T02:00:00Z',
+        },
+      ],
+      poMasukRows: [],
+      poTerbukaRows: [],
+      dropShipRows: [],
+      suratJalanRows: [
+        { bahan_baku_id: 'ayam', status: 'draft', qty_dikirim_kecil: 50000, qty_terima_kecil: null },
+        { bahan_baku_id: 'ayam', status: 'dibatalkan', qty_dikirim_kecil: 30000, qty_terima_kecil: null },
+        { bahan_baku_id: 'ayam', status: 'selesai', qty_dikirim_kecil: 20000, qty_terima_kecil: 15000, resolusi_selisih: 'kembali_gudang' },
+      ],
+    })
+
+    const row = items[0]
+    expect(row.kirim_sj_qty).toBe(20000)
+    expect(row.sj_in_transit_qty).toBe(0)
+    expect(row.selisih_sj_qty).toBe(0)
+    // Adjustment pengembalian selisih SJ bukan pembelian inbound, tapi tetap mengembalikan stok HQ
+    expect(row.stok_akhir_hq_qty).toBe(85000)
+  })
 })

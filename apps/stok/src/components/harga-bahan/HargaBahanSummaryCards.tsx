@@ -34,11 +34,11 @@ export function HargaBahanSummaryCards({
       count: totalBahan,
       desc: 'Semua item aktif dalam katalog',
       icon: Package,
-      iconColor: 'text-[#701604]',
-      bgColor: 'bg-[#faf2e9]',
-      borderColor: 'border-[#d9c2b2]/50',
-      activeBorder: 'ring-2 ring-[#701604] border-[#701604]',
-      badgeColor: 'bg-white text-[#701604]'
+      iconColor: 'text-suka-brown',
+      bgColor: 'bg-suka-surface-muted',
+      borderColor: 'border-suka-border/50',
+      activeBorder: 'ring-2 ring-suka-brown border-suka-brown',
+      badgeColor: 'bg-white text-suka-brown'
     },
     {
       id: 'naik' as const,
@@ -109,7 +109,7 @@ export function HargaBahanSummaryCards({
               <div className="text-xs font-bold text-suka-brown/80 mt-0.5">
                 {card.label}
               </div>
-              <div className="text-[11px] text-suka-brown/60 mt-1 font-medium line-clamp-1">
+              <div className="text-xs text-suka-brown/60 mt-1 font-medium line-clamp-1">
                 {card.desc}
               </div>
             </div>

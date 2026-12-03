@@ -1,5 +1,7 @@
 'use client'
 
+import Link from 'next/link'
+import { Tag, TrendingUp } from 'lucide-react'
 import { Button } from '@suka/design-system'
 import { useAuth } from '@suka/auth'
 
@@ -16,28 +18,34 @@ export const Header = () => {
     window.location.href = url
   }
 
-  const isKitchen = outletStaff?.role === 'kitchen' || outletStaff?.role === 'admin' || outletStaff?.role === 'owner' || outletStaff?.role === 'developer'
+  const isKitchen =
+    outletStaff?.role === 'kitchen' ||
+    outletStaff?.role === 'admin' ||
+    outletStaff?.role === 'owner' ||
+    outletStaff?.role === 'developer'
 
   return (
-    <header className="border-b border-suka-gray-200 bg-white px-6 py-4 flex justify-between items-center">
+    <header className="border-b border-suka-border-subtle bg-suka-surface px-6 py-4 flex justify-between items-center">
       <div>
-        <h1 className="text-2xl font-bold text-suka-brown">Stok Bahan Baku</h1>
-        {outletStaff && <p className="text-sm text-suka-gray-600">{outletStaff.name}</p>}
+        <h1 className="text-xl font-extrabold text-suka-brown">Stok Bahan Baku</h1>
+        {outletStaff && <p className="text-sm text-suka-text-muted">{outletStaff.name}</p>}
       </div>
       <div className="flex items-center gap-3">
-        <a
+        <Link
           href="/stok/harga-bahan"
-          className="px-3 py-1.5 bg-[#faf2e9] hover:bg-[#ffdcc2] text-[#701604] border border-[#d9c2b2] rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 shadow-xs"
+          className="min-h-11 px-3.5 py-2 bg-suka-surface-muted hover:bg-suka-surface-peach text-suka-brown border border-suka-border rounded-xl text-xs font-bold transition-colors inline-flex items-center gap-1.5"
         >
-          <span>🏷️</span> Master Harga Bahan Baku
-        </a>
+          <Tag className="size-4 text-suka-orange" aria-hidden="true" />
+          <span>Master Harga Bahan</span>
+        </Link>
         {isKitchen && (
-          <a
+          <Link
             href="/stok/laporan-penjualan"
-            className="px-3 py-1.5 bg-[#faf2e9] hover:bg-[#ffdcc2] text-[#701604] border border-[#d9c2b2] rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 shadow-xs"
+            className="min-h-11 px-3.5 py-2 bg-suka-surface-muted hover:bg-suka-surface-peach text-suka-brown border border-suka-border rounded-xl text-xs font-bold transition-colors inline-flex items-center gap-1.5"
           >
-            <span>📈</span> Laporan Penjualan
-          </a>
+            <TrendingUp className="size-4 text-suka-orange" aria-hidden="true" />
+            <span>Laporan Penjualan</span>
+          </Link>
         )}
         <Button variant="secondary" size="sm" onClick={handleLogout}>
           Keluar

@@ -171,11 +171,11 @@ export function DrillDownTimeline({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 pb-2 border-b border-suka-brown/10">
         <div className="flex items-center gap-2">
           <History className="w-4 h-4 text-suka-orange" />
-          <h4 className="font-black text-suka-brown uppercase tracking-wider text-[11px]">
+          <h4 className="font-black text-suka-brown uppercase tracking-wider text-xs">
             Buku Jurnal Kronologis: <span className="text-suka-orange">{item.nama}</span>
           </h4>
         </div>
-        <div className="flex items-center gap-3 text-[10px] font-bold text-suka-brown/60">
+        <div className="flex items-center gap-3 text-xs font-bold text-suka-brown/60">
           <span>Master hari ini: {formatRp(item.harga_beli_master)} / {item.satuan}</span>
           <span>•</span>
           <span>Per Satuan Kecil: {formatRp(item.unit_price_kecil)} / {item.satuan_kecil || item.satuan}</span>
@@ -189,7 +189,7 @@ export function DrillDownTimeline({
       {loading && (
         <div className="py-8 flex flex-col items-center justify-center text-center space-y-2">
           <Loader2 className="w-6 h-6 animate-spin text-suka-orange" />
-          <p className="text-suka-brown/50 font-bold uppercase tracking-wider text-[10px]">
+          <p className="text-suka-brown/50 font-bold uppercase tracking-wider text-xs">
             Menarik riwayat mutasi...
           </p>
         </div>
@@ -206,7 +206,7 @@ export function DrillDownTimeline({
         <>
           <div className="overflow-x-auto rounded-2xl border border-suka-brown/10 bg-white shadow-2xs">
             <table className="w-full text-left border-collapse">
-              <thead className="bg-suka-brown/5 text-suka-brown/70 font-black text-[10px] uppercase tracking-wider border-b border-suka-brown/10">
+              <thead className="bg-suka-brown/5 text-suka-brown/70 font-black text-xs uppercase tracking-wider border-b border-suka-brown/10">
                 <tr>
                   <th className="p-3">Waktu</th>
                   <th className="p-3">Jenis Transaksi</th>
@@ -220,14 +220,14 @@ export function DrillDownTimeline({
                   <th className="p-3 text-center">Bukti</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-suka-brown/10 font-medium text-[11px]">
+              <tbody className="divide-y divide-suka-brown/10 font-medium text-xs">
                 {/* 1. BARIS PALING ATAS: HASIL STOK OPNAME SEBELUM (SALDO AWAL) */}
                 <tr className="bg-amber-50/70 border-b-2 border-amber-200 hover:bg-amber-50 transition-colors">
                   <td className="p-3 whitespace-nowrap text-amber-900 font-bold">
                     {opnameSebelumLabel}
                   </td>
                   <td className="p-3 whitespace-nowrap">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
                       <ClipboardCheck className="w-3 h-3 text-amber-700" />
                       {period?.opname_sebelumnya ? 'Opname Sebelum' : 'Saldo Awal Sistem'}
                     </span>
@@ -239,7 +239,7 @@ export function DrillDownTimeline({
                         : 'Saldo Ledger Sistem Awal Periode (Tanpa Opname H-1)'}
                     </span>
                     {period?.opname_sebelumnya?.created_by_name && (
-                      <span className="text-[10px] text-suka-brown/60 block">
+                      <span className="text-xs text-suka-brown/60 block">
                         Kru: {period.opname_sebelumnya.created_by_name}
                       </span>
                     )}
@@ -255,7 +255,7 @@ export function DrillDownTimeline({
                     {formatRp(item.saldo_awal_rp)}
                   </td>
                   <td className="p-3 text-center">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[9px] font-black bg-amber-100 text-amber-800 border border-amber-200">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-black bg-amber-100 text-amber-800 border border-amber-200">
                       Saldo Awal
                     </span>
                   </td>
@@ -284,7 +284,7 @@ export function DrillDownTimeline({
                       </td>
                       <td className="p-3 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider ${
                             row.tipe === 'terima_kiriman' || row.tipe === 'pembelian_supplier'
                               ? 'bg-emerald-100 text-emerald-800'
                               : row.tipe === 'pemakaian'
@@ -307,7 +307,7 @@ export function DrillDownTimeline({
                         <span>{row.menu_terjual || row.catatan || '-'}</span>
                         {row.vendor_estimasi && (
                           <div
-                            className="text-[10px] font-bold text-emerald-700 truncate"
+                            className="text-xs font-bold text-emerald-700 truncate"
                             title="Estimasi FIFO: vendor & harga diambil dari kiriman yang stoknya terpakai"
                           >
                             ≈ Vendor: {row.vendor_estimasi} ·{' '}
@@ -318,11 +318,11 @@ export function DrillDownTimeline({
                         )}
                         {row.vendor_nama && (
                           row.harga_sj_besar !== null ? (
-                            <div className="text-[10px] font-bold text-emerald-700 truncate" title="Vendor & harga tercatat di surat jalan">
+                            <div className="text-xs font-bold text-emerald-700 truncate" title="Vendor & harga tercatat di surat jalan">
                               Vendor: {row.vendor_nama} · Harga SJ {formatRp(row.harga_sj_besar)}/{item.satuan}
                             </div>
                           ) : (
-                            <div className="text-[10px] font-bold text-emerald-700 truncate">Vendor: {row.vendor_nama} · Master {formatRp(item.harga_master_kirim)}/{item.satuan_kirim}</div>
+                            <div className="text-xs font-bold text-emerald-700 truncate">Vendor: {row.vendor_nama} · Master {formatRp(item.harga_master_kirim)}/{item.satuan_kirim}</div>
                           )
                         )}
                       </td>
@@ -348,21 +348,21 @@ export function DrillDownTimeline({
                         {row.ref_shipment_id ? (
                           <button
                             onClick={() => setProofTarget({ type: 'surat_jalan', id: row.ref_shipment_id! })}
-                            className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[10px] font-black transition-all flex items-center gap-1 mx-auto cursor-pointer shadow-2xs"
+                            className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-xs font-black transition-all flex items-center gap-1 mx-auto cursor-pointer shadow-2xs"
                           >
                             <FileText className="w-3 h-3" /> Bukti SJ
                           </button>
                         ) : row.ref_order_id ? (
                           <button
                             onClick={() => setProofTarget({ type: 'order', id: row.ref_order_id! })}
-                            className="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 rounded-lg text-[10px] font-black transition-all flex items-center gap-1 mx-auto cursor-pointer shadow-2xs"
+                            className="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 rounded-lg text-xs font-black transition-all flex items-center gap-1 mx-auto cursor-pointer shadow-2xs"
                           >
                             <ShoppingBag className="w-3 h-3" /> Menu POS
                           </button>
                         ) : row.tipe === 'waste' ? (
                           <button
                             onClick={() => setProofTarget({ type: 'waste', id: row.id })}
-                            className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-800 border border-red-200 rounded-lg text-[10px] font-black transition-all flex items-center gap-1 mx-auto cursor-pointer shadow-2xs"
+                            className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-800 border border-red-200 rounded-lg text-xs font-black transition-all flex items-center gap-1 mx-auto cursor-pointer shadow-2xs"
                           >
                             <Trash2 className="w-3 h-3" /> Foto Waste
                           </button>
@@ -380,14 +380,14 @@ export function DrillDownTimeline({
                     Cut-off Akhir
                   </td>
                   <td className="p-3 whitespace-nowrap">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-200 text-slate-800 border border-slate-300">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-slate-200 text-slate-800 border border-slate-300">
                       <Calculator className="w-3 h-3 text-slate-600" />
                       Seharusnya Ada
                     </span>
                   </td>
                   <td className="p-3 text-slate-700">
                     <span className="font-black text-slate-900">Seharusnya Ada (menurut catatan)</span>
-                    <span className="text-[10px] text-slate-500 block">
+                    <span className="text-xs text-slate-500 block">
                       Saldo Awal + Masuk ({formatQty(totalDebetQty)}) - Keluar ({formatQty(totalKreditQty)})
                     </span>
                   </td>
@@ -409,7 +409,7 @@ export function DrillDownTimeline({
                   <td className="p-3 text-right whitespace-nowrap font-black text-slate-900 bg-slate-100">
                     {formatRp(item.stok_sistem_rp)}
                   </td>
-                  <td className="p-3 text-center text-slate-400 font-bold text-[10px]">
+                  <td className="p-3 text-center text-slate-400 font-bold text-xs">
                     Sistem
                   </td>
                 </tr>
@@ -420,7 +420,7 @@ export function DrillDownTimeline({
                     {opnameHariIniLabel}
                   </td>
                   <td className="p-3 whitespace-nowrap">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-100 text-blue-900 border border-blue-300">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-blue-100 text-blue-900 border border-blue-300">
                       <ClipboardCheck className="w-3 h-3 text-blue-700" />
                       Opname Fisik
                     </span>
@@ -430,13 +430,13 @@ export function DrillDownTimeline({
                       Hasil Hitung Fisik di Outlet (Hari Ini)
                     </span>
                     {period?.opname_terpilih?.created_by_name && (
-                      <span className="text-[10px] text-blue-700 block">
+                      <span className="text-xs text-blue-700 block">
                         Dihitung oleh kru: {period.opname_terpilih.created_by_name}
                       </span>
                     )}
                     {outletId === 'ALL' && item.outlet_total_count !== undefined && (
                       <span
-                        className="text-[10px] text-blue-700 block"
+                        className="text-xs text-blue-700 block"
                         title="Selisih hanya membandingkan fisik vs sistem outlet yang menghitung bahan ini; stok outlet lain tetap ada di Stok Sistem tapi tidak ikut selisih."
                       >
                         {item.outlet_opname_count ?? 0} dari {item.outlet_total_count} outlet opname bahan ini
@@ -462,7 +462,7 @@ export function DrillDownTimeline({
                       : '-'}
                   </td>
                   <td className="p-3 text-center">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[9px] font-black bg-blue-100 text-blue-800 border border-blue-200">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-black bg-blue-100 text-blue-800 border border-blue-200">
                       Fisik Riil
                     </span>
                   </td>
@@ -485,7 +485,7 @@ export function DrillDownTimeline({
                   </td>
                   <td className="p-3 whitespace-nowrap">
                     <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black uppercase tracking-wider ${
                         itemStatus === 'MATCH'
                           ? 'bg-emerald-200 text-emerald-900 border border-emerald-400'
                           : itemStatus === 'MINUS'
@@ -512,12 +512,12 @@ export function DrillDownTimeline({
                     <div className="font-black">
                       Selisih Opname (Fisik - Sistem)
                       {hasOpname && item.selisih_persen !== null && (
-                        <span className="ml-1.5 font-bold text-[10px]">
+                        <span className="ml-1.5 font-bold text-xs">
                           ({item.selisih_persen > 0 ? '+' : ''}{item.selisih_persen}%)
                         </span>
                       )}
                     </div>
-                    <span className="text-[10px] opacity-80 block font-normal">
+                    <span className="text-xs opacity-80 block font-normal">
                       {itemStatus === 'MATCH'
                         ? 'Stok fisik sesuai 100% dengan catatan mutasi sistem.'
                         : itemStatus === 'MINUS'
@@ -527,7 +527,7 @@ export function DrillDownTimeline({
                         : 'Belum dilakukan penghitungan fisik opname untuk periode ini.'}
                     </span>
                     {hasOpname && toleransi.dalamToleransi && (
-                      <span className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black">
+                      <span className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-black">
                         <CheckCircle2 className="w-3 h-3" />
                         {toleransi.basis === 'pos' && toleransi.batasLossQty !== null
                           ? `Masih dalam batas susut ${toleransi.thresholdPersen}% POS${susutPersen !== null ? ` (susut ${susutPersen.toFixed(1)}% · maks -${formatQty(Math.round(toleransi.batasLossQty))})` : ''}`
@@ -535,7 +535,7 @@ export function DrillDownTimeline({
                       </span>
                     )}
                     {hasOpname && toleransi.lewatToleransi && (
-                      <span className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-100 text-red-800 border border-red-300 text-[10px] font-black">
+                      <span className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-100 text-red-800 border border-red-300 text-xs font-black">
                         <AlertTriangle className="w-3 h-3" />
                         {toleransi.basis === 'pos'
                           ? toleransi.lewatKarenaSurplus
@@ -581,7 +581,7 @@ export function DrillDownTimeline({
                   </td>
                   <td className="p-3 text-center">
                     <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded text-[9px] font-black ${
+                      className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-black ${
                         itemStatus === 'MATCH'
                           ? 'bg-emerald-200 text-emerald-900'
                           : itemStatus === 'MINUS'
@@ -601,7 +601,7 @@ export function DrillDownTimeline({
 
           {/* 4. REKAPITULASI CEPAT ALUR REKONSILIASI OPNAME */}
           <div className="mt-3.5 p-3.5 bg-white rounded-2xl border border-suka-brown/15 shadow-2xs">
-            <div className="text-[10px] font-black text-suka-brown/70 uppercase tracking-wider mb-2.5 flex items-center justify-between">
+            <div className="text-xs font-black text-suka-brown/70 uppercase tracking-wider mb-2.5 flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <Calculator className="w-3.5 h-3.5 text-suka-orange" />
                 Alur Rekonsiliasi & Validasi Selisih Opname
@@ -613,19 +613,19 @@ export function DrillDownTimeline({
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
               <div className="p-2.5 rounded-xl bg-amber-50/60 border border-amber-200/80">
-                <span className="text-[9px] font-black text-amber-800 uppercase block mb-1">
+                <span className="text-xs font-black text-amber-800 uppercase block mb-1">
                   1. Opname Sebelum
                 </span>
                 <span className="text-xs font-black text-amber-950 block">
                   {formatQty(item.saldo_awal_qty)}
                 </span>
-                <span className="text-[10px] font-bold text-amber-700/80 block">
+                <span className="text-xs font-bold text-amber-700/80 block">
                   {formatRp(item.saldo_awal_rp)}
                 </span>
               </div>
 
               <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-[9px] font-black text-slate-600 uppercase block mb-1">
+                <span className="text-xs font-black text-slate-600 uppercase block mb-1">
                   2. Mutasi Bersih
                 </span>
                 <span
@@ -636,25 +636,25 @@ export function DrillDownTimeline({
                   {netMutasiQty >= 0 ? '+' : ''}
                   {formatQty(netMutasiQty)}
                 </span>
-                <span className="text-[10px] font-medium text-slate-500 block">
+                <span className="text-xs font-medium text-slate-500 block">
                   Masuk - Pakai - Waste
                 </span>
               </div>
 
               <div className="p-2.5 rounded-xl bg-slate-100 border border-slate-300">
-                <span className="text-[9px] font-black text-slate-700 uppercase block mb-1">
+                <span className="text-xs font-black text-slate-700 uppercase block mb-1">
                   3. Seharusnya Ada
                 </span>
                 <span className="text-xs font-black text-slate-900 block">
                   {formatQty(item.stok_sistem_qty)}
                 </span>
-                <span className="text-[10px] font-bold text-slate-600 block">
+                <span className="text-xs font-bold text-slate-600 block">
                   {formatRp(item.stok_sistem_rp)}
                 </span>
               </div>
 
               <div className="p-2.5 rounded-xl bg-blue-50/80 border border-blue-200">
-                <span className="text-[9px] font-black text-blue-800 uppercase block mb-1">
+                <span className="text-xs font-black text-blue-800 uppercase block mb-1">
                   4. Hasil Hitung Opname
                 </span>
                 <span className="text-xs font-black text-blue-950 block">
@@ -662,7 +662,7 @@ export function DrillDownTimeline({
                     ? formatQty(item.stok_fisik_qty)
                     : 'Belum Opname'}
                 </span>
-                <span className="text-[10px] font-bold text-blue-700/80 block">
+                <span className="text-xs font-bold text-blue-700/80 block">
                   {hasOpname && item.stok_fisik_rp !== null
                     ? formatRp(item.stok_fisik_rp)
                     : '-'}
@@ -687,7 +687,7 @@ export function DrillDownTimeline({
                 {itemStatus === 'MINUS' && <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />}
                 {itemStatus === 'SURPLUS' && <ArrowUpRight className="w-4 h-4 text-amber-600 shrink-0" />}
                 {itemStatus === 'TIDAK_OPNAME' && <HelpCircle className="w-4 h-4 text-slate-500 shrink-0" />}
-                <span className="text-[11px] font-black">
+                <span className="text-xs font-black">
                   Kesimpulan Audit Selisih:{' '}
                   {hasOpname && item.selisih_qty !== null
                     ? `${item.selisih_qty > 0 ? '+' : ''}${formatQty(item.selisih_qty)} (${
@@ -696,7 +696,7 @@ export function DrillDownTimeline({
                     : 'Belum Diopname'}
                 </span>
               </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/80 border border-current/20">
+              <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-white/80 border border-current/20">
                 {itemStatus === 'MATCH'
                   ? '🎯 Sempurna (Klop)'
                   : itemStatus === 'MINUS'

@@ -25,7 +25,7 @@ export default function MutasiPage() {
 
   if (!outletStaff) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#fff8f1]">
+      <div className="min-h-screen flex items-center justify-center bg-suka-surface-warm">
         <div className="text-center space-y-4">
           <Loader2 className="w-12 h-12 animate-spin text-suka-orange mx-auto" />
           <p className="text-suka-brown font-bold uppercase tracking-wider text-sm">Memuat Data...</p>
@@ -50,14 +50,14 @@ export default function MutasiPage() {
 
   return (
     <AppLayout>
-      <div className="min-h-screen bg-[#fff8f1] text-[#1e1b15] pb-24">
+      <div className="min-h-screen bg-suka-surface-warm text-suka-text pb-24">
         {/* Header Banner */}
         <header className="bg-white/95 backdrop-blur-md border-b border-suka-brown/10 px-4 sm:px-6 py-4 flex items-center justify-between shadow-2xs sticky top-0 z-20">
           <div>
             <h1 className="text-lg sm:text-xl font-extrabold text-suka-brown tracking-tight truncate">
               Mutasi Antar Outlet
             </h1>
-            <p className="text-[10px] text-suka-brown/60 font-bold uppercase tracking-wider mt-0.5">
+            <p className="text-xs text-suka-brown/60 font-bold uppercase tracking-wider mt-0.5">
               Transfer & Perpindahan Stok Fisik
             </p>
           </div>
@@ -88,7 +88,7 @@ export default function MutasiPage() {
               <ListFilter className="w-3.5 h-3.5" />
               <span>Semua</span>
               <span
-                className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
+                className={`text-xs font-bold px-1.5 py-0.5 rounded-full ${
                   activeTab === 'all' ? 'bg-white/25 text-white' : 'bg-suka-brown/10 text-suka-brown/80'
                 }`}
               >
@@ -108,7 +108,7 @@ export default function MutasiPage() {
               <span className="truncate">Perlu Tindakan</span>
               {pendingCount > 0 && (
                 <span
-                  className={`text-[9px] font-black min-w-4 h-4 px-1 flex items-center justify-center rounded-full animate-in zoom-in ${
+                  className={`text-xs font-black min-w-4 h-4 px-1 flex items-center justify-center rounded-full animate-scale-in ${
                     activeTab === 'actionable'
                       ? 'bg-white text-suka-orange'
                       : 'bg-red-500 text-white'
@@ -130,7 +130,7 @@ export default function MutasiPage() {
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>Selesai</span>
               <span
-                className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
+                className={`text-xs font-bold px-1.5 py-0.5 rounded-full ${
                   activeTab === 'selesai' ? 'bg-white/25 text-white' : 'bg-suka-brown/10 text-suka-brown/80'
                 }`}
               >

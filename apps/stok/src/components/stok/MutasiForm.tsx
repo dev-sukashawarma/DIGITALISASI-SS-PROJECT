@@ -163,22 +163,22 @@ export function MutasiForm({ outletId }: { outletId: string }) {
           Outlet Tujuan Mutasi *
         </label>
         {loadingOutlets ? (
-          <p className="text-xs text-[#544437]/60">Memuat daftar outlet...</p>
+          <p className="text-xs text-suka-text-muted/60">Memuat daftar outlet...</p>
         ) : (
           <div className="relative">
             <button
               type="button"
               onClick={() => setIsOutletDropdownOpen(!isOutletDropdownOpen)}
-              className="w-full bg-[#f9f5f1] border border-suka-brown/20 text-[#1e1b15] rounded-xl px-4 py-3 flex items-center justify-between text-xs font-semibold focus:ring-2 focus:ring-suka-orange outline-none transition-all cursor-pointer text-left"
+              className="w-full bg-suka-surface-muted border border-suka-brown/20 text-suka-text rounded-xl px-4 py-3 flex items-center justify-between text-xs font-semibold focus:ring-2 focus:ring-suka-orange outline-none transition-all cursor-pointer text-left"
             >
-              <span className={selectedOutletName ? 'text-[#1e1b15]' : 'text-suka-brown/50'}>
+              <span className={selectedOutletName ? 'text-suka-text' : 'text-suka-brown/50'}>
                 {selectedOutletName || 'Pilih Outlet Tujuan'}
               </span>
               <ChevronDown className={`w-4 h-4 text-suka-brown/60 transition-transform ${isOutletDropdownOpen ? 'rotate-180' : ''}`} />
             </button>
 
             {isOutletDropdownOpen && (
-              <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-suka-brown/15 rounded-2xl shadow-xl z-50 p-2 space-y-2 animate-in fade-in zoom-in-95 duration-100">
+              <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-suka-brown/15 rounded-2xl shadow-xl z-50 p-2 space-y-2 animate-fade-in">
                 <div className="relative">
                   <Search className="w-3.5 h-3.5 text-suka-brown/50 absolute left-3 top-2.5" />
                   <input
@@ -186,7 +186,7 @@ export function MutasiForm({ outletId }: { outletId: string }) {
                     value={outletSearch}
                     onChange={(e) => setOutletSearch(e.target.value)}
                     placeholder="Cari outlet..."
-                    className="w-full bg-[#f9f5f1] border border-suka-brown/15 rounded-xl pl-8 pr-3 py-1.5 text-xs outline-none focus:ring-1 focus:ring-suka-orange"
+                    className="w-full bg-suka-surface-muted border border-suka-brown/15 rounded-xl pl-8 pr-3 py-1.5 text-xs outline-none focus:ring-1 focus:ring-suka-orange"
                     autoFocus
                   />
                 </div>
@@ -225,7 +225,7 @@ export function MutasiForm({ outletId }: { outletId: string }) {
         <label className="block text-xs font-extrabold text-suka-brown uppercase tracking-wider mb-1">
           Kurir & Ongkir *
         </label>
-        <p className="text-[11px] text-[#544437]/60 font-medium mb-3">
+        <p className="text-xs text-suka-text-muted/60 font-medium mb-3">
           Ikut ditinjau Admin Kitchen saat persetujuan dan tidak bisa diubah saat pengiriman.
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -235,7 +235,7 @@ export function MutasiForm({ outletId }: { outletId: string }) {
             maxLength={100}
             onChange={(e) => setNamaKurir(e.target.value)}
             placeholder="Nama kurir (cth: GoSend Budi, Kru Sendiri)"
-            className="w-full bg-[#f9f5f1] border border-suka-brown/20 text-[#1e1b15] rounded-xl px-4 py-3 text-xs font-semibold focus:ring-2 focus:ring-suka-orange outline-none"
+            className="w-full bg-suka-surface-muted border border-suka-brown/20 text-suka-text rounded-xl px-4 py-3 text-xs font-semibold focus:ring-2 focus:ring-suka-orange outline-none"
           />
           <div className="relative">
             <span className="absolute left-4 top-3 text-suka-brown/50 font-bold text-xs">Rp</span>
@@ -248,7 +248,7 @@ export function MutasiForm({ outletId }: { outletId: string }) {
                 setOngkir(digit === '' ? '' : String(Number(digit)));
               }}
               placeholder="Ongkir (0 bila antar sendiri)"
-              className="w-full bg-[#f9f5f1] border border-suka-brown/20 text-[#1e1b15] rounded-xl pl-10 pr-4 py-3 text-xs font-semibold focus:ring-2 focus:ring-suka-orange outline-none"
+              className="w-full bg-suka-surface-muted border border-suka-brown/20 text-suka-text rounded-xl pl-10 pr-4 py-3 text-xs font-semibold focus:ring-2 focus:ring-suka-orange outline-none"
             />
           </div>
         </div>
@@ -264,7 +264,7 @@ export function MutasiForm({ outletId }: { outletId: string }) {
           onChange={(e) => setCatatan(e.target.value)}
           placeholder="Contoh: Darurat untuk operasional malam ini"
           rows={3}
-          className="w-full bg-[#f9f5f1] border border-suka-brown/20 text-[#1e1b15] rounded-xl px-4 py-3 text-xs font-medium focus:ring-2 focus:ring-suka-orange outline-none transition-all resize-none"
+          className="w-full bg-suka-surface-muted border border-suka-brown/20 text-suka-text rounded-xl px-4 py-3 text-xs font-medium focus:ring-2 focus:ring-suka-orange outline-none transition-all resize-none"
         />
       </div>
 
@@ -274,7 +274,7 @@ export function MutasiForm({ outletId }: { outletId: string }) {
           <h2 className="font-extrabold text-xs text-suka-brown uppercase tracking-wider">
             Pilih Bahan Baku Mutasi
           </h2>
-          <span className="text-[11px] font-bold text-suka-orange bg-orange-50 px-2 py-0.5 rounded-lg border border-orange-200">
+          <span className="text-xs font-bold text-suka-orange bg-orange-50 px-2 py-0.5 rounded-lg border border-orange-200">
             {cartItemsCount} Bahan Dipilih
           </span>
         </div>
@@ -286,12 +286,12 @@ export function MutasiForm({ outletId }: { outletId: string }) {
             placeholder="Cari nama bahan baku..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-[#f9f5f1] border border-suka-brown/20 text-[#1e1b15] rounded-xl pl-9 pr-4 py-2.5 text-xs font-medium focus:ring-2 focus:ring-suka-orange outline-none transition-all"
+            className="w-full bg-suka-surface-muted border border-suka-brown/20 text-suka-text rounded-xl pl-9 pr-4 py-2.5 text-xs font-medium focus:ring-2 focus:ring-suka-orange outline-none transition-all"
           />
         </div>
 
         {loadingBahan ? (
-          <p className="text-xs text-[#544437]/60 text-center py-6">Memuat katalog bahan baku...</p>
+          <p className="text-xs text-suka-text-muted/60 text-center py-6">Memuat katalog bahan baku...</p>
         ) : (
           <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
             {filteredBahan.map(b => {
@@ -299,13 +299,13 @@ export function MutasiForm({ outletId }: { outletId: string }) {
               return (
                 <div key={b.id} className="flex items-center justify-between p-3 border border-suka-brown/10 rounded-xl hover:bg-orange-50/20 transition-colors">
                   <div>
-                    <h3 className="font-bold text-xs text-[#1e1b15]">{b.nama}</h3>
-                    <p className="text-[10px] text-[#544437]/60 font-medium">
+                    <h3 className="font-bold text-xs text-suka-text">{b.nama}</h3>
+                    <p className="text-xs text-suka-text-muted/60 font-medium">
                       Satuan pesan: <span className="font-bold text-suka-orange">{distUnit}</span>
                     </p>
                   </div>
                   
-                  <div className="flex items-center bg-[#f9f5f1] rounded-xl p-1 border border-suka-brown/20">
+                  <div className="flex items-center bg-suka-surface-muted rounded-xl p-1 border border-suka-brown/20">
                     <button 
                       type="button"
                       onClick={() => updateQty(b.id, -1)} 
@@ -329,9 +329,9 @@ export function MutasiForm({ outletId }: { outletId: string }) {
                             return copy;
                           });
                         }}
-                        className="w-12 text-center bg-transparent border-none p-0 font-extrabold text-xs text-[#1e1b15] focus:ring-0 outline-none"
+                        className="w-12 text-center bg-transparent border-none p-0 font-extrabold text-xs text-suka-text focus:ring-0 outline-none"
                       />
-                      <span className="text-[10px] text-suka-brown/60 font-bold ml-0.5">{distUnit}</span>
+                      <span className="text-xs text-suka-brown/60 font-bold ml-0.5">{distUnit}</span>
                     </div>
                     <button 
                       type="button"

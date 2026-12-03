@@ -46,7 +46,7 @@ export function POInboundTabContent() {
       {/* Top Banner Card */}
       <div className="bg-white rounded-3xl border border-suka-brown/10 p-5 md:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="text-[10px] font-black uppercase tracking-wider bg-suka-cream text-suka-orange px-2.5 py-1 rounded-md">
+          <span className="text-xs font-black uppercase tracking-wider bg-suka-cream text-suka-orange px-2.5 py-1 rounded-md">
             Inbound Kitchen Control
           </span>
           <h2 className="text-xl md:text-2xl font-black text-suka-brown mt-1.5 font-display">
@@ -58,7 +58,7 @@ export function POInboundTabContent() {
         </div>
         <div className="bg-suka-cream/50 rounded-2xl px-5 py-3 border border-suka-brown/10 text-center min-w-[140px]">
           <div className="text-2xl font-black text-suka-orange">{inboundPos.length}</div>
-          <div className="text-[10px] font-bold text-suka-brown/70 uppercase tracking-wider mt-0.5">
+          <div className="text-xs font-bold text-suka-brown/70 uppercase tracking-wider mt-0.5">
             PO Menunggu Tiba
           </div>
         </div>
@@ -98,7 +98,7 @@ export function POInboundTabContent() {
           <div className="text-center py-12 border-2 border-dashed border-suka-brown/10 rounded-2xl bg-suka-cream/20 space-y-2">
             <PackageCheck className="w-8 h-8 mx-auto text-emerald-600 opacity-80" />
             <p className="text-xs font-black text-suka-brown">Tidak Ada PO Supplier Menunggu Diterima</p>
-            <p className="text-[11px] text-suka-brown/60 max-w-sm mx-auto">
+            <p className="text-xs text-suka-brown/60 max-w-sm mx-auto">
               Semua pengiriman supplier sudah terverifikasi lengkap atau belum ada PO baru yang disetujui.
             </p>
           </div>
@@ -111,20 +111,20 @@ export function POInboundTabContent() {
               >
                 <div className="flex items-center justify-between">
                   <span className="font-mono font-black text-sm text-suka-brown uppercase tracking-tight">{po.nomor_po}</span>
-                  <span className="text-[9px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-widest bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1">
+                  <span className="text-xs font-black px-2.5 py-0.5 rounded-full uppercase tracking-widest bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1">
                     <Clock className="w-3 h-3" /> Inbound
                   </span>
                 </div>
 
                 <div>
                   <div className="text-xs font-black text-suka-brown">{po.supplier_nama}</div>
-                  <div className="text-[10px] text-suka-brown/60 font-semibold mt-0.5">
+                  <div className="text-xs text-suka-brown/60 font-semibold mt-0.5">
                     Tgl PO: {new Date(po.tanggal_po).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })} · {po.jumlah_item} Jenis Item
                   </div>
                 </div>
 
                 <div className="pt-3 border-t border-suka-brown/10 flex items-center justify-between">
-                  <div className="text-[10px] font-bold text-suka-brown/70">
+                  <div className="text-xs font-bold text-suka-brown/70">
                     Progress: <span className="text-suka-brown font-black">{po.jumlah_item_terima ?? 0}/{po.jumlah_item} Item</span>
                   </div>
                   <button

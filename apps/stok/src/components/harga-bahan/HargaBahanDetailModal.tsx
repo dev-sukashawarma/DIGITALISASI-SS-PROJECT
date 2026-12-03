@@ -46,7 +46,7 @@ export function HargaBahanDetailModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-fade-in">
       <div 
-        className="bg-[#fffdfa] rounded-3xl border border-suka-brown/15 shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden animate-scale-up"
+        className="bg-suka-canvas rounded-3xl border border-suka-brown/15 shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden animate-scale-up"
         role="dialog"
         aria-modal="true"
       >
@@ -54,10 +54,10 @@ export function HargaBahanDetailModal({
         <div className="p-5 md:p-6 border-b border-suka-brown/10 bg-white flex items-start justify-between">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded-md bg-suka-cream text-suka-brown font-mono text-[10px] font-black uppercase">
+              <span className="px-2 py-0.5 rounded-md bg-suka-cream text-suka-brown font-mono text-xs font-black uppercase">
                 {item.kode || 'SKU'}
               </span>
-              <span className="px-2 py-0.5 rounded-md bg-suka-orange/10 text-suka-orange text-[10px] font-black uppercase">
+              <span className="px-2 py-0.5 rounded-md bg-suka-orange/10 text-suka-orange text-xs font-black uppercase">
                 {item.kategori_nama}
               </span>
             </div>
@@ -93,7 +93,7 @@ export function HargaBahanDetailModal({
                 <TrendingUp className="w-4 h-4 text-suka-orange" />
                 Grafik Riwayat Harga Pembelian Vendor
               </h3>
-              <div className="text-[10px] font-bold text-suka-brown/60">
+              <div className="text-xs font-bold text-suka-brown/60">
                 {chartPoints.length} Transaksi Tercatat
               </div>
             </div>
@@ -192,7 +192,7 @@ export function HargaBahanDetailModal({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-suka-cream/40 text-suka-brown/70 text-[9px] uppercase font-black tracking-widest border-b border-suka-brown/10">
+                      <tr className="bg-suka-cream/40 text-suka-brown/70 text-xs uppercase font-black tracking-widest border-b border-suka-brown/10">
                         <th className="py-3 px-4">Tgl & No PO</th>
                         <th className="py-3 px-4">Vendor / Supplier</th>
                         <th className="py-3 px-4 text-right">Kuantitas</th>
@@ -212,7 +212,7 @@ export function HargaBahanDetailModal({
                                 year: 'numeric'
                               })}
                             </div>
-                            <div className="text-[10px] font-mono text-suka-brown/60">
+                            <div className="text-xs font-mono text-suka-brown/60">
                               {row.nomor_po}
                             </div>
                           </td>
@@ -228,7 +228,7 @@ export function HargaBahanDetailModal({
                           <td className="py-3 px-4 text-right">
                             {row.selisih_pct !== null ? (
                               <span
-                                className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[9px] font-black ${
+                                className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-xs font-black ${
                                   row.selisih_pct > 0
                                     ? 'bg-red-50 text-red-600'
                                     : row.selisih_pct < 0

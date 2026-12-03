@@ -3,7 +3,9 @@
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@suka/auth'
+import { AppLayout } from '@/components/layout/AppLayout'
 import { ThresholdPage } from '@/components/settings/ThresholdPage'
+import { Skeleton } from '@suka/design-system'
 
 export default function ThresholdSettingsPage() {
   const { outletStaff, loading } = useAuth()
@@ -17,9 +19,12 @@ export default function ThresholdSettingsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <p className="text-gray-500">Memuat…</p>
-      </div>
+      <AppLayout>
+        <div className="p-6 space-y-4 max-w-5xl mx-auto">
+          <Skeleton className="h-10 w-64 rounded-xl" />
+          <Skeleton className="h-64 w-full rounded-2xl" />
+        </div>
+      </AppLayout>
     )
   }
 
@@ -27,5 +32,9 @@ export default function ThresholdSettingsPage() {
     return null
   }
 
-  return <ThresholdPage />
+  return (
+    <AppLayout>
+      <ThresholdPage />
+    </AppLayout>
+  )
 }

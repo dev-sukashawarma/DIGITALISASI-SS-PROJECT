@@ -127,12 +127,12 @@ export function OutletBudgetGrid({
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-suka-brown/5">
           {/* Region chips */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full">
-            <span className="text-[10px] font-bold text-suka-brown/50 uppercase tracking-wider mr-1">Region:</span>
+            <span className="text-xs font-bold text-suka-brown/50 uppercase tracking-wider mr-1">Region:</span>
             {REGIONS.map((reg) => (
               <button
                 key={reg}
                 onClick={() => setSelectedRegion(reg)}
-                className={`text-[11px] font-bold px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                className={`text-xs font-bold px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
                   selectedRegion === reg
                     ? 'bg-suka-brown text-white shadow-2xs'
                     : 'bg-suka-cream/40 hover:bg-suka-cream text-suka-brown/70'
@@ -145,12 +145,12 @@ export function OutletBudgetGrid({
 
           {/* Status chips */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full">
-            <span className="text-[10px] font-bold text-suka-brown/50 uppercase tracking-wider mr-1">Status:</span>
+            <span className="text-xs font-bold text-suka-brown/50 uppercase tracking-wider mr-1">Status:</span>
             {STATUS_FILTERS.map((st) => (
               <button
                 key={st.id}
                 onClick={() => setSelectedStatus(st.id)}
-                className={`text-[11px] font-bold px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                className={`text-xs font-bold px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
                   selectedStatus === st.id
                     ? 'bg-suka-orange text-white shadow-2xs'
                     : 'bg-suka-cream/40 hover:bg-suka-cream text-suka-brown/70'
@@ -179,7 +179,7 @@ export function OutletBudgetGrid({
 
             let barColor = 'bg-gray-300'
             let statusBadge = (
-              <span className="text-[10px] font-bold bg-gray-100 text-gray-700 px-2 py-0.5 rounded-md">
+              <span className="text-xs font-bold bg-gray-100 text-gray-700 px-2 py-0.5 rounded-md">
                 Belum Diatur
               </span>
             )
@@ -187,21 +187,21 @@ export function OutletBudgetGrid({
             if (isOver) {
               barColor = 'bg-red-500'
               statusBadge = (
-                <span className="text-[10px] font-black bg-red-100 text-red-700 px-2 py-0.5 rounded-md flex items-center gap-1">
+                <span className="text-xs font-black bg-red-100 text-red-700 px-2 py-0.5 rounded-md flex items-center gap-1">
                   <ShieldAlert className="w-3 h-3" /> Over {outlet.percentage.toFixed(0)}%
                 </span>
               )
             } else if (isWarning) {
               barColor = 'bg-amber-500'
               statusBadge = (
-                <span className="text-[10px] font-black bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md flex items-center gap-1">
+                <span className="text-xs font-black bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md flex items-center gap-1">
                   <AlertTriangle className="w-3 h-3" /> Waspada {outlet.percentage.toFixed(0)}%
                 </span>
               )
             } else if (isSafe) {
               barColor = 'bg-emerald-500'
               statusBadge = (
-                <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md flex items-center gap-1">
+                <span className="text-xs font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3" /> Aman {outlet.percentage.toFixed(0)}%
                 </span>
               )
@@ -222,7 +222,7 @@ export function OutletBudgetGrid({
                   <div className="flex items-start justify-between gap-2 mb-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap mb-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-suka-cream text-suka-brown/70">
+                        <span className="text-xs font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-suka-cream text-suka-brown/70">
                           {outlet.region}
                         </span>
                         {statusBadge}
@@ -260,13 +260,13 @@ export function OutletBudgetGrid({
                   {/* Metrics Rows */}
                   <div className="grid grid-cols-2 gap-2 bg-suka-cream/30 border border-suka-brown/5 rounded-xl p-2.5 text-xs mb-3">
                     <div>
-                      <p className="text-[10px] text-suka-brown/60 font-semibold uppercase">Belanja Terpakai</p>
+                      <p className="text-xs text-suka-brown/60 font-semibold uppercase">Belanja Terpakai</p>
                       <p className="font-black text-suka-brown font-mono mt-0.5">
                         {formatRupiah(outlet.terpakai)}
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="text-[10px] text-suka-brown/60 font-semibold uppercase">Sisa Saldo</p>
+                      <p className="text-xs text-suka-brown/60 font-semibold uppercase">Sisa Saldo</p>
                       <p className={`font-black font-mono mt-0.5 ${
                         outlet.sisa < 0 ? 'text-red-600' : 'text-emerald-700'
                       }`}>
@@ -276,7 +276,7 @@ export function OutletBudgetGrid({
                   </div>
 
                   {/* Plafon detail row */}
-                  <div className="flex items-center justify-between text-[11px] text-suka-brown/70 border-b border-suka-brown/5 pb-2.5">
+                  <div className="flex items-center justify-between text-xs text-suka-brown/70 border-b border-suka-brown/5 pb-2.5">
                     <span>Limit Plafon ({outlet.periodType || 'Belum diatur'}):</span>
                     <strong className="text-suka-brown font-mono font-bold">
                       {outlet.hasConfig ? formatRupiah(outlet.nominal) : 'Rp 0'}
@@ -285,7 +285,7 @@ export function OutletBudgetGrid({
                 </div>
 
                 {/* Card Footer: Auditor info & Click hint */}
-                <div className="pt-2.5 flex items-center justify-between text-[10px] text-suka-brown/50 font-medium">
+                <div className="pt-2.5 flex items-center justify-between text-xs text-suka-brown/50 font-medium">
                   {outlet.updatedByStaffName ? (
                     <span className="truncate max-w-[170px]">
                       Disetel: {outlet.updatedByStaffName}

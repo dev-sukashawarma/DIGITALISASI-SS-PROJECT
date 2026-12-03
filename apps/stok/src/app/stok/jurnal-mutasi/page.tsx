@@ -17,10 +17,10 @@ export default function JurnalMutasiPage() {
 
   if (authLoading || !outletStaff) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#fff8f1]">
+      <div className="min-h-screen flex items-center justify-center bg-suka-surface-warm">
         <div className="text-center space-y-4">
-          <Loader2 className="w-12 h-12 animate-spin text-[#701604] mx-auto" />
-          <p className="text-[#701604] font-bold uppercase tracking-wider text-sm">
+          <Loader2 className="w-12 h-12 animate-spin text-suka-brown mx-auto" />
+          <p className="text-suka-brown font-bold uppercase tracking-wider text-sm">
             Memverifikasi Hak Akses...
           </p>
         </div>
@@ -53,14 +53,14 @@ export default function JurnalMutasiPage() {
 
   return (
     <AppLayout>
-      <div className="min-h-screen bg-[#fffdfa] text-[#1e1b15]">
+      <div className="min-h-screen bg-suka-canvas text-suka-text">
         {/* Header Banner */}
         <header className="bg-white/95 backdrop-blur-md border-b border-suka-brown/10 px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between shadow-2xs sticky top-0 z-20">
           <div>
             <h1 className="text-lg sm:text-xl font-black text-suka-brown tracking-tight">
               Jurnal & Rekonsiliasi Bahan
             </h1>
-            <p className="text-[10px] text-suka-brown/60 font-bold uppercase tracking-wider mt-0.5">
+            <p className="text-xs text-suka-brown/60 font-bold uppercase tracking-wider mt-0.5">
               Audit Alur Persediaan & Analisis Selisih Opname
             </p>
           </div>

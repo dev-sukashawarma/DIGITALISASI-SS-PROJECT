@@ -179,7 +179,7 @@ export function HPPMenuBoard() {
             <ChefHat className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-wider text-suka-brown/60">Total Menu Resep</p>
+            <p className="text-xs font-black uppercase tracking-wider text-suka-brown/60">Total Menu Resep</p>
             <p className="text-xl sm:text-2xl font-black text-suka-brown font-display mt-0.5">
               {metrics.total} <span className="text-xs font-bold text-suka-brown/50">Item</span>
             </p>
@@ -192,7 +192,7 @@ export function HPPMenuBoard() {
             <Percent className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-wider text-suka-brown/60">Rata-rata Food Cost</p>
+            <p className="text-xs font-black uppercase tracking-wider text-suka-brown/60">Rata-rata Food Cost</p>
             <p className="text-xl sm:text-2xl font-black text-suka-brown font-display mt-0.5">
               {metrics.avgFc}%
             </p>
@@ -209,7 +209,7 @@ export function HPPMenuBoard() {
           }`}
         >
           <div className="flex items-center justify-between mb-1.5">
-            <span className={`text-[10px] font-black uppercase tracking-wider ${statusFilter === 'optimal' ? 'text-emerald-100' : 'text-emerald-700'}`}>
+            <span className={`text-xs font-black uppercase tracking-wider ${statusFilter === 'optimal' ? 'text-emerald-100' : 'text-emerald-700'}`}>
               Sehat (&lt;35%)
             </span>
             <CheckCircle2 className={`w-4 h-4 ${statusFilter === 'optimal' ? 'text-white' : 'text-emerald-600'}`} />
@@ -229,7 +229,7 @@ export function HPPMenuBoard() {
           }`}
         >
           <div className="flex items-center justify-between mb-1.5">
-            <span className={`text-[10px] font-black uppercase tracking-wider ${statusFilter === 'critical' ? 'text-red-100' : 'text-red-700'}`}>
+            <span className={`text-xs font-black uppercase tracking-wider ${statusFilter === 'critical' ? 'text-red-100' : 'text-red-700'}`}>
               Kritis (&gt;45%)
             </span>
             <AlertTriangle className={`w-4 h-4 ${statusFilter === 'critical' ? 'text-white' : 'text-red-600'}`} />
@@ -367,7 +367,7 @@ export function HPPMenuBoard() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-suka-cream/40 border-b border-suka-brown/10 text-[10px] font-black uppercase tracking-wider text-suka-brown/60">
+                <tr className="bg-suka-cream/40 border-b border-suka-brown/10 text-xs font-black uppercase tracking-wider text-suka-brown/60">
                   <th className="py-3 px-4">Menu & Kategori</th>
                   <th className="py-3 px-4 text-right">Harga Jual</th>
                   <th className="py-3 px-4 text-right">Total HPP</th>
@@ -401,10 +401,10 @@ export function HPPMenuBoard() {
                           {item.menu_nama}
                         </div>
                         <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-md bg-suka-cream border border-suka-brown/10 text-suka-brown/70">
+                          <span className="text-xs font-extrabold uppercase px-1.5 py-0.5 rounded-md bg-suka-cream border border-suka-brown/10 text-suka-brown/70">
                             {item.kategori_nama}
                           </span>
-                          <span className="text-[10px] text-suka-brown/40 truncate max-w-[180px]">
+                          <span className="text-xs text-suka-brown/40 truncate max-w-[180px]">
                             {item.resep_nama}
                           </span>
                         </div>
@@ -427,7 +427,7 @@ export function HPPMenuBoard() {
                         <div className={`font-black ${item.gross_margin_rp >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
                           {formatRp(item.gross_margin_rp)}
                         </div>
-                        <div className="text-[10px] font-bold text-suka-brown/50">
+                        <div className="text-xs font-bold text-suka-brown/50">
                           {item.gross_margin_pct}% margin
                         </div>
                       </td>
@@ -435,7 +435,7 @@ export function HPPMenuBoard() {
                       {/* Food Cost % */}
                       <td className="py-3.5 px-4 text-center">
                         <div className="inline-flex flex-col items-center">
-                          <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${badgeBg}`}>
+                          <span className={`text-xs font-black px-2 py-0.5 rounded-full border ${badgeBg}`}>
                             {item.food_cost_pct}% ({badgeText})
                           </span>
                           <div className="w-20 bg-gray-100 rounded-full h-1.5 mt-1.5 overflow-hidden">
@@ -483,9 +483,9 @@ export function HPPMenuBoard() {
 
       {/* ── Detail Resep / BOM Modal ── */}
       {detailItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
           <div
-            className="bg-white rounded-3xl shadow-2xl border border-suka-brown/10 max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150"
+            className="bg-white rounded-3xl shadow-2xl border border-suka-brown/10 max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-scale-in"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -499,7 +499,7 @@ export function HPPMenuBoard() {
                     <h3 className="text-base sm:text-lg font-black text-suka-brown leading-tight">
                       {detailItem.menu_nama}
                     </h3>
-                    <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-suka-cream border border-suka-brown/10 text-suka-orange">
+                    <span className="text-xs font-black uppercase px-2 py-0.5 rounded-full bg-suka-cream border border-suka-brown/10 text-suka-orange">
                       {detailItem.kategori_nama}
                     </span>
                   </div>
@@ -520,19 +520,19 @@ export function HPPMenuBoard() {
             {/* Modal Financial Summary Bar */}
             <div className="grid grid-cols-3 gap-2 p-4 bg-suka-cream/20 border-b border-suka-brown/10 text-center shrink-0">
               <div className="p-2.5 bg-white rounded-2xl border border-suka-brown/10">
-                <p className="text-[9px] font-black uppercase text-suka-brown/50 tracking-wider">Harga Jual</p>
+                <p className="text-xs font-black uppercase text-suka-brown/50 tracking-wider">Harga Jual</p>
                 <p className="text-sm sm:text-base font-black text-suka-brown mt-0.5">
                   {formatRp(detailItem.harga_jual)}
                 </p>
               </div>
               <div className="p-2.5 bg-white rounded-2xl border border-suka-brown/10">
-                <p className="text-[9px] font-black uppercase text-suka-orange tracking-wider">Total HPP</p>
+                <p className="text-xs font-black uppercase text-suka-orange tracking-wider">Total HPP</p>
                 <p className="text-sm sm:text-base font-black text-suka-orange mt-0.5">
                   {formatRp(detailItem.total_hpp)}
                 </p>
               </div>
               <div className="p-2.5 bg-white rounded-2xl border border-suka-brown/10">
-                <p className="text-[9px] font-black uppercase text-emerald-700 tracking-wider">Gross Margin</p>
+                <p className="text-xs font-black uppercase text-emerald-700 tracking-wider">Gross Margin</p>
                 <p className="text-sm sm:text-base font-black text-emerald-700 mt-0.5">
                   {formatRp(detailItem.gross_margin_rp)} ({detailItem.gross_margin_pct}%)
                 </p>
@@ -545,7 +545,7 @@ export function HPPMenuBoard() {
                 <h4 className="text-xs font-black text-suka-brown uppercase tracking-wider flex items-center gap-1.5">
                   <span>Komposisi Bahan Baku ({detailItem.ingredients.length} item)</span>
                 </h4>
-                <span className="text-[10px] text-suka-brown/60 font-bold">
+                <span className="text-xs text-suka-brown/60 font-bold">
                   Food Cost Ratio: <span className="font-black text-suka-orange">{detailItem.food_cost_pct}%</span>
                 </span>
               </div>
@@ -553,7 +553,7 @@ export function HPPMenuBoard() {
               <div className="bg-white rounded-2xl border border-suka-brown/10 overflow-hidden shadow-2xs">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="bg-suka-cream/40 border-b border-suka-brown/10 text-[9px] font-black uppercase tracking-wider text-suka-brown/60">
+                    <tr className="bg-suka-cream/40 border-b border-suka-brown/10 text-xs font-black uppercase tracking-wider text-suka-brown/60">
                       <th className="py-2.5 px-3">Bahan Baku</th>
                       <th className="py-2.5 px-3 text-center">Takaran Porsi</th>
                       <th className="py-2.5 px-3 text-right">Harga Beli Vendor</th>
@@ -566,16 +566,16 @@ export function HPPMenuBoard() {
                       <tr key={ing.bahan_baku_id} className="hover:bg-suka-cream/20">
                         <td className="py-2.5 px-3">
                           <div className="font-bold text-suka-brown text-xs">{ing.nama_bahan}</div>
-                          <div className="text-[9px] text-suka-brown/50">
+                          <div className="text-xs text-suka-brown/50">
                             Stok ref: {ing.faktor_konversi} {ing.satuan_kecil || ing.satuan_resep}
                           </div>
                         </td>
                         <td className="py-2.5 px-3 text-center font-black text-suka-brown">
-                          {ing.qty_per_porsi} <span className="text-[10px] font-normal text-suka-brown/60">{ing.satuan_resep}</span>
+                          {ing.qty_per_porsi} <span className="text-xs font-normal text-suka-brown/60">{ing.satuan_resep}</span>
                         </td>
                         <td className="py-2.5 px-3 text-right">
                           <div className="font-bold text-suka-brown/80">{formatRp(ing.harga_beli_master)}</div>
-                          <div className="text-[9px] text-suka-brown/50 font-medium bg-suka-cream/30 inline-block px-1.5 py-0.5 rounded mt-0.5">
+                          <div className="text-xs text-suka-brown/50 font-medium bg-suka-cream/30 inline-block px-1.5 py-0.5 rounded mt-0.5">
                             Rp {ing.biaya_per_satuan_resep.toLocaleString('id-ID', { maximumFractionDigits: 2 })} / {ing.satuan_kecil || ing.satuan_resep}
                           </div>
                         </td>
@@ -583,7 +583,7 @@ export function HPPMenuBoard() {
                           {formatRp(ing.subtotal_biaya)}
                         </td>
                         <td className="py-2.5 px-3 text-right">
-                          <span className="text-[10px] font-bold text-suka-brown/70 bg-suka-cream/60 px-1.5 py-0.5 rounded-md border border-suka-brown/10">
+                          <span className="text-xs font-bold text-suka-brown/70 bg-suka-cream/60 px-1.5 py-0.5 rounded-md border border-suka-brown/10">
                             {ing.kontribusi_pct}%
                           </span>
                         </td>
@@ -609,7 +609,7 @@ export function HPPMenuBoard() {
               {/* Informative Note */}
               <div className="p-3.5 bg-amber-50/70 border border-amber-200/80 rounded-2xl flex items-start gap-2.5 text-xs text-amber-900">
                 <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-                <p className="text-[11px] leading-relaxed">
+                <p className="text-xs leading-relaxed">
                   Perhitungan HPP ini dihitung secara otomatis berdasarkan takaran baku dalam resep (BOM) dikalikan harga pembelian master bahan baku dari vendor.
                 </p>
               </div>

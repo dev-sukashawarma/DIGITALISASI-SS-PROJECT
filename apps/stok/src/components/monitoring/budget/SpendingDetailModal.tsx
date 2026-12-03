@@ -38,7 +38,7 @@ export function SpendingDetailModal({ transaction, onClose }: Props) {
   })
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
       <div className="bg-white border border-suka-brown/15 rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="px-6 py-4 border-b border-suka-brown/10 flex items-center justify-between bg-suka-cream/30">
@@ -49,7 +49,7 @@ export function SpendingDetailModal({ transaction, onClose }: Props) {
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-black text-suka-brown text-base">{transaction.kodePermintaan}</h3>
-                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 flex items-center gap-1">
+                <span className="text-xs font-black uppercase px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3" /> Disetujui
                 </span>
               </div>
@@ -83,7 +83,7 @@ export function SpendingDetailModal({ transaction, onClose }: Props) {
         <div className="flex-1 overflow-y-auto px-6 py-4">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-suka-brown/10 text-suka-brown/60 font-bold uppercase text-[10px] tracking-wider">
+              <tr className="border-b border-suka-brown/10 text-suka-brown/60 font-bold uppercase text-xs tracking-wider">
                 <th className="pb-3 pl-1">Bahan Baku</th>
                 <th className="pb-3 text-center">Qty Diminta</th>
                 <th className="pb-3 text-center">Qty Disetujui</th>
@@ -96,7 +96,7 @@ export function SpendingDetailModal({ transaction, onClose }: Props) {
                 <tr key={it.id} className="hover:bg-suka-cream/20 transition-colors">
                   <td className="py-3 pl-1">
                     <p className="font-bold text-suka-brown text-sm">{it.namaBahan}</p>
-                    <span className="text-[10px] text-suka-brown/50 uppercase font-semibold">
+                    <span className="text-xs text-suka-brown/50 uppercase font-semibold">
                       {it.kategori}
                     </span>
                   </td>
@@ -112,7 +112,7 @@ export function SpendingDetailModal({ transaction, onClose }: Props) {
                       bersatuan sama dengan kolom qty di sebelahnya. */}
                   <td className="py-3 text-right text-suka-brown/70 font-medium font-mono">
                     {formatRupiah(it.hargaSnapshot)}
-                    <span className="text-[10px] text-suka-brown/50 font-sans"> /{it.satuanDistribusi}</span>
+                    <span className="text-xs text-suka-brown/50 font-sans"> /{it.satuanDistribusi}</span>
                   </td>
                   <td className="py-3 text-right pr-1 font-bold text-suka-brown font-mono">
                     {formatRupiah(it.subtotal)}

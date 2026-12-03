@@ -146,7 +146,7 @@ export function FormPengajuanRefund({ outletId }: { outletId: string }) {
   }
 
   return (
-    <div className="max-w-xl mx-auto bg-white rounded-2xl border border-[#d9c2b2]/40 shadow-sm p-5 sm:p-6 space-y-5">
+    <div className="max-w-xl mx-auto bg-white rounded-2xl border border-suka-border/40 shadow-sm p-5 sm:p-6 space-y-5">
       <div className="flex items-center gap-3 pb-4 border-b border-gray-100">
         <button
           type="button"
@@ -156,7 +156,7 @@ export function FormPengajuanRefund({ outletId }: { outletId: string }) {
           <ArrowLeft className="w-5 h-5" />
         </button>
         <div>
-          <h2 className="font-extrabold text-[#1e1b15] text-lg">Formulir Retur Bahan Core</h2>
+          <h2 className="font-extrabold text-suka-text text-lg">Formulir Retur Bahan Core</h2>
           <p className="text-xs text-gray-500 font-medium">
             Khusus Sapi, Ayam, dan Kulit (100% Ganti Fisik)
           </p>
@@ -166,7 +166,7 @@ export function FormPengajuanRefund({ outletId }: { outletId: string }) {
       <form onSubmit={handleSubmit} className="space-y-4 text-xs font-semibold text-gray-700">
         {/* Pilihan Bahan */}
         <div>
-          <label className="block mb-1.5 font-bold uppercase tracking-wider text-[11px] text-gray-600">
+          <label className="block mb-1.5 font-bold uppercase tracking-wider text-xs text-gray-600">
             Pilih Bahan Baku <span className="text-red-500">*</span>
           </label>
           <Select
@@ -180,7 +180,7 @@ export function FormPengajuanRefund({ outletId }: { outletId: string }) {
             searchPlaceholder="Cari bahan baku..."
             aria-label="Pilih Bahan Baku Retur"
             required
-            triggerClassName="border-gray-200 text-sm text-[#1e1b15]"
+            triggerClassName="border-gray-200 text-sm text-suka-text"
             options={refundableBahan.map((b) => ({
               value: b.id,
               label: `${b.nama} (${b.satuan.toUpperCase()})`,
@@ -196,14 +196,14 @@ export function FormPengajuanRefund({ outletId }: { outletId: string }) {
                 <Scale className="w-4 h-4 text-amber-700" />
                 Input Berat / Kuantitas Rusak
               </span>
-              <span className="text-[10px] text-gray-500 font-mono font-bold">
+              <span className="text-xs text-gray-500 font-mono font-bold">
                 Total: {totalQtyBesar.toFixed(3)} {selectedBahan.satuan}
               </span>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[10px] text-gray-600 font-bold mb-1">
+                <label className="block text-xs text-gray-600 font-bold mb-1">
                   Satuan {selectedBahan.satuan.toUpperCase()}
                 </label>
                 <input
@@ -218,7 +218,7 @@ export function FormPengajuanRefund({ outletId }: { outletId: string }) {
               </div>
 
               <div>
-                <label className="block text-[10px] text-gray-600 font-bold mb-1">
+                <label className="block text-xs text-gray-600 font-bold mb-1">
                   Satuan {selectedBahan.satuan_kecil ? selectedBahan.satuan_kecil.toUpperCase() : 'GRAM'}
                 </label>
                 <input
@@ -232,7 +232,7 @@ export function FormPengajuanRefund({ outletId }: { outletId: string }) {
                 />
               </div>
             </div>
-            <p className="text-[10px] text-gray-500 italic">
+            <p className="text-xs text-gray-500 italic">
               *Stok di outlet akan dipotong sebesar angka ini saat formulir diajukan.
             </p>
           </div>
@@ -240,7 +240,7 @@ export function FormPengajuanRefund({ outletId }: { outletId: string }) {
 
         {/* Alasan Retur */}
         <div>
-          <label className="block mb-1.5 font-bold uppercase tracking-wider text-[11px] text-gray-600">
+          <label className="block mb-1.5 font-bold uppercase tracking-wider text-xs text-gray-600">
             Kategori Kerusakan / Alasan <span className="text-red-500">*</span>
           </label>
           <Select
@@ -248,7 +248,7 @@ export function FormPengajuanRefund({ outletId }: { outletId: string }) {
             onChange={(val) => setAlasan(val)}
             aria-label="Kategori Kerusakan / Alasan"
             searchPlaceholder="Cari alasan kerusakan..."
-            triggerClassName="border-gray-200 text-[#1e1b15]"
+            triggerClassName="border-gray-200 text-suka-text"
             options={ALASAN_OPTIONS.map((opt) => ({
               value: opt,
               label: opt,
@@ -257,8 +257,8 @@ export function FormPengajuanRefund({ outletId }: { outletId: string }) {
 
           {/* Muncul jika memilih opsi "Lainnya" */}
           {alasan === 'Lainnya' && (
-            <div className="mt-2.5 animate-in fade-in slide-in-from-top-1 duration-150">
-              <label className="block mb-1 font-bold text-[11px] text-amber-900">
+            <div className="mt-2.5 animate-fade-in">
+              <label className="block mb-1 font-bold text-xs text-amber-900">
                 Keterangan Alasan Lainnya <span className="text-red-500">*</span>
               </label>
               <input
@@ -276,7 +276,7 @@ export function FormPengajuanRefund({ outletId }: { outletId: string }) {
 
         {/* Upload Foto Bahan Baku di Atas Timbangan (1 Foto Saja) */}
         <div>
-          <label className="block mb-1 font-bold text-[11px] text-gray-700">
+          <label className="block mb-1 font-bold text-xs text-gray-700">
             Foto Bahan Baku di Atas Timbangan <span className="text-red-500">*</span>
           </label>
 
@@ -292,17 +292,17 @@ export function FormPengajuanRefund({ outletId }: { outletId: string }) {
                   <span className="text-xs font-bold text-gray-900 block truncate">
                     {fotoBukti?.name}
                   </span>
-                  <span className="text-[10px] text-emerald-700 font-semibold block mt-0.5">
+                  <span className="text-xs text-emerald-700 font-semibold block mt-0.5">
                     ✓ Bahan di atas timbangan siap diupload
                   </span>
-                  <span className="text-[9px] text-gray-400 block">
+                  <span className="text-xs text-gray-400 block">
                     {fotoBukti ? `${(fotoBukti.size / 1024).toFixed(1)} KB` : ''}
                   </span>
                 </div>
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
-                <label className="px-2.5 py-1.5 bg-white hover:bg-gray-50 border border-gray-200 rounded-xl text-[11px] font-bold text-gray-700 cursor-pointer transition-colors shadow-2xs">
+                <label className="px-2.5 py-1.5 bg-white hover:bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 cursor-pointer transition-colors shadow-2xs">
                   Ganti
                   <input
                     type="file"
@@ -315,7 +315,7 @@ export function FormPengajuanRefund({ outletId }: { outletId: string }) {
                 <button
                   type="button"
                   onClick={() => handleFileChange(null)}
-                  className="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 border border-red-200 rounded-xl text-[11px] font-bold text-red-700 transition-colors cursor-pointer"
+                  className="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 border border-red-200 rounded-xl text-xs font-bold text-red-700 transition-colors cursor-pointer"
                 >
                   Hapus
                 </button>
@@ -334,7 +334,7 @@ export function FormPengajuanRefund({ outletId }: { outletId: string }) {
               <span className="text-xs font-black text-gray-900 text-center">
                 Ambil / Upload Foto Bahan di Atas Timbangan
               </span>
-              <span className="text-[10px] text-amber-800/80 font-medium text-center mt-1 max-w-sm">
+              <span className="text-xs text-amber-800/80 font-medium text-center mt-1 max-w-sm">
                 Pastikan fisik bahan baku rusak dan jarum/layar angka timbangan terlihat jelas dalam 1 foto
               </span>
               <input
@@ -351,7 +351,7 @@ export function FormPengajuanRefund({ outletId }: { outletId: string }) {
 
         {/* Catatan Tambahan */}
         <div>
-          <label className="block mb-1 font-bold text-[11px] text-gray-700">
+          <label className="block mb-1 font-bold text-xs text-gray-700">
             Catatan Tambahan (Opsional)
           </label>
           <textarea
@@ -364,11 +364,11 @@ export function FormPengajuanRefund({ outletId }: { outletId: string }) {
         </div>
 
         {/* Banner Info Alur */}
-        <div className="p-3 bg-amber-50/80 rounded-xl border border-amber-200/60 text-[11px] text-amber-900 flex items-start gap-2">
+        <div className="p-3 bg-amber-50/80 rounded-xl border border-amber-200/60 text-xs text-amber-900 flex items-start gap-2">
           <AlertCircle className="w-4 h-4 text-amber-800 shrink-0 mt-0.5" />
           <div>
             <p className="font-bold">Prosedur Pengembalian:</p>
-            <p className="text-[10px] text-amber-800 mt-0.5">
+            <p className="text-xs text-amber-800 mt-0.5">
               Setelah disubmit, pengajuan akan direview oleh <strong>Area Manager (AM / RM)</strong>. Jangan menyerahkan daging/kulit ke kurir sebelum tiket berstatus <strong>"Disetujui AM/RM"</strong>.
             </p>
           </div>

@@ -7,6 +7,7 @@ import { useAuth } from '@suka/auth'
 import { canApproveWaste as checkCanApproveWaste } from '@/lib/stok/navAccess'
 import { usePendingWasteCount } from '@/hooks/useWaste'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { PageHeader } from '@/components/common/PageHeader'
 import { OutletSwitcher } from '@/components/common/OutletSwitcher'
 import { UserAvatarDropdown } from '@/components/common/UserAvatarDropdown'
 import { History, ClipboardCheck } from 'lucide-react'
@@ -17,9 +18,6 @@ export default function WasteLayout({ children }: { children: React.ReactNode })
   const role = outletStaff?.role
 
   const canApproveWaste = checkCanApproveWaste(role)
-
-  // Head count, kunci bersama dengan sidebar & bottom nav (bukan tarik
-  // seluruh laporan pending hanya untuk dihitung).
   const pendingCount = usePendingWasteCount(canApproveWaste)
 
   const tabs = [
@@ -42,30 +40,18 @@ export default function WasteLayout({ children }: { children: React.ReactNode })
 
   return (
     <AppLayout>
-      <div className="min-h-screen bg-[#faf2e9]/30 text-suka-brown flex flex-col pb-16">
-        {/* Top Header Banner */}
-        <header className="bg-white/95 backdrop-blur-md border-b border-suka-brown/10 px-4 sm:px-6 lg:px-8 xl:px-10 py-4 sticky top-0 z-20 shadow-2xs">
-          <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xl">🗑️</span>
-                <h1 className="text-xl sm:text-2xl font-black text-[#701604] tracking-tight">
-                  Pengelolaan Waste
-                </h1>
-              </div>
-              <p className="text-xs sm:text-sm font-semibold text-suka-brown/70 mt-0.5">
-                Pengawasan bahan rusak/basi, verifikasi bukti fisik, dan audit histori limbah
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+      <div className="min-h-full bg-suka-surface-muted/30 text-suka-brown flex flex-col">
+        <PageHeader
+          title="Pengelolaan Waste"
+          subtitle="Pengawasan bahan rusak/basi, verifikasi bukti fisik, dan audit histori limbah"
+          actions={
+            <>
               <OutletSwitcher />
               <UserAvatarDropdown />
-            </div>
-          </div>
-
-          {/* Navigation Tab Switcher */}
-          <div className="w-full mt-4 pt-1 flex items-center gap-2 border-t border-suka-brown/10">
+            </>
+          }
+        >
+          <nav aria-label="Submenu Pengelolaan Waste" className="flex items-center gap-2 overflow-x-auto scrollbar-none">
             {tabs.map((tab) => {
               const active = pathname.startsWith(tab.href)
               const Icon = tab.icon
@@ -74,18 +60,22 @@ export default function WasteLayout({ children }: { children: React.ReactNode })
                 <Link
                   key={tab.href}
                   href={tab.href}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                  aria-current={active ? 'page' : undefined}
+                  className={`min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
                     active
-                      ? 'bg-[#701604] text-white shadow-xs'
-                      : 'bg-white text-suka-brown/70 hover:bg-[#faf2e9] hover:text-[#701604] border border-[#d9c2b2]/40'
+                      ? 'bg-suka-brown text-white shadow-xs'
+                      : 'bg-suka-surface text-suka-text-muted hover:bg-suka-surface-muted hover:text-suka-brown border border-suka-border/60'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${active ? 'text-white' : 'text-suka-brown/60'}`} />
+                  <Icon
+                    className={`size-4 shrink-0 ${active ? 'text-white' : 'text-suka-text-muted'}`}
+                    aria-hidden="true"
+                  />
                   <span>{tab.label}</span>
                   {typeof tab.badge === 'number' && tab.badge > 0 && (
                     <span
-                      className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${
-                        active ? 'bg-white text-[#701604]' : 'bg-red-500 text-white'
+                      className={`text-xs font-extrabold px-2 py-0.5 rounded-full leading-none ${
+                        active ? 'bg-white text-suka-brown' : 'bg-suka-danger text-white'
                       }`}
                     >
                       {tab.badge}
@@ -94,13 +84,13 @@ export default function WasteLayout({ children }: { children: React.ReactNode })
                 </Link>
               )
             })}
-          </div>
-        </header>
+          </nav>
+        </PageHeader>
 
-        {/* Page Content */}
-        <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-6">
+        {/* Page Content (tanpa nested <main> karena AppLayout sudah memiliki <main>) */}
+        <div className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-6">
           {children}
-        </main>
+        </div>
       </div>
     </AppLayout>
   )

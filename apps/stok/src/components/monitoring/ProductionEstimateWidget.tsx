@@ -57,7 +57,7 @@ export function ProductionEstimateWidget({ items }: Props) {
               <span className="font-bold text-suka-brown text-sm">{est.menuName}</span>
               <span className="font-black text-lg text-suka-orange">~{est.estimatedPortions}</span>
             </div>
-            <span className="text-[10px] text-gray-500 font-semibold uppercase tracking-wide">
+            <span className="text-xs text-gray-500 font-semibold uppercase tracking-wide">
               Maks porsi (Limit: <span className="text-red-650 font-bold">{est.limitingIngredient}</span>)
             </span>
           </div>

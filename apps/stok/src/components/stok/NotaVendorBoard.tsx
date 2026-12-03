@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Input, Select } from '@suka/design-system'
 import { toast } from 'sonner'
+import { PromptDialog } from '@/components/common/ConfirmDialog'
 import { createClient } from '@/lib/supabase'
 import {
   useVendorDropShip,
@@ -118,16 +119,14 @@ export function NotaVendorBoard({ bolehSahkan }: Props) {
     }
   }
 
-  const tolakCatatan = async (id: string) => {
-    const alasan = window.prompt('Alasan menolak catatan ini:')
-    if (alasan == null) return
-    if (!alasan.trim()) {
-      toast.error('Alasan wajib diisi')
-      return
-    }
+  const [tolakTarget, setTolakTarget] = useState<{ id: string; label: string } | null>(null)
+
+  const handleTolakSubmit = async (alasan: string) => {
+    if (!tolakTarget) return
     try {
-      await tolak.mutateAsync({ id, alasan: alasan.trim() })
+      await tolak.mutateAsync({ id: tolakTarget.id, alasan })
       toast.success('Ditolak — stok outlet dikembalikan')
+      setTolakTarget(null)
     } catch (err) {
       toast.error((err as Error).message)
     }
@@ -143,7 +142,7 @@ export function NotaVendorBoard({ bolehSahkan }: Props) {
           searchPlaceholder="Cari vendor..."
           aria-label="Pilih Vendor Nota"
           className="flex-1"
-          triggerClassName="h-10 border-[#d9c2b2]/60 text-[#1e1b15] font-semibold"
+          triggerClassName="h-10 border-suka-border/60 text-suka-text font-semibold"
           options={[
             { value: '', label: 'Pilih vendor...' },
             ...vendors.map((v) => ({ value: v.id, label: v.nama })),
@@ -156,15 +155,15 @@ export function NotaVendorBoard({ bolehSahkan }: Props) {
           aria-label="Pilih Tanggal Tagihan"
           searchPlaceholder="Cari tanggal tagihan..."
           className="min-w-[180px]"
-          triggerClassName="h-10 border-[#d9c2b2]/60 text-[#1e1b15] font-semibold"
+          triggerClassName="h-10 border-suka-border/60 text-suka-text font-semibold"
           options={pilihanTanggal.map((t) => ({ value: t, label: `Tagihan ${t}` }))}
         />
       </div>
 
       {supplierId && tanggal && (
-        <div className="bg-white rounded-xl overflow-hidden border border-[#d9c2b2]/40">
+        <div className="bg-white rounded-xl overflow-hidden border border-suka-border/40">
           <table className="w-full text-sm">
-            <thead className="bg-[#f7f0ea] text-[10px] uppercase text-[#544437]">
+            <thead className="bg-[#f7f0ea] text-xs uppercase text-suka-text-muted">
               <tr>
                 <th className="p-2 text-left">Outlet</th>
                 <th className="p-2 text-right">Catatan</th>
@@ -186,7 +185,7 @@ export function NotaVendorBoard({ bolehSahkan }: Props) {
                         type="number"
                         step="any"
                         min="0"
-                        className="w-24 rounded border border-[#d9c2b2] p-1 text-right text-xs"
+                        className="w-24 rounded border border-suka-border p-1 text-right text-xs"
                         value={rincian[r.outlet_id] ?? ''}
                         onChange={(e) => setRincian({ ...rincian, [r.outlet_id]: e.target.value })}
                       />
@@ -202,7 +201,7 @@ export function NotaVendorBoard({ bolehSahkan }: Props) {
             </tbody>
             {ringkasan.length > 0 && (
               <tfoot>
-                <tr className="font-bold border-t border-[#d9c2b2]/40">
+                <tr className="font-bold border-t border-suka-border/40">
                   <td className="p-2">Total</td>
                   <td />
                   <td className="p-2 text-right">{totalCrew.toLocaleString('id-ID')}</td>
@@ -215,8 +214,8 @@ export function NotaVendorBoard({ bolehSahkan }: Props) {
       )}
 
       {bolehSahkan && supplierId && tanggal && ringkasan.length > 0 && (
-        <div className="bg-white rounded-2xl p-5 border border-[#d9c2b2]/50 space-y-4">
-          <h3 className="text-xs font-bold uppercase text-[#544437]">Sahkan nota vendor</h3>
+        <div className="bg-white rounded-2xl p-5 border border-suka-border/50 space-y-4">
+          <h3 className="text-xs font-bold uppercase text-suka-text-muted">Sahkan nota vendor</h3>
           <div className="grid grid-cols-2 gap-2">
             <Input
               type="number"
@@ -236,7 +235,7 @@ export function NotaVendorBoard({ bolehSahkan }: Props) {
             />
           </div>
           {kg > 0 && Number(totalRupiah) > 0 && (
-            <p className="text-xs text-[#544437]">
+            <p className="text-xs text-suka-text-muted">
               Harga per kg dari nota: <b>{rupiah(Number(totalRupiah) / kg)}</b>
             </p>
           )}
@@ -253,7 +252,7 @@ export function NotaVendorBoard({ bolehSahkan }: Props) {
               onChange={(e) => setCatatanSelisih(e.target.value)}
             />
           )}
-          <label className="block text-xs font-bold text-[#544437] uppercase tracking-wide">
+          <label className="block text-xs font-bold text-suka-text-muted uppercase tracking-wide">
             Foto nota (dari WhatsApp Pak Aziz) — wajib
             <Input
               type="file"
@@ -265,7 +264,7 @@ export function NotaVendorBoard({ bolehSahkan }: Props) {
           <Button
             onClick={submit}
             disabled={sahkan.isPending || !(kg > 0) || !(Number(totalRupiah) > 0) || !foto}
-            className="w-full bg-[#701604] hover:bg-[#571003] text-white rounded-xl font-bold text-xs shadow-sm"
+            className="w-full bg-suka-brown hover:bg-suka-brown-dark text-white rounded-xl font-bold text-xs shadow-sm"
           >
             {sahkan.isPending ? 'Mengesahkan…' : 'Sahkan Nota'}
           </Button>
@@ -273,13 +272,13 @@ export function NotaVendorBoard({ bolehSahkan }: Props) {
       )}
 
       {bolehSahkan && supplierId && tanggal && catatanList.length > 0 && (
-        <div className="bg-white rounded-xl p-4 border border-[#d9c2b2]/40 space-y-2">
-          <p className="text-xs font-bold uppercase text-[#544437]">Tolak satu catatan</p>
-          <p className="text-[10px] text-[#544437]/70">
+        <div className="bg-white rounded-xl p-4 border border-suka-border/40 space-y-2">
+          <p className="text-xs font-bold uppercase text-suka-text-muted">Tolak satu catatan</p>
+          <p className="text-xs text-suka-text-muted/70">
             Hanya untuk baris yang keliru dicatat crew (mis. salah bahan/jumlah). Stok outlet
             dikembalikan otomatis; catatan lain di periode ini tidak terpengaruh.
           </p>
-          <ul className="divide-y divide-[#d9c2b2]/30">
+          <ul className="divide-y divide-suka-border/30">
             {catatanList.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-2 py-2 text-xs">
                 <span className="min-w-0 truncate">
@@ -287,9 +286,14 @@ export function NotaVendorBoard({ bolehSahkan }: Props) {
                 </span>
                 <button
                   type="button"
-                  className="shrink-0 text-xs font-semibold text-red-700 underline disabled:opacity-50"
+                  className="shrink-0 min-h-9 px-3 py-1 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-xs font-bold text-suka-danger disabled:opacity-50 cursor-pointer"
                   disabled={tolak.isPending}
-                  onClick={() => tolakCatatan(c.id)}
+                  onClick={() =>
+                    setTolakTarget({
+                      id: c.id,
+                      label: `${c.outlet_nama} · ${c.bahan_nama} (${c.qty.toLocaleString('id-ID')} ${c.satuan})`,
+                    })
+                  }
                 >
                   Tolak
                 </button>
@@ -298,6 +302,23 @@ export function NotaVendorBoard({ bolehSahkan }: Props) {
           </ul>
         </div>
       )}
+
+      <PromptDialog
+        open={!!tolakTarget}
+        onClose={() => setTolakTarget(null)}
+        onSubmit={handleTolakSubmit}
+        title="Tolak Catatan Terima Vendor"
+        description={
+          tolakTarget
+            ? `Menolak ${tolakTarget.label} akan mengembalikan stok outlet secara otomatis.`
+            : undefined
+        }
+        label="Alasan Penolakan"
+        placeholder="Contoh: Salah pilih bahan atau jumlah ganda"
+        confirmLabel="Tolak Catatan"
+        tone="danger"
+        busy={tolak.isPending}
+      />
     </div>
   )
 }

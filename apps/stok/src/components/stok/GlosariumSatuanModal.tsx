@@ -37,7 +37,7 @@ export function GlosariumSatuanModal({ bahanBaku, onClose }: { bahanBaku: BahanB
       role="presentation"
     >
       <div
-        className="bg-white rounded-2xl shadow-xl w-full max-w-lg mx-4 p-6 border border-[#d9c2b2]/40 space-y-4 max-h-[90vh] overflow-hidden flex flex-col"
+        className="bg-white rounded-2xl shadow-xl w-full max-w-lg mx-4 p-6 border border-suka-border/40 space-y-4 max-h-[90vh] overflow-hidden flex flex-col"
         onClick={(e: React.MouseEvent) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -45,16 +45,16 @@ export function GlosariumSatuanModal({ bahanBaku, onClose }: { bahanBaku: BahanB
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-[#f29744] shrink-0" />
+            <BookOpen className="w-5 h-5 text-suka-orange shrink-0" />
             <div>
-              <h2 id="glosarium-title" className="text-base font-bold text-[#701604]">Glosarium Satuan Bahan Baku</h2>
-              <p className="text-[11px] text-[#544437]/60">Konversi satuan besar → kecil, biar tidak salah hitung.</p>
+              <h2 id="glosarium-title" className="text-base font-bold text-suka-brown">Glosarium Satuan Bahan Baku</h2>
+              <p className="text-xs text-suka-text-muted/60">Konversi satuan besar → kecil, biar tidak salah hitung.</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-[#544437]/60 hover:bg-[#f7f0ea] transition"
+            className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-suka-text-muted/60 hover:bg-[#f7f0ea] transition"
             aria-label="Tutup"
           >
             <X className="w-4 h-4" />
@@ -74,12 +74,12 @@ export function GlosariumSatuanModal({ bahanBaku, onClose }: { bahanBaku: BahanB
 
         <div className="overflow-y-auto space-y-1.5 -mx-1 px-1">
           {rows.length === 0 ? (
-            <p className="text-xs text-[#544437]/60 text-center py-6">Tidak ada bahan yang cocok.</p>
+            <p className="text-xs text-suka-text-muted/60 text-center py-6">Tidak ada bahan yang cocok.</p>
           ) : (
             rows.map(b => (
-              <div key={b.id} className="flex items-center justify-between gap-3 bg-[#fff8f1] rounded-xl px-3.5 py-2.5 border border-[#d9c2b2]/20">
-                <span className="font-bold text-[#1e1b15] text-xs uppercase truncate">{b.nama}</span>
-                <span className="text-xs font-semibold text-[#701604] text-right shrink-0">{formatKonversi(b)}</span>
+              <div key={b.id} className="flex items-center justify-between gap-3 bg-suka-surface-warm rounded-xl px-3.5 py-2.5 border border-suka-border/20">
+                <span className="font-bold text-suka-text text-xs uppercase truncate">{b.nama}</span>
+                <span className="text-xs font-semibold text-suka-brown text-right shrink-0">{formatKonversi(b)}</span>
               </div>
             ))
           )}

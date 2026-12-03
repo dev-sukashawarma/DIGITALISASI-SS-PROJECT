@@ -78,7 +78,7 @@ export default function ReturRefundPage() {
 
   return (
     <AppLayout>
-      <div className="min-h-screen bg-[#fff8f1] text-[#1e1b15] pb-24">
+      <div className="min-h-screen bg-suka-surface-warm text-suka-text pb-24">
         {/* Sticky Header */}
         <header className="bg-white/95 backdrop-blur-md border-b border-suka-brown/10 px-4 sm:px-6 py-4 flex items-center justify-between shadow-2xs sticky top-0 z-20">
           <div className="flex items-center gap-3">
@@ -89,7 +89,7 @@ export default function ReturRefundPage() {
               <h1 className="text-lg sm:text-xl font-extrabold text-suka-brown tracking-tight">
                 Retur & Refund Bahan
               </h1>
-              <p className="text-[10px] text-suka-brown/60 font-bold uppercase tracking-wider mt-0.5">
+              <p className="text-xs text-suka-brown/60 font-bold uppercase tracking-wider mt-0.5">
                 Kompensasi Ganti Fisik 100% · Sapi, Ayam & Kulit
               </p>
             </div>
@@ -110,7 +110,7 @@ export default function ReturRefundPage() {
         {/* Main Content */}
         <main className="max-w-3xl mx-auto px-4 sm:px-6 mt-6 space-y-5">
           {/* Tab Navigation */}
-          <div className="flex items-center gap-1.5 p-1 bg-white rounded-2xl border border-[#d9c2b2]/40 shadow-2xs overflow-x-auto text-xs font-bold">
+          <div className="flex items-center gap-1.5 p-1 bg-white rounded-2xl border border-suka-border/40 shadow-2xs overflow-x-auto text-xs font-bold">
             <button
               type="button"
               onClick={() => setActiveTab('aktif')}
@@ -124,7 +124,7 @@ export default function ReturRefundPage() {
               <span>Klaim Berjalan</span>
               {listAktif.length > 0 && (
                 <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                  className={`text-xs px-1.5 py-0.5 rounded-full ${
                     activeTab === 'aktif' ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-700'
                   }`}
                 >
@@ -147,7 +147,7 @@ export default function ReturRefundPage() {
                 <span>Persetujuan AM/RM</span>
                 {listManager.length > 0 && (
                   <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                    className={`text-xs px-1.5 py-0.5 rounded-full ${
                       activeTab === 'manager'
                         ? 'bg-red-500 text-white'
                         : 'bg-red-100 text-red-700 font-black'
@@ -173,7 +173,7 @@ export default function ReturRefundPage() {
                 <span>Antrean Kitchen</span>
                 {listKitchen.length > 0 && (
                   <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                    className={`text-xs px-1.5 py-0.5 rounded-full ${
                       activeTab === 'kitchen'
                         ? 'bg-purple-500 text-white'
                         : 'bg-purple-100 text-purple-700 font-black'
@@ -198,7 +198,7 @@ export default function ReturRefundPage() {
               <span>Riwayat Selesai</span>
               {listRiwayat.length > 0 && (
                 <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                  className={`text-xs px-1.5 py-0.5 rounded-full ${
                     activeTab === 'riwayat' ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-700'
                   }`}
                 >
@@ -217,11 +217,11 @@ export default function ReturRefundPage() {
               </p>
             </div>
           ) : displayedList.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-[#d9c2b2]/40 p-12 text-center space-y-3 shadow-2xs">
+            <div className="bg-white rounded-2xl border border-suka-border/40 p-12 text-center space-y-3 shadow-2xs">
               <div className="w-12 h-12 rounded-full bg-amber-50 text-amber-800 flex items-center justify-center mx-auto">
                 <PackageX className="w-6 h-6" />
               </div>
-              <h3 className="font-extrabold text-sm text-[#1e1b15]">Belum Ada Data Retur</h3>
+              <h3 className="font-extrabold text-sm text-suka-text">Belum Ada Data Retur</h3>
               <p className="text-xs text-gray-500 max-w-sm mx-auto font-medium">
                 {activeTab === 'manager'
                   ? 'Tidak ada pengajuan retur yang menunggu persetujuan Area Manager saat ini.'

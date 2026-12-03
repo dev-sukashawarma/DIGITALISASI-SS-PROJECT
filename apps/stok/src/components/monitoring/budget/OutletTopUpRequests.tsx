@@ -19,7 +19,7 @@ export function OutletTopUpRequests({ outletId }: { outletId: string }) {
   if (!status?.hasConfig) return null
 
   return (
-    <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-300">
+    <div className="space-y-4 animate-fade-in">
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-bold text-suka-brown">Permintaan Top-Up Saldo</h3>
         {isCrew && <RequestTopUpModal outletId={outletId} plafon={status.nominal} sisa={status.sisa} />}
@@ -89,7 +89,7 @@ export function RequestTopUpModal({ outletId, plafon, sisa }: { outletId: string
       </button>
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
           <div className="bg-white rounded-3xl p-6 w-full max-w-md shadow-xl border border-suka-brown/10">
             <div className="flex justify-between items-center mb-4">
               <h4 className="font-extrabold text-suka-brown text-lg">Form Pengajuan Top-Up</h4>
@@ -199,7 +199,7 @@ function RequestItem({ request, canApproveAM, canApproveFinance }: { request: an
       <div>
         <div className="flex items-center gap-2 mb-1">
           <span className="font-extrabold text-suka-brown text-base">Rp {request.requested_amount.toLocaleString('id-ID')}</span>
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-suka-brown/5 text-suka-brown/60 uppercase">
+          <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-suka-brown/5 text-suka-brown/60 uppercase">
             {request.period_category}
           </span>
         </div>

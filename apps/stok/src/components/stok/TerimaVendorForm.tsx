@@ -22,7 +22,7 @@ function hariIniWIB(): string {
   return new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10)
 }
 
-const label = 'block text-[11px] font-bold text-[#544437] uppercase tracking-wide mb-1.5'
+const label = 'block text-xs font-bold text-suka-text-muted uppercase tracking-wide mb-1.5'
 
 type Props = { outletId: string }
 
@@ -144,17 +144,17 @@ export function TerimaVendorForm({ outletId }: Props) {
 
   if (!bahanLoading && daftarBahan.length === 0) {
     return (
-      <div className="bg-white rounded-2xl p-5 border border-[#d9c2b2]/50 text-center">
-        <p className="text-sm font-bold text-[#544437]">Belum ada bahan yang dikirim langsung vendor ke outlet.</p>
+      <div className="bg-white rounded-2xl p-5 border border-suka-border/50 text-center">
+        <p className="text-sm font-bold text-suka-text-muted">Belum ada bahan yang dikirim langsung vendor ke outlet.</p>
       </div>
     )
   }
 
   return (
-    <form onSubmit={submit} className="bg-white rounded-2xl border border-[#d9c2b2]/50 overflow-hidden">
+    <form onSubmit={submit} className="bg-white rounded-2xl border border-suka-border/50 overflow-hidden">
       {/* Bahan & vendor */}
-      <div className="bg-[#f3faf3] border-b border-[#d9c2b2]/40 px-5 py-4 flex items-start gap-3">
-        <div className="w-10 h-10 shrink-0 rounded-xl bg-[#0a7d2c]/10 text-[#0a7d2c] flex items-center justify-center">
+      <div className="bg-[#f3faf3] border-b border-suka-border/40 px-5 py-4 flex items-start gap-3">
+        <div className="w-10 h-10 shrink-0 rounded-xl bg-suka-success/10 text-suka-success flex items-center justify-center">
           <Leaf size={20} />
         </div>
         <div className="min-w-0 flex-1 space-y-2">
@@ -171,11 +171,11 @@ export function TerimaVendorForm({ outletId }: Props) {
               placeholder="Pilih bahan..."
               searchPlaceholder="Cari bahan..."
               aria-label="Pilih Bahan Drop Ship"
-              triggerClassName="h-11 border-[#d9c2b2]/60 text-sm text-[#1e1b15] font-semibold"
+              triggerClassName="h-11 border-suka-border/60 text-sm text-suka-text font-semibold"
               options={daftarBahan.map((b) => ({ value: b.id, label: b.nama }))}
             />
           ) : (
-            <p className="text-base font-extrabold text-[#1e1b15] leading-tight">{bahan?.nama ?? 'Memuat…'}</p>
+            <p className="text-base font-extrabold text-suka-text leading-tight">{bahan?.nama ?? 'Memuat…'}</p>
           )}
 
           {bahanId && !vendorLoading && vendors.length === 0 && (
@@ -190,12 +190,12 @@ export function TerimaVendorForm({ outletId }: Props) {
               placeholder="Pilih vendor..."
               searchPlaceholder="Cari vendor..."
               aria-label="Pilih Vendor Drop Ship"
-              triggerClassName="h-11 border-[#d9c2b2]/60 text-sm text-[#1e1b15] font-semibold"
+              triggerClassName="h-11 border-suka-border/60 text-sm text-suka-text font-semibold"
               options={vendors.map((v) => ({ value: v.supplier_id, label: v.supplier_nama }))}
             />
           )}
           {vendor && vendors.length === 1 && (
-            <p className="text-xs text-[#544437] flex items-center gap-1.5">
+            <p className="text-xs text-suka-text-muted flex items-center gap-1.5">
               <Truck size={13} className="shrink-0" />
               <span className="truncate">Diantar oleh <span className="font-bold">{vendor.supplier_nama}</span></span>
             </p>
@@ -216,12 +216,12 @@ export function TerimaVendorForm({ outletId }: Props) {
                     onClick={() => setTanggal(p.value)}
                     className={`py-2 px-2 rounded-xl border text-xs font-bold transition-all active:scale-95 ${
                       tanggal === p.value
-                        ? 'bg-[#701604] border-[#701604] text-white'
-                        : 'bg-white border-[#d9c2b2]/60 text-[#544437] hover:bg-[#fff8f1]'
+                        ? 'bg-suka-brown border-suka-brown text-white'
+                        : 'bg-white border-suka-border/60 text-suka-text-muted hover:bg-suka-surface-warm'
                     }`}
                   >
                     {p.label}
-                    <span className={`block text-[10px] font-semibold ${tanggal === p.value ? 'text-white/75' : 'text-[#544437]/60'}`}>
+                    <span className={`block text-xs font-semibold ${tanggal === p.value ? 'text-white/75' : 'text-suka-text-muted/60'}`}>
                       {p.value.slice(8, 10)}/{p.value.slice(5, 7)}
                     </span>
                   </button>
@@ -248,7 +248,7 @@ export function TerimaVendorForm({ outletId }: Props) {
                   aria-label="Pilih Satuan Terima"
                   minMenuWidth={130}
                   className="min-w-[110px] shrink-0"
-                  triggerClassName="h-11 border-[#d9c2b2]/60 text-sm text-[#1e1b15]"
+                  triggerClassName="h-11 border-suka-border/60 text-sm text-suka-text"
                   options={[
                     { value: 'besar', label: bahan.satuan },
                     ...(bahan.satuan_tengah && bahan.faktor_tengah
@@ -260,7 +260,7 @@ export function TerimaVendorForm({ outletId }: Props) {
                   ]}
                 />
               </div>
-              <p className="text-[10px] text-[#544437]/60 mt-1 font-medium">
+              <p className="text-xs text-suka-text-muted/60 mt-1 font-medium">
                 Isi sesuai timbangan saat barang datang. Harga tidak perlu diisi — dikunci sistem dari katalog vendor.
               </p>
             </div>
@@ -270,11 +270,11 @@ export function TerimaVendorForm({ outletId }: Props) {
             {qtyBesar > 0 && !konversiError && (
               <div className={`rounded-xl p-3 text-sm space-y-1 ${butuhKonfirmasi ? 'bg-red-50 border border-red-300' : 'bg-[#f7f0ea]'}`}>
                 <div className="flex justify-between gap-3">
-                  <span className="text-[#544437]">Stok outlet bertambah</span>
+                  <span className="text-suka-text-muted">Stok outlet bertambah</span>
                   <b>+{qtyBesar.toLocaleString('id-ID', { maximumFractionDigits: 3 })} {bahan.satuan}</b>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <span className="text-[#544437]">Nilai (harga terkunci)</span>
+                  <span className="text-suka-text-muted">Nilai (harga terkunci)</span>
                   <b>{rupiah(nilai)}</b>
                 </div>
                 {butuhKonfirmasi && (
@@ -301,8 +301,8 @@ export function TerimaVendorForm({ outletId }: Props) {
 
         <div>
           <span className={label}>Foto bukti terima (opsional)</span>
-          <label className="flex items-center gap-2 h-11 px-3 rounded-xl border border-dashed border-[#d9c2b2] bg-[#fffaf5] text-xs font-semibold text-[#544437] cursor-pointer">
-            <Camera size={16} className="shrink-0 text-[#904d00]" />
+          <label className="flex items-center gap-2 h-11 px-3 rounded-xl border border-dashed border-suka-border bg-[#fffaf5] text-xs font-semibold text-suka-text-muted cursor-pointer">
+            <Camera size={16} className="shrink-0 text-suka-amber-deep" />
             <span className="truncate">{file ? file.name : 'Ambil foto timbangan / nota antar'}</span>
             <input
               type="file"
@@ -317,7 +317,7 @@ export function TerimaVendorForm({ outletId }: Props) {
         <Button
           type="submit"
           disabled={catat.isPending || !(qtyBesar > 0) || !vendor || !!konversiError}
-          className="w-full h-12 bg-[#701604] hover:bg-[#571003] text-white rounded-xl font-bold text-sm shadow-sm"
+          className="w-full h-12 bg-suka-brown hover:bg-suka-brown-dark text-white rounded-xl font-bold text-sm shadow-sm"
         >
           {catat.isPending ? 'Menyimpan…' : 'Catat Terima'}
         </Button>

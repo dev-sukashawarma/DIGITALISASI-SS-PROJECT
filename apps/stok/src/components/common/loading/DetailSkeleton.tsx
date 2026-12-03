@@ -2,7 +2,7 @@ import { Card } from '@suka/design-system'
 
 export function DetailSkeleton() {
   return (
-    <div className="space-y-6 p-4 max-w-2xl mx-auto animate-in fade-in duration-500">
+    <div className="space-y-6 p-4 max-w-2xl mx-auto animate-fade-in">
       <div className="h-7 w-32 bg-suka-gray-200 rounded-lg animate-pulse" />
       <Card className="p-5 space-y-4">
         {Array.from({ length: 4 }).map((_, i) => (

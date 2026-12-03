@@ -37,9 +37,9 @@ export function OutletBudgetSummaryCards({ outlets }: Props) {
           <Wallet className="w-5 h-5" />
         </div>
         <div className="min-w-0">
-          <p className="text-[11px] font-bold text-suka-brown/60 uppercase tracking-wider">Total Alokasi Plafon</p>
+          <p className="text-xs font-bold text-suka-brown/60 uppercase tracking-wider">Total Alokasi Plafon</p>
           <p className="text-lg font-black text-suka-brown tracking-tight truncate">{formatRupiah(totalNominal)}</p>
-          <p className="text-[10px] text-suka-brown/50 font-medium mt-0.5">
+          <p className="text-xs text-suka-brown/50 font-medium mt-0.5">
             {configuredOutlets.length} dari {outlets.length} outlet terpasang
           </p>
         </div>
@@ -51,9 +51,9 @@ export function OutletBudgetSummaryCards({ outlets }: Props) {
           <TrendingUp className="w-5 h-5" />
         </div>
         <div className="min-w-0">
-          <p className="text-[11px] font-bold text-suka-brown/60 uppercase tracking-wider">Total Belanja Terpakai</p>
+          <p className="text-xs font-bold text-suka-brown/60 uppercase tracking-wider">Total Belanja Terpakai</p>
           <p className="text-lg font-black text-amber-700 tracking-tight truncate">{formatRupiah(totalTerpakai)}</p>
-          <p className="text-[10px] text-amber-600/80 font-bold mt-0.5">
+          <p className="text-xs text-amber-600/80 font-bold mt-0.5">
             Rata-rata: {avgPercentage.toFixed(1)}% terpakai
           </p>
         </div>
@@ -65,9 +65,9 @@ export function OutletBudgetSummaryCards({ outlets }: Props) {
           <CheckCircle2 className="w-5 h-5" />
         </div>
         <div className="min-w-0">
-          <p className="text-[11px] font-bold text-suka-brown/60 uppercase tracking-wider">Total Sisa Saldo</p>
+          <p className="text-xs font-bold text-suka-brown/60 uppercase tracking-wider">Total Sisa Saldo</p>
           <p className="text-lg font-black text-emerald-700 tracking-tight truncate">{formatRupiah(totalSisa)}</p>
-          <p className="text-[10px] text-emerald-600/80 font-bold mt-0.5">
+          <p className="text-xs text-emerald-600/80 font-bold mt-0.5">
             {safeCount} outlet status aman
           </p>
         </div>
@@ -83,7 +83,7 @@ export function OutletBudgetSummaryCards({ outlets }: Props) {
           {overBudgetCount > 0 ? <ShieldAlert className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
         </div>
         <div className="min-w-0">
-          <p className="text-[11px] font-bold text-suka-brown/60 uppercase tracking-wider">Status Pemantauan</p>
+          <p className="text-xs font-bold text-suka-brown/60 uppercase tracking-wider">Status Pemantauan</p>
           <div className="flex items-center gap-2 mt-0.5">
             {overBudgetCount > 0 && (
               <span className="text-xs font-black text-red-600 bg-red-50 px-2 py-0.5 rounded-md">
@@ -102,7 +102,7 @@ export function OutletBudgetSummaryCards({ outlets }: Props) {
             )}
           </div>
           {unconfiguredCount > 0 && (
-            <p className="text-[10px] text-suka-brown/50 font-medium mt-1">
+            <p className="text-xs text-suka-brown/50 font-medium mt-1">
               {unconfiguredCount} outlet belum diatur plafon
             </p>
           )}

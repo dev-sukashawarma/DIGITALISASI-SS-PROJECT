@@ -15,8 +15,8 @@ const rupiah = (n: number | null | undefined) =>
 const angka = (n: number | null | undefined) =>
   Number(n ?? 0).toLocaleString('id-ID', { maximumFractionDigits: 2 })
 
-const kotak = 'bg-white rounded-2xl border border-[#d9c2b2]/45 shadow-[0px_4px_12px_rgba(144,77,0,0.03)]'
-const pilih = 'w-full border border-[#d9c2b2]/40 rounded-xl px-3 py-2 bg-white text-xs text-[#1e1b15] font-medium focus:outline-none focus:ring-1 focus:ring-[#f29744]'
+const kotak = 'bg-white rounded-2xl border border-suka-border/45 shadow-[0px_4px_12px_rgba(144,77,0,0.03)]'
+const pilih = 'w-full border border-suka-border/40 rounded-xl px-3 py-2 bg-white text-xs text-suka-text font-medium focus:outline-none focus:ring-1 focus:ring-suka-orange'
 
 export function KirimanVendorBoard() {
   // Rentang default dihitung setelah mount (new Date() saat render bisa beda
@@ -62,7 +62,7 @@ export function KirimanVendorBoard() {
   }
 
   if (!filter) {
-    return <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-[#701604]" /></div>
+    return <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-suka-brown" /></div>
   }
 
   const galat = (tab === 'rincian' ? rincian.error : rekap.error) as Error | null
@@ -73,12 +73,12 @@ export function KirimanVendorBoard() {
     <div className="space-y-4">
       <div className={`${kotak} p-4 space-y-3`}>
         <div className="grid grid-cols-2 gap-2">
-          <label className="text-[10px] font-bold text-[#544437]/75 uppercase tracking-wide space-y-1">
+          <label className="text-xs font-bold text-suka-text-muted/75 uppercase tracking-wide space-y-1">
             <span>Dari</span>
             <input type="date" className={pilih} value={filter.dari} max={filter.sampai}
               onChange={(e) => e.target.value && ubah({ dari: e.target.value })} />
           </label>
-          <label className="text-[10px] font-bold text-[#544437]/75 uppercase tracking-wide space-y-1">
+          <label className="text-xs font-bold text-suka-text-muted/75 uppercase tracking-wide space-y-1">
             <span>Sampai</span>
             <input type="date" className={pilih} value={filter.sampai} min={filter.dari}
               onChange={(e) => e.target.value && ubah({ sampai: e.target.value })} />
@@ -90,7 +90,7 @@ export function KirimanVendorBoard() {
             onChange={(val) => ubah({ outlet: val || null })}
             aria-label="Filter Outlet Kiriman Vendor"
             searchPlaceholder="Cari outlet..."
-            triggerClassName="border-[#d9c2b2]/40 text-[#1e1b15] font-medium py-2 shadow-none"
+            triggerClassName="border-suka-border/40 text-suka-text font-medium py-2 shadow-none"
             options={[
               { value: '', label: 'Semua outlet' },
               ...outlets.map((o) => ({ value: o.id, label: o.name })),
@@ -101,7 +101,7 @@ export function KirimanVendorBoard() {
             onChange={(val) => ubah({ bahan: val || null })}
             aria-label="Filter Bahan Kiriman Vendor"
             searchPlaceholder="Cari bahan..."
-            triggerClassName="border-[#d9c2b2]/40 text-[#1e1b15] font-medium py-2 shadow-none"
+            triggerClassName="border-suka-border/40 text-suka-text font-medium py-2 shadow-none"
             options={[
               { value: '', label: 'Semua bahan' },
               ...bahanBaku.map((b) => ({ value: b.id, label: b.nama })),
@@ -112,14 +112,14 @@ export function KirimanVendorBoard() {
             onChange={(val) => ubah({ vendor: val || null })}
             aria-label="Filter Vendor Kiriman"
             searchPlaceholder="Cari vendor..."
-            triggerClassName="border-[#d9c2b2]/40 text-[#1e1b15] font-medium py-2 shadow-none"
+            triggerClassName="border-suka-border/40 text-suka-text font-medium py-2 shadow-none"
             options={[
               { value: '', label: 'Semua vendor' },
               ...opsiVendor.map(([id, nama]) => ({ value: id, label: nama })),
             ]}
           />
         </div>
-        <p className="text-[10px] font-semibold text-[#544437]/60">
+        <p className="text-xs font-semibold text-suka-text-muted/60">
           Data vendor tercatat mulai 12 September 2026. Rentang maksimal 93 hari.
         </p>
       </div>
@@ -127,8 +127,8 @@ export function KirimanVendorBoard() {
       <div className="grid grid-cols-2 gap-2">
         {(['rincian', 'rekap'] as const).map((t) => (
           <button key={t} type="button" onClick={() => setTab(t)}
-            className={`py-2 rounded-xl font-bold text-[10px] uppercase tracking-wider border transition-all ${
-              tab === t ? 'bg-[#701604] border-[#701604] text-white' : 'bg-white border-[#d9c2b2]/40 text-[#701604]/80'
+            className={`py-2 rounded-xl font-bold text-xs uppercase tracking-wider border transition-all ${
+              tab === t ? 'bg-suka-brown border-suka-brown text-white' : 'bg-white border-suka-border/40 text-suka-brown/80'
             }`}>
             {t === 'rincian' ? 'Rincian' : 'Rekap'}
           </button>
@@ -136,21 +136,21 @@ export function KirimanVendorBoard() {
       </div>
 
       {galat && (
-        <p className="text-xs font-bold text-[#ba1a1a] bg-[#ffdad6] border border-[#ba1a1a]/20 p-3 rounded-xl">
+        <p className="text-xs font-bold text-suka-danger bg-suka-danger-soft border border-suka-danger/20 p-3 rounded-xl">
           Gagal memuat laporan: {galat.message}
         </p>
       )}
 
       {tab === 'rincian' ? (
         rincian.isLoading ? (
-          <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-[#701604]" /></div>
+          <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-suka-brown" /></div>
         ) : (rincian.data?.rows.length ?? 0) === 0 ? (
           !galat && <p className="text-center text-xs font-bold text-gray-500 py-12">Tidak ada kiriman pada filter ini.</p>
         ) : (
           <div className="space-y-2">
             {rincian.data!.rows.map((r) => (
               <div key={r.surat_jalan_item_id} className={`${kotak} p-3 text-xs`}>
-                <div className="flex items-center justify-between gap-2 text-[10px] font-semibold text-[#544437]/70">
+                <div className="flex items-center justify-between gap-2 text-xs font-semibold text-suka-text-muted/70">
                   <span className="truncate">
                     {r.tanggal} · {r.document_number ?? '—'} · {r.outlet_nama}
                   </span>
@@ -158,32 +158,32 @@ export function KirimanVendorBoard() {
                 </div>
                 <div className="mt-1 flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-extrabold text-[#1e1b15] truncate">{r.bahan_nama}</p>
-                    <p className={`text-[11px] font-semibold ${r.vendor_nama ? 'text-[#701604]' : 'text-amber-700'}`}>
+                    <p className="font-extrabold text-suka-text truncate">{r.bahan_nama}</p>
+                    <p className={`text-xs font-semibold ${r.vendor_nama ? 'text-suka-brown' : 'text-amber-700'}`}>
                       {labelVendor(r.vendor_nama, r.vendor_otomatis)}
                     </p>
-                    <p className="text-[11px] text-[#544437]/80">
+                    <p className="text-xs text-suka-text-muted/80">
                       {angka(r.qty_acuan)} {r.satuan}
                       {r.belum_diterima
                         ? ' · belum diterima'
                         : Number(r.qty_terima) !== Number(r.qty_dikirim) ? ` · dikirim ${angka(r.qty_dikirim)}` : ''}
                     </p>
                   </div>
-                  <span className="shrink-0 font-extrabold text-[#1e1b15]">{rupiah(r.nilai)}</span>
+                  <span className="shrink-0 font-extrabold text-suka-text">{rupiah(r.nilai)}</span>
                 </div>
               </div>
             ))}
-            <div className="flex items-center justify-between pt-2 text-[11px] font-bold text-[#544437]">
+            <div className="flex items-center justify-between pt-2 text-xs font-bold text-suka-text-muted">
               <button type="button" disabled={page === 0} onClick={() => setPage((p) => p - 1)}
-                className="px-3 py-1.5 rounded-lg border border-[#d9c2b2]/50 disabled:opacity-40">Sebelumnya</button>
+                className="px-3 py-1.5 rounded-lg border border-suka-border/50 disabled:opacity-40">Sebelumnya</button>
               <span>hal {page + 1} dari {totalHal} · {totalBaris} baris</span>
               <button type="button" disabled={page + 1 >= totalHal} onClick={() => setPage((p) => p + 1)}
-                className="px-3 py-1.5 rounded-lg border border-[#d9c2b2]/50 disabled:opacity-40">Berikutnya</button>
+                className="px-3 py-1.5 rounded-lg border border-suka-border/50 disabled:opacity-40">Berikutnya</button>
             </div>
           </div>
         )
       ) : rekap.isLoading ? (
-        <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-[#701604]" /></div>
+        <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-suka-brown" /></div>
       ) : (
         <div className="space-y-3">
           {rekap.data?.terpotong && (
@@ -192,28 +192,28 @@ export function KirimanVendorBoard() {
             </p>
           )}
           <div className={`${kotak} p-4 flex items-center justify-between`}>
-            <span className="text-xs font-bold text-[#544437]/75 uppercase tracking-wide">Total nilai kiriman</span>
-            <span className="text-base font-extrabold text-[#701604]">{rupiah(ringkasan.total)}</span>
+            <span className="text-xs font-bold text-suka-text-muted/75 uppercase tracking-wide">Total nilai kiriman</span>
+            <span className="text-base font-extrabold text-suka-brown">{rupiah(ringkasan.total)}</span>
           </div>
-          <p className="text-[10px] font-semibold text-[#544437]/60">Outlet tes tidak dihitung di rekap.</p>
+          <p className="text-xs font-semibold text-suka-text-muted/60">Outlet tes tidak dihitung di rekap.</p>
           {ringkasan.vendor.length === 0 && !galat && (
             <p className="text-center text-xs font-bold text-gray-500 py-12">Tidak ada kiriman pada filter ini.</p>
           )}
           {ringkasan.vendor.map((v) => (
             <div key={v.vendor_id ?? 'kosong'} className={`${kotak} p-4 space-y-3`}>
               <div className="flex items-center justify-between gap-2">
-                <h3 className={`text-sm font-extrabold ${v.vendor_id ? 'text-[#701604]' : 'text-amber-700'}`}>{v.vendor_nama}</h3>
-                <span className="text-sm font-extrabold text-[#1e1b15]">{rupiah(v.nilai)}</span>
+                <h3 className={`text-sm font-extrabold ${v.vendor_id ? 'text-suka-brown' : 'text-amber-700'}`}>{v.vendor_nama}</h3>
+                <span className="text-sm font-extrabold text-suka-text">{rupiah(v.nilai)}</span>
               </div>
               {v.bahan.map((b) => (
-                <div key={b.bahan_baku_id} className="border-t border-[#d9c2b2]/40 pt-2">
-                  <div className="flex items-center justify-between gap-2 text-xs font-bold text-[#1e1b15]">
+                <div key={b.bahan_baku_id} className="border-t border-suka-border/40 pt-2">
+                  <div className="flex items-center justify-between gap-2 text-xs font-bold text-suka-text">
                     <span>{b.bahan_nama} — {angka(b.qty)} {b.satuan}</span>
                     <span>{rupiah(b.nilai)}</span>
                   </div>
                   <ul className="mt-1 space-y-0.5">
                     {b.outlet.map((o) => (
-                      <li key={o.outlet_id} className="flex items-center justify-between gap-2 text-[11px] text-[#544437]/85">
+                      <li key={o.outlet_id} className="flex items-center justify-between gap-2 text-xs text-suka-text-muted/85">
                         <span className="truncate">
                           {o.outlet_nama} · {angka(o.qty)} {o.satuan} · {o.jumlah_sj} SJ
                           {o.ada_belum_diterima ? ' · ada yang belum diterima' : ''}

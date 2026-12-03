@@ -90,11 +90,11 @@ export function OutletSpendingHistory({ selectedOutlet, onViewDetail }: Props) {
         {/* Total Summary in Header */}
         <div className="bg-suka-cream/40 border border-suka-brown/10 rounded-2xl px-4 py-2.5 flex items-center gap-4 shrink-0">
           <div>
-            <p className="text-[10px] uppercase font-bold text-suka-brown/60">Total Belanja Periode Ini</p>
+            <p className="text-xs uppercase font-bold text-suka-brown/60">Total Belanja Periode Ini</p>
             <p className="text-base font-black text-suka-brown font-mono">{formatRupiah(totalFilteredSpending)}</p>
           </div>
           <div className="border-l border-suka-brown/15 pl-4">
-            <p className="text-[10px] uppercase font-bold text-suka-brown/60">Jumlah Transaksi</p>
+            <p className="text-xs uppercase font-bold text-suka-brown/60">Jumlah Transaksi</p>
             <p className="text-base font-black text-suka-orange font-mono">{transactions.length} kali</p>
           </div>
         </div>
@@ -103,7 +103,7 @@ export function OutletSpendingHistory({ selectedOutlet, onViewDetail }: Props) {
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[10px] font-bold text-suka-brown/50 uppercase tracking-wider mr-1">Filter Waktu:</span>
+          <span className="text-xs font-bold text-suka-brown/50 uppercase tracking-wider mr-1">Filter Waktu:</span>
           {(
             [
               { id: 'period', label: `Periode Berjalan (${selectedOutlet.periodType || 'Mingguan'})` },
@@ -116,7 +116,7 @@ export function OutletSpendingHistory({ selectedOutlet, onViewDetail }: Props) {
             <button
               key={f.id}
               onClick={() => setDateFilter(f.id)}
-              className={`text-[11px] font-bold px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
+              className={`text-xs font-bold px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
                 dateFilter === f.id
                   ? 'bg-suka-orange text-white shadow-2xs'
                   : 'bg-suka-cream/40 hover:bg-suka-cream text-suka-brown/70'
@@ -129,7 +129,7 @@ export function OutletSpendingHistory({ selectedOutlet, onViewDetail }: Props) {
 
         {/* Custom date range inputs */}
         {dateFilter === 'custom' && (
-          <div className="flex items-center gap-2 bg-suka-cream/30 border border-suka-brown/15 rounded-xl p-1.5 animate-in fade-in duration-150">
+          <div className="flex items-center gap-2 bg-suka-cream/30 border border-suka-brown/15 rounded-xl p-1.5 animate-fade-in">
             <input
               type="date"
               value={customFrom}
@@ -160,7 +160,7 @@ export function OutletSpendingHistory({ selectedOutlet, onViewDetail }: Props) {
         <div className="border border-dashed border-suka-brown/20 rounded-2xl p-8 text-center bg-suka-cream/10">
           <FileText className="w-8 h-8 text-suka-brown/30 mx-auto mb-2" />
           <p className="text-xs font-bold text-suka-brown">Belum ada transaksi belanja pada filter tanggal ini.</p>
-          <p className="text-[11px] text-suka-brown/60 mt-0.5">
+          <p className="text-xs text-suka-brown/60 mt-0.5">
             Setiap permintaan bahan baku yang disetujui (approve) akan otomatis tercatat di sini.
           </p>
         </div>
@@ -168,7 +168,7 @@ export function OutletSpendingHistory({ selectedOutlet, onViewDetail }: Props) {
         <div className="overflow-x-auto rounded-2xl border border-suka-brown/10">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-suka-cream/40 border-b border-suka-brown/10 text-suka-brown/70 font-black uppercase text-[10px] tracking-wider">
+              <tr className="bg-suka-cream/40 border-b border-suka-brown/10 text-suka-brown/70 font-black uppercase text-xs tracking-wider">
                 <th className="py-3 px-4">No. Permintaan</th>
                 <th className="py-3 px-4">Tanggal Persetujuan</th>
                 <th className="py-3 px-4">Pemohon</th>
@@ -192,7 +192,7 @@ export function OutletSpendingHistory({ selectedOutlet, onViewDetail }: Props) {
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-2">
                         <span className="font-black text-suka-brown text-xs">{tx.kodePermintaan}</span>
-                        <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                        <span className="text-xs font-black uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
                           Disetujui
                         </span>
                       </div>
@@ -207,7 +207,7 @@ export function OutletSpendingHistory({ selectedOutlet, onViewDetail }: Props) {
                       </div>
                     </td>
                     <td className="py-3.5 px-4">
-                      <span className="bg-suka-cream/60 text-suka-brown px-2 py-0.5 rounded-md font-bold text-[11px]">
+                      <span className="bg-suka-cream/60 text-suka-brown px-2 py-0.5 rounded-md font-bold text-xs">
                         {tx.totalItems} jenis bahan
                       </span>
                     </td>

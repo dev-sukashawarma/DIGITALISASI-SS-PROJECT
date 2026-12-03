@@ -13,11 +13,12 @@ import {
   convertToBaseUnit, 
   convertGramToBesar 
 } from '@/lib/format/compositeUnit';
-import { BottomNav } from '@/components/common/BottomNav';
+import { AppLayout } from '@/components/layout/AppLayout';
+import { PageHeader } from '@/components/common/PageHeader';
+import { AppModal } from '@/components/common/AppModal';
 import { hitungQtyDiterima } from '@/lib/stok/terimaMutasi';
 import type { MutasiStatus } from '@/lib/types/mutasi';
 import { 
-  ArrowLeft, 
   ArrowRight, 
   CheckCircle2, 
   XCircle, 
@@ -136,7 +137,7 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
 
   if (loading || !outletStaff) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#fff8f1]">
+      <div className="min-h-screen flex items-center justify-center bg-suka-surface-warm">
         <div className="text-center space-y-4">
           <div className="w-10 h-10 border-4 border-suka-brown border-t-transparent rounded-full animate-spin mx-auto"></div>
           <p className="text-suka-brown font-bold uppercase tracking-wider text-xs">Memuat Data Mutasi...</p>
@@ -147,8 +148,8 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
 
   if (!data) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#fff8f1] p-4">
-        <p className="text-[#544437]/70 font-bold mb-4 text-sm">Mutasi tidak ditemukan</p>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-suka-surface-warm p-4">
+        <p className="text-suka-text-muted/70 font-bold mb-4 text-sm">Mutasi tidak ditemukan</p>
         <Link href="/stok/mutasi">
           <button className="bg-suka-orange hover:bg-orange-600 text-white px-6 py-2.5 rounded-xl font-bold text-sm cursor-pointer">Kembali ke Daftar</button>
         </Link>
@@ -301,24 +302,16 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
   };
 
   return (
-    <div className="min-h-screen bg-[#fff8f1] text-[#1e1b15] pb-32">
-      <header className="bg-white/95 backdrop-blur-md border-b border-suka-brown/10 px-4 sm:px-6 py-4 flex items-center justify-between shadow-2xs sticky top-0 z-40">
-        <div className="flex items-center gap-3 min-w-0">
-          <Link href="/stok/mutasi" className="shrink-0 w-9 h-9 flex items-center justify-center rounded-xl bg-white border border-suka-brown/15 text-suka-brown hover:bg-suka-cream/50 active:scale-95 transition-all shadow-2xs">
-            <ArrowLeft className="w-5 h-5" />
-          </Link>
-          <div>
-            <h1 className="text-lg sm:text-xl font-extrabold text-suka-brown tracking-tight truncate">
-              Detail Mutasi Antar Outlet
-            </h1>
-            <p className="text-[10px] text-suka-brown/60 font-bold uppercase tracking-wider">
-              ID: {data.id.slice(0, 8)}
-            </p>
-          </div>
-        </div>
-      </header>
+    <AppLayout>
+      <div className="min-h-full bg-suka-canvas text-suka-text">
+        <PageHeader
+          title="Detail Mutasi Antar Outlet"
+          subtitle={`ID: ${data.id.slice(0, 8)}`}
+          backHref="/stok/mutasi"
+          backLabel="Kembali ke Daftar Mutasi"
+        />
 
-      <main className="max-w-3xl mx-auto px-4 sm:px-6 mt-6 space-y-6">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
         {errorMsg && (
           <div className="bg-red-50 text-red-800 border border-red-200 p-4 rounded-2xl text-xs font-bold flex items-center justify-between shadow-2xs">
             <div className="flex items-center gap-2">
@@ -346,7 +339,7 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
         <div className="bg-white rounded-2xl p-5 border border-suka-brown/10 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2">
             <StatusBadge status={data.status} />
-            <p className="text-[11px] text-suka-brown/60 font-medium sm:text-right">
+            <p className="text-xs text-suka-brown/60 font-medium sm:text-right">
               {format(new Date(data.created_at), 'dd MMM yyyy HH:mm')}<br/>
               Diajukan oleh: <span className="font-bold text-suka-brown">{data.creator?.name}</span>
             </p>
@@ -354,20 +347,20 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
           
           <div className="flex items-center gap-2 pt-2">
             <div className="flex-1 bg-orange-50 border border-orange-200/60 rounded-xl p-3 text-center">
-              <span className="block text-[10px] text-suka-orange font-extrabold uppercase tracking-wider mb-0.5">Outlet Asal</span>
+              <span className="block text-xs text-suka-orange font-extrabold uppercase tracking-wider mb-0.5">Outlet Asal</span>
               <span className="block text-sm font-bold text-suka-brown">{data.outlet_asal?.nama}</span>
             </div>
             <div className="text-suka-brown/40 shrink-0">
               <ArrowRight className="w-5 h-5" />
             </div>
             <div className="flex-1 bg-green-50 border border-green-200/60 rounded-xl p-3 text-center">
-              <span className="block text-[10px] text-green-700 font-extrabold uppercase tracking-wider mb-0.5">Outlet Tujuan</span>
+              <span className="block text-xs text-green-700 font-extrabold uppercase tracking-wider mb-0.5">Outlet Tujuan</span>
               <span className="block text-sm font-bold text-suka-brown">{data.outlet_tujuan?.nama}</span>
             </div>
           </div>
           
           {data.catatan_pengajuan && (
-            <div className="p-3 bg-suka-cream/30 rounded-xl text-xs text-[#544437]">
+            <div className="p-3 bg-suka-cream/30 rounded-xl text-xs text-suka-text-muted">
               <span className="font-bold">Catatan Pengajuan:</span> {data.catatan_pengajuan}
             </div>
           )}
@@ -381,7 +374,7 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
               <CheckCircle2 className="w-4 h-4 text-green-600 shrink-0 mt-0.5" />
               <div>
                 <span className="font-bold">Telah disetujui oleh:</span> {data.approver?.name || 'Admin Kitchen'}
-                <span className="block text-[10px] text-green-700/80 mt-0.5 font-medium">
+                <span className="block text-xs text-green-700/80 mt-0.5 font-medium">
                   Pada: {data.approved_at ? format(new Date(data.approved_at), 'dd MMM yyyy HH:mm') : format(new Date(data.updated_at), 'dd MMM yyyy HH:mm')}
                 </span>
               </div>
@@ -392,7 +385,7 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
               <PackageCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
               <div>
                 <span className="font-bold">Telah diterima oleh:</span> {data.receiver?.name || 'Kru Outlet Tujuan'}
-                <span className="block text-[10px] text-blue-700/80 mt-0.5 font-medium">
+                <span className="block text-xs text-blue-700/80 mt-0.5 font-medium">
                   Pada: {data.received_at ? format(new Date(data.received_at), 'dd MMM yyyy HH:mm') : format(new Date(data.updated_at), 'dd MMM yyyy HH:mm')}
                 </span>
               </div>
@@ -408,19 +401,19 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
               <div>
-                <p className="text-suka-brown/60 font-bold uppercase text-[10px]">Kru Pengirim</p>
-                <p className="font-semibold text-[#1e1b15] mt-0.5">{(data.kurir_info as any).pengirim_nama || '-'}</p>
+                <p className="text-suka-brown/60 font-bold uppercase text-xs">Kru Pengirim</p>
+                <p className="font-semibold text-suka-text mt-0.5">{(data.kurir_info as any).pengirim_nama || '-'}</p>
               </div>
               <div>
-                <p className="text-suka-brown/60 font-bold uppercase text-[10px]">Kurir / Ekspedisi</p>
-                <p className="font-semibold text-[#1e1b15] mt-0.5">{data.kurir_info.provider || (data.kurir_info as any).nama || '-'}</p>
+                <p className="text-suka-brown/60 font-bold uppercase text-xs">Kurir / Ekspedisi</p>
+                <p className="font-semibold text-suka-text mt-0.5">{data.kurir_info.provider || (data.kurir_info as any).nama || '-'}</p>
               </div>
               <div>
-                <p className="text-suka-brown/60 font-bold uppercase text-[10px]">Resi / Tracking</p>
-                <p className="font-semibold text-[#1e1b15] mt-0.5">{data.kurir_info.resi || '-'}</p>
+                <p className="text-suka-brown/60 font-bold uppercase text-xs">Resi / Tracking</p>
+                <p className="font-semibold text-suka-text mt-0.5">{data.kurir_info.resi || '-'}</p>
               </div>
               <div>
-                <p className="text-suka-brown/60 font-bold uppercase text-[10px]">Ongkos Kirim</p>
+                <p className="text-suka-brown/60 font-bold uppercase text-xs">Ongkos Kirim</p>
                 <p className="font-semibold text-suka-orange mt-0.5">
                   {data.kurir_info.ongkos != null ? `Rp ${Number(data.kurir_info.ongkos).toLocaleString('id-ID')}` : '-'}
                 </p>
@@ -456,9 +449,9 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
               return (
                 <div key={item.id} className="flex justify-between items-center py-2.5 border-b border-suka-brown/10 last:border-0 last:pb-0">
                   <div>
-                    <h3 className="font-bold text-sm text-[#1e1b15]">{b?.nama || '-'}</h3>
+                    <h3 className="font-bold text-sm text-suka-text">{b?.nama || '-'}</h3>
                     {data.status === 'selesai' && (
-                      <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md mt-1 inline-block ${
+                      <span className={`text-xs font-bold uppercase px-2 py-0.5 rounded-md mt-1 inline-block ${
                         item.kondisi_diterima === 'baik' 
                           ? 'bg-green-100 text-green-700' 
                           : 'bg-red-100 text-red-700'
@@ -473,17 +466,17 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
                       {qtyDiajukanDist} {distUnit}
                     </div>
                     {isDiffUnit && (
-                      <div className="text-[10px] text-suka-brown/50 font-medium">
+                      <div className="text-xs text-suka-brown/50 font-medium">
                         ({item.qty_diajukan} {b.satuan})
                       </div>
                     )}
                     {qtyDikirimDist !== null && (
-                      <div className="text-[10px] text-blue-600 font-bold uppercase mt-0.5">
+                      <div className="text-xs text-blue-600 font-bold uppercase mt-0.5">
                         Dikirim: {qtyDikirimDist} {distUnit}
                       </div>
                     )}
                     {qtyDiterimaDist !== null && (
-                      <div className="text-[10px] text-green-600 font-bold uppercase mt-0.5">
+                      <div className="text-xs text-green-600 font-bold uppercase mt-0.5">
                         Diterima: {qtyDiterimaDist} {distUnit}
                       </div>
                     )}
@@ -517,7 +510,7 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
                 <button 
                   onClick={handleApprove}
                   disabled={busy}
-                  className="flex-[2] py-3.5 bg-[#0a7d2c] hover:bg-green-700 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
+                  className="flex-[2] py-3.5 bg-suka-success hover:bg-green-700 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
                 >
                   {busy ? 'Memproses...' : 'Setujui Mutasi'}
                 </button>
@@ -538,12 +531,12 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
             <div className="bg-white rounded-2xl p-5 border border-blue-200 shadow-xs space-y-4">
               <div className="border-b border-blue-100 pb-2">
                 <h2 className="font-extrabold text-blue-900 text-xs uppercase tracking-wider">Form Pengiriman (Outlet Asal)</h2>
-                <p className="text-[11px] text-blue-700/80 mt-0.5">Kru / Leader outlet asal wajib memeriksa stok fisik dan mengisi data pengiriman.</p>
+                <p className="text-xs text-blue-700/80 mt-0.5">Kru / Leader outlet asal wajib memeriksa stok fisik dan mengisi data pengiriman.</p>
               </div>
               
               <div className="space-y-3">
                 <div>
-                  <label className="block text-[10px] font-extrabold text-suka-brown/70 uppercase tracking-wider mb-1">
+                  <label className="block text-xs font-extrabold text-suka-brown/70 uppercase tracking-wider mb-1">
                     Nama Kru Pengirim
                   </label>
                   <input 
@@ -551,17 +544,17 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
                     value={pengirimNama || outletStaff.name || ''}
                     onChange={(e) => setPengirimNama(e.target.value)}
                     placeholder="Nama kru yang menyiapkan kiriman"
-                    className="w-full bg-[#f9f5f1] border border-suka-brown/20 rounded-xl px-3.5 py-2.5 text-xs font-semibold focus:ring-2 focus:ring-suka-orange outline-none"
+                    className="w-full bg-suka-surface-muted border border-suka-brown/20 rounded-xl px-3.5 py-2.5 text-xs font-semibold focus:ring-2 focus:ring-suka-orange outline-none"
                   />
                 </div>
                 {kurirDisetujui ? (
-                  <p className="text-[11px] font-semibold text-blue-900 bg-blue-50 border border-blue-100 rounded-xl px-3.5 py-2.5">
+                  <p className="text-xs font-semibold text-blue-900 bg-blue-50 border border-blue-100 rounded-xl px-3.5 py-2.5">
                     Kurir <strong>{kurirDisetujui}</strong> · ongkir{' '}
                     <strong>Rp {Number(data.kurir_info?.ongkos ?? 0).toLocaleString('id-ID')}</strong> sudah disetujui Admin Kitchen.
                   </p>
                 ) : (
                 <div>
-                  <label className="block text-[10px] font-extrabold text-suka-brown/70 uppercase tracking-wider mb-1">
+                  <label className="block text-xs font-extrabold text-suka-brown/70 uppercase tracking-wider mb-1">
                     Nama Kurir / Pengantar (Contoh: Lalamove, Gosend, Kru Sendiri) *
                   </label>
                   <input 
@@ -569,12 +562,12 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
                     value={kurirProvider}
                     onChange={(e) => setKurirProvider(e.target.value)}
                     placeholder="Masukkan nama kurir atau ekspedisi"
-                    className="w-full bg-[#f9f5f1] border border-suka-brown/20 rounded-xl px-3.5 py-2.5 text-xs font-semibold focus:ring-2 focus:ring-suka-orange outline-none"
+                    className="w-full bg-suka-surface-muted border border-suka-brown/20 rounded-xl px-3.5 py-2.5 text-xs font-semibold focus:ring-2 focus:ring-suka-orange outline-none"
                   />
                 </div>
                 )}
                 <div>
-                  <label className="block text-[10px] font-extrabold text-suka-brown/70 uppercase tracking-wider mb-1">
+                  <label className="block text-xs font-extrabold text-suka-brown/70 uppercase tracking-wider mb-1">
                     Nomor Resi / Link Tracking (Opsional)
                   </label>
                   <input 
@@ -582,12 +575,12 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
                     value={kurirResi}
                     onChange={(e) => setKurirResi(e.target.value)}
                     placeholder="Resi atau kode pengiriman"
-                    className="w-full bg-[#f9f5f1] border border-suka-brown/20 rounded-xl px-3.5 py-2.5 text-xs font-semibold focus:ring-2 focus:ring-suka-orange outline-none"
+                    className="w-full bg-suka-surface-muted border border-suka-brown/20 rounded-xl px-3.5 py-2.5 text-xs font-semibold focus:ring-2 focus:ring-suka-orange outline-none"
                   />
                 </div>
                 {!kurirDisetujui && (
                 <div>
-                  <label className="block text-[10px] font-extrabold text-suka-brown/70 uppercase tracking-wider mb-1">
+                  <label className="block text-xs font-extrabold text-suka-brown/70 uppercase tracking-wider mb-1">
                     Ongkos Kirim (Opsional)
                   </label>
                   <div className="relative">
@@ -597,7 +590,7 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
                       value={kurirOngkos}
                       onChange={(e) => setKurirOngkos(e.target.value)}
                       placeholder="0"
-                      className="w-full bg-[#f9f5f1] border border-suka-brown/20 rounded-xl pl-10 pr-3.5 py-2.5 text-xs font-semibold focus:ring-2 focus:ring-suka-orange outline-none"
+                      className="w-full bg-suka-surface-muted border border-suka-brown/20 rounded-xl pl-10 pr-3.5 py-2.5 text-xs font-semibold focus:ring-2 focus:ring-suka-orange outline-none"
                     />
                   </div>
                 </div>
@@ -609,7 +602,7 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
                     <h3 className="text-xs font-extrabold text-blue-900 uppercase tracking-wider">
                       Item Bahan Baku yang Dikirim Fisik
                     </h3>
-                    <p className="text-[11px] text-suka-brown/60 mt-0.5">
+                    <p className="text-xs text-suka-brown/60 mt-0.5">
                       Periksa ketersediaan stok outlet dan sesuaikan jumlah kirim jika stok fisik atau saldo sistem berbeda dari pengajuan awal.
                     </p>
                   </div>
@@ -636,8 +629,8 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
                         >
                           <div className="flex justify-between items-start mb-2">
                             <div>
-                              <h4 className="font-bold text-xs text-[#1e1b15]">{b?.nama}</h4>
-                              <p className="text-[10px] text-suka-brown/70 mt-0.5">
+                              <h4 className="font-bold text-xs text-suka-text">{b?.nama}</h4>
+                              <p className="text-xs text-suka-brown/70 mt-0.5">
                                 Diajukan: <span className="font-extrabold text-suka-brown">{qtyDiajukanDist} {distUnit}</span>
                                 {bal && (
                                   <> · Stok Asal: <span className={`font-extrabold ${isExceeding ? 'text-red-600' : 'text-green-700'}`}>{stokTersedia.label}</span></>
@@ -645,7 +638,7 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
                               </p>
                             </div>
                             {isExceeding && (
-                              <span className="text-[10px] bg-red-100 text-red-700 font-extrabold px-2 py-0.5 rounded-md">
+                              <span className="text-xs bg-red-100 text-red-700 font-extrabold px-2 py-0.5 rounded-md">
                                 Melebihi Stok
                               </span>
                             )}
@@ -672,7 +665,7 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
                               <button
                                 type="button"
                                 onClick={() => setQtyDikirimInput(prev => ({ ...prev, [item.id]: stokTersedia.qtyDist }))}
-                                className="px-3 py-2 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded-xl text-[10px] font-extrabold shrink-0 transition-colors cursor-pointer"
+                                className="px-3 py-2 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded-xl text-xs font-extrabold shrink-0 transition-colors cursor-pointer"
                               >
                                 Pakai Max ({stokTersedia.qtyDist})
                               </button>
@@ -680,7 +673,7 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
                           </div>
 
                           {isExceeding && (
-                            <p className="text-[10px] text-red-600 font-bold mt-1.5 leading-snug">
+                            <p className="text-xs text-red-600 font-bold mt-1.5 leading-snug">
                               Jumlah kirim ({numVal} {distUnit}) melebihi stok yang ada di outlet ({stokTersedia.label}). Harap sesuaikan jumlah atau lakukan penyesuaian stok terlebih dahulu.
                             </p>
                           )}
@@ -724,7 +717,7 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
             <div className="bg-white rounded-2xl p-5 border border-green-200 shadow-xs space-y-4">
               <div className="border-b border-green-100 pb-2">
                 <h2 className="font-extrabold text-green-900 text-xs uppercase tracking-wider">Penerimaan Barang (Outlet Tujuan)</h2>
-                <p className="text-[11px] text-green-700/80 mt-0.5">Periksa kondisi fisik setiap bahan baku yang tiba sebelum konfirmasi.</p>
+                <p className="text-xs text-green-700/80 mt-0.5">Periksa kondisi fisik setiap bahan baku yang tiba sebelum konfirmasi.</p>
               </div>
               
               <div className="space-y-3 mb-4">
@@ -739,7 +732,7 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
                     <div key={item.id} className="p-3 bg-suka-cream/30 border border-suka-brown/10 rounded-xl space-y-2">
                       <div className="flex justify-between items-center text-xs">
                         <span className="font-bold text-suka-brown">{b?.nama}</span>
-                        <span className="text-[11px] font-semibold text-blue-700">Dikirim: {qtyDikirimDist} {distUnit}</span>
+                        <span className="text-xs font-semibold text-blue-700">Dikirim: {qtyDikirimDist} {distUnit}</span>
                       </div>
 
                     {/* Custom Segmented Control untuk kondisi fisik (Bukan native select) */}
@@ -751,7 +744,7 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
                             key={k}
                             type="button"
                             onClick={() => setKondisi(prev => ({ ...prev, [item.id]: k }))}
-                            className={`flex-1 py-1.5 px-2 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
+                            className={`flex-1 py-1.5 px-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                               isSelected
                                 ? 'bg-suka-orange text-white shadow-2xs'
                                 : 'text-suka-brown/70 hover:bg-suka-cream/40'
@@ -764,10 +757,10 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
                     </div>
 
                     {(kondisi[item.id] || 'baik') !== 'baik' && (
-                      <label className="flex items-center justify-between gap-2 text-[11px] font-semibold text-suka-brown">
+                      <label className="flex items-center justify-between gap-2 text-xs font-semibold text-suka-brown">
                         <span>
                           Jumlah diterima (layak masuk stok)
-                          <span className="block text-[10px] font-normal text-suka-brown/60">0 – {qtyDikirimDist} {distUnit}</span>
+                          <span className="block text-xs font-normal text-suka-brown/60">0 – {qtyDikirimDist} {distUnit}</span>
                         </span>
                         <span className="flex items-center gap-1">
                           <input
@@ -806,60 +799,64 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
           )}
 
         </div>
-      </main>
+      </div>
 
-      {/* Modal Custom Penolakan Mutasi (Bukan native window.prompt) */}
-      {showRejectModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-2xs animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl border border-suka-brown/15 shadow-xl max-w-md w-full p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-suka-brown/10 pb-3">
-              <h3 className="font-extrabold text-sm uppercase tracking-wider text-red-900 flex items-center gap-2">
-                <XCircle className="w-4 h-4 text-red-600 shrink-0" />
-                <span>Tolak Pengajuan Mutasi</span>
-              </h3>
-              <button 
-                onClick={() => { setShowRejectModal(false); setCatatanPenolakanInput(''); }} 
-                className="text-suka-brown/60 hover:text-suka-brown p-1 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              <label className="block text-xs font-bold text-suka-brown/80">
-                Alasan Penolakan (Wajib Diisi):
-              </label>
-              <textarea 
-                value={catatanPenolakanInput}
-                onChange={(e) => setCatatanPenolakanInput(e.target.value)}
-                placeholder="Contoh: Stok di outlet asal juga menipis / Pengajuan ditolak oleh kitchen pusat"
-                rows={3}
-                className="w-full bg-[#f9f5f1] border border-suka-brown/20 rounded-xl p-3 text-xs font-medium text-[#1e1b15] focus:ring-2 focus:ring-red-500 outline-none resize-none"
-              />
-            </div>
-
-            <div className="flex gap-2 pt-1">
-              <button 
-                type="button"
-                onClick={() => { setShowRejectModal(false); setCatatanPenolakanInput(''); }}
-                className="flex-1 py-2.5 bg-suka-cream/40 hover:bg-suka-cream/70 text-suka-brown text-xs font-bold uppercase tracking-wider rounded-xl transition-colors cursor-pointer"
-              >
-                Batal
-              </button>
-              <button 
-                type="button"
-                onClick={handleRejectConfirm}
-                disabled={busy || !catatanPenolakanInput.trim()}
-                className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-colors cursor-pointer shadow-xs"
-              >
-                {busy ? 'Menolak...' : 'Konfirmasi Tolak'}
-              </button>
-            </div>
-          </div>
+      {/* Accessible Reject Modal */}
+      <AppModal
+        open={showRejectModal}
+        onClose={() => {
+          if (!busy) {
+            setShowRejectModal(false);
+            setCatatanPenolakanInput('');
+          }
+        }}
+        size="sm"
+        disableDismiss={busy}
+        title={
+          <span className="inline-flex items-center gap-2 text-red-900">
+            <XCircle className="size-4 text-suka-danger shrink-0" aria-hidden="true" />
+            <span>Tolak Pengajuan Mutasi</span>
+          </span>
+        }
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setShowRejectModal(false);
+                setCatatanPenolakanInput('');
+              }}
+              className="min-h-11 px-4 py-2 bg-suka-surface border border-suka-border text-suka-text-muted text-xs font-bold rounded-xl hover:bg-suka-surface-muted transition-colors cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={handleRejectConfirm}
+              disabled={busy || !catatanPenolakanInput.trim()}
+              className="min-h-11 px-4 py-2 bg-suka-danger hover:bg-red-800 disabled:opacity-50 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer shadow-xs"
+            >
+              {busy ? 'Menolak...' : 'Konfirmasi Tolak'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-2">
+          <label htmlFor="reject-mutasi-reason" className="block text-xs font-bold text-suka-brown">
+            Alasan Penolakan (Wajib Diisi)
+          </label>
+          <textarea
+            id="reject-mutasi-reason"
+            value={catatanPenolakanInput}
+            onChange={(e) => setCatatanPenolakanInput(e.target.value)}
+            placeholder="Contoh: Stok di outlet asal juga menipis / Pengajuan ditolak oleh kitchen pusat"
+            rows={3}
+            className="w-full bg-suka-surface-warm border border-suka-border rounded-xl p-3 text-sm text-suka-text focus:border-suka-danger resize-none"
+          />
         </div>
-      )}
-      
-      <BottomNav />
-    </div>
+      </AppModal>
+      </div>
+    </AppLayout>
   );
 }

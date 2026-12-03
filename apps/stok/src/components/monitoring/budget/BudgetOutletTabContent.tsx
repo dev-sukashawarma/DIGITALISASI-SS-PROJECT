@@ -40,7 +40,7 @@ export function BudgetOutletTabContent() {
   const selectedOutlet = outlets.find((o) => o.outletId === selectedOutletId) || null
 
   return (
-    <div className="p-4 md:p-6 space-y-6 max-w-7xl mx-auto animate-in fade-in duration-150">
+    <div className="p-4 md:p-6 space-y-6 max-w-7xl mx-auto animate-fade-in">
       {/* Top Section Header with Title & Refresh */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-suka-brown/10 pb-4">
         <div>

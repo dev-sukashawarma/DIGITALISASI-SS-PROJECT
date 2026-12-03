@@ -46,7 +46,7 @@ export function OutletSwitcher({
       options={options}
       searchPlaceholder="Cari outlet..."
       className="min-w-[170px] max-w-[260px]"
-      triggerClassName="border-[#d9c2b2]/45 uppercase tracking-wider shadow-sm"
+      triggerClassName="border-suka-border/60 uppercase tracking-wider shadow-xs"
     />
   )
 }

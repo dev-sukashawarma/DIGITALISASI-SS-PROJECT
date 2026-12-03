@@ -58,7 +58,7 @@ export function BudgetStatusKeranjang({
           <Wallet className={`w-4 h-4 mt-0.5 shrink-0 ${t.ikon}`} />
           <div className="space-y-0.5">
             <span className="block">{t.label}</span>
-            <span className="block font-medium text-[11px] opacity-80">
+            <span className="block font-medium text-xs opacity-80">
               Outlet ini belum punya plafon budget. Permintaan tetap bisa dikirim.
             </span>
           </div>
@@ -86,11 +86,11 @@ export function BudgetStatusKeranjang({
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="font-black">{t.label}</span>
             {persen != null && (
-              <span className="text-[11px] font-extrabold opacity-80">
+              <span className="text-xs font-extrabold opacity-80">
                 {hasil.status === 'melebihi' ? '>100%' : `±${persen}%`}
               </span>
             )}
-            <span className="text-[9px] font-extrabold text-amber-800 bg-amber-100/90 px-1.5 py-0.5 rounded border border-amber-300 shadow-2xs">
+            <span className="text-xs font-extrabold text-amber-800 bg-amber-100/90 px-1.5 py-0.5 rounded border border-amber-300 shadow-2xs">
               Tahap Developer (Bisa Diabaikan)
             </span>
           </div>
@@ -106,9 +106,9 @@ export function BudgetStatusKeranjang({
               <div className={`h-full rounded-full ${t.bar}`} style={{ width: `${Math.min(100, Math.max(0, persen))}%` }} />
             </div>
           )}
-          <span className="block font-medium opacity-80 text-[11px]">{keteranganPersen}</span>
+          <span className="block font-medium opacity-80 text-xs">{keteranganPersen}</span>
           {hasil.status === 'melebihi' && (
-            <span className="block font-medium text-[11px]">
+            <span className="block font-medium text-xs">
               Pengajuan tetap dapat dikirim; keputusan ada di Gudang Pusat.
             </span>
           )}

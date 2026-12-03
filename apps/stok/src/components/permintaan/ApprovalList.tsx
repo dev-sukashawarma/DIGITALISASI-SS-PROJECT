@@ -22,7 +22,7 @@ function ReturPendingBadge({ outletId }: { outletId: string }) {
   if (!pendingReturs || pendingReturs.length === 0) return null
 
   return (
-    <span className="text-[10px] font-black bg-purple-100 text-purple-900 px-2 py-0.5 rounded-md border border-purple-200 flex items-center gap-1">
+    <span className="text-xs font-black bg-purple-100 text-purple-900 px-2 py-0.5 rounded-md border border-purple-200 flex items-center gap-1">
       <PackageCheck className="w-3 h-3 text-purple-700" />
       Ada {pendingReturs.length} Pengganti Retur
     </span>
@@ -82,7 +82,7 @@ export function ApprovalList({ canApprove = true }: Props) {
           <span className="text-base leading-none mt-0.5">👁️</span>
           <div className="space-y-0.5">
             <p className="text-xs font-bold text-suka-brown">Mode pantau — tanpa hak persetujuan</p>
-            <p className="text-[11px] text-suka-brown/70 leading-relaxed">
+            <p className="text-xs text-suka-brown/70 leading-relaxed">
               Anda bisa melihat antrean permintaan, tetapi keputusan persetujuan ada di
               Gudang Pusat (kitchen).
             </p>
@@ -107,7 +107,7 @@ export function ApprovalList({ canApprove = true }: Props) {
             >
               <div className="space-y-2 flex-1 min-w-0 pr-4">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] font-black bg-suka-cream text-suka-orange px-2 py-0.5 rounded-md uppercase">
+                  <span className="text-xs font-black bg-suka-cream text-suka-orange px-2 py-0.5 rounded-md uppercase">
                     Menunggu Persetujuan
                   </span>
                   <span className="text-xs font-bold text-suka-brown/60">{reqCode}</span>
@@ -117,7 +117,7 @@ export function ApprovalList({ canApprove = true }: Props) {
                     bahanBakuMap={bahanBakuMap}
                   />
                   {omzetKotor > 0 && (
-                    <span className="text-[10px] font-black bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md border border-emerald-200">
+                    <span className="text-xs font-black bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md border border-emerald-200">
                       Potensi Omzet: Rp {omzetKotor.toLocaleString('id-ID')}
                     </span>
                   )}
@@ -129,7 +129,7 @@ export function ApprovalList({ canApprove = true }: Props) {
                       {p.outlet_name ?? p.outlet_id}
                     </h3>
                     {p.staff_name && (
-                      <span className="text-[10px] font-bold text-suka-brown/60 bg-suka-cream/60 px-2 py-0.5 rounded-full border border-suka-brown/10">
+                      <span className="text-xs font-bold text-suka-brown/60 bg-suka-cream/60 px-2 py-0.5 rounded-full border border-suka-brown/10">
                         Oleh: {p.staff_name}
                       </span>
                     )}
@@ -143,14 +143,14 @@ export function ApprovalList({ canApprove = true }: Props) {
                       const distUnit = b?.satuan_distribusi || it.satuan || '';
                       const qtyDiminta = b ? Math.ceil(convertToDistribusiUnit(it.qty_diminta, b)) : it.qty_diminta;
                       return (
-                      <div key={it.bahan_baku_id} className="text-[11px] text-suka-brown/80 flex justify-between items-center bg-suka-cream/30 px-2.5 py-1 rounded-lg border border-suka-brown/5">
+                      <div key={it.bahan_baku_id} className="text-xs text-suka-brown/80 flex justify-between items-center bg-suka-cream/30 px-2.5 py-1 rounded-lg border border-suka-brown/5">
                         <span className="truncate pr-2 font-medium">{it.nama ?? it.bahan_baku_id}</span>
                         <span className="font-black whitespace-nowrap text-suka-brown">{qtyDiminta} {distUnit}</span>
                       </div>
                       );
                     })}
                     {p.items.length > 3 && (
-                      <p className="text-[10px] text-suka-brown/50 italic px-1">
+                      <p className="text-xs text-suka-brown/50 italic px-1">
                         +{p.items.length - 3} item lainnya...
                       </p>
                     )}

@@ -41,7 +41,7 @@ export function ProofDetailModal({ type, id, onClose }: ProofDetailModalProps) {
   }, [type, id])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
       <div className="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-suka-brown/10 flex flex-col max-h-[90vh]">
         {/* Modal Header */}
         <div className="px-6 py-4 bg-suka-brown text-white flex items-center justify-between">
@@ -68,7 +68,7 @@ export function ProofDetailModal({ type, id, onClose }: ProofDetailModalProps) {
           {loading && (
             <div className="py-12 flex flex-col items-center justify-center text-center space-y-2">
               <Loader2 className="w-8 h-8 animate-spin text-suka-orange" />
-              <p className="text-suka-brown/60 font-bold uppercase tracking-wider text-[11px]">
+              <p className="text-suka-brown/60 font-bold uppercase tracking-wider text-xs">
                 Mengambil dokumen bukti...
               </p>
             </div>
@@ -97,7 +97,7 @@ export function ProofDetailModal({ type, id, onClose }: ProofDetailModalProps) {
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-suka-brown/60 font-bold">Status:</span>
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800">
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-100 text-emerald-800">
                         {data.status}
                       </span>
                     </div>
@@ -134,12 +134,12 @@ export function ProofDetailModal({ type, id, onClose }: ProofDetailModalProps) {
 
 
                   <div>
-                    <h4 className="font-black text-suka-brown mb-2 uppercase tracking-wider text-[11px]">
+                    <h4 className="font-black text-suka-brown mb-2 uppercase tracking-wider text-xs">
                       Daftar Bahan Baku yang Dikirim
                     </h4>
                     <div className="border border-suka-brown/10 rounded-2xl overflow-hidden">
                       <table className="w-full text-left">
-                        <thead className="bg-suka-brown/5 text-suka-brown/70 font-bold text-[10px] uppercase">
+                        <thead className="bg-suka-brown/5 text-suka-brown/70 font-bold text-xs uppercase">
                           <tr>
                             <th className="p-2.5">Bahan</th>
                             <th className="p-2.5 text-right">Dikirim</th>
@@ -184,7 +184,7 @@ export function ProofDetailModal({ type, id, onClose }: ProofDetailModalProps) {
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-suka-brown/60 font-bold">Status Persetujuan:</span>
-                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                      <span className={`px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider ${
                         data.status === 'APPROVED'
                           ? 'bg-emerald-100 text-emerald-800'
                           : data.status === 'REJECTED'
@@ -219,7 +219,7 @@ export function ProofDetailModal({ type, id, onClose }: ProofDetailModalProps) {
 
                   {data.photo_url ? (
                     <div>
-                      <h4 className="font-black text-suka-brown mb-2 uppercase tracking-wider text-[11px]">
+                      <h4 className="font-black text-suka-brown mb-2 uppercase tracking-wider text-xs">
                         Foto Bukti Fisik
                       </h4>
                       <div className="rounded-2xl overflow-hidden border border-suka-brown/10 bg-black/5 flex items-center justify-center max-h-60">
@@ -261,12 +261,12 @@ export function ProofDetailModal({ type, id, onClose }: ProofDetailModalProps) {
                   </div>
 
                   <div>
-                    <h4 className="font-black text-suka-brown mb-2 uppercase tracking-wider text-[11px]">
+                    <h4 className="font-black text-suka-brown mb-2 uppercase tracking-wider text-xs">
                       Menu yang Dipesan Pelanggan (Pemicu Potongan BOM)
                     </h4>
                     <div className="border border-suka-brown/10 rounded-2xl overflow-hidden">
                       <table className="w-full text-left">
-                        <thead className="bg-suka-brown/5 text-suka-brown/70 font-bold text-[10px] uppercase">
+                        <thead className="bg-suka-brown/5 text-suka-brown/70 font-bold text-xs uppercase">
                           <tr>
                             <th className="p-2.5">Menu</th>
                             <th className="p-2.5 text-right">Qty</th>

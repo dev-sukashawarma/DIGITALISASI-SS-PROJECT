@@ -97,14 +97,14 @@ export function ModalVerifikasiKitchen({
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-[#d9c2b2]/40 max-h-[90vh] overflow-y-auto">
+      <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
+      <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-suka-border/40 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between pb-4 border-b border-gray-100 mb-4">
           <div>
-            <span className="text-[10px] font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded-md uppercase tracking-wider">
+            <span className="text-xs font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded-md uppercase tracking-wider">
               Central Kitchen Verification
             </span>
-            <h3 className="font-extrabold text-[#1e1b15] text-base mt-1">
+            <h3 className="font-extrabold text-suka-text text-base mt-1">
               {isAlreadyReceived
                 ? 'Terbitkan Surat Jalan Pengganti'
                 : 'Verifikasi Fisik & Opsi Pengiriman'}
@@ -128,7 +128,7 @@ export function ModalVerifikasiKitchen({
             <Clock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
             <div>
               <span className="font-bold text-amber-900 block">Fisik Sudah Diterima & Ditimbang Sebelumnya</span>
-              <p className="text-[11px] text-amber-800/90 mt-0.5">
+              <p className="text-xs text-amber-800/90 mt-0.5">
                 Kuantitas fisik sudah tercatat. Klik tombol di bawah untuk menerbitkan Surat Jalan Pengganti resmi saat barang siap dikirim ke outlet.
               </p>
             </div>
@@ -139,18 +139,18 @@ export function ModalVerifikasiKitchen({
         <div className="p-3 bg-gray-50 rounded-xl border border-gray-200/70 text-xs mb-4 flex items-center justify-between gap-3">
           <div className="grid grid-cols-2 gap-2 flex-1">
             <div>
-              <span className="text-[10px] text-gray-500 font-bold uppercase block">Kurir / Ekspedisi</span>
+              <span className="text-xs text-gray-500 font-bold uppercase block">Kurir / Ekspedisi</span>
               <p className="font-bold text-gray-800 uppercase">{retur.jenis_logistik}</p>
             </div>
             <div>
-              <span className="text-[10px] text-gray-500 font-bold uppercase block">Nama Driver / Plat</span>
+              <span className="text-xs text-gray-500 font-bold uppercase block">Nama Driver / Plat</span>
               <p className="font-bold text-gray-800">
                 {retur.driver_nama ?? '—'} {retur.driver_plat_kendaraan ? `(${retur.driver_plat_kendaraan})` : ''}
               </p>
             </div>
             {retur.nomor_resi_order && (
               <div className="col-span-2">
-                <span className="text-[10px] text-gray-500 font-bold uppercase block">
+                <span className="text-xs text-gray-500 font-bold uppercase block">
                   Nomor Resi / Order ID Lalamove
                 </span>
                 <p className="font-mono font-black text-blue-900">{retur.nomor_resi_order}</p>
@@ -184,7 +184,7 @@ export function ModalVerifikasiKitchen({
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs font-semibold text-gray-700">
           <div>
-            <h4 className="font-bold uppercase tracking-wider text-[11px] text-gray-600 mb-2">
+            <h4 className="font-bold uppercase tracking-wider text-xs text-gray-600 mb-2">
               Input Hasil Timbang Ulang Kitchen
             </h4>
             <div className="space-y-3">
@@ -215,7 +215,7 @@ export function ModalVerifikasiKitchen({
                         <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
                           <Maximize2 size={14} />
                         </div>
-                        <div className="absolute bottom-0 inset-x-0 bg-black/60 text-[8px] text-white font-bold text-center py-0.5">
+                        <div className="absolute bottom-0 inset-x-0 bg-black/60 text-xs text-white font-bold text-center py-0.5">
                           Timbangan
                         </div>
                       </button>
@@ -225,11 +225,11 @@ export function ModalVerifikasiKitchen({
                       <span className="font-black text-sm text-gray-900 block truncate">
                         {item.bahan_baku?.nama ?? 'Bahan Baku'}
                       </span>
-                      <span className="text-[11px] font-bold text-amber-900 bg-amber-100/70 px-2 py-0.5 rounded-md inline-block mt-0.5">
+                      <span className="text-xs font-bold text-amber-900 bg-amber-100/70 px-2 py-0.5 rounded-md inline-block mt-0.5">
                         Klaim Outlet: {item.qty_klaim} {item.bahan_baku?.satuan}
                       </span>
                       {item.alasan && (
-                        <span className="text-[10px] text-gray-500 block mt-1">
+                        <span className="text-xs text-gray-500 block mt-1">
                           Alasan: {item.alasan} {item.catatan ? `(${item.catatan})` : ''}
                         </span>
                       )}
@@ -237,7 +237,7 @@ export function ModalVerifikasiKitchen({
                   </div>
 
                   <div className="w-full sm:w-44 text-right shrink-0">
-                    <label className="block text-[10px] text-gray-600 font-bold mb-1">
+                    <label className="block text-xs text-gray-600 font-bold mb-1">
                       Fisik Kitchen ({item.bahan_baku?.satuan})
                     </label>
                     <div className="relative">
@@ -261,7 +261,7 @@ export function ModalVerifikasiKitchen({
             {/* Opsi Jadwal Pengiriman (hanya jika tiket belum di status diterima_kitchen) */}
             {!isAlreadyReceived && (
               <div>
-                <label className="block text-[11px] font-bold text-gray-700 mb-2">
+                <label className="block text-xs font-bold text-gray-700 mb-2">
                   Metode Pengiriman Barang Pengganti
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -285,7 +285,7 @@ export function ModalVerifikasiKitchen({
                         <Truck className="w-3.5 h-3.5 text-blue-700 shrink-0" />
                         Kirim Hari Ini (Sekarang)
                       </span>
-                      <p className="text-[10px] text-gray-500 mt-0.5 leading-relaxed">
+                      <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
                         Kirim armada khusus hari ini & langsung terbitkan Surat Jalan Pengganti.
                       </p>
                     </div>
@@ -311,7 +311,7 @@ export function ModalVerifikasiKitchen({
                         <Clock className="w-3.5 h-3.5 text-purple-700 shrink-0" />
                         Gabung Kiriman Reguler (Otomatis)
                       </span>
-                      <p className="text-[10px] text-gray-500 mt-0.5 leading-relaxed">
+                      <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
                         Fisik disimpan di Kitchen. Otomatis disertakan saat kirim stok rutin ke outlet ini.
                       </p>
                     </div>
@@ -322,7 +322,7 @@ export function ModalVerifikasiKitchen({
 
             {/* Catatan Kitchen */}
             <div>
-              <label className="block mb-1 text-[11px] font-bold text-gray-700">
+              <label className="block mb-1 text-xs font-bold text-gray-700">
                 Catatan Central Kitchen {waktuPenggantian === 'nanti' && !isAlreadyReceived ? '(Rencana Pengiriman)' : '(Opsional)'}
               </label>
               <textarea
@@ -340,14 +340,14 @@ export function ModalVerifikasiKitchen({
 
             {/* Penjelasan Tindakan */}
             {(isAlreadyReceived || waktuPenggantian === 'sekarang') ? (
-              <div className="p-3 bg-emerald-50/70 rounded-xl border border-emerald-200 text-[11px] text-emerald-900 flex items-start gap-2">
+              <div className="p-3 bg-emerald-50/70 rounded-xl border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2">
                 <FileText className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
                 <p>
                   Sistem akan <strong>otomatis menerbitkan Surat Jalan Pengganti resmi</strong> dengan nomor dokumen unik. Tiket beralih ke status <em>SJ Pengganti OTW</em> dan selesai setelah diverifikasi kru outlet.
                 </p>
               </div>
             ) : (
-              <div className="p-3 bg-purple-50/70 rounded-xl border border-purple-200 text-[11px] text-purple-900 flex items-start gap-2">
+              <div className="p-3 bg-purple-50/70 rounded-xl border border-purple-200 text-xs text-purple-900 flex items-start gap-2">
                 <Clock className="w-4 h-4 text-purple-700 shrink-0 mt-0.5" />
                 <p>
                   Tiket disimpan sebagai <strong>Tanggungan Penggantian Bahan</strong> untuk outlet ini. Sistem akan <strong>otomatis mengingatkan & menyertakan SJ Pengganti</strong> saat Kitchen memproses persetujuan stok reguler untuk outlet ini di menu <em>Permintaan</em>.
@@ -391,8 +391,8 @@ export function ModalVerifikasiKitchen({
 
     {/* Lightbox Modal Bukti Foto */}
     {selectedPhoto && (
-      <div
-        className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
+      <div role="dialog" aria-modal="true"
+        className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
         onClick={() => setSelectedPhoto(null)}
       >
         <div
@@ -412,7 +412,7 @@ export function ModalVerifikasiKitchen({
               <X size={18} />
             </button>
           </div>
-          <div className="p-4 bg-[#1e1b15] flex items-center justify-center min-h-[300px]">
+          <div className="p-4 bg-suka-text flex items-center justify-center min-h-[300px]">
             <img
               src={selectedPhoto.url}
               alt={selectedPhoto.title}

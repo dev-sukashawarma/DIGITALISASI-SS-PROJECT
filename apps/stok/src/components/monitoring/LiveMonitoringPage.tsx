@@ -278,7 +278,7 @@ export function LiveMonitoringPage() {
     if (outlet.status === 'below') {
       shadowClass = 'shadow-[0px_4px_12px_rgba(186,26,26,0.03)]';
       hoverShadowClass = 'hover:shadow-[0px_8px_20px_rgba(186,26,26,0.12)]';
-      statusPill = 'bg-[#ffdad6] text-[#ba1a1a] border-[#ba1a1a]/20';
+      statusPill = 'bg-suka-danger-soft text-suka-danger border-suka-danger/20';
       statusLabel = 'Kritis';
     } else if (outlet.status === 'warning') {
       shadowClass = 'shadow-[0px_4px_12px_rgba(242,151,68,0.03)]';
@@ -310,11 +310,11 @@ export function LiveMonitoringPage() {
             <h3 className="text-sm font-black text-suka-ink uppercase tracking-wider leading-tight truncate">
               {cleanOutletName}
             </h3>
-            <p className="text-[10px] text-suka-brown/40 font-bold uppercase mt-0.5 leading-none">
+            <p className="text-xs text-suka-brown/40 font-bold uppercase mt-0.5 leading-none">
               {outlet.isKitchen ? 'Kitchen' : (outlet.type === 'mitra' ? 'Mitra' : 'Internal')}
             </p>
           </div>
-          <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border leading-none ${statusPill}`}>
+          <span className={`px-2 py-0.5 rounded-full text-xs font-black uppercase tracking-wider border leading-none ${statusPill}`}>
             {statusLabel}
           </span>
         </div>
@@ -325,11 +325,11 @@ export function LiveMonitoringPage() {
             <span className="text-3xl leading-none">🟢</span>
             <div className="leading-tight">
               <p className="text-sm font-black text-suka-green uppercase tracking-wide">Semua Aman</p>
-              <p className="text-[10px] text-suka-green/75 font-bold uppercase mt-1">
+              <p className="text-xs text-suka-green/75 font-bold uppercase mt-1">
                 ({outlet.totalItemsCount} bahan)
               </p>
             </div>
-            <div className="text-[8px] font-black text-suka-green/65 uppercase tracking-widest px-2.5 py-0.5 bg-suka-green/10 rounded-full mt-1">
+            <div className="text-xs font-black text-suka-green/65 uppercase tracking-widest px-2.5 py-0.5 bg-suka-green/10 rounded-full mt-1">
               Stabil
             </div>
           </div>
@@ -344,14 +344,14 @@ export function LiveMonitoringPage() {
                   <p className="text-xs font-black text-suka-ink uppercase tracking-wide truncate flex-1 min-w-0 leading-tight">
                     {item.item_name}
                   </p>
-                  <p className="text-xs font-black font-mono text-[#ba1a1a] leading-none flex-shrink-0">
+                  <p className="text-xs font-black font-mono text-suka-danger leading-none flex-shrink-0">
                     {/* Kartu kompak: satuan sengaja tak ditampilkan (ruang terbatas), makanya satuan='' lalu spasi ganda hasilnya di-collapse. Jangan copy pola ini ke tempat lain yang perlu tampilkan satuan asli. */}
-                    {formatCompositeSaldoAdaptive(item.current_qty, item.saldo_is_gram, '', item.satuan_kecil, item.faktor_tampilan).replace(/\s+/g, ' ').trim()}<span className="text-[10px] font-medium text-suka-brown/50 font-sans">/{item.threshold}</span>
+                    {formatCompositeSaldoAdaptive(item.current_qty, item.saldo_is_gram, '', item.satuan_kecil, item.faktor_tampilan).replace(/\s+/g, ' ').trim()}<span className="text-xs font-medium text-suka-brown/50 font-sans">/{item.threshold}</span>
                   </p>
                 </div>
               ))}
               {outlet.lowItems.length > 3 && (
-                <p className="text-[10px] font-black text-suka-brown/40 uppercase tracking-widest text-center mt-1.5 leading-none">
+                <p className="text-xs font-black text-suka-brown/40 uppercase tracking-widest text-center mt-1.5 leading-none">
                   + {outlet.lowItems.length - 3} lainnya
                 </p>
               )}
@@ -364,10 +364,10 @@ export function LiveMonitoringPage() {
 
   if (isLoading && outlets.length === 0) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#fff8f1]">
+      <div className="min-h-screen flex items-center justify-center bg-suka-surface-warm">
         <div className="text-center space-y-4">
-          <div className="w-12 h-12 border-4 border-[#701604] border-t-transparent rounded-full animate-spin mx-auto"></div>
-          <p className="text-[#701604] font-bold uppercase tracking-wider text-sm">Menghubungkan ke Live Monitoring System...</p>
+          <div className="w-12 h-12 border-4 border-suka-brown border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p className="text-suka-brown font-bold uppercase tracking-wider text-sm">Menghubungkan ke Live Monitoring System...</p>
         </div>
       </div>
     );
@@ -383,17 +383,17 @@ export function LiveMonitoringPage() {
             <h1 className="text-2xl font-black font-display text-suka-brown uppercase tracking-tight leading-none">
               📊 LIVE STOCK
             </h1>
-            <p className="text-[10px] text-suka-brown/60 font-semibold uppercase tracking-wider mt-1">
+            <p className="text-xs text-suka-brown/60 font-semibold uppercase tracking-wider mt-1">
               Suka Shawarma 19 Outlets Real-Time Monitor
             </p>
             
             {/* Stat Badges */}
             <div className="flex gap-4 mt-1.5">
-              <div className="flex items-center gap-1 bg-[#ba1a1a]/10 border border-[#ba1a1a]/25 px-2.5 py-0.5 rounded-full text-[10px] font-black text-[#ba1a1a] uppercase tracking-wide">
+              <div className="flex items-center gap-1 bg-suka-danger/10 border border-suka-danger/25 px-2.5 py-0.5 rounded-full text-xs font-black text-suka-danger uppercase tracking-wide">
                 <span>🔴</span>
                 <span>{stats.kritis} Kritis</span>
               </div>
-              <div className="flex items-center gap-1 bg-suka-orange/10 border border-suka-orange/20 px-2.5 py-0.5 rounded-full text-[10px] font-black text-suka-orange uppercase tracking-wide">
+              <div className="flex items-center gap-1 bg-suka-orange/10 border border-suka-orange/20 px-2.5 py-0.5 rounded-full text-xs font-black text-suka-orange uppercase tracking-wide">
                 <span>🟡</span>
                 <span>{stats.menipis} Menipis</span>
               </div>
@@ -407,7 +407,7 @@ export function LiveMonitoringPage() {
                 <p className="text-2xl md:text-3xl font-black font-mono text-suka-brown tracking-tight leading-none">
                   {currentTime.toLocaleTimeString('id-ID', { hour12: false })} <span className="text-sm font-black">WIB</span>
                 </p>
-                <p className="text-[10px] font-black uppercase text-suka-brown/75 tracking-wider mt-1">
+                <p className="text-xs font-black uppercase text-suka-brown/75 tracking-wider mt-1">
                   {currentTime.toLocaleDateString('id-ID', { weekday: 'long' })}, {currentTime.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}
                 </p>
               </>
@@ -456,19 +456,19 @@ export function LiveMonitoringPage() {
                   <h2 className="text-sm font-black text-suka-ink uppercase tracking-wider leading-tight">
                     Kitchen Pusat
                   </h2>
-                  <p className="text-[9px] text-suka-brown/50 font-bold mt-0.5 uppercase tracking-wide">Sumber Pasok Utama</p>
+                  <p className="text-xs text-suka-brown/50 font-bold mt-0.5 uppercase tracking-wide">Sumber Pasok Utama</p>
                 </div>
               </div>
 
               {kitchenOutlet.status === 'ok' ? (
-                <div className="bg-suka-green/5 border border-suka-green/20 rounded-xl p-2 flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-suka-green">
+                <div className="bg-suka-green/5 border border-suka-green/20 rounded-xl p-2 flex items-center justify-between text-xs font-black uppercase tracking-wider text-suka-green">
                   <span>🟢 KITCHEN AMAN</span>
                   <span>Stok pasok aman</span>
                 </div>
               ) : (
                 <div className="space-y-1.5">
-                  <div className={`px-3 py-1 rounded-xl border flex items-center justify-between text-[11px] font-black uppercase tracking-wider ${
-                    kitchenOutlet.status === 'below' ? 'bg-[#ffdad6] text-[#ba1a1a] border-[#ba1a1a]/20' : 'bg-suka-orange/5 text-suka-orange border-suka-orange/20'
+                  <div className={`px-3 py-1 rounded-xl border flex items-center justify-between text-xs font-black uppercase tracking-wider ${
+                    kitchenOutlet.status === 'below' ? 'bg-suka-danger-soft text-suka-danger border-suka-danger/20' : 'bg-suka-orange/5 text-suka-orange border-suka-orange/20'
                   }`}>
                     <span>⚠️ HUB CRITICAL</span>
                     <span>
@@ -477,7 +477,7 @@ export function LiveMonitoringPage() {
                       {kitchenOutlet.menipisCount > 0 && `${kitchenOutlet.menipisCount} Menipis`}
                     </span>
                   </div>
-                  <p className="text-[10px] text-suka-brown/65 font-bold uppercase tracking-wider truncate">
+                  <p className="text-xs text-suka-brown/65 font-bold uppercase tracking-wider truncate">
                     Bahan: {kitchenOutlet.lowItems.slice(0, 3).map((it) => it.item_name).join(', ')}
                   </p>
                 </div>
@@ -487,27 +487,27 @@ export function LiveMonitoringPage() {
 
           {/* Top-3 Kritis: Right */}
           {topCritical.length > 0 ? (
-            <div className="flex-1 bg-[#ffdad6]/20 border-2 border-[#ba1a1a] rounded-2xl p-2.5 shadow-[0px_4px_12px_rgba(186,26,26,0.03)]">
+            <div className="flex-1 bg-suka-danger-soft/20 border-2 border-suka-danger rounded-2xl p-2.5 shadow-[0px_4px_12px_rgba(186,26,26,0.03)]">
               <div className="flex items-center gap-2 mb-2">
-                <span className="text-xl bg-[#ffdad6] p-1 rounded-lg border border-[#ba1a1a]/20">🚨</span>
-                <h3 className="text-xs font-black text-[#ba1a1a] uppercase tracking-widest">Prioritas Utama — Item Kritis</h3>
+                <span className="text-xl bg-suka-danger-soft p-1 rounded-lg border border-suka-danger/20">🚨</span>
+                <h3 className="text-xs font-black text-suka-danger uppercase tracking-widest">Prioritas Utama — Item Kritis</h3>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {topCritical.map((it, i) => (
                   <div 
                     key={`${it.outlet_id}-${it.bahan_baku_id}`} 
                     onClick={() => router.push(`/stok/monitoring-live/${it.outlet_id}`)}
-                    className="bg-white rounded-xl p-2 border-2 border-[#ffdad6] hover:border-[#ba1a1a]/50 transition-colors cursor-pointer flex flex-col justify-between min-h-14 shadow-sm"
+                    className="bg-white rounded-xl p-2 border-2 border-suka-danger-soft hover:border-suka-danger/50 transition-colors cursor-pointer flex flex-col justify-between min-h-14 shadow-sm"
                   >
                     <div className="flex justify-between items-start">
                       <span className="text-lg font-black font-display text-[#ffb4ab] leading-none">{i + 1}</span>
-                      <span className="text-[8px] font-black uppercase text-suka-brown/40 tracking-wider">
+                      <span className="text-xs font-black uppercase text-suka-brown/40 tracking-wider">
                         {it.outlet_name.replace('SUKA SHAWARMA ', '')}
                       </span>
                     </div>
                     <div className="mt-0.5">
                       <p className="text-xs font-black text-suka-ink uppercase tracking-wide truncate">{it.item_name}</p>
-                      <p className="text-xs font-black font-mono text-[#ba1a1a] mt-0.5 leading-none">
+                      <p className="text-xs font-black font-mono text-suka-danger mt-0.5 leading-none">
                         {formatCompositeSaldoAdaptive(it.current_qty, it.saldo_is_gram, it.satuan, it.satuan_kecil, it.faktor_tampilan)}/{it.threshold}
                       </p>
                     </div>
@@ -546,8 +546,8 @@ export function LiveMonitoringPage() {
                 onClick={() => setStatusFilter('below')}
                 className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all border-2 flex items-center gap-1.5 ${
                   statusFilter === 'below'
-                    ? 'bg-[#ba1a1a] border-[#ba1a1a] text-white shadow-[0px_4px_12px_rgba(186,26,26,0.25)]'
-                    : 'bg-white border-suka-brown/15 text-[#ba1a1a] hover:bg-[#ba1a1a]/5'
+                    ? 'bg-suka-danger border-suka-danger text-white shadow-[0px_4px_12px_rgba(186,26,26,0.25)]'
+                    : 'bg-white border-suka-brown/15 text-suka-danger hover:bg-suka-danger/5'
                 }`}
               >
                 Kritis ({stats.kritis})
@@ -576,7 +576,7 @@ export function LiveMonitoringPage() {
           </div>
 
           {/* Region Outline Legend */}
-          <div className="border-t border-suka-brown/10 pt-2 flex flex-wrap items-center gap-4 text-[10px] font-black uppercase text-suka-brown/60 tracking-wider">
+          <div className="border-t border-suka-brown/10 pt-2 flex flex-wrap items-center gap-4 text-xs font-black uppercase text-suka-brown/60 tracking-wider">
             <span>📍 Warna Outline Wilayah:</span>
             <div className="flex items-center gap-1.5">
               <span className="w-4 h-3 rounded border-2 border-emerald-500 bg-white"></span>

@@ -115,7 +115,7 @@ export function PermintaanList({ outletId }: { outletId: string }) {
         <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
           <button
             onClick={() => setStatusFilter('all')}
-            className={`px-3 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer ${
+            className={`px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
               statusFilter === 'all'
                 ? 'bg-suka-brown text-white shadow-2xs'
                 : 'bg-suka-cream/30 text-suka-brown/70 hover:bg-suka-cream/60'
@@ -130,7 +130,7 @@ export function PermintaanList({ outletId }: { outletId: string }) {
               <button
                 key={st}
                 onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer ${
+                className={`px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                   active
                     ? 'bg-suka-orange text-white shadow-2xs'
                     : 'bg-suka-cream/30 text-suka-brown/70 hover:bg-suka-cream/60'
@@ -169,7 +169,7 @@ export function PermintaanList({ outletId }: { outletId: string }) {
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span
-                        className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-lg border inline-flex items-center gap-1 ${
+                        className={`text-xs font-black uppercase px-2.5 py-0.5 rounded-lg border inline-flex items-center gap-1 ${
                           STATUS_CONFIG[p.status].badge
                         }`}
                       >
@@ -180,14 +180,14 @@ export function PermintaanList({ outletId }: { outletId: string }) {
                     </div>
 
                     {p.staff_name && (
-                      <div className="flex items-center gap-1 text-[11px] font-medium text-suka-brown/60">
+                      <div className="flex items-center gap-1 text-xs font-medium text-suka-brown/60">
                         <User className="w-3 h-3" />
                         <span>Dibuat oleh: <strong className="text-suka-brown font-bold">{p.staff_name}</strong></span>
                       </div>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1 text-[11px] font-medium text-suka-brown/50 bg-suka-cream/30 px-2.5 py-1 rounded-xl shrink-0">
+                  <div className="flex items-center gap-1 text-xs font-medium text-suka-brown/50 bg-suka-cream/30 px-2.5 py-1 rounded-xl shrink-0">
                     <Calendar className="w-3 h-3" />
                     <span>
                       {new Date(p.created_at).toLocaleString('id-ID', {
@@ -206,7 +206,7 @@ export function PermintaanList({ outletId }: { outletId: string }) {
                     <span className="font-extrabold text-suka-brown">
                       {p.items.length} Item Bahan Baku
                     </span>
-                    <span className="text-[11px] font-bold text-suka-brown/60">
+                    <span className="text-xs font-bold text-suka-brown/60">
                       Total: {totalQty} Unit Pesan
                     </span>
                   </div>
@@ -246,7 +246,7 @@ export function PermintaanList({ outletId }: { outletId: string }) {
                     <XCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
                     <div>
                       <strong className="font-bold block">Alasan Penolakan:</strong>
-                      <span className="text-[11px]">{p.catatan_kitchen}</span>
+                      <span className="text-xs">{p.catatan_kitchen}</span>
                     </div>
                   </div>
                 )}
@@ -256,7 +256,7 @@ export function PermintaanList({ outletId }: { outletId: string }) {
                     <Ban className="w-4 h-4 text-stone-500 shrink-0 mt-0.5" />
                     <div>
                       <strong className="font-bold block">Catatan Pembatalan:</strong>
-                      <span className="text-[11px]">{p.catatan_kitchen}</span>
+                      <span className="text-xs">{p.catatan_kitchen}</span>
                     </div>
                   </div>
                 )}

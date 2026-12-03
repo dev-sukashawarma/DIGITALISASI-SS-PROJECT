@@ -193,7 +193,7 @@ export default function WasteHistoryPage() {
   const renderSortIndicator = (field: WasteSortField) => {
     if (sortBy !== field) {
       return (
-        <ArrowUpDown className="w-3 h-3 text-[#544437]/30 group-hover:text-[#544437]/80 transition-colors shrink-0 ml-1" />
+        <ArrowUpDown className="w-3 h-3 text-suka-text-muted/30 group-hover:text-suka-text-muted/80 transition-colors shrink-0 ml-1" />
       )
     }
     if (sortOrder === 'asc') {
@@ -236,13 +236,13 @@ export default function WasteHistoryPage() {
   return (
     <div className="space-y-6">
       {/* Filter Section Card */}
-      <div className="bg-white border border-[#d9c2b2]/60 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#d9c2b2]/20">
+      <div className="bg-white border border-suka-border/60 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-suka-border/20">
           <div>
-            <h2 className="text-base sm:text-lg font-black text-[#701604] flex items-center gap-2">
+            <h2 className="text-base sm:text-lg font-black text-suka-brown flex items-center gap-2">
               <span>🔍</span> Filter Riwayat Waste
             </h2>
-            <p className="text-xs text-[#544437]/70 font-semibold mt-0.5">
+            <p className="text-xs text-suka-text-muted/70 font-semibold mt-0.5">
               Tentukan periode tanggal, status persetujuan, outlet, bahan baku, dan urutan data
             </p>
           </div>
@@ -251,7 +251,7 @@ export default function WasteHistoryPage() {
             <button
               type="button"
               onClick={handleReset}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#d9c2b2]/60 bg-[#faf2e9]/50 text-xs font-bold text-[#544437] hover:bg-[#faf2e9] active:scale-95 transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-suka-border/60 bg-suka-surface-muted/50 text-xs font-bold text-suka-text-muted hover:bg-suka-surface-muted active:scale-95 transition-all cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset</span>
@@ -262,7 +262,7 @@ export default function WasteHistoryPage() {
         {/* Date Inputs, Outlet, Bahan Baku & Sort Dropdown */}
         <div className={`grid grid-cols-1 sm:grid-cols-2 ${outlets.length > 1 ? 'lg:grid-cols-3 xl:grid-cols-5' : 'lg:grid-cols-2 xl:grid-cols-4'} gap-3.5`}>
           <div>
-            <label className="text-[10px] font-bold text-[#544437] uppercase tracking-wider block mb-1">
+            <label className="text-xs font-bold text-suka-text-muted uppercase tracking-wider block mb-1">
               Dari Tanggal
             </label>
             <div className="relative">
@@ -273,13 +273,13 @@ export default function WasteHistoryPage() {
                   setFrom(e.target.value)
                   setPage(1)
                 }}
-                className="w-full bg-[#faf2e9]/40 border border-[#d9c2b2]/60 rounded-xl px-3 py-2 text-xs font-bold text-suka-brown focus:ring-2 focus:ring-suka-orange focus:outline-none"
+                className="w-full bg-suka-surface-muted/40 border border-suka-border/60 rounded-xl px-3 py-2 text-xs font-bold text-suka-brown focus:ring-2 focus:ring-suka-orange focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label className="text-[10px] font-bold text-[#544437] uppercase tracking-wider block mb-1">
+            <label className="text-xs font-bold text-suka-text-muted uppercase tracking-wider block mb-1">
               Sampai Tanggal
             </label>
             <div className="relative">
@@ -290,14 +290,14 @@ export default function WasteHistoryPage() {
                   setTo(e.target.value)
                   setPage(1)
                 }}
-                className="w-full bg-[#faf2e9]/40 border border-[#d9c2b2]/60 rounded-xl px-3 py-2 text-xs font-bold text-suka-brown focus:ring-2 focus:ring-suka-orange focus:outline-none"
+                className="w-full bg-suka-surface-muted/40 border border-suka-border/60 rounded-xl px-3 py-2 text-xs font-bold text-suka-brown focus:ring-2 focus:ring-suka-orange focus:outline-none"
               />
             </div>
           </div>
 
           {outlets.length > 1 && (
             <div>
-              <label className="text-[10px] font-bold text-[#544437] uppercase tracking-wider block mb-1">
+              <label className="text-xs font-bold text-suka-text-muted uppercase tracking-wider block mb-1">
                 Pilih Outlet
               </label>
               <Select
@@ -308,7 +308,7 @@ export default function WasteHistoryPage() {
                 }}
                 aria-label="Pilih Outlet"
                 searchPlaceholder="Cari outlet..."
-                triggerClassName="bg-[#faf2e9]/40 border-[#d9c2b2]/60 py-2"
+                triggerClassName="bg-suka-surface-muted/40 border-suka-border/60 py-2"
                 options={[
                   { value: '', label: 'Semua Outlet Akses' },
                   ...outlets.map((o) => ({
@@ -321,7 +321,7 @@ export default function WasteHistoryPage() {
           )}
 
           <div>
-            <label className="text-[10px] font-bold text-[#544437] uppercase tracking-wider block mb-1 flex items-center justify-between">
+            <label className="text-xs font-bold text-suka-text-muted uppercase tracking-wider block mb-1 flex items-center justify-between">
               <span className="flex items-center gap-1">
                 <Package className="w-3 h-3 text-suka-orange" />
                 Pilih Bahan Baku
@@ -333,7 +333,7 @@ export default function WasteHistoryPage() {
                     setSelectedBahanId('ALL')
                     setPage(1)
                   }}
-                  className="text-[9px] lowercase font-bold text-suka-orange hover:underline cursor-pointer"
+                  className="text-xs lowercase font-bold text-suka-orange hover:underline cursor-pointer"
                 >
                   semua
                 </button>
@@ -347,7 +347,7 @@ export default function WasteHistoryPage() {
               }}
               aria-label="Pilih Bahan Baku"
               searchPlaceholder="Cari bahan baku..."
-              triggerClassName="bg-[#faf2e9]/40 border-[#d9c2b2]/60 py-2"
+              triggerClassName="bg-suka-surface-muted/40 border-suka-border/60 py-2"
               options={[
                 { value: 'ALL', label: 'Semua Bahan Baku' },
                 ...bahanBaku.map((b) => ({
@@ -359,7 +359,7 @@ export default function WasteHistoryPage() {
           </div>
 
           <div>
-            <label className="text-[10px] font-bold text-[#544437] uppercase tracking-wider block mb-1 flex items-center justify-between">
+            <label className="text-xs font-bold text-suka-text-muted uppercase tracking-wider block mb-1 flex items-center justify-between">
               <span className="flex items-center gap-1">
                 <ArrowUpDown className="w-3 h-3 text-suka-orange" />
                 Urutkan Data
@@ -372,7 +372,7 @@ export default function WasteHistoryPage() {
                     setSortOrder('desc')
                     setPage(1)
                   }}
-                  className="text-[9px] lowercase font-bold text-suka-orange hover:underline cursor-pointer"
+                  className="text-xs lowercase font-bold text-suka-orange hover:underline cursor-pointer"
                 >
                   reset
                 </button>
@@ -383,7 +383,7 @@ export default function WasteHistoryPage() {
               onChange={(val) => handleSortChange(val)}
               aria-label="Urutkan Data"
               searchPlaceholder="Cari urutan..."
-              triggerClassName="bg-[#faf2e9]/40 border-[#d9c2b2]/60 py-2"
+              triggerClassName="bg-suka-surface-muted/40 border-suka-border/60 py-2"
               options={sortOptions}
             />
           </div>
@@ -393,27 +393,27 @@ export default function WasteHistoryPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
           {/* Quick Dates */}
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[10px] font-black uppercase text-[#544437]/50 tracking-wider mr-1">
+            <span className="text-xs font-black uppercase text-suka-text-muted/50 tracking-wider mr-1">
               Preset:
             </span>
             <button
               type="button"
               onClick={() => handlePreset(0)}
-              className="px-2.5 py-1 text-[11px] font-bold rounded-lg border border-[#d9c2b2]/40 bg-white hover:bg-[#faf2e9] text-[#544437] transition-colors cursor-pointer"
+              className="px-2.5 py-1 text-xs font-bold rounded-lg border border-suka-border/40 bg-white hover:bg-suka-surface-muted text-suka-text-muted transition-colors cursor-pointer"
             >
               Hari Ini
             </button>
             <button
               type="button"
               onClick={() => handlePreset(7)}
-              className="px-2.5 py-1 text-[11px] font-bold rounded-lg border border-[#d9c2b2]/40 bg-white hover:bg-[#faf2e9] text-[#544437] transition-colors cursor-pointer"
+              className="px-2.5 py-1 text-xs font-bold rounded-lg border border-suka-border/40 bg-white hover:bg-suka-surface-muted text-suka-text-muted transition-colors cursor-pointer"
             >
               7 Hari
             </button>
             <button
               type="button"
               onClick={() => handlePreset(30)}
-              className="px-2.5 py-1 text-[11px] font-bold rounded-lg border border-[#d9c2b2]/40 bg-white hover:bg-[#faf2e9] text-[#544437] transition-colors cursor-pointer"
+              className="px-2.5 py-1 text-xs font-bold rounded-lg border border-suka-border/40 bg-white hover:bg-suka-surface-muted text-suka-text-muted transition-colors cursor-pointer"
             >
               30 Hari
             </button>
@@ -434,8 +434,8 @@ export default function WasteHistoryPage() {
                   }}
                   className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black transition-all cursor-pointer ${
                     active
-                      ? 'bg-[#701604] text-white shadow-2xs'
-                      : 'bg-white border border-[#d9c2b2]/50 text-[#544437]/80 hover:bg-[#faf2e9]'
+                      ? 'bg-suka-brown text-white shadow-2xs'
+                      : 'bg-white border border-suka-border/50 text-suka-text-muted/80 hover:bg-suka-surface-muted'
                   }`}
                 >
                   <Icon className={`w-3.5 h-3.5 ${active ? 'text-white' : pill.color}`} />
@@ -449,33 +449,33 @@ export default function WasteHistoryPage() {
 
       {/* KPI Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        <div className="bg-white border border-[#d9c2b2]/60 rounded-3xl p-5 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-red-50 border border-red-200 flex items-center justify-center text-[#ba1a1a] shrink-0">
+        <div className="bg-white border border-suka-border/60 rounded-3xl p-5 shadow-xs flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-red-50 border border-red-200 flex items-center justify-center text-suka-danger shrink-0">
             <Coins className="w-6 h-6" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold text-[#544437]/70 uppercase tracking-wider block">
+              <span className="text-xs font-bold text-suka-text-muted/70 uppercase tracking-wider block">
                 Total Estimasi Kerugian
               </span>
               {isCustomBahan && selectedBahan && (
-                <span className="px-1.5 py-0.5 text-[9px] font-bold bg-red-100 text-red-800 rounded-md truncate max-w-[140px]">
+                <span className="px-1.5 py-0.5 text-xs font-bold bg-red-100 text-red-800 rounded-md truncate max-w-[140px]">
                   {selectedBahan.nama}
                 </span>
               )}
             </div>
-            <div className="text-xl sm:text-2xl font-black text-[#ba1a1a] mt-0.5 truncate">
+            <div className="text-xl sm:text-2xl font-black text-suka-danger mt-0.5 truncate">
               {formatRp(totalNilai)}
             </div>
-            <p className="text-[11px] text-[#544437]/70 font-medium truncate mt-0.5">
+            <p className="text-xs text-suka-text-muted/70 font-medium truncate mt-0.5">
               {status === 'REJECTED' ? (
                 <span className="text-red-600 font-semibold">
                   Laporan ditolak tidak dihitung dalam estimasi kerugian
                 </span>
               ) : isCustomBahan ? (
                 <>
-                  Harga Master: <span className="font-bold text-[#701604]">{formatRp(effectiveHargaBeli)}</span> / {selectedBahan?.satuan || 'satuan'}
-                  <span className="text-[#544437]/50 font-normal"> · Ditolak tidak dihitung</span>
+                  Harga Master: <span className="font-bold text-suka-brown">{formatRp(effectiveHargaBeli)}</span> / {selectedBahan?.satuan || 'satuan'}
+                  <span className="text-suka-text-muted/50 font-normal"> · Ditolak tidak dihitung</span>
                 </>
               ) : (
                 'Akumulasi nilai riil (laporan ditolak tidak dihitung)'
@@ -484,29 +484,29 @@ export default function WasteHistoryPage() {
           </div>
         </div>
 
-        <div className="bg-white border border-[#d9c2b2]/60 rounded-3xl p-5 shadow-xs flex items-center gap-4">
+        <div className="bg-white border border-suka-border/60 rounded-3xl p-5 shadow-xs flex items-center gap-4">
           <div
             className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
               isCustomBahan
                 ? 'bg-amber-50 border border-amber-200 text-amber-700'
-                : 'bg-[#faf2e9] border border-[#d9c2b2]/50 text-[#701604]'
+                : 'bg-suka-surface-muted border border-suka-border/50 text-suka-brown'
             }`}
           >
             {isCustomBahan ? <Package className="w-6 h-6" /> : <FileSpreadsheet className="w-6 h-6" />}
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold text-[#544437]/70 uppercase tracking-wider block">
+              <span className="text-xs font-bold text-suka-text-muted/70 uppercase tracking-wider block">
                 {isCustomBahan ? 'Total Volume Terbuang' : 'Total Laporan Waste'}
               </span>
               {isCustomBahan && (
-                <span className="px-1.5 py-0.5 text-[9px] font-bold bg-amber-100 text-amber-800 rounded-md">
+                <span className="px-1.5 py-0.5 text-xs font-bold bg-amber-100 text-amber-800 rounded-md">
                   {kpiIncidentCount} Insiden
                 </span>
               )}
             </div>
             <div
-              className="text-xl sm:text-2xl font-black text-[#701604] mt-0.5 truncate"
+              className="text-xl sm:text-2xl font-black text-suka-brown mt-0.5 truncate"
               title={
                 isCustomBahan && selectedBahan
                   ? `${totalQty.toLocaleString('id-ID', { maximumFractionDigits: 2 })} ${selectedBahan.satuan}`
@@ -517,11 +517,11 @@ export default function WasteHistoryPage() {
                 formatQtyDisplay(totalQty)
               ) : (
                 <>
-                  {kpiIncidentCount} <span className="text-sm font-bold text-[#544437]/70">Insiden</span>
+                  {kpiIncidentCount} <span className="text-sm font-bold text-suka-text-muted/70">Insiden</span>
                 </>
               )}
             </div>
-            <p className="text-[11px] text-[#544437]/70 font-medium truncate mt-0.5">
+            <p className="text-xs text-suka-text-muted/70 font-medium truncate mt-0.5">
               {status === 'REJECTED' ? (
                 <span className="text-red-600 font-semibold">
                   Laporan ditolak tidak dihitung dalam volume terbuang
@@ -529,7 +529,7 @@ export default function WasteHistoryPage() {
               ) : isCustomBahan ? (
                 <>
                   Akumulasi riil ({totalQty.toLocaleString('id-ID', { maximumFractionDigits: 2 })} {selectedBahan?.satuan})
-                  <span className="text-[#544437]/50 font-normal"> · dari {kpiIncidentCount} laporan valid</span>
+                  <span className="text-suka-text-muted/50 font-normal"> · dari {kpiIncidentCount} laporan valid</span>
                 </>
               ) : status === 'ALL' && totalCount > activeCount ? (
                 `Insiden valid (${totalCount - activeCount} ditolak dari ${totalCount} total laporan)`
@@ -545,14 +545,14 @@ export default function WasteHistoryPage() {
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
           <div className="flex items-center gap-2">
-            <h3 className="text-sm font-black text-[#544437] uppercase tracking-wider">
+            <h3 className="text-sm font-black text-suka-text-muted uppercase tracking-wider">
               Daftar Insiden Waste
             </h3>
             {fetching && <Loader2 className="w-3.5 h-3.5 animate-spin text-suka-orange" />}
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             {isCustomBahan && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-orange-50 text-suka-orange border border-orange-200">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black bg-orange-50 text-suka-orange border border-orange-200">
                 <span>Bahan: {bahanBaku.find((b) => b.id === selectedBahanId)?.nama || selectedBahanId}</span>
                 <button
                   type="button"
@@ -568,31 +568,31 @@ export default function WasteHistoryPage() {
               </span>
             )}
             {isCustomSort && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-800 border border-amber-200">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-50 text-amber-800 border border-amber-200">
                 <ArrowUpDown className="w-2.5 h-2.5 text-amber-700" />
                 Urut: {sortOptions.find((o) => o.value === `${sortBy}_${sortOrder}`)?.label}
               </span>
             )}
-            <span className="text-xs font-bold text-[#544437]/60">
+            <span className="text-xs font-bold text-suka-text-muted/60">
               Ditemukan {totalCount} laporan
             </span>
           </div>
         </div>
 
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-20 bg-white border border-[#d9c2b2]/40 rounded-3xl text-center">
+          <div className="flex flex-col items-center justify-center py-20 bg-white border border-suka-border/40 rounded-3xl text-center">
             <Loader2 className="w-8 h-8 animate-spin text-suka-orange mb-2" />
             <p className="text-xs font-bold text-suka-brown/60 uppercase tracking-wider">
               Memuat Riwayat Waste...
             </p>
           </div>
         ) : reports.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 bg-white border border-[#d9c2b2]/40 rounded-3xl text-center p-6 shadow-xs">
-            <div className="w-14 h-14 rounded-2xl bg-[#faf2e9] border border-[#d9c2b2]/40 flex items-center justify-center mb-3">
-              <Inbox className="w-7 h-7 text-[#544437]/40" />
+          <div className="flex flex-col items-center justify-center py-16 bg-white border border-suka-border/40 rounded-3xl text-center p-6 shadow-xs">
+            <div className="w-14 h-14 rounded-2xl bg-suka-surface-muted border border-suka-border/40 flex items-center justify-center mb-3">
+              <Inbox className="w-7 h-7 text-suka-text-muted/40" />
             </div>
-            <h4 className="text-base font-extrabold text-[#544437]">Tidak Ada Laporan Waste</h4>
-            <p className="text-xs text-[#544437]/60 mt-1 max-w-sm">
+            <h4 className="text-base font-extrabold text-suka-text-muted">Tidak Ada Laporan Waste</h4>
+            <p className="text-xs text-suka-text-muted/60 mt-1 max-w-sm">
               Tidak ditemukan data waste yang cocok dengan filter tanggal, outlet, bahan baku, atau status yang dipilih.
             </p>
             <button
@@ -606,13 +606,13 @@ export default function WasteHistoryPage() {
         ) : (
           <>
             {/* Desktop Structured Table (>= md) */}
-            <div className="hidden md:block bg-white border border-[#d9c2b2]/60 rounded-3xl overflow-hidden shadow-xs">
+            <div className="hidden md:block bg-white border border-suka-border/60 rounded-3xl overflow-hidden shadow-xs">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#faf2e9]/70 border-b border-[#d9c2b2]/40 text-[#544437] font-black uppercase text-[10px] tracking-wider">
+                  <thead className="bg-suka-surface-muted/70 border-b border-suka-border/40 text-suka-text-muted font-black uppercase text-xs tracking-wider">
                     <tr>
                       <th
-                        className="py-3.5 px-4 cursor-pointer select-none group hover:bg-[#faf2e9]"
+                        className="py-3.5 px-4 cursor-pointer select-none group hover:bg-suka-surface-muted"
                         onClick={() => handleHeaderSort('created_at')}
                         title="Klik untuk mengurutkan berdasarkan waktu"
                       >
@@ -622,7 +622,7 @@ export default function WasteHistoryPage() {
                         </div>
                       </th>
                       <th
-                        className="py-3.5 px-4 cursor-pointer select-none group hover:bg-[#faf2e9]"
+                        className="py-3.5 px-4 cursor-pointer select-none group hover:bg-suka-surface-muted"
                         onClick={() => handleHeaderSort('outlet')}
                         title="Klik untuk mengurutkan berdasarkan nama outlet"
                       >
@@ -632,7 +632,7 @@ export default function WasteHistoryPage() {
                         </div>
                       </th>
                       <th
-                        className="py-3.5 px-4 cursor-pointer select-none group hover:bg-[#faf2e9]"
+                        className="py-3.5 px-4 cursor-pointer select-none group hover:bg-suka-surface-muted"
                         onClick={() => handleHeaderSort('bahan_baku')}
                         title="Klik untuk mengurutkan berdasarkan bahan baku"
                       >
@@ -642,7 +642,7 @@ export default function WasteHistoryPage() {
                         </div>
                       </th>
                       <th
-                        className="py-3.5 px-4 text-right cursor-pointer select-none group hover:bg-[#faf2e9]"
+                        className="py-3.5 px-4 text-right cursor-pointer select-none group hover:bg-suka-surface-muted"
                         onClick={() => handleHeaderSort('harga_beli')}
                         title="Klik untuk mengurutkan berdasarkan harga bahan baku"
                       >
@@ -652,7 +652,7 @@ export default function WasteHistoryPage() {
                         </div>
                       </th>
                       <th
-                        className="py-3.5 px-4 text-right cursor-pointer select-none group hover:bg-[#faf2e9]"
+                        className="py-3.5 px-4 text-right cursor-pointer select-none group hover:bg-suka-surface-muted"
                         onClick={() => handleHeaderSort('qty')}
                         title="Klik untuk mengurutkan berdasarkan jumlah"
                       >
@@ -662,7 +662,7 @@ export default function WasteHistoryPage() {
                         </div>
                       </th>
                       <th
-                        className="py-3.5 px-4 text-right cursor-pointer select-none group hover:bg-[#faf2e9]"
+                        className="py-3.5 px-4 text-right cursor-pointer select-none group hover:bg-suka-surface-muted"
                         onClick={() => handleHeaderSort('nilai_waste')}
                         title="Klik untuk mengurutkan berdasarkan estimasi nilai kerugian"
                       >
@@ -673,7 +673,7 @@ export default function WasteHistoryPage() {
                       </th>
                       <th className="py-3.5 px-4">Alasan</th>
                       <th
-                        className="py-3.5 px-4 cursor-pointer select-none group hover:bg-[#faf2e9]"
+                        className="py-3.5 px-4 cursor-pointer select-none group hover:bg-suka-surface-muted"
                         onClick={() => handleHeaderSort('status')}
                         title="Klik untuk mengurutkan berdasarkan status"
                       >
@@ -686,7 +686,7 @@ export default function WasteHistoryPage() {
                       <th className="py-3.5 px-4 text-center">Bukti</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#d9c2b2]/20 font-medium text-suka-brown">
+                  <tbody className="divide-y divide-suka-border/20 font-medium text-suka-brown">
                     {reports.map((r) => {
                       const createdDate = r.created_at ? new Date(r.created_at) : null
                       const formattedDate = createdDate
@@ -700,23 +700,23 @@ export default function WasteHistoryPage() {
                         : '-'
 
                       return (
-                        <tr key={r.id} className="hover:bg-[#faf2e9]/30 transition-colors">
+                        <tr key={r.id} className="hover:bg-suka-surface-muted/30 transition-colors">
                           <td className="py-3.5 px-4 text-suka-brown/70 font-semibold whitespace-nowrap">
                             {formattedDate}
                           </td>
-                          <td className="py-3.5 px-4 font-bold text-[#701604] whitespace-nowrap">
+                          <td className="py-3.5 px-4 font-bold text-suka-brown whitespace-nowrap">
                             {r.outlets?.name?.replace('SUKA SHAWARMA ', '') || '-'}
                           </td>
                           <td className="py-3.5 px-4 font-black text-suka-brown">
                             {r.bahan_baku?.nama || '-'}
                           </td>
-                          <td className="py-3.5 px-4 text-right font-extrabold text-[#544437] whitespace-nowrap">
+                          <td className="py-3.5 px-4 text-right font-extrabold text-suka-text-muted whitespace-nowrap">
                             <div>{formatRp(r.harga_beli || 0)}</div>
-                            <span className="text-[10px] text-[#544437]/50 font-semibold block">
+                            <span className="text-xs text-suka-text-muted/50 font-semibold block">
                               / {r.bahan_baku?.satuan || 'satuan'}
                             </span>
                           </td>
-                          <td className={`py-3.5 px-4 text-right font-black whitespace-pre-line ${r.status === 'REJECTED' ? 'text-stone-400 line-through' : 'text-[#ba1a1a]'}`}>
+                          <td className={`py-3.5 px-4 text-right font-black whitespace-pre-line ${r.status === 'REJECTED' ? 'text-stone-400 line-through' : 'text-suka-danger'}`}>
                             {formatTriUnitSaldo(
                               r.qty,
                               r.bahan_baku?.satuan || '',
@@ -733,12 +733,12 @@ export default function WasteHistoryPage() {
                                 <span className="line-through text-stone-400 font-bold text-xs">
                                   {formatRp(r.nilai_waste || 0)}
                                 </span>
-                                <span className="text-[9px] font-bold text-red-500 uppercase tracking-tight">
+                                <span className="text-xs font-bold text-red-500 uppercase tracking-tight">
                                   Ditolak (Tidak Dihitung)
                                 </span>
                               </div>
                             ) : (
-                              <span className="text-[#ba1a1a]">{formatRp(r.nilai_waste || 0)}</span>
+                              <span className="text-suka-danger">{formatRp(r.nilai_waste || 0)}</span>
                             )}
                           </td>
                           <td className="py-3.5 px-4 italic text-suka-brown/80 max-w-[320px] truncate" title={r.reason}>
@@ -746,32 +746,32 @@ export default function WasteHistoryPage() {
                           </td>
                           <td className="py-3.5 px-4 whitespace-nowrap">
                             {r.status === 'APPROVED' && (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-green-50 text-green-700 border border-green-200">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black bg-green-50 text-green-700 border border-green-200">
                                 <CheckCircle2 className="w-3 h-3" /> Disetujui
                               </span>
                             )}
                             {r.status === 'REJECTED' && (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-red-50 text-red-700 border border-red-200">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black bg-red-50 text-red-700 border border-red-200">
                                 <XCircle className="w-3 h-3" /> Ditolak
                               </span>
                             )}
                             {r.status === 'PENDING' && (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-200">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-50 text-amber-700 border border-amber-200">
                                 <Clock className="w-3 h-3" /> Menunggu
                               </span>
                             )}
                           </td>
-                          <td className="py-3.5 px-4 text-[11px] leading-tight max-w-[280px]">
+                          <td className="py-3.5 px-4 text-xs leading-tight max-w-[280px]">
                             <div className="font-bold text-suka-brown truncate">
                               Oleh: {r.reported_by_staff?.name || '-'}
                             </div>
                             {r.status === 'APPROVED' && r.approved_by_staff && (
-                              <div className="text-green-700 text-[10px] font-semibold mt-0.5 truncate">
+                              <div className="text-green-700 text-xs font-semibold mt-0.5 truncate">
                                 Disetujui: {r.approved_by_staff.name}
                               </div>
                             )}
                             {r.status === 'REJECTED' && (
-                              <div className="text-red-600 text-[10px] font-semibold mt-0.5">
+                              <div className="text-red-600 text-xs font-semibold mt-0.5">
                                 {r.approved_by_staff?.name ? `Ditolak oleh ${r.approved_by_staff.name}: ` : 'Alasan: '}
                                 <span className="italic">"{r.rejection_reason || 'Tidak ada alasan'}"</span>
                               </div>
@@ -788,13 +788,13 @@ export default function WasteHistoryPage() {
                                     subtitle: `${r.outlets?.name || ''} · ${formattedDate}`,
                                   })
                                 }
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#f0f9ff] text-[#0284c7] border border-[#bae6fd] hover:bg-[#e0f2fe] text-[11px] font-bold transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#f0f9ff] text-[#0284c7] border border-[#bae6fd] hover:bg-[#e0f2fe] text-xs font-bold transition-colors cursor-pointer"
                               >
                                 <Camera className="w-3 h-3" />
                                 <span>Foto</span>
                               </button>
                             ) : (
-                              <span className="text-[10px] text-[#544437]/40 font-medium italic">
+                              <span className="text-xs text-suka-text-muted/40 font-medium italic">
                                 -
                               </span>
                             )}
@@ -824,40 +824,40 @@ export default function WasteHistoryPage() {
                 return (
                   <div
                     key={r.id}
-                    className="bg-white border border-[#d9c2b2]/60 rounded-2xl p-4 shadow-xs space-y-2.5"
+                    className="bg-white border border-suka-border/60 rounded-2xl p-4 shadow-xs space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="flex items-center gap-1.5 flex-wrap">
                           {r.status === 'APPROVED' && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.2 rounded-full text-[9px] font-black bg-green-50 text-green-700 border border-green-200">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-black bg-green-50 text-green-700 border border-green-200">
                               <CheckCircle2 className="w-2.5 h-2.5" /> Disetujui
                             </span>
                           )}
                           {r.status === 'REJECTED' && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.2 rounded-full text-[9px] font-black bg-red-50 text-red-700 border border-red-200">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-black bg-red-50 text-red-700 border border-red-200">
                               <XCircle className="w-2.5 h-2.5" /> Ditolak
                             </span>
                           )}
                           {r.status === 'PENDING' && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.2 rounded-full text-[9px] font-black bg-amber-50 text-amber-700 border border-amber-200">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-black bg-amber-50 text-amber-700 border border-amber-200">
                               <Clock className="w-2.5 h-2.5" /> Menunggu
                             </span>
                           )}
-                          <span className="text-[10px] text-[#544437]/60 font-semibold">
+                          <span className="text-xs text-suka-text-muted/60 font-semibold">
                             {formattedDate}
                           </span>
                         </div>
-                        <h4 className="font-black text-[#701604] text-sm mt-1">
+                        <h4 className="font-black text-suka-brown text-sm mt-1">
                           {r.bahan_baku?.nama}
                         </h4>
-                        <p className="text-[11px] font-bold text-[#544437]/70 uppercase">
+                        <p className="text-xs font-bold text-suka-text-muted/70 uppercase">
                           🏪 {r.outlets?.name?.replace('SUKA SHAWARMA ', '') || '-'}
                         </p>
                       </div>
 
                       <div className="text-right shrink-0">
-                        <p className={`font-black text-sm whitespace-pre-line ${r.status === 'REJECTED' ? 'text-stone-400 line-through' : 'text-[#ba1a1a]'}`}>
+                        <p className={`font-black text-sm whitespace-pre-line ${r.status === 'REJECTED' ? 'text-stone-400 line-through' : 'text-suka-danger'}`}>
                           {formatTriUnitSaldo(
                             r.qty,
                             r.bahan_baku?.satuan || '',
@@ -868,7 +868,7 @@ export default function WasteHistoryPage() {
                             true
                           )}
                         </p>
-                        <p className="text-[10px] font-bold text-[#544437]/70 mt-0.5">
+                        <p className="text-xs font-bold text-suka-text-muted/70 mt-0.5">
                           @ {formatRp(r.harga_beli || 0)} / {r.bahan_baku?.satuan || 'satuan'}
                         </p>
                         {r.status === 'REJECTED' ? (
@@ -876,12 +876,12 @@ export default function WasteHistoryPage() {
                             <span className="line-through text-stone-400 font-bold text-xs block">
                               {formatRp(r.nilai_waste || 0)}
                             </span>
-                            <span className="text-[9px] font-bold text-red-500 uppercase tracking-tight block">
+                            <span className="text-xs font-bold text-red-500 uppercase tracking-tight block">
                               Ditolak (Tidak Dihitung)
                             </span>
                           </div>
                         ) : (
-                          <p className="text-xs font-black text-[#ba1a1a] mt-0.5">
+                          <p className="text-xs font-black text-suka-danger mt-0.5">
                             {formatRp(r.nilai_waste || 0)}
                           </p>
                         )}
@@ -889,11 +889,11 @@ export default function WasteHistoryPage() {
                     </div>
 
                     {/* Reason */}
-                    <div className="bg-[#faf2e9]/40 p-2.5 rounded-xl border border-[#d9c2b2]/30 text-xs">
-                      <span className="text-[9px] font-bold text-[#544437]/60 uppercase block">
+                    <div className="bg-suka-surface-muted/40 p-2.5 rounded-xl border border-suka-border/30 text-xs">
+                      <span className="text-xs font-bold text-suka-text-muted/60 uppercase block">
                         Alasan:
                       </span>
-                      <p className="font-medium text-[#1e1b15] italic mt-0.5">
+                      <p className="font-medium text-suka-text italic mt-0.5">
                         "{r.reason}"
                       </p>
                     </div>
@@ -901,7 +901,7 @@ export default function WasteHistoryPage() {
                     {/* Rejection Note if Rejected */}
                     {r.status === 'REJECTED' && r.rejection_reason && (
                       <div className="bg-red-50 p-2.5 rounded-xl border border-red-200 text-xs">
-                        <span className="text-[9px] font-bold text-red-700 uppercase block">
+                        <span className="text-xs font-bold text-red-700 uppercase block">
                           Catatan Penolakan:
                         </span>
                         <p className="font-semibold text-red-600 italic mt-0.5">
@@ -911,8 +911,8 @@ export default function WasteHistoryPage() {
                     )}
 
                     {/* Reporter & Actions */}
-                    <div className="flex items-center justify-between pt-1 border-t border-[#d9c2b2]/20 text-[11px]">
-                      <span className="text-[#544437]/70 font-semibold truncate max-w-[180px]">
+                    <div className="flex items-center justify-between pt-1 border-t border-suka-border/20 text-xs">
+                      <span className="text-suka-text-muted/70 font-semibold truncate max-w-[180px]">
                         Pelapor: <strong className="text-suka-brown">{r.reported_by_staff?.name || '-'}</strong>
                       </span>
 
@@ -940,8 +940,8 @@ export default function WasteHistoryPage() {
 
             {/* Pagination Controls */}
             {totalPages > 1 && (
-              <div className="flex items-center justify-between bg-white border border-[#d9c2b2]/60 rounded-2xl p-3 px-4 shadow-2xs">
-                <span className="text-xs font-bold text-[#544437]/70">
+              <div className="flex items-center justify-between bg-white border border-suka-border/60 rounded-2xl p-3 px-4 shadow-2xs">
+                <span className="text-xs font-bold text-suka-text-muted/70">
                   Halaman <strong className="text-suka-brown">{page}</strong> dari{' '}
                   <strong className="text-suka-brown">{totalPages}</strong>
                 </span>
@@ -951,7 +951,7 @@ export default function WasteHistoryPage() {
                     type="button"
                     disabled={page <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-[#d9c2b2]/60 bg-white text-xs font-bold text-[#544437] hover:bg-[#faf2e9] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-suka-border/60 bg-white text-xs font-bold text-suka-text-muted hover:bg-suka-surface-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                     <span>Sebelumnya</span>
@@ -960,7 +960,7 @@ export default function WasteHistoryPage() {
                     type="button"
                     disabled={page >= totalPages}
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-[#d9c2b2]/60 bg-white text-xs font-bold text-[#544437] hover:bg-[#faf2e9] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-suka-border/60 bg-white text-xs font-bold text-suka-text-muted hover:bg-suka-surface-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
                     <span>Berikutnya</span>
                     <ChevronRight className="w-3.5 h-3.5" />

@@ -23,9 +23,9 @@ export function PilihVendorBahan({ vendors, satuan, targetQty, alokasi, onChange
   }
   if (vendors.length <= 1) {
     return vendors[0] ? (
-      <p className="text-[11px] text-[#544437]">
+      <p className="text-xs text-suka-text-muted">
         Vendor: <b>{vendors[0].vendor_nama}</b>
-        {labelHarga(vendors[0].vendor_id) && <span className="ml-1 text-[#544437]/70">· {labelHarga(vendors[0].vendor_id)}</span>}
+        {labelHarga(vendors[0].vendor_id) && <span className="ml-1 text-suka-text-muted/70">· {labelHarga(vendors[0].vendor_id)}</span>}
       </p>
     ) : null
   }
@@ -36,7 +36,7 @@ export function PilihVendorBahan({ vendors, satuan, targetQty, alokasi, onChange
   const pilihTunggal = (vendor_id: string) => onChange([{ vendor_id, qty: targetQty || total }])
 
   return (
-    <div className="mt-2 rounded-lg border border-[#d9c2b2]/60 p-2 space-y-1 text-[11px]">
+    <div className="mt-2 rounded-lg border border-suka-border/60 p-2 space-y-1 text-xs">
       {vendors.map((v) => {
         const habis = !abaikanSisa && v.aktif && v.sisa <= 0
         const a = alokasi.find((x) => x.vendor_id === v.vendor_id)
@@ -51,25 +51,25 @@ export function PilihVendorBahan({ vendors, satuan, targetQty, alokasi, onChange
             )}
             <span className="flex-1">
               {v.vendor_nama}
-              {labelHarga(v.vendor_id) && <span className="ml-1 font-semibold text-[#701604]">{labelHarga(v.vendor_id)}</span>}
+              {labelHarga(v.vendor_id) && <span className="ml-1 font-semibold text-suka-brown">{labelHarga(v.vendor_id)}</span>}
             </span>
-            <span className="text-[#544437]/70">{v.aktif ? `sisa ${v.sisa} ${satuan}` : 'belum dihitung'}{habis ? ' · habis' : ''}</span>
+            <span className="text-suka-text-muted/70">{v.aktif ? `sisa ${v.sisa} ${satuan}` : 'belum dihitung'}{habis ? ' · habis' : ''}</span>
             {pecah && a && (
               <input type="number" min="0" step="any" disabled={disabled} value={a.qty || ''}
                 onChange={(e) => ubahQty(v.vendor_id, Number(e.target.value))}
-                className="w-16 rounded border border-[#d9c2b2] p-0.5 text-right" />
+                className="w-16 rounded border border-suka-border p-0.5 text-right" />
             )}
           </label>
         )
       })}
       {!disabled && pecah && (
-        <button type="button" className="text-[#904d00] underline"
+        <button type="button" className="text-suka-amber-deep underline"
           onClick={() => onChange(alokasi.slice(0, 1).map((a) => ({ ...a, qty: total })))}>
           Satu vendor saja
         </button>
       )}
       {!pecah && alokasi.length > 0 && !disabled && (
-        <button type="button" className="ml-2 text-[#904d00] underline"
+        <button type="button" className="ml-2 text-suka-amber-deep underline"
           onClick={() => onChange([...alokasi, ...vendors.filter((v) => v.vendor_id !== alokasi[0].vendor_id && (abaikanSisa || !(v.aktif && v.sisa <= 0))).slice(0, 1).map((v) => ({ vendor_id: v.vendor_id, qty: 0 }))])}>
           + pecah vendor
         </button>

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react'
 import { X, CheckCircle, PackageCheck, AlertCircle, Camera, CheckCircle2, ExternalLink, FileText } from 'lucide-react'
 import { Spinner } from '@suka/design-system'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { createSupabaseBrowserClient } from '@suka/auth'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { convertGramToBesar } from '@/lib/format/compositeUnit'
@@ -213,12 +214,11 @@ export function KitchenVerifikasiModal({ poId, onClose, onSuccess }: Props) {
     setItems(prev => prev.map(it => it.id === id ? { ...it, [field]: value } : it))
   }
 
-  const handleSubmit = async (e?: React.FormEvent) => {
+  const handleSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault()
     if (isSubmitting) return
 
-    // Gerbang konfirmasi. Sengaja SATU dialog untuk semua baris: dua peringatan
-    // beruntun melatih orang menekan "lanjut" (pelajaran gerbang nol opname).
+    // Gerbang konfirmasi. Sengaja SATU dialog untuk semua baris.
     if (barisBerperingatan.length > 0) {
       const rincian = barisBerperingatan
         .map(
@@ -228,14 +228,19 @@ export function KitchenVerifikasiModal({ poId, onClose, onSuccess }: Props) {
             p.warnings.map((w) => pesanWarning(w, p.it.satuan)).join('\n  ')
         )
         .join('\n\n')
-      const lanjut = window.confirm(
-        'PERIKSA LAGI SEBELUM DISIMPAN\n\n' +
-          rincian +
-          '\n\nPenerimaan yang sudah tersimpan TIDAK BISA dikurangi lewat aplikasi; koreksinya harus manual di database.\n\nTetap simpan?'
+      setConfirmWarningMsg(
+        `${rincian}\n\nPenerimaan yang sudah tersimpan TIDAK BISA dikurangi lewat aplikasi; koreksinya harus manual di database.\n\nTetap simpan penerimaan ini?`
       )
-      if (!lanjut) return
+      return
     }
 
+    executeSubmit()
+  }
+
+  const [confirmWarningMsg, setConfirmWarningMsg] = useState<string | null>(null)
+
+  const executeSubmit = async () => {
+    setConfirmWarningMsg(null)
     setIsSubmitting(true)
     setErrorMsg(null)
 
@@ -327,8 +332,8 @@ export function KitchenVerifikasiModal({ poId, onClose, onSuccess }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white rounded-3xl w-full max-w-3xl overflow-hidden shadow-2xl animate-in zoom-in-95 fade-in duration-200 my-auto max-h-[90vh] flex flex-col">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white rounded-3xl w-full max-w-3xl overflow-hidden shadow-2xl animate-scale-in my-auto max-h-[90vh] flex flex-col">
         
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-suka-brown/10 flex items-center justify-between bg-suka-cream/40 flex-shrink-0">
@@ -401,12 +406,12 @@ export function KitchenVerifikasiModal({ poId, onClose, onSuccess }: Props) {
                               <div className="flex items-center gap-2">
                                 <span className="text-xs font-black text-suka-brown">{idx + 1}. {it.nama_item}</span>
                                 {it.qty_terima_sebelumnya > 0 && (
-                                  <span className="px-2 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-black rounded-lg border border-amber-200">
+                                  <span className="px-2 py-0.5 bg-amber-100 text-amber-800 text-xs font-black rounded-lg border border-amber-200">
                                     Sudah Tiba: {formatStokDisplay(it.qty_terima_sebelumnya)} {it.satuan}
                                   </span>
                                 )}
                               </div>
-                              <div className="text-[10px] text-suka-brown/60 font-semibold mt-0.5">
+                              <div className="text-xs text-suka-brown/60 font-semibold mt-0.5">
                                 Total Dipesan: <span className="font-bold text-suka-brown">{formatStokDisplay(it.qty_pesan)} {it.satuan}</span>
                                 {it.qty_terima_sebelumnya > 0 && (
                                   <span> · Sisa Belum Tiba: <span className="font-bold text-amber-700">{formatStokDisplay(Math.max(0, it.qty_pesan - it.qty_terima_sebelumnya))} {it.satuan}</span></span>
@@ -444,11 +449,11 @@ export function KitchenVerifikasiModal({ poId, onClose, onSuccess }: Props) {
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-suka-brown/10">
                             <div>
                               <div className="flex items-center justify-between mb-1">
-                                <label className="text-[10px] font-bold text-suka-brown/70 block">
+                                <label className="text-xs font-bold text-suka-brown/70 block">
                                   Fisik Tiba Hari Ini ({it.satuan}):
                                 </label>
                                 {it.qty_terima_sebelumnya > 0 && (
-                                  <span className="text-[9px] font-bold text-suka-brown/50">
+                                  <span className="text-xs font-bold text-suka-brown/50">
                                     Total: {formatStokDisplay(totalAkumulasi)}/{formatStokDisplay(it.qty_pesan)}
                                   </span>
                                 )}
@@ -462,7 +467,7 @@ export function KitchenVerifikasiModal({ poId, onClose, onSuccess }: Props) {
                                 className="w-full px-3 py-2 text-xs font-black text-suka-brown bg-white border border-suka-brown/20 rounded-xl focus:outline-none focus:border-suka-orange"
                                 required
                               />
-                              <div className="text-[10px] font-bold text-suka-brown/60 mt-1">
+                              <div className="text-xs font-bold text-suka-brown/60 mt-1">
                                 Stok Gudang:{' '}
                                 {stokSekarang === null ? (
                                   <span className="text-suka-brown/40">belum termuat</span>
@@ -480,7 +485,7 @@ export function KitchenVerifikasiModal({ poId, onClose, onSuccess }: Props) {
                             </div>
 
                             <div>
-                              <label className="text-[10px] font-bold text-suka-brown/70 block mb-1">
+                              <label className="text-xs font-bold text-suka-brown/70 block mb-1">
                                 Harga Beli Faktur (Rp/{it.satuan}):
                               </label>
                               <input
@@ -494,7 +499,7 @@ export function KitchenVerifikasiModal({ poId, onClose, onSuccess }: Props) {
                             </div>
 
                             <div>
-                              <label className="text-[10px] font-bold text-suka-brown/70 block mb-1">
+                              <label className="text-xs font-bold text-suka-brown/70 block mb-1">
                                 Catatan Dapur (Opsional):
                               </label>
                               <input
@@ -512,7 +517,7 @@ export function KitchenVerifikasiModal({ poId, onClose, onSuccess }: Props) {
                               <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
                               <div className="space-y-1">
                                 {warnings.map((w, wi) => (
-                                  <p key={wi} className="text-[11px] font-bold text-red-700 leading-snug">
+                                  <p key={wi} className="text-xs font-bold text-red-700 leading-snug">
                                     {pesanWarning(w, it.satuan)}
                                   </p>
                                 ))}
@@ -527,7 +532,7 @@ export function KitchenVerifikasiModal({ poId, onClose, onSuccess }: Props) {
                   {/* Foto Nota Fisik yang sudah ada */}
                   {poDetail?.po?.invoice_urls && poDetail.po.invoice_urls.length > 0 && (
                     <div className="p-4 bg-suka-cream/20 border border-suka-brown/10 rounded-2xl space-y-2">
-                      <label className="text-[11px] font-black text-suka-brown uppercase tracking-wider block">
+                      <label className="text-xs font-black text-suka-brown uppercase tracking-wider block">
                         Foto / Dokumen Invoice Tersimpan ({poDetail.po.invoice_urls.length}):
                       </label>
                       <div className="flex gap-2.5 overflow-x-auto pb-1">
@@ -545,7 +550,7 @@ export function KitchenVerifikasiModal({ poId, onClose, onSuccess }: Props) {
                               {isPdf ? (
                                 <div className="flex flex-col items-center p-1 text-center">
                                   <FileText className="w-6 h-6 text-rose-500 mb-1" />
-                                  <span className="text-[9px] font-bold text-suka-brown">PDF</span>
+                                  <span className="text-xs font-bold text-suka-brown">PDF</span>
                                 </div>
                               ) : (
                                 <img src={url} alt={`Nota ${idx + 1}`} className="w-full h-full object-cover" loading="lazy" />
@@ -599,6 +604,17 @@ export function KitchenVerifikasiModal({ poId, onClose, onSuccess }: Props) {
           </form>
         )}
       </div>
+
+      <ConfirmDialog
+        open={!!confirmWarningMsg}
+        onClose={() => setConfirmWarningMsg(null)}
+        onConfirm={executeSubmit}
+        title="Periksa Lagi Sebelum Disimpan"
+        description={confirmWarningMsg || ''}
+        confirmLabel="Tetap Simpan"
+        tone="warning"
+        busy={isSubmitting}
+      />
     </div>
   )
 }

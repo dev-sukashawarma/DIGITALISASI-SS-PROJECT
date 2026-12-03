@@ -19,10 +19,10 @@ export default function LedgerPage() {
 
   if (!outletStaff) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#fff8f1]">
+      <div className="min-h-screen flex items-center justify-center bg-suka-surface-warm">
         <div className="text-center space-y-4">
-          <Loader2 className="w-12 h-12 animate-spin text-[#701604] mx-auto" />
-          <p className="text-[#701604] font-bold uppercase tracking-wider text-sm">Memuat Data Karyawan...</p>
+          <Loader2 className="w-12 h-12 animate-spin text-suka-brown mx-auto" />
+          <p className="text-suka-brown font-bold uppercase tracking-wider text-sm">Memuat Data Karyawan...</p>
         </div>
       </div>
     );
@@ -30,14 +30,14 @@ export default function LedgerPage() {
 
   return (
     <AppLayout>
-      <div className="min-h-screen bg-[#fff8f1] text-[#1e1b15] pb-24">
+      <div className="min-h-screen bg-suka-surface-warm text-suka-text pb-24">
         {/* Header Banner */}
         <header className="bg-white/95 backdrop-blur-md border-b border-suka-brown/10 px-4 sm:px-6 py-4 flex items-center justify-between shadow-2xs sticky top-0 z-20">
           <div>
             <h1 className="text-lg sm:text-xl font-extrabold text-suka-brown tracking-tight truncate">
               Ledger Stok
             </h1>
-            <p className="text-[10px] text-suka-brown/60 font-bold uppercase tracking-wider mt-0.5">
+            <p className="text-xs text-suka-brown/60 font-bold uppercase tracking-wider mt-0.5">
               Buku Kas & Riwayat Mutasi Bahan
             </p>
           </div>

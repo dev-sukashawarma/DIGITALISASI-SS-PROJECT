@@ -50,14 +50,14 @@ export function ModalApproveManager({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-[#d9c2b2]/40 max-h-[90vh] overflow-y-auto">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
+      <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-suka-border/40 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between pb-4 border-b border-gray-100 mb-4">
           <div>
-            <span className="text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md uppercase tracking-wider">
+            <span className="text-xs font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md uppercase tracking-wider">
               Persetujuan AM / RM
             </span>
-            <h3 className="font-extrabold text-[#1e1b15] text-base mt-1">
+            <h3 className="font-extrabold text-suka-text text-base mt-1">
               Validasi Klaim Retur {retur.nomor_retur}
             </h3>
             <p className="text-xs text-gray-500 font-medium">
@@ -87,11 +87,11 @@ export function ModalApproveManager({
                   <span className="font-black text-sm text-gray-900">
                     {item.bahan_baku?.nama ?? 'Bahan Baku'}
                   </span>
-                  <p className="text-[11px] text-amber-950 font-bold mt-0.5">
+                  <p className="text-xs text-amber-950 font-bold mt-0.5">
                     Alasan: <span className="underline">{item.alasan}</span>
                   </p>
                   {item.catatan && (
-                    <p className="text-[11px] text-gray-600 italic">"{item.catatan}"</p>
+                    <p className="text-xs text-gray-600 italic">"{item.catatan}"</p>
                   )}
                 </div>
                 <div className="text-right">
@@ -118,8 +118,8 @@ export function ModalApproveManager({
                     />
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-bold text-gray-800">Foto Bahan Baku di Atas Timbangan</p>
-                      <p className="text-[10px] text-gray-500 mt-0.5">Fisik rusak & angka timbangan digital</p>
-                      <span className="text-[10px] text-amber-700 font-black flex items-center gap-1 mt-1">
+                      <p className="text-xs text-gray-500 mt-0.5">Fisik rusak & angka timbangan digital</p>
+                      <span className="text-xs text-amber-700 font-black flex items-center gap-1 mt-1">
                         Perbesar Foto <ExternalLink className="w-3 h-3" />
                       </span>
                     </div>
@@ -136,8 +136,8 @@ export function ModalApproveManager({
                         className="w-10 h-10 object-cover rounded-md"
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="text-[10px] font-bold text-gray-700 truncate">Foto Fisik</p>
-                        <span className="text-[9px] text-amber-700 font-semibold flex items-center gap-0.5">
+                        <p className="text-xs font-bold text-gray-700 truncate">Foto Fisik</p>
+                        <span className="text-xs text-amber-700 font-semibold flex items-center gap-0.5">
                           Perbesar <ExternalLink className="w-2.5 h-2.5" />
                         </span>
                       </div>
@@ -153,8 +153,8 @@ export function ModalApproveManager({
                         className="w-10 h-10 object-cover rounded-md"
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="text-[10px] font-bold text-gray-700 truncate">Foto Timbangan</p>
-                        <span className="text-[9px] text-amber-700 font-semibold flex items-center gap-0.5">
+                        <p className="text-xs font-bold text-gray-700 truncate">Foto Timbangan</p>
+                        <span className="text-xs text-amber-700 font-semibold flex items-center gap-0.5">
                           Perbesar <ExternalLink className="w-2.5 h-2.5" />
                         </span>
                       </div>
@@ -168,7 +168,7 @@ export function ModalApproveManager({
 
         {/* Catatan manager input */}
         <div className="mb-5">
-          <label className="block mb-1 text-[11px] font-bold text-gray-700">
+          <label className="block mb-1 text-xs font-bold text-gray-700">
             Catatan Keputusan AM / RM (Wajib jika menolak)
           </label>
           <textarea
@@ -215,7 +215,7 @@ export function ModalApproveManager({
 
         {/* Photo zoom modal overlay */}
         {activePhoto && (
-          <div
+          <div role="dialog" aria-modal="true"
             className="fixed inset-0 z-60 bg-black/80 flex items-center justify-center p-4 cursor-pointer"
             onClick={() => setActivePhoto(null)}
           >

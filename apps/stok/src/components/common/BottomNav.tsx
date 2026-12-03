@@ -6,10 +6,17 @@ import { usePathname } from 'next/navigation'
 import { useAuth } from '@suka/auth'
 import { useApprovalList } from '@/hooks/usePermintaan'
 import { useMutasiBadge } from '@/hooks/useMutasi'
-import { canViewPermintaanQueue } from '@/lib/stok/approver'
-import { canApproveWaste as checkCanApproveWaste } from '@/lib/stok/navAccess'
+import {
+  canViewPermintaanQueue,
+  canCatatTerimaVendor,
+  canLihatNotaVendor,
+} from '@/lib/stok/approver'
+import { canLihatKirimanVendor } from '@/lib/stok/kirimanVendor'
+import * as navAccess from '@/lib/stok/navAccess'
 import { usePendingWasteCount } from '@/hooks/useWaste'
 import { useInboundPoBadge } from '@/hooks/useInboundPoBadge'
+import { usePendingReturBadge } from '@/hooks/useRetur'
+import { AppModal } from '@/components/common/AppModal'
 import {
   LayoutDashboard,
   ClipboardList,
@@ -17,6 +24,7 @@ import {
   Truck,
   MoreHorizontal,
   Wallet,
+  Coins,
   Tag,
   Calculator,
   TrendingUp,
@@ -24,187 +32,97 @@ import {
   ArrowLeftRight,
   ArrowDownUp,
   Trash2,
-  X,
   ChevronRight,
   RotateCcw,
+  Repeat,
+  PackagePlus,
+  PackageCheck,
+  Receipt,
+  Scale,
+  FileCheck,
+  Store,
+  LogOut,
+  ExternalLink,
 } from 'lucide-react'
-import { usePendingReturBadge } from '@/hooks/useRetur'
+
+interface SecondaryMenuItem {
+  href: string
+  icon: React.ComponentType<{ className?: string }>
+  label: string
+  desc: string
+  badge?: number
+}
+
+interface PrimaryTab {
+  href?: string
+  icon: React.ComponentType<{ className?: string }>
+  label: string
+  badge?: number
+  isMore?: boolean
+}
 
 export function BottomNav() {
   const pathname = usePathname()
-  const { outletStaff } = useAuth()
+  const { outletStaff, signOut } = useAuth()
   const [isMoreOpen, setIsMoreOpen] = useState(false)
 
   const role = outletStaff?.role
   const isApprover = canViewPermintaanQueue(role)
-  const isKitchenOrAdmin = ['kitchen', 'purchasing', 'admin', 'admin_finance', 'owner', 'developer'].includes(role ?? '')
+  const isKitchenOrAdmin = [
+    'kitchen',
+    'purchasing',
+    'admin',
+    'admin_finance',
+    'owner',
+    'developer',
+  ].includes(role ?? '')
   const isLeaderOrSPV = ['spv', 'regional_manager', 'leader', 'area_manager'].includes(role ?? '')
-  // Inbound/Outbound = arus barang Gudang Pusat (vendor masuk, kirim ke outlet),
-  // diakses oleh staff gudang, admin, dan purchasing.
-  const canViewInboundOutbound = ['kitchen', 'admin', 'purchasing', 'developer'].includes(role ?? '')
-  const canApproveWaste = checkCanApproveWaste(role)
 
-  // 1. Pending Approvals
+  // Izin menu — sumber tunggal identik dengan AppSidebar (100% parity mobile <-> desktop)
+  const canReceivePO = navAccess.canReceivePO(role)
+  const canViewVendorPrices = navAccess.canViewVendorPrices(role)
+  const canApproveWaste = navAccess.canApproveWaste(role)
+  const canViewSales = navAccess.canViewSales(role)
+  const canViewBudgetOutlet = navAccess.canViewBudgetOutlet(role)
+  const canViewInboundOutbound = ['kitchen', 'admin', 'purchasing', 'developer'].includes(role ?? '')
+  const canViewHPP = [
+    'kitchen',
+    'purchasing',
+    'admin_finance',
+    'admin',
+    'owner',
+    'spv',
+    'regional_manager',
+    'developer',
+  ].includes(role ?? '')
+  const canViewNilaiPersediaan = [
+    'admin',
+    'owner',
+    'kitchen',
+    'purchasing',
+    'admin_finance',
+    'developer',
+  ].includes(role ?? '')
+  const canViewJurnalMutasi = navAccess.canViewJurnalMutasi(role)
+  const canCatatVendor = canCatatTerimaVendor(outletStaff?.outlet_id)
+  const canLihatNota = canLihatNotaVendor(role)
+  const canLihatKiriman = canLihatKirimanVendor(role)
+
+  // Live badges
   const { permintaan } = useApprovalList(isApprover)
   const pendingCount = permintaan.length
-
-  // 2. Pending Waste — head count, kunci bersama dengan sidebar & layout waste
   const pendingWasteCount = usePendingWasteCount(canApproveWaste)
-
-  // 3. Pending Inbound POs — kunci bersama dengan sidebar
-  const inboundPosCount = useInboundPoBadge(isKitchenOrAdmin)
-
-  // 4. Pending Mutasi Antar Outlet (Realtime)
+  const inboundPosCount = useInboundPoBadge(canReceivePO)
   const { badgeCount: pendingMutasiCount } = useMutasiBadge(outletStaff?.outlet_id)
+  const { badgeCount: pendingReturCount } = usePendingReturBadge(
+    role,
+    outletStaff?.outlet_id ?? undefined
+  )
 
-  // 5. Pending Retur & Refund (AM/RM approval, Kitchen verification)
-  const { badgeCount: pendingReturCount } = usePendingReturBadge(role, outletStaff?.outlet_id ?? undefined)
-
-  // Secondary drawer items for "Lainnya"
-  const kitchenAdminMoreItems = [
-    {
-      href: '/stok/refund',
-      icon: RotateCcw,
-      label: 'Retur & Refund Bahan',
-      desc: 'Verifikasi timbang & penerbitan SJ pengganti',
-      badge: pendingReturCount,
-    },
-    {
-      href: '/stok/budget-outlet',
-      icon: Wallet,
-      label: 'Plafon & Belanja',
-      desc: 'Monitoring limit & riwayat belanja outlet',
-      badge: 0,
-    },
-    {
-      href: '/stok/harga-bahan',
-      icon: Tag,
-      label: 'Master Harga Bahan Baku',
-      desc: 'Master harga beli & supplier bahan baku',
-      badge: 0,
-    },
-    {
-      href: '/stok/hpp-menu',
-      icon: Calculator,
-      label: 'Kalkulator HPP Menu',
-      desc: 'Simulasi HPP, margin & harga jual',
-      badge: 0,
-    },
-    {
-      href: '/stok/laporan-penjualan',
-      icon: TrendingUp,
-      label: 'Laporan Penjualan',
-      desc: 'Analisis omzet & utilisasi menu POS',
-      badge: 0,
-    },
-    {
-      href: '/stok/ledger',
-      icon: BookOpen,
-      label: 'Buku Ledger Stok',
-      desc: 'Kartu stok masuk, keluar & saldo',
-      badge: 0,
-    },
-    ...(canViewInboundOutbound
-      ? [
-          {
-            href: '/stok/inbound-outbound',
-            icon: ArrowDownUp,
-            label: 'Inbound / Outbound',
-            desc: 'Barang masuk vendor & keluar ke outlet',
-            badge: 0,
-          },
-        ]
-      : []),
-    {
-      href: '/stok/mutasi',
-      icon: ArrowLeftRight,
-      label: 'Mutasi Antar Outlet',
-      desc: 'Kirim & terima transfer stok',
-      badge: pendingMutasiCount,
-    },
-    {
-      href: canApproveWaste ? '/stok/waste/approval' : '/stok/waste/history',
-      icon: Trash2,
-      label: canApproveWaste ? 'Waste' : 'Riwayat Waste',
-      desc: canApproveWaste ? 'Persetujuan & riwayat bahan terbuang' : 'Histori laporan bahan terbuang',
-      badge: canApproveWaste ? pendingWasteCount : 0,
-    },
-  ]
-
-  const leaderMoreItems = [
-    {
-      href: '/stok/refund',
-      icon: RotateCcw,
-      label: 'Retur & Refund Bahan',
-      desc: 'Persetujuan & riwayat retur bahan core',
-      badge: pendingReturCount,
-    },
-    {
-      href: '/stok/budget-outlet',
-      icon: Wallet,
-      label: 'Plafon & Belanja',
-      desc: 'Monitoring limit & saldo outlet binaan',
-      badge: 0,
-    },
-    {
-      href: '/stok/ledger',
-      icon: BookOpen,
-      label: 'Buku Ledger Stok',
-      desc: 'Kartu stok masuk, keluar & saldo',
-      badge: 0,
-    },
-    {
-      href: '/stok/mutasi',
-      icon: ArrowLeftRight,
-      label: 'Mutasi Antar Outlet',
-      desc: 'Transfer stok antar outlet binaan',
-      badge: pendingMutasiCount,
-    },
-    {
-      href: '/stok/waste/history',
-      icon: Trash2,
-      label: 'Riwayat Waste',
-      desc: 'Histori laporan bahan terbuang',
-      badge: 0,
-    },
-  ]
-
-  const crewMoreItems = [
-    {
-      href: '/stok/refund',
-      icon: RotateCcw,
-      label: 'Retur & Refund Bahan',
-      desc: 'Pengajuan ganti fisik ayam, sapi, kulit',
-      badge: pendingReturCount,
-    },
-    {
-      href: '/stok/ledger',
-      icon: BookOpen,
-      label: 'Buku Ledger Stok',
-      desc: 'Kartu stok masuk, keluar & saldo',
-      badge: 0,
-    },
-    {
-      href: '/stok/mutasi',
-      icon: ArrowLeftRight,
-      label: 'Mutasi Antar Outlet',
-      desc: 'Kirim & terima transfer stok',
-      badge: pendingMutasiCount,
-    },
-  ]
-
-  // Primary bottom tabs (Max 5 items)
-  interface PrimaryTab {
-    href?: string
-    icon: React.ComponentType<{ className?: string }>
-    label: string
-    badge?: number
-    isMore?: boolean
-  }
-
+  // Primary bottom tabs (Max 5 items, mudah dijangkau ibu jari)
   let primaryTabs: PrimaryTab[] = []
 
-  if (isKitchenOrAdmin) {
+  if (isKitchenOrAdmin && canReceivePO) {
     primaryTabs = [
       { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
       { href: '/stok/permintaan', icon: ClipboardList, label: 'Permintaan', badge: pendingCount },
@@ -214,13 +132,10 @@ export function BottomNav() {
         icon: MoreHorizontal,
         label: 'Lainnya',
         isMore: true,
-        badge:
-          (pendingWasteCount > 0 ? pendingWasteCount : 0) +
-          (pendingMutasiCount > 0 ? pendingMutasiCount : 0) +
-          (pendingReturCount > 0 ? pendingReturCount : 0),
+        badge: pendingWasteCount + pendingMutasiCount + pendingReturCount,
       },
     ]
-  } else if (isLeaderOrSPV) {
+  } else if (isLeaderOrSPV || isKitchenOrAdmin) {
     primaryTabs = [
       { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
       { href: '/stok/permintaan', icon: ClipboardList, label: 'Permintaan', badge: pendingCount },
@@ -235,9 +150,7 @@ export function BottomNav() {
         icon: MoreHorizontal,
         label: 'Lainnya',
         isMore: true,
-        badge:
-          (pendingMutasiCount > 0 ? pendingMutasiCount : 0) +
-          (pendingReturCount > 0 ? pendingReturCount : 0),
+        badge: pendingMutasiCount + pendingReturCount,
       },
     ]
   } else {
@@ -250,18 +163,175 @@ export function BottomNav() {
         icon: MoreHorizontal,
         label: 'Lainnya',
         isMore: true,
-        badge:
-          (pendingMutasiCount > 0 ? pendingMutasiCount : 0) +
-          (pendingReturCount > 0 ? pendingReturCount : 0),
+        badge: pendingMutasiCount + pendingReturCount,
       },
     ]
   }
 
-  const moreItems = isKitchenOrAdmin
-    ? kitchenAdminMoreItems
-    : isLeaderOrSPV
-    ? leaderMoreItems
-    : crewMoreItems
+  const primaryHrefs = new Set(primaryTabs.map((t) => t.href).filter(Boolean))
+
+  // Secondary drawer items — seluruh rute di AppSidebar yang belum tampil di 4 tab utama
+  const moreItems: SecondaryMenuItem[] = [
+    ...(canCatatVendor
+      ? [
+          {
+            href: '/stok/terima-vendor',
+            icon: PackagePlus,
+            label: 'Terima dari Vendor',
+            desc: 'Catat penerimaan barang drop-ship langsung dari vendor',
+          },
+        ]
+      : []),
+    ...(canLihatNota
+      ? [
+          {
+            href: '/stok/nota-vendor',
+            icon: Receipt,
+            label: 'Cocokkan Nota Vendor',
+            desc: 'Verifikasi nota & catatan terima vendor outlet',
+          },
+        ]
+      : []),
+    ...(canLihatKiriman
+      ? [
+          {
+            href: '/stok/kiriman-vendor',
+            icon: PackageCheck,
+            label: 'Kiriman per Vendor',
+            desc: 'Rekap kiriman bahan baku per supplier',
+          },
+        ]
+      : []),
+    {
+      href: '/stok/refund',
+      icon: RotateCcw,
+      label: 'Retur & Refund Bahan',
+      desc: 'Pengajuan, persetujuan, dan verifikasi retur bahan',
+      badge: pendingReturCount,
+    },
+    ...(canReceivePO && !primaryHrefs.has('/stok/penerimaan-po')
+      ? [
+          {
+            href: '/stok/penerimaan-po',
+            icon: Truck,
+            label: 'Penerimaan PO',
+            desc: 'Konfirmasi barang masuk PO gudang pusat',
+            badge: inboundPosCount,
+          },
+        ]
+      : []),
+    ...(canViewBudgetOutlet || canViewSales
+      ? [
+          {
+            href: '/stok/budget-outlet',
+            icon: Wallet,
+            label: 'Plafon & Belanja Outlet',
+            desc: 'Monitoring limit & riwayat belanja outlet',
+          },
+        ]
+      : []),
+    ...(canViewVendorPrices
+      ? [
+          {
+            href: '/stok/harga-bahan',
+            icon: Tag,
+            label: 'Master Harga Bahan',
+            desc: 'Pantau fluktuasi harga beli & supplier bahan baku',
+          },
+        ]
+      : []),
+    ...(canViewNilaiPersediaan
+      ? [
+          {
+            href: '/stok/nilai-persediaan',
+            icon: Coins,
+            label: 'Nilai Persediaan',
+            desc: 'Valuasi stok bahan baku lintas gudang & outlet',
+          },
+        ]
+      : []),
+    ...(canViewHPP
+      ? [
+          {
+            href: '/stok/hpp-menu',
+            icon: Calculator,
+            label: 'HPP Setiap Menu',
+            desc: 'Simulasi HPP, margin & harga jual menu',
+          },
+        ]
+      : []),
+    ...(canViewSales
+      ? [
+          {
+            href: '/stok/laporan-penjualan',
+            icon: TrendingUp,
+            label: 'Laporan Penjualan',
+            desc: 'Analisis omzet & utilisasi menu POS',
+          },
+        ]
+      : []),
+    ...(canViewInboundOutbound
+      ? [
+          {
+            href: '/stok/inbound-outbound',
+            icon: ArrowDownUp,
+            label: 'Inbound / Outbound',
+            desc: 'Barang masuk vendor & keluar ke outlet',
+          },
+        ]
+      : []),
+    ...(canViewJurnalMutasi
+      ? [
+          {
+            href: '/stok/siklus-bahan',
+            icon: Repeat,
+            label: 'Siklus & Audit Bahan',
+            desc: 'Audit siklus keluar-masuk & selisih bahan',
+          },
+          {
+            href: '/stok/jurnal-mutasi',
+            icon: Scale,
+            label: 'Jurnal & Rekonsiliasi',
+            desc: 'Rekonsiliasi opname, mutasi, dan pemakaian POS',
+          },
+        ]
+      : []),
+    {
+      href: '/stok/ledger',
+      icon: BookOpen,
+      label: 'Ledger Stok',
+      desc: 'Kartu stok masuk, keluar & saldo berjalan',
+    },
+    {
+      href: '/stok/mutasi',
+      icon: ArrowLeftRight,
+      label: 'Mutasi Stok',
+      desc: 'Kirim & terima transfer stok antar outlet',
+      badge: pendingMutasiCount,
+    },
+    ...(!primaryHrefs.has('/stok/waste/approval') && !primaryHrefs.has('/stok/waste/history')
+      ? [
+          {
+            href: canApproveWaste ? '/stok/waste/approval' : '/stok/waste/history',
+            icon: Trash2,
+            label: canApproveWaste ? 'Persetujuan & Riwayat Waste' : 'Riwayat Waste',
+            desc: 'Laporan dan audit bahan rusak/terbuang',
+            badge: canApproveWaste ? pendingWasteCount : 0,
+          },
+        ]
+      : []),
+    ...(role?.toLowerCase() === 'developer'
+      ? [
+          {
+            href: '/stok/eom-closing',
+            icon: FileCheck,
+            label: 'EOM Stock Opname HUB',
+            desc: 'Penutupan opname akhir bulan (Developer)',
+          },
+        ]
+      : []),
+  ]
+
   const isMoreActive = moreItems.some((item) => pathname.startsWith(item.href))
 
   const isTabActive = (tab: PrimaryTab) => {
@@ -273,18 +343,60 @@ export function BottomNav() {
     return tab.href === '/dashboard' ? pathname === '/dashboard' : pathname.startsWith(tab.href)
   }
 
+  const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com'
+  let resolvedPortalUrl = portalUrl
+  if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
+    resolvedPortalUrl = 'http://localhost:3010'
+  }
+
+  const handleLogout = async () => {
+    setIsMoreOpen(false)
+    await signOut()
+    window.location.href = resolvedPortalUrl
+  }
+
   return (
     <>
-      {/* ── Main Fixed Bottom Nav (< lg) ── */}
+      {/* Main Fixed Bottom Nav (< lg) */}
       <nav
         aria-label="Navigasi Bawah Mobile"
-        className="fixed bottom-0 left-0 right-0 z-40 bg-[#fffdfa]/95 backdrop-blur-md border-t border-suka-brown/15 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-safe"
+        className="fixed bottom-0 left-0 right-0 z-40 bg-suka-canvas/95 backdrop-blur-md border-t border-suka-border/60 shadow-[0_-4px_20px_rgba(64,10,7,0.06)] pb-safe"
       >
-        <div className="max-w-md mx-auto grid grid-cols-5 items-center h-16 px-1">
+        <div className="max-w-lg mx-auto grid grid-cols-5 items-center min-h-16 px-1">
           {primaryTabs.map((tab, idx) => {
             const active = isTabActive(tab)
             const Icon = tab.icon
             const badge = tab.badge ?? 0
+
+            const commonClasses = `flex flex-col items-center justify-center min-h-14 w-full relative transition-colors active:scale-95 cursor-pointer rounded-xl ${
+              active ? 'text-suka-orange' : 'text-suka-text-muted hover:text-suka-brown'
+            }`
+
+            const innerContent = (
+              <>
+                <div className="relative flex items-center justify-center">
+                  <div
+                    className={`p-1.5 rounded-xl transition-colors ${
+                      active ? 'bg-suka-orange/15 text-suka-orange' : ''
+                    }`}
+                  >
+                    <Icon className="size-5" aria-hidden="true" />
+                  </div>
+                  {badge > 0 && (
+                    <span className="absolute -top-1 -right-1.5 bg-suka-danger text-white text-[10px] min-w-4 h-4 px-1 flex items-center justify-center rounded-full font-extrabold border-2 border-suka-canvas leading-none">
+                      {badge > 99 ? '99+' : badge}
+                    </span>
+                  )}
+                </div>
+                <span
+                  className={`text-[11px] tracking-tight leading-tight mt-0.5 truncate max-w-full px-0.5 ${
+                    active ? 'text-suka-orange font-extrabold' : 'text-suka-text-muted font-semibold'
+                  }`}
+                >
+                  {tab.label}
+                </span>
+              </>
+            )
 
             if (tab.isMore) {
               return (
@@ -292,31 +404,11 @@ export function BottomNav() {
                   key={`tab-more-${idx}`}
                   type="button"
                   onClick={() => setIsMoreOpen(true)}
-                  className={`flex flex-col items-center justify-center h-full w-full relative transition-all active:scale-95 cursor-pointer ${
-                    active ? 'text-suka-orange' : 'text-suka-brown/60 hover:text-suka-brown'
-                  }`}
+                  aria-expanded={isMoreOpen}
+                  aria-haspopup="dialog"
+                  className={commonClasses}
                 >
-                  <div className="relative flex items-center justify-center">
-                    <div
-                      className={`p-1 rounded-xl transition-colors ${
-                        active ? 'bg-suka-orange/15 text-suka-orange' : ''
-                      }`}
-                    >
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    {badge > 0 && (
-                      <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[9px] min-w-4 h-4 px-0.5 flex items-center justify-center rounded-full font-black border-2 border-white shadow-xs animate-in zoom-in">
-                        {badge > 9 ? '9+' : badge}
-                      </span>
-                    )}
-                  </div>
-                  <span
-                    className={`text-[10px] font-black tracking-tight leading-tight mt-0.5 ${
-                      active ? 'text-suka-orange font-black' : 'text-suka-brown/70 font-semibold'
-                    }`}
-                  >
-                    {tab.label}
-                  </span>
+                  {innerContent}
                 </button>
               )
             }
@@ -326,122 +418,101 @@ export function BottomNav() {
                 key={tab.href}
                 href={tab.href!}
                 aria-current={active ? 'page' : undefined}
-                className={`flex flex-col items-center justify-center h-full w-full relative transition-all active:scale-95 cursor-pointer ${
-                  active ? 'text-suka-orange' : 'text-suka-brown/60 hover:text-suka-brown'
-                }`}
+                className={commonClasses}
               >
-                <div className="relative flex items-center justify-center">
-                  <div
-                    className={`p-1 rounded-xl transition-colors ${
-                      active ? 'bg-suka-orange/15 text-suka-orange' : ''
-                    }`}
-                  >
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  {badge > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[9px] min-w-4 h-4 px-0.5 flex items-center justify-center rounded-full font-black border-2 border-white shadow-xs animate-in zoom-in">
-                      {badge > 9 ? '9+' : badge}
-                    </span>
-                  )}
-                </div>
-                <span
-                  className={`text-[10px] tracking-tight leading-tight mt-0.5 truncate max-w-full px-0.5 ${
-                    active ? 'text-suka-orange font-black' : 'text-suka-brown/70 font-semibold'
-                  }`}
-                >
-                  {tab.label}
-                </span>
+                {innerContent}
               </Link>
             )
           })}
         </div>
       </nav>
 
-      {/* ── Menu Lainnya Bottom Sheet Modal ── */}
-      {isMoreOpen && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-end lg:hidden">
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200"
-            onClick={() => setIsMoreOpen(false)}
-          />
+      {/* Menu Lainnya Accessible Bottom Sheet */}
+      <AppModal
+        open={isMoreOpen}
+        onClose={() => setIsMoreOpen(false)}
+        variant="sheet"
+        size="md"
+        title="Menu & Fitur Lainnya"
+        subtitle="Akses lengkap seluruh modul dan laporan stok"
+        footer={
+          <div className="w-full grid grid-cols-2 gap-2.5">
+            <a
+              href={resolvedPortalUrl}
+              className="min-h-11 px-3 py-2 rounded-xl border border-suka-border bg-suka-surface hover:bg-suka-surface-muted text-suka-brown text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <Store className="size-4 text-suka-orange shrink-0" aria-hidden="true" />
+              <span>Portal Aplikasi</span>
+              <ExternalLink className="size-3.5 opacity-60 shrink-0" aria-hidden="true" />
+            </a>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="min-h-11 px-3 py-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-suka-danger text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <LogOut className="size-4 shrink-0" aria-hidden="true" />
+              <span>Keluar</span>
+            </button>
+          </div>
+        }
+      >
+        <div className="grid grid-cols-1 gap-2">
+          {moreItems.map((item) => {
+            const ItemIcon = item.icon
+            const active = pathname.startsWith(item.href)
+            const badge = item.badge ?? 0
 
-          {/* Drawer Content */}
-          <div className="relative z-10 bg-white border-t border-suka-brown/15 rounded-t-3xl shadow-2xl p-5 pb-8 max-h-[85vh] overflow-y-auto animate-in slide-in-from-bottom duration-250">
-            {/* Handle bar */}
-            <div className="w-12 h-1.5 bg-suka-brown/20 rounded-full mx-auto mb-4" />
-
-            <div className="flex items-center justify-between pb-3 border-b border-suka-brown/10 mb-4">
-              <div>
-                <h3 className="text-base font-black text-suka-brown tracking-tight">Menu & Fitur Lainnya</h3>
-                <p className="text-[11px] text-suka-brown/60">Akses cepat modul dan laporan operasional stok</p>
-              </div>
-              <button
-                type="button"
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
                 onClick={() => setIsMoreOpen(false)}
-                className="w-8 h-8 rounded-full bg-suka-cream/50 flex items-center justify-center text-suka-brown/60 hover:text-suka-brown hover:bg-suka-cream transition-colors cursor-pointer"
+                aria-current={active ? 'page' : undefined}
+                className={`p-3 rounded-xl border transition-colors flex items-center justify-between gap-3 group min-h-14 ${
+                  active
+                    ? 'bg-suka-surface-tint border-suka-orange ring-1 ring-suka-orange/30'
+                    : 'bg-suka-surface hover:bg-suka-surface-warm border-suka-border-subtle'
+                }`}
               >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* List of secondary tools */}
-            <div className="grid grid-cols-1 gap-2.5">
-              {moreItems.map((item) => {
-                const ItemIcon = item.icon
-                const active = pathname.startsWith(item.href)
-
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setIsMoreOpen(false)}
-                    className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 group active:scale-[0.99] ${
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`size-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
                       active
-                        ? 'bg-suka-orange/10 border-suka-orange ring-1 ring-suka-orange/30'
-                        : 'bg-white hover:bg-suka-cream/30 border-suka-brown/10'
+                        ? 'bg-suka-orange text-white'
+                        : 'bg-suka-surface-muted text-suka-brown group-hover:bg-suka-orange group-hover:text-white'
                     }`}
                   >
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
-                          active
-                            ? 'bg-suka-orange text-white shadow-2xs'
-                            : 'bg-suka-cream text-suka-brown/80 group-hover:bg-suka-orange group-hover:text-white'
+                    <ItemIcon className="size-5" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p
+                        className={`text-sm font-bold tracking-tight truncate ${
+                          active ? 'text-suka-brown' : 'text-suka-text group-hover:text-suka-brown'
                         }`}
                       >
-                        <ItemIcon className="w-5 h-5" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p
-                            className={`text-xs font-black tracking-tight truncate ${
-                              active ? 'text-suka-orange' : 'text-suka-brown group-hover:text-suka-orange'
-                            }`}
-                          >
-                            {item.label}
-                          </p>
-                          {item.badge > 0 && (
-                            <span className="bg-red-500 text-white text-[9px] font-black px-1.5 py-0.2 rounded-full">
-                              {item.badge}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[10px] text-suka-brown/60 truncate mt-0.5">{item.desc}</p>
-                      </div>
+                        {item.label}
+                      </p>
+                      {badge > 0 && (
+                        <span className="bg-suka-danger text-white text-xs font-bold px-2 py-0.5 rounded-full leading-none">
+                          {badge}
+                        </span>
+                      )}
                     </div>
-                    <ChevronRight
-                      className={`w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5 ${
-                        active ? 'text-suka-orange' : 'text-suka-brown/30'
-                      }`}
-                    />
-                  </Link>
-                )
-              })}
-            </div>
-          </div>
+                    <p className="text-xs text-suka-text-muted truncate mt-0.5">{item.desc}</p>
+                  </div>
+                </div>
+                <ChevronRight
+                  className={`size-4 shrink-0 transition-transform group-hover:translate-x-0.5 ${
+                    active ? 'text-suka-orange' : 'text-suka-text-muted/50'
+                  }`}
+                  aria-hidden="true"
+                />
+              </Link>
+            )
+          })}
         </div>
-      )}
+      </AppModal>
     </>
   )
 }

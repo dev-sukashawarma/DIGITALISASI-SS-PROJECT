@@ -6,7 +6,7 @@ export const metadata = {
 
 export default function Page() {
   return (
-    <main className="w-full min-h-screen bg-[#fff8f1]">
+    <main className="w-full min-h-screen bg-suka-surface-warm">
       <LiveMonitoringPage />
     </main>
   );

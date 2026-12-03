@@ -104,7 +104,7 @@ export function HargaBahanFilterBar({
           <button
             type="button"
             onClick={onExportCsv}
-            className="flex items-center gap-1.5 px-3.5 py-2.5 bg-[#701604] hover:bg-[#87200a] text-white text-xs font-black rounded-2xl transition-all shadow-xs active:scale-95 cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2.5 bg-suka-brown hover:bg-[#87200a] text-white text-xs font-black rounded-2xl transition-all shadow-xs active:scale-95 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Export CSV</span>
@@ -114,7 +114,7 @@ export function HargaBahanFilterBar({
 
       {/* Baris 2: Quick Status Pills */}
       <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pt-1 border-t border-suka-brown/5">
-        <span className="text-[11px] font-bold text-suka-brown/50 uppercase tracking-wider shrink-0 mr-1">
+        <span className="text-xs font-bold text-suka-brown/50 uppercase tracking-wider shrink-0 mr-1">
           Status:
         </span>
         {[

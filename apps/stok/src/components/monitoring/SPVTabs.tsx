@@ -1,96 +1,63 @@
-'use client';
+'use client'
 
-import React from 'react';
+import React from 'react'
+import { LayoutGrid, AlertOctagon } from 'lucide-react'
 
-export type SPVTabId = 
-  | 'overview' 
-  | 'alerts' 
-  | 'approval' 
-  | 'retur_approval' 
-  | 'waste_approval' 
-  | 'po_inbound' 
-  | 'harga_bahan' 
-  | 'budget_outlet';
+export type SPVTabId = 'overview' | 'alerts'
 
 interface SPVTabsProps {
-  activeTab: SPVTabId;
-  onTabChange: (tab: SPVTabId) => void;
-  alertCount: number;
-  approvalCount: number;
-  returApprovalCount?: number;
-  wasteApprovalCount?: number;
-  poInboundCount?: number;
-  readOnlyTabs?: boolean;
-  showPOInbound?: boolean;
-  showReturApproval?: boolean;
-  showApproval?: boolean;
-  showBudgetOutlet?: boolean;
-  showWasteApproval?: boolean;
-  showHargaBahan?: boolean;
-  wasteTabLabel?: string;
+  activeTab: SPVTabId
+  onTabChange: (tab: SPVTabId) => void
+  alertCount: number
 }
 
-export function SPVTabs({ 
-  activeTab, 
-  onTabChange, 
-  alertCount, 
-  approvalCount, 
-  returApprovalCount,
-  wasteApprovalCount, 
-  poInboundCount, 
-  readOnlyTabs = false,
-  showPOInbound = false,
-  showReturApproval = false,
-  showApproval = false,
-  showBudgetOutlet = false,
-  showWasteApproval = false,
-  showHargaBahan = false,
-  wasteTabLabel = 'Approval Waste',
-}: SPVTabsProps) {
-  const allTabs: { id: SPVTabId; label: string; count: number | null }[] = [
-    { id: 'overview', label: 'Overview Stok', count: null },
-    { id: 'alerts', label: 'Peringatan Stok', count: alertCount },
-    ...(showApproval ? [{ id: 'approval' as SPVTabId, label: 'Approval Permintaan', count: approvalCount }] : []),
-    ...(showReturApproval ? [{ id: 'retur_approval' as SPVTabId, label: 'Approval Retur', count: returApprovalCount || 0 }] : []),
-    ...(showBudgetOutlet ? [{ id: 'budget_outlet' as SPVTabId, label: 'Plafon & Belanja Outlet', count: null }] : []),
-    ...(showWasteApproval ? [{ id: 'waste_approval' as SPVTabId, label: wasteTabLabel, count: wasteApprovalCount || 0 }] : []),
-    ...(showPOInbound ? [{ id: 'po_inbound' as SPVTabId, label: 'Penerimaan PO Supplier', count: poInboundCount || 0 }] : []),
-    ...(showHargaBahan ? [{ id: 'harga_bahan' as SPVTabId, label: 'Master Harga Bahan Baku', count: null }] : []),
-  ];
-
-  const tabs = readOnlyTabs
-    ? allTabs.filter(t => t.id === 'overview' || t.id === 'alerts')
-    : allTabs;
+export function SPVTabs({ activeTab, onTabChange, alertCount }: SPVTabsProps) {
+  const tabs: {
+    id: SPVTabId
+    label: string
+    icon: React.ComponentType<{ className?: string }>
+    count: number | null
+  }[] = [
+    { id: 'overview', label: 'Semua Stok Outlet', icon: LayoutGrid, count: null },
+    { id: 'alerts', label: 'Perlu Perhatian (Kritis)', icon: AlertOctagon, count: alertCount },
+  ]
 
   return (
-    <nav className="bg-white border-b border-suka-brown/10 px-4 md:px-6 flex items-center gap-2 overflow-x-auto scrollbar-none whitespace-nowrap py-2">
+    <div
+      role="tablist"
+      aria-label="Tampilan Monitoring Stok"
+      className="bg-suka-surface border-b border-suka-border-subtle px-4 sm:px-6 flex items-center gap-2 overflow-x-auto scrollbar-none whitespace-nowrap py-2"
+    >
       {tabs.map((tab) => {
-        const isActive = activeTab === tab.id;
+        const isActive = activeTab === tab.id
+        const Icon = tab.icon
         return (
           <button
             key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={isActive}
             onClick={() => onTabChange(tab.id)}
-            className={`px-3.5 py-2 rounded-xl text-xs md:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            className={`min-h-11 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors inline-flex items-center gap-2 cursor-pointer ${
               isActive
-                ? 'bg-suka-orange text-white shadow-2xs'
-                : 'text-suka-brown/70 hover:text-suka-brown hover:bg-suka-cream/50'
+                ? 'bg-suka-orange text-white shadow-xs'
+                : 'text-suka-text-muted hover:text-suka-brown hover:bg-suka-surface-muted'
             }`}
           >
+            <Icon className="size-4 shrink-0" aria-hidden="true" />
             <span>{tab.label}</span>
             {tab.count !== null && tab.count > 0 && (
               <span
-                className={`text-[10px] font-black px-1.5 py-0.5 rounded-full ${
-                  isActive
-                    ? 'bg-white text-suka-orange'
-                    : 'bg-red-500 text-white'
+                className={`text-xs font-extrabold px-2 py-0.5 rounded-full leading-none tabular-nums ${
+                  isActive ? 'bg-white text-suka-orange' : 'bg-suka-danger text-white'
                 }`}
               >
                 {tab.count}
               </span>
             )}
           </button>
-        );
+        )
       })}
-    </nav>
-  );
+    </div>
+  )
 }

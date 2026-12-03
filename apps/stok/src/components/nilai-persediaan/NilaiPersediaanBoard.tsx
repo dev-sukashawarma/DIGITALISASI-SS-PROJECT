@@ -51,7 +51,7 @@ export function NilaiPersediaanBoard() {
 
   if (loading) {
     return (
-      <div className="rounded-xl border border-[#d9c2b2]/50 bg-white p-8 text-center text-[#8b6f5c]">
+      <div className="rounded-xl border border-suka-border/50 bg-white p-8 text-center text-[#8b6f5c]">
         Menghitung nilai persediaan…
       </div>
     )
@@ -68,8 +68,8 @@ export function NilaiPersediaanBoard() {
 
   if (outlets.length === 0) {
     return (
-      <div className="rounded-xl border border-[#d9c2b2]/50 bg-[#faf2e9] p-6">
-        <p className="font-semibold text-[#701604]">Tidak ada data nilai persediaan</p>
+      <div className="rounded-xl border border-suka-border/50 bg-suka-surface-muted p-6">
+        <p className="font-semibold text-suka-brown">Tidak ada data nilai persediaan</p>
         <p className="mt-2 text-sm text-[#8b6f5c]">
           Halaman ini menampilkan harga beli, jadi hanya bisa dibuka oleh role yang
           berhak melihatnya — admin, owner, kitchen, purchasing, dan admin&nbsp;finance.
@@ -84,7 +84,7 @@ export function NilaiPersediaanBoard() {
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#701604]">Nilai Persediaan</h1>
+          <h1 className="text-2xl font-bold text-suka-brown">Nilai Persediaan</h1>
           <p className="mt-1 max-w-2xl text-sm text-[#8b6f5c]">
             Uang yang sedang berbentuk barang — bahan baku yang sudah dibayar tapi
             belum terjual, di gudang maupun di outlet.
@@ -92,7 +92,7 @@ export function NilaiPersediaanBoard() {
         </div>
         <button
           onClick={() => refresh()}
-          className="flex shrink-0 items-center gap-2 rounded-lg border border-[#d9c2b2] bg-white px-3 py-2 text-sm text-[#701604] hover:bg-[#faf2e9]"
+          className="flex shrink-0 items-center gap-2 rounded-lg border border-suka-border bg-white px-3 py-2 text-sm text-suka-brown hover:bg-suka-surface-muted"
         >
           <RefreshCw className="h-4 w-4" />
           Muat ulang
@@ -109,8 +109,8 @@ export function NilaiPersediaanBoard() {
           label="Nilai Pasti"
           nilai={rupiahRingkas(total.nilai_pasti)}
           desc="Angka ini bisa dipegang"
-          aksen="text-[#701604]"
-          latar="bg-[#faf2e9]"
+          aksen="text-suka-brown"
+          latar="bg-suka-surface-muted"
         />
         <Kartu
           icon={AlertTriangle}
@@ -151,11 +151,11 @@ export function NilaiPersediaanBoard() {
 
       {/* Master data belum lengkap — muncul hanya kalau ada */}
       {total.jml_data_kurang > 0 && (
-        <div className="rounded-xl border border-[#d9c2b2]/60 bg-white p-4">
+        <div className="rounded-xl border border-suka-border/60 bg-white p-4">
           <div className="flex gap-3">
             <HelpCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#8b6f5c]" />
             <div className="space-y-1 text-sm text-[#5a4638]">
-              <p className="font-semibold text-[#701604]">
+              <p className="font-semibold text-suka-brown">
                 {total.jml_data_kurang} baris belum bisa dinilai
               </p>
               <p>
@@ -196,9 +196,9 @@ export function NilaiPersediaanBoard() {
       )}
 
       {/* Tabel per outlet */}
-      <div className="overflow-hidden rounded-xl border border-[#d9c2b2]/50 bg-white">
+      <div className="overflow-hidden rounded-xl border border-suka-border/50 bg-white">
         <table className="w-full text-sm">
-          <thead className="bg-[#faf2e9] text-xs uppercase tracking-wide text-[#8b6f5c]">
+          <thead className="bg-suka-surface-muted text-xs uppercase tracking-wide text-[#8b6f5c]">
             <tr>
               <th className="px-4 py-3 text-left font-semibold">Lokasi</th>
               <th className="px-4 py-3 text-right font-semibold">Bahan</th>
@@ -213,7 +213,7 @@ export function NilaiPersediaanBoard() {
                 <React.Fragment key={o.outlet_id}>
                   <tr
                     onClick={() => toggle(o.outlet_id)}
-                    className="cursor-pointer border-t border-[#d9c2b2]/30 hover:bg-[#faf2e9]/60"
+                    className="cursor-pointer border-t border-suka-border/30 hover:bg-suka-surface-muted/60"
                   >
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
@@ -222,21 +222,21 @@ export function NilaiPersediaanBoard() {
                         ) : (
                           <ChevronRight className="h-4 w-4 text-[#8b6f5c]" />
                         )}
-                        <span className="font-medium text-[#701604]">{o.outlet}</span>
+                        <span className="font-medium text-suka-brown">{o.outlet}</span>
                         {kelompokLokasiPersediaan(o) === 'gudang' && (
-                          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
                             GUDANG
                           </span>
                         )}
                         {kelompokLokasiPersediaan(o) === 'lainnya' && (
-                          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-600">
+                          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600">
                             NON-OPERASIONAL
                           </span>
                         )}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-right text-[#8b6f5c]">{o.jml_bahan}</td>
-                    <td className="px-4 py-3 text-right font-semibold text-[#701604]">
+                    <td className="px-4 py-3 text-right font-semibold text-suka-brown">
                       {rupiah(o.nilai_pasti + o.nilai_belum_pasti)}
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -247,7 +247,7 @@ export function NilaiPersediaanBoard() {
                           </span>
                         )}
                         {o.jml_data_kurang > 0 && (
-                          <span className="rounded-full bg-[#faf2e9] px-2 py-0.5 text-xs font-semibold text-[#8b6f5c]">
+                          <span className="rounded-full bg-suka-surface-muted px-2 py-0.5 text-xs font-semibold text-[#8b6f5c]">
                             {o.jml_data_kurang} tanpa harga
                           </span>
                         )}
@@ -266,11 +266,11 @@ export function NilaiPersediaanBoard() {
               )
             })}
           </tbody>
-          <tfoot className="border-t-2 border-[#d9c2b2] bg-[#faf2e9]">
+          <tfoot className="border-t-2 border-suka-border bg-suka-surface-muted">
             <tr>
-              <td className="px-4 py-3 font-bold text-[#701604]">TOTAL PASTI</td>
+              <td className="px-4 py-3 font-bold text-suka-brown">TOTAL PASTI</td>
               <td />
-              <td className="px-4 py-3 text-right font-bold text-[#701604]">
+              <td className="px-4 py-3 text-right font-bold text-suka-brown">
                 {rupiah(total.nilai_pasti)}
               </td>
               <td className="px-4 py-3 text-right text-xs text-[#8b6f5c]">
@@ -280,7 +280,7 @@ export function NilaiPersediaanBoard() {
               </td>
             </tr>
             {total.jml_belum_pasti > 0 && (
-              <tr className="border-t border-[#d9c2b2]/40">
+              <tr className="border-t border-suka-border/40">
                 <td className="px-4 py-3 text-sm text-amber-800">
                   + belum pasti ({total.jml_belum_pasti} baris)
                 </td>
@@ -294,7 +294,7 @@ export function NilaiPersediaanBoard() {
               </tr>
             )}
             {total.jml_data_kurang > 0 && (
-              <tr className="border-t border-[#d9c2b2]/40">
+              <tr className="border-t border-suka-border/40">
                 <td className="px-4 py-3 text-sm text-[#8b6f5c]">
                   + belum bisa dinilai ({total.jml_data_kurang} baris)
                 </td>
@@ -328,7 +328,7 @@ function Kartu({
   latar: string
 }) {
   return (
-    <div className={`rounded-xl border border-[#d9c2b2]/50 ${latar} p-4`}>
+    <div className={`rounded-xl border border-suka-border/50 ${latar} p-4`}>
       <div className="flex items-center gap-2">
         <Icon className={`h-4 w-4 ${aksen}`} />
         <span className="text-xs font-semibold uppercase tracking-wide text-[#8b6f5c]">
@@ -346,16 +346,16 @@ function BarisBahan({ item }: { item: NilaiPersediaanRow }) {
   const dataKurang = item.status === 'data_belum_lengkap'
 
   return (
-    <tr className="border-t border-[#d9c2b2]/20 bg-[#fffdfa]">
+    <tr className="border-t border-suka-border/20 bg-suka-canvas">
       <td className="px-4 py-2 pl-10">
         <span className="text-[#5a4638]">{item.bahan}</span>
         {item.status === 'skala_belum_pasti' && (
-          <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+          <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800">
             satuan belum pasti
           </span>
         )}
         {dataKurang && (
-          <span className="ml-2 rounded bg-[#faf2e9] px-1.5 py-0.5 text-[10px] font-semibold text-[#8b6f5c]">
+          <span className="ml-2 rounded bg-suka-surface-muted px-1.5 py-0.5 text-xs font-semibold text-[#8b6f5c]">
             {item.harga_beli == null ? 'harga belum diisi' : 'isi kemasan belum diisi'}
           </span>
         )}

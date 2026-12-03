@@ -97,32 +97,32 @@ export function WasteModal({ outletId, bahanBaku, onClose, onSuccess }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-      <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl border border-[#d9c2b2]/50 animate-in fade-in zoom-in-95 duration-150">
-        <div className="border-b border-[#d9c2b2]/20 pb-3 mb-4">
-          <span className="text-[10px] font-black uppercase tracking-wider text-[#6d3900] bg-[#ffdcc2] px-2 py-0.5 rounded">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+      <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl border border-suka-border/50 animate-fade-in">
+        <div className="border-b border-suka-border/20 pb-3 mb-4">
+          <span className="text-xs font-black uppercase tracking-wider text-suka-amber-ink bg-suka-surface-peach px-2 py-0.5 rounded">
             Lapor Waste
           </span>
-          <h2 className="text-lg font-black text-[#701604] mt-1">{bahanBaku.nama}</h2>
+          <h2 className="text-lg font-black text-suka-brown mt-1">{bahanBaku.nama}</h2>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Unit selection & Qty input */}
           <div className="space-y-2">
             <div className="flex justify-between items-center">
-              <label className="block text-xs font-bold text-[#544437] uppercase tracking-wide">
+              <label className="block text-xs font-bold text-suka-text-muted uppercase tracking-wide">
                 Jumlah Waste
               </label>
               {(hasSmallUnit || hasMediumUnit) && (
-                <div className="flex items-center gap-1 bg-[#faf2e9] p-0.5 rounded-lg border border-[#d9c2b2]/40">
+                <div className="flex items-center gap-1 bg-suka-surface-muted p-0.5 rounded-lg border border-suka-border/40">
                   {hasSmallUnit && (
                     <button
                       type="button"
                       onClick={() => setSelectedUnitType('kecil')}
                       className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all ${
                         selectedUnitType === 'kecil'
-                          ? 'bg-[#701604] text-white shadow-xs'
-                          : 'text-[#544437]/80 hover:text-[#701604]'
+                          ? 'bg-suka-brown text-white shadow-xs'
+                          : 'text-suka-text-muted/80 hover:text-suka-brown'
                       }`}
                     >
                       {bahanBaku.satuan_kecil}
@@ -134,8 +134,8 @@ export function WasteModal({ outletId, bahanBaku, onClose, onSuccess }: Props) {
                       onClick={() => setSelectedUnitType('tengah')}
                       className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all ${
                         selectedUnitType === 'tengah'
-                          ? 'bg-[#701604] text-white shadow-xs'
-                          : 'text-[#544437]/80 hover:text-[#701604]'
+                          ? 'bg-suka-brown text-white shadow-xs'
+                          : 'text-suka-text-muted/80 hover:text-suka-brown'
                       }`}
                     >
                       {bahanBaku.satuan_tengah}
@@ -146,8 +146,8 @@ export function WasteModal({ outletId, bahanBaku, onClose, onSuccess }: Props) {
                     onClick={() => setSelectedUnitType('besar')}
                     className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all ${
                       selectedUnitType === 'besar'
-                        ? 'bg-[#701604] text-white shadow-xs'
-                        : 'text-[#544437]/80 hover:text-[#701604]'
+                        ? 'bg-suka-brown text-white shadow-xs'
+                        : 'text-suka-text-muted/80 hover:text-suka-brown'
                     }`}
                   >
                     {bahanBaku.satuan}
@@ -167,14 +167,14 @@ export function WasteModal({ outletId, bahanBaku, onClose, onSuccess }: Props) {
                 className="pr-16 font-bold"
                 required
               />
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#544437]/60 pointer-events-none">
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-suka-text-muted/60 pointer-events-none">
                 {activeUnitLabel}
               </span>
             </div>
 
             {/* Live conversion info */}
             {qtyNum > 0 && selectedUnitType !== 'besar' && (
-              <p className="text-[11px] font-semibold text-[#006e24] bg-[#e8f5e9] px-2.5 py-1 rounded-lg border border-[#93f997]/40 flex items-center gap-1.5">
+              <p className="text-xs font-semibold text-suka-success-deep bg-suka-success-soft px-2.5 py-1 rounded-lg border border-[#93f997]/40 flex items-center gap-1.5">
                 <Info className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   Setara dengan <span className="font-bold">{round2(finalQtyBesar)} {bahanBaku.satuan}</span>
@@ -184,7 +184,7 @@ export function WasteModal({ outletId, bahanBaku, onClose, onSuccess }: Props) {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-[#544437] uppercase tracking-wide mb-1">Alasan Waste</label>
+            <label className="block text-xs font-bold text-suka-text-muted uppercase tracking-wide mb-1">Alasan Waste</label>
             <Select
               value={reason}
               onChange={setReason}
@@ -192,13 +192,13 @@ export function WasteModal({ outletId, bahanBaku, onClose, onSuccess }: Props) {
               searchPlaceholder="Cari alasan waste..."
               aria-label="Alasan Waste"
               required
-              triggerClassName="h-10 border-[#d9c2b2]/60 text-[#1e1b15] font-semibold"
+              triggerClassName="h-10 border-suka-border/60 text-suka-text font-semibold"
               options={WASTE_REASONS.map((r) => ({ value: r, label: r }))}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-[#544437] uppercase tracking-wide mb-1">Foto Bukti</label>
+            <label className="block text-xs font-bold text-suka-text-muted uppercase tracking-wide mb-1">Foto Bukti</label>
             <Input 
               type="file" 
               accept="image/*"
@@ -206,14 +206,14 @@ export function WasteModal({ outletId, bahanBaku, onClose, onSuccess }: Props) {
               onChange={e => setFile(e.target.files?.[0] || null)}
               required
             />
-            <p className="text-[10px] text-[#544437]/60 mt-1 font-medium">Gunakan kamera HP untuk memotret fisik barang yang waste.</p>
+            <p className="text-xs text-suka-text-muted/60 mt-1 font-medium">Gunakan kamera HP untuk memotret fisik barang yang waste.</p>
           </div>
           
-          <div className="flex gap-2 justify-end pt-3 border-t border-[#d9c2b2]/20 mt-4">
+          <div className="flex gap-2 justify-end pt-3 border-t border-suka-border/20 mt-4">
             <Button type="button" variant="secondary" onClick={onClose} disabled={loading} className="rounded-xl font-bold text-xs">
               Batal
             </Button>
-            <Button type="submit" disabled={loading} className="bg-[#701604] hover:bg-[#571003] text-white rounded-xl font-bold text-xs shadow-sm">
+            <Button type="submit" disabled={loading} className="bg-suka-brown hover:bg-suka-brown-dark text-white rounded-xl font-bold text-xs shadow-sm">
               {loading ? 'Mengirim...' : 'Kirim Laporan'}
             </Button>
           </div>

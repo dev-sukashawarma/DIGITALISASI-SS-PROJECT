@@ -44,7 +44,7 @@ export default function PermintaanPage() {
 
   return (
     <AppLayout>
-      <div className="bg-[#fff8f1] min-h-screen pb-24">
+      <div className="bg-suka-surface-warm min-h-screen pb-24">
         {/* Top Header */}
         {!isCartView && (
           <header className="bg-white/95 backdrop-blur-md border-b border-suka-brown/10 px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between shadow-2xs sticky top-0 z-20">
@@ -52,7 +52,7 @@ export default function PermintaanPage() {
               <h1 className="text-lg sm:text-xl font-extrabold text-suka-brown tracking-tight truncate font-display">
                 Permintaan Bahan Baku
               </h1>
-              <p className="text-[10px] text-suka-brown/60 font-bold uppercase tracking-wider mt-0.5">
+              <p className="text-xs text-suka-brown/60 font-bold uppercase tracking-wider mt-0.5">
                 Alur Distribusi Kitchen & Outlet
               </p>
             </div>
@@ -101,7 +101,7 @@ export default function PermintaanPage() {
                   <span className="truncate">Antrean</span>
                   {pendingCount > 0 && (
                     <span
-                      className={`text-[9px] font-black min-w-4 h-4 px-1 flex items-center justify-center rounded-full ${
+                      className={`text-xs font-black min-w-4 h-4 px-1 flex items-center justify-center rounded-full ${
                         mainTab === 'antrean'
                           ? 'bg-white text-suka-orange'
                           : 'bg-red-500 text-white'
@@ -131,9 +131,9 @@ export default function PermintaanPage() {
 
           {mainTab === 'riwayat' && (
             selectedOutletId ? (
-              <section className="space-y-4 animate-in fade-in slide-in-from-bottom-2 max-w-4xl">
+              <section className="space-y-4 animate-fade-in max-w-4xl">
                 {justSubmittedMessage && (
-                  <div className="text-xs font-bold text-emerald-900 bg-emerald-50 border border-emerald-200 p-4 rounded-2xl flex items-center justify-between gap-3 shadow-2xs animate-in fade-in">
+                  <div className="text-xs font-bold text-emerald-900 bg-emerald-50 border border-emerald-200 p-4 rounded-2xl flex items-center justify-between gap-3 shadow-2xs animate-fade-in">
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                       <span>{justSubmittedMessage}</span>
@@ -157,7 +157,7 @@ export default function PermintaanPage() {
               <div className="flex items-center justify-between">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-suka-orange">Antrean Persetujuan</h2>
                 {pendingCount > 0 && (
-                  <span className="text-[11px] font-bold text-suka-brown/60">
+                  <span className="text-xs font-bold text-suka-brown/60">
                     {pendingCount} permintaan menunggu
                   </span>
                 )}

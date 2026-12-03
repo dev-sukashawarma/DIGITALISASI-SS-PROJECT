@@ -165,26 +165,26 @@ export function OpnameList({
       {/* Stats Summary Cards */}
       <div className="grid grid-cols-3 gap-3">
         <div className="p-3 bg-[#93f997]/15 border border-[#93f997]/30 rounded-2xl shadow-sm flex flex-col justify-center">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[#006e24]">
+          <span className="text-xs font-bold uppercase tracking-wider text-suka-success-deep">
             Selesai Hari Ini
           </span>
-          <span className="text-lg font-black text-[#006e24] mt-1">
+          <span className="text-lg font-black text-suka-success-deep mt-1">
             {finalToday} <span className="text-xs font-bold opacity-75">laporan</span>
           </span>
         </div>
         <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl shadow-sm flex flex-col justify-center">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700">
+          <span className="text-xs font-bold uppercase tracking-wider text-amber-700">
             Menunggu Leader
           </span>
           <span className="text-lg font-black text-amber-700 mt-1">
             {pendingCount} <span className="text-xs font-bold text-amber-600/70">opname</span>
           </span>
         </div>
-        <div className="p-3 bg-[#ffdcc2]/35 border border-[#f29744]/35 rounded-2xl shadow-sm flex flex-col justify-center">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[#904d00]">
+        <div className="p-3 bg-suka-surface-peach/35 border border-suka-orange/35 rounded-2xl shadow-sm flex flex-col justify-center">
+          <span className="text-xs font-bold uppercase tracking-wider text-suka-amber-deep">
             Draft Tertunda
           </span>
-          <span className="text-lg font-black text-[#904d00] mt-1">
+          <span className="text-lg font-black text-suka-amber-deep mt-1">
             {draftCount} <span className="text-xs font-bold opacity-75">draft</span>
           </span>
         </div>
@@ -192,14 +192,14 @@ export function OpnameList({
 
       {/* Filter Waktu & Export PDF HQ */}
       {dateRange && onTimeModeChange && (
-        <div className="bg-white rounded-2xl border border-[#d9c2b2]/45 p-3.5 shadow-[0px_4px_12px_rgba(144,77,0,0.03)] space-y-3">
+        <div className="bg-white rounded-2xl border border-suka-border/45 p-3.5 shadow-[0px_4px_12px_rgba(144,77,0,0.03)] space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-[#701604]">
-                <CalendarRange className="w-3.5 h-3.5 text-[#f29744]" />
+              <span className="inline-flex items-center gap-1 text-xs font-black uppercase tracking-wider text-suka-brown">
+                <CalendarRange className="w-3.5 h-3.5 text-suka-orange" />
                 Periode:
               </span>
-              <div className="inline-flex items-center gap-1 p-0.5 bg-[#faf2e9] rounded-xl border border-[#d9c2b2]/40">
+              <div className="inline-flex items-center gap-1 p-0.5 bg-suka-surface-muted rounded-xl border border-suka-border/40">
                 {TIME_MODE_LABELS.map(({ key, label }) => {
                   const active = timeMode === key;
                   return (
@@ -207,10 +207,10 @@ export function OpnameList({
                       key={key}
                       type="button"
                       onClick={() => onTimeModeChange(key)}
-                      className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
                         active
-                          ? 'bg-[#701604] text-white shadow-xs'
-                          : 'text-[#544437]/80 hover:text-[#701604]'
+                          ? 'bg-suka-brown text-white shadow-xs'
+                          : 'text-suka-text-muted/80 hover:text-suka-brown'
                       }`}
                     >
                       {label}
@@ -218,7 +218,7 @@ export function OpnameList({
                   );
                 })}
               </div>
-              <span className="text-[10px] font-semibold text-[#544437]/70 hidden sm:inline">
+              <span className="text-xs font-semibold text-suka-text-muted/70 hidden sm:inline">
                 {periodeLabel}
               </span>
             </div>
@@ -228,7 +228,7 @@ export function OpnameList({
                 type="button"
                 onClick={handleExportPdfHq}
                 disabled={exportingPdf || loading || filteredItems.length === 0}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#701604] hover:bg-[#581002] disabled:opacity-50 disabled:cursor-not-allowed text-white text-[10px] font-black uppercase tracking-wider transition-all shadow-xs active:scale-95 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-suka-brown hover:bg-[#581002] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-black uppercase tracking-wider transition-all shadow-xs active:scale-95 cursor-pointer"
                 title="Ekspor rekap & analisa kemungkinan selisih Gudang Pusat (HQ) ke PDF"
               >
                 {exportingPdf ? (
@@ -248,9 +248,9 @@ export function OpnameList({
 
           {/* Custom Date Inputs */}
           {timeMode === 'custom' && onCustomRangeChange && (
-            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-[#d9c2b2]/25">
+            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-suka-border/25">
               <label className="flex flex-col gap-1">
-                <span className="text-[9px] font-bold uppercase tracking-wider text-[#544437]/65">
+                <span className="text-xs font-bold uppercase tracking-wider text-suka-text-muted/65">
                   Dari Tanggal
                 </span>
                 <input
@@ -263,11 +263,11 @@ export function OpnameList({
                       endDate: dateRange.endDate,
                     })
                   }
-                  className="px-3 py-1.5 rounded-xl border border-[#d9c2b2]/50 bg-[#fff8f1]/50 text-xs font-bold text-[#1e1b15] focus:outline-none focus:ring-1 focus:ring-[#f29744] focus:border-[#f29744]"
+                  className="px-3 py-1.5 rounded-xl border border-suka-border/50 bg-suka-surface-warm/50 text-xs font-bold text-suka-text focus:outline-none focus:ring-1 focus:ring-suka-orange focus:border-suka-orange"
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-[9px] font-bold uppercase tracking-wider text-[#544437]/65">
+                <span className="text-xs font-bold uppercase tracking-wider text-suka-text-muted/65">
                   Sampai Tanggal
                 </span>
                 <input
@@ -280,15 +280,15 @@ export function OpnameList({
                       endDate: e.target.value,
                     })
                   }
-                  className="px-3 py-1.5 rounded-xl border border-[#d9c2b2]/50 bg-[#fff8f1]/50 text-xs font-bold text-[#1e1b15] focus:outline-none focus:ring-1 focus:ring-[#f29744] focus:border-[#f29744]"
+                  className="px-3 py-1.5 rounded-xl border border-suka-border/50 bg-suka-surface-warm/50 text-xs font-bold text-suka-text focus:outline-none focus:ring-1 focus:ring-suka-orange focus:border-suka-orange"
                 />
               </label>
             </div>
           )}
 
           {/* Periode label on mobile */}
-          <p className="text-[10px] font-semibold text-[#544437]/65 sm:hidden">
-            Menampilkan: <strong className="text-[#701604]">{periodeLabel}</strong>
+          <p className="text-xs font-semibold text-suka-text-muted/65 sm:hidden">
+            Menampilkan: <strong className="text-suka-brown">{periodeLabel}</strong>
           </p>
         </div>
       )}
@@ -299,12 +299,12 @@ export function OpnameList({
         <div className="relative">
           <input
             type="text"
-            className="w-full px-4 py-2.5 pl-9 rounded-xl border border-[#d9c2b2]/40 bg-white focus:outline-none focus:ring-1 focus:ring-[#f29744] focus:border-[#f29744] text-xs text-[#1e1b15] placeholder-[#544437]/45 font-medium transition-all shadow-sm"
+            className="w-full px-4 py-2.5 pl-9 rounded-xl border border-suka-border/40 bg-white focus:outline-none focus:ring-1 focus:ring-suka-orange focus:border-suka-orange text-xs text-suka-text placeholder-suka-text-muted/45 font-medium transition-all shadow-sm"
             placeholder="Cari berdasarkan tanggal, tipe, staf, atau catatan..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#544437]/50" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-suka-text-muted/50" />
         </div>
 
         {/* Status Filter Pills */}
@@ -316,10 +316,10 @@ export function OpnameList({
                 key={key}
                 type="button"
                 onClick={() => setActiveFilter(key)}
-                className={`px-3 py-1.5 rounded-lg text-[9px] font-bold uppercase tracking-wider transition-all border whitespace-nowrap cursor-pointer shadow-sm ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all border whitespace-nowrap cursor-pointer shadow-sm ${
                   isActive
-                    ? 'bg-[#701604] border-[#701604] text-white shadow-sm'
-                    : 'bg-white border-[#d9c2b2]/40 text-[#544437]/80 hover:bg-[#fff8f1]/50'
+                    ? 'bg-suka-brown border-suka-brown text-white shadow-sm'
+                    : 'bg-white border-suka-border/40 text-suka-text-muted/80 hover:bg-suka-surface-warm/50'
                 }`}
               >
                 {label}
@@ -331,7 +331,7 @@ export function OpnameList({
 
       {/* Opname List Cards */}
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center bg-white/70 rounded-2xl border border-[#d9c2b2]/30">
+        <div className="flex flex-col items-center justify-center py-16 text-center bg-white/70 rounded-2xl border border-suka-border/30">
           <Loader2 className="w-9 h-9 animate-spin text-suka-orange mx-auto" />
           <p className="text-suka-brown/70 font-bold uppercase tracking-wider text-xs mt-3 animate-pulse">
             Memuat riwayat opname...
@@ -350,32 +350,32 @@ export function OpnameList({
 
             return (
               <Link key={o.id} href={`/stok/opname/${o.id}`}>
-                <div className="bg-white rounded-2xl border border-[#d9c2b2]/45 p-4 flex justify-between items-center shadow-[0px_4px_12px_rgba(144,77,0,0.03)] hover:border-[#f29744]/45 hover:shadow-md active:scale-[0.98] transition-all duration-200 cursor-pointer mb-2.5">
+                <div className="bg-white rounded-2xl border border-suka-border/45 p-4 flex justify-between items-center shadow-[0px_4px_12px_rgba(144,77,0,0.03)] hover:border-suka-orange/45 hover:shadow-md active:scale-[0.98] transition-all duration-200 cursor-pointer mb-2.5">
                   {/* Left Section */}
                   <div className="space-y-2 min-w-0 flex-1 pr-4">
                     <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center gap-1 text-[8px] font-bold uppercase tracking-wider text-[#701604] bg-[#faf2e9] px-2 py-0.5 rounded border border-[#d9c2b2]/30">
+                      <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-suka-brown bg-suka-surface-muted px-2 py-0.5 rounded border border-suka-border/30">
                         <Calendar className="w-2.5 h-2.5" />
                         {TIPE_LABEL[o.tipe] || o.tipe}
                       </span>
                     </div>
 
                     <div className="space-y-1">
-                      <h4 className="font-bold text-[#1e1b15] text-xs uppercase tracking-wide">
+                      <h4 className="font-bold text-suka-text text-xs uppercase tracking-wide">
                         {formattedDate}
                       </h4>
 
                       {/* Metadata Info Row */}
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] text-[#544437]/65 font-bold mt-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-suka-text-muted/65 font-bold mt-1">
                         {o.outlet_staff?.name && (
-                          <span className="flex items-center gap-1 bg-[#faf2e9] text-[#701604] px-2 py-0.5 rounded border border-[#d9c2b2]/30">
+                          <span className="flex items-center gap-1 bg-suka-surface-muted text-suka-brown px-2 py-0.5 rounded border border-suka-border/30">
                             <User className="w-2.5 h-2.5" /> {o.outlet_staff.name}
                           </span>
                         )}
 
                         {o.opname_item && o.opname_item.length > 0 ? (
                           <>
-                            <span className="flex items-center gap-1 text-[#544437]/70 bg-gray-50 px-2 py-0.5 rounded border border-gray-100">
+                            <span className="flex items-center gap-1 text-suka-text-muted/70 bg-gray-50 px-2 py-0.5 rounded border border-gray-100">
                               <Package className="w-2.5 h-2.5" /> {totalCounted} Bahan
                             </span>
                             {discrepancyCount > 0 && (
@@ -388,7 +388,7 @@ export function OpnameList({
                               >
                                 <Scale className="w-2.5 h-2.5" /> {discrepancyCount} Selisih
                                 {flaggedCount > 0 && (
-                                  <span className="ml-0.5 px-1.5 py-0.2 text-[7px] bg-[#ba1a1a] text-white font-extrabold rounded-full">
+                                  <span className="ml-0.5 px-1.5 py-0.5 text-xs bg-suka-danger text-white font-extrabold rounded-full">
                                     {flaggedCount} Kritis
                                   </span>
                                 )}
@@ -402,7 +402,7 @@ export function OpnameList({
                     </div>
 
                     {o.notes && (
-                      <p className="text-[9px] text-[#544437]/60 font-medium truncate mt-1 max-w-md flex items-center gap-1">
+                      <p className="text-xs text-suka-text-muted/60 font-medium truncate mt-1 max-w-md flex items-center gap-1">
                         <FileText className="w-2.5 h-2.5 shrink-0" /> {o.notes}
                       </p>
                     )}
@@ -411,19 +411,19 @@ export function OpnameList({
                   {/* Right Section: Status Badge */}
                   <div className="flex-shrink-0 pl-2">
                     {o.status === 'finalized' ? (
-                      <span className="bg-[#93f997]/15 text-[#006e24] border border-[#93f997]/25 px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider">
+                      <span className="bg-[#93f997]/15 text-suka-success-deep border border-[#93f997]/25 px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider">
                         Selesai
                       </span>
                     ) : o.status === 'pending_approval' ? (
-                      <span className="bg-amber-100 text-amber-800 border border-amber-200 px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider animate-pulse flex items-center gap-1">
+                      <span className="bg-amber-100 text-amber-800 border border-amber-200 px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider animate-pulse flex items-center gap-1">
                         <Clock className="w-2.5 h-2.5" /> Menunggu
                       </span>
                     ) : o.status === 'rejected' ? (
-                      <span className="bg-red-50 text-[#ba1a1a] border border-red-200 px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider flex items-center gap-1">
+                      <span className="bg-red-50 text-suka-danger border border-red-200 px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1">
                         <AlertTriangle className="w-2.5 h-2.5" /> Ditolak
                       </span>
                     ) : (
-                      <span className="bg-[#ffdcc2] text-[#904d00] border border-[#ffdcc2]/10 px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider">
+                      <span className="bg-suka-surface-peach text-suka-amber-deep border border-suka-surface-peach/10 px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider">
                         Draft
                       </span>
                     )}
@@ -434,11 +434,11 @@ export function OpnameList({
           })}
 
           {filteredItems.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-12 bg-white rounded-2xl border border-[#d9c2b2]/40 p-8 shadow-[0px_4px_12px_rgba(144,77,0,0.03)]">
-              <div className="w-12 h-12 bg-[#faf2e9] rounded-2xl flex items-center justify-center mb-3">
-                <Inbox className="w-6 h-6 text-[#701604]/50" />
+            <div className="flex flex-col items-center justify-center py-12 bg-white rounded-2xl border border-suka-border/40 p-8 shadow-[0px_4px_12px_rgba(144,77,0,0.03)]">
+              <div className="w-12 h-12 bg-suka-surface-muted rounded-2xl flex items-center justify-center mb-3">
+                <Inbox className="w-6 h-6 text-suka-brown/50" />
               </div>
-              <p className="font-bold text-sm text-[#701604]">Belum Ada Catatan Opname</p>
+              <p className="font-bold text-sm text-suka-brown">Belum Ada Catatan Opname</p>
               <p className="text-xs text-gray-500 mt-1 text-center">
                 Tidak ada opname yang cocok dengan periode waktu, pencarian, atau filter status.
               </p>

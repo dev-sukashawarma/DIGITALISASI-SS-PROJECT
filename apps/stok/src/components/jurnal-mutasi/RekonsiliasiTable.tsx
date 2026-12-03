@@ -220,7 +220,7 @@ export function RekonsiliasiTable({
         </div>
 
         {outletId === 'ALL' && (
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-50 border border-orange-200 text-[11px] font-black text-orange-950">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-50 border border-orange-200 text-xs font-black text-orange-950">
             <Store className="w-3.5 h-3.5 text-suka-orange shrink-0" />
             <span>Mode Konsolidasi: {outletName || 'Seluruh Outlet'}</span>
           </div>
@@ -266,22 +266,22 @@ export function RekonsiliasiTable({
             {/* Summary badges */}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-suka-brown/10 text-xs">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] font-black text-suka-brown/60 uppercase tracking-wider">
+                <span className="text-xs font-black text-suka-brown/60 uppercase tracking-wider">
                   Ringkasan Penjualan Menu:
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-900">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-blue-100 text-blue-900">
                   {filteredMenus.length} Menu Terjual
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-900">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-100 text-amber-900">
                   {totalPorsiTerjual.toLocaleString('id-ID')} Total Porsi
                 </span>
                 {outletId === 'ALL' && (
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-900">
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-100 text-emerald-900">
                     🏢 Semua Cabang
                   </span>
                 )}
               </div>
-              <span className="text-[11px] font-bold text-suka-brown/50">
+              <span className="text-xs font-bold text-suka-brown/50">
                 Resep (BOM) x Qty Porsi = Total Konsumsi Bahan Baku
               </span>
             </div>
@@ -317,16 +317,16 @@ export function RekonsiliasiTable({
                               {menu.menu_item_name}
                             </h4>
                             {menu.has_recipe ? (
-                              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[10px] font-black border border-emerald-200">
+                              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-xs font-black border border-emerald-200">
                                 ✓ Resep BOM Aktif ({menu.ingredients.length} Bahan)
                               </span>
                             ) : (
-                              <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 text-[10px] font-black border border-amber-200">
+                              <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 text-xs font-black border border-amber-200">
                                 ⚠️ Resep Belum Terpasang
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-suka-brown/60 font-semibold mt-0.5">
+                          <p className="text-xs text-suka-brown/60 font-semibold mt-0.5">
                             {menu.ingredients.length > 0
                               ? menu.ingredients.map((i) => `${i.nama_bahan} (${i.total_kebutuhan.toLocaleString('id-ID')} ${i.satuan})`).join(' · ')
                               : 'Menu belum memiliki standar resep BOM'}
@@ -336,7 +336,7 @@ export function RekonsiliasiTable({
 
                       <div className="flex items-center gap-4 shrink-0 self-end sm:self-auto">
                         <div className="text-right">
-                          <span className="text-[10px] font-black uppercase text-suka-brown/50 block tracking-wider">
+                          <span className="text-xs font-black uppercase text-suka-brown/50 block tracking-wider">
                             Porsi Terjual
                           </span>
                           <span className="text-base sm:text-lg font-black text-suka-brown">
@@ -361,7 +361,7 @@ export function RekonsiliasiTable({
                           <span className="font-black text-suka-brown">
                             Rincian Kebutuhan Bahan Baku ({menu.menu_item_name})
                           </span>
-                          <span className="text-[11px] text-suka-brown/60 font-semibold">
+                          <span className="text-xs text-suka-brown/60 font-semibold">
                             Dihitung otomatis: Standar Resep × {menu.total_porsi.toLocaleString('id-ID')} Porsi
                           </span>
                         </div>
@@ -369,7 +369,7 @@ export function RekonsiliasiTable({
                         {menu.ingredients.length > 0 ? (
                           <div className="overflow-x-auto rounded-2xl border border-suka-brown/15 bg-white shadow-2xs">
                             <table className="w-full text-xs text-left">
-                              <thead className="bg-suka-brown text-white text-[10px] font-black uppercase tracking-wider">
+                              <thead className="bg-suka-brown text-white text-xs font-black uppercase tracking-wider">
                                 <tr>
                                   <th className="p-3 w-10 text-center">No</th>
                                   <th className="p-3">Bahan Baku</th>
@@ -472,7 +472,7 @@ export function RekonsiliasiTable({
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+              className={`px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
                 selectedCategory === cat
                   ? 'bg-suka-brown text-white shadow-2xs'
                   : 'bg-suka-cream/20 text-suka-brown/60 hover:bg-suka-cream/50'
@@ -481,7 +481,7 @@ export function RekonsiliasiTable({
               {cat === 'ALL' ? 'Semua Kategori' : cat}
             </button>
           ))}
-          <span className="ml-auto text-[11px] font-bold text-suka-brown/50 self-center">
+          <span className="ml-auto text-xs font-bold text-suka-brown/50 self-center">
             Menampilkan {filteredItems.length} dari {items.length} bahan
           </span>
         </div>
@@ -491,7 +491,7 @@ export function RekonsiliasiTable({
       <div className="bg-white rounded-3xl border border-suka-brown/10 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className={`w-full text-left border-collapse ${isAll ? 'min-w-[680px]' : 'min-w-[1000px]'}`}>
-            <thead className="bg-suka-brown text-white text-[10px] font-black uppercase tracking-wider">
+            <thead className="bg-suka-brown text-white text-xs font-black uppercase tracking-wider">
               <tr>
                 <th className="p-3.5 w-10 text-center"></th>
                 <th className="p-3.5">Bahan Baku</th>
@@ -521,7 +521,7 @@ export function RekonsiliasiTable({
               {groupedItems.map((group) => (
                 <React.Fragment key={group.key}>
                   <tr className="bg-suka-cream/60">
-                    <td colSpan={tableColSpan} className="px-3.5 py-2 text-[11px] font-black uppercase tracking-wider text-suka-brown">
+                    <td colSpan={tableColSpan} className="px-3.5 py-2 text-xs font-black uppercase tracking-wider text-suka-brown">
                       {group.label}
                       <span className="ml-2 font-bold text-suka-brown/50">{group.rows.length} item</span>
                     </td>
@@ -565,8 +565,8 @@ export function RekonsiliasiTable({
                         <div className="font-black text-suka-brown text-sm leading-tight">
                           {item.nama}
                         </div>
-                        <div className="flex items-center gap-2 mt-0.5 text-[10px] text-suka-brown/60 font-bold">
-                          <span className="px-1.5 py-0.5 rounded-md bg-suka-cream text-suka-brown uppercase text-[9px]">
+                        <div className="flex items-center gap-2 mt-0.5 text-xs text-suka-brown/60 font-bold">
+                          <span className="px-1.5 py-0.5 rounded-md bg-suka-cream text-suka-brown uppercase text-xs">
                             {item.kategori}
                           </span>
                           <span>
@@ -574,7 +574,7 @@ export function RekonsiliasiTable({
                           </span>
                           {item.harga_perkiraan_qty > 0 && (
                             <span
-                              className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[9px] font-black"
+                              className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 text-xs font-black"
                               title="Sebagian stok tidak punya harga surat jalan; dinilai harga kiriman terakhir ke outlet ini"
                             >
                               Harga perkiraan
@@ -592,7 +592,7 @@ export function RekonsiliasiTable({
                       {!isAll && (
                         <td className="p-3 text-right">
                           <div className="font-bold text-suka-brown">{formatQty(item, item.saldo_awal_qty)}</div>
-                          <div className="text-[10px] font-semibold text-suka-brown/50">
+                          <div className="text-xs font-semibold text-suka-brown/50">
                             {formatRp(item.saldo_awal_rp)}
                           </div>
                         </td>
@@ -603,12 +603,12 @@ export function RekonsiliasiTable({
                         <div className="font-bold text-emerald-700">
                           {item.masuk_qty > 0 ? `+${formatQty(item, item.masuk_qty)}` : '0'}
                         </div>
-                        <div className="text-[10px] font-semibold text-emerald-700/80" title="Harga surat jalan (vendor yang dikirim)">
+                        <div className="text-xs font-semibold text-emerald-700/80" title="Harga surat jalan (vendor yang dikirim)">
                           {formatRp(item.masuk_rp)}
                         </div>
                         {item.masuk_rp_master !== item.masuk_rp && (
                           <div
-                            className="text-[9px] font-semibold text-suka-brown/50 truncate"
+                            className="text-xs font-semibold text-suka-brown/50 truncate"
                             title="Pembanding: nilai bila memakai harga master hari ini (tidak dipakai di kartu)"
                           >
                             Master hari ini: {formatRp(item.masuk_rp_master)}
@@ -617,7 +617,7 @@ export function RekonsiliasiTable({
                         {item.vendor_masuk?.map((v) => (
                           <div
                             key={v.vendor_nama}
-                            className="text-[9px] font-bold text-suka-brown/70 truncate"
+                            className="text-xs font-bold text-suka-brown/70 truncate"
                             title={
                               v.harga_kirim !== null && v.harga_kirim !== undefined
                                 ? `Vendor: ${v.vendor_nama} · harga rata-rata surat jalan`
@@ -638,14 +638,14 @@ export function RekonsiliasiTable({
                           {item.pakai_qty > 0 ? `-${formatQty(item, item.pakai_qty)}` : '0'}
                         </div>
                         <div
-                          className="text-[10px] font-semibold text-blue-700/80"
+                          className="text-xs font-semibold text-blue-700/80"
                           title="Harga surat jalan dari stok yang terpakai lebih dulu (FIFO)"
                         >
                           {formatRp(item.pakai_rp)}
                         </div>
                         {item.pakai_rp_master !== item.pakai_rp && (
                           <div
-                            className="text-[9px] font-semibold text-suka-brown/50 truncate"
+                            className="text-xs font-semibold text-suka-brown/50 truncate"
                             title="Pembanding: nilai bila memakai harga master hari ini (tidak dipakai di kartu)"
                           >
                             Master hari ini: {formatRp(item.pakai_rp_master)}
@@ -654,7 +654,7 @@ export function RekonsiliasiTable({
                         {item.vendor_pakai?.map((v) => (
                           <div
                             key={v.vendor_nama}
-                            className="text-[9px] font-bold text-suka-brown/70 truncate"
+                            className="text-xs font-bold text-suka-brown/70 truncate"
                             title="Estimasi FIFO berdasarkan surat jalan"
                           >
                             ≈ {v.vendor_nama}: {formatQty(item, v.qty)} ·{' '}
@@ -665,7 +665,7 @@ export function RekonsiliasiTable({
                         ))}
                         {item.menu_usages && item.menu_usages.length > 0 && (
                           <div className="mt-1 flex items-center justify-end">
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-100 text-blue-900 text-[9px] font-black" title="Klik baris untuk rincian menu">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-100 text-blue-900 text-xs font-black" title="Klik baris untuk rincian menu">
                               <Utensils className="w-2.5 h-2.5" />
                               <span>{item.menu_usages.length} Menu</span>
                             </span>
@@ -678,7 +678,7 @@ export function RekonsiliasiTable({
                         <div className="font-bold text-red-600">
                           {item.waste_qty > 0 ? `-${formatQty(item, item.waste_qty)}` : '0'}
                         </div>
-                        <div className="text-[10px] font-semibold text-red-600/80">
+                        <div className="text-xs font-semibold text-red-600/80">
                           {formatRp(item.waste_rp)}
                         </div>
                       </td>
@@ -689,7 +689,7 @@ export function RekonsiliasiTable({
                           {/* Stok Sistem */}
                           <td className="p-3 text-right bg-suka-cream/20">
                             <div className="font-black text-suka-brown">{formatQty(item, item.stok_sistem_qty)}</div>
-                            <div className="text-[10px] font-bold text-suka-brown/60">
+                            <div className="text-xs font-bold text-suka-brown/60">
                               {formatRp(item.stok_sistem_rp)}
                             </div>
                           </td>
@@ -699,7 +699,7 @@ export function RekonsiliasiTable({
                             <div className="font-black text-suka-brown">
                               {item.stok_fisik_qty !== null ? formatQty(item, item.stok_fisik_qty) : '-'}
                             </div>
-                            <div className="text-[10px] font-bold text-suka-brown/60">
+                            <div className="text-xs font-bold text-suka-brown/60">
                               {formatRp(item.stok_fisik_rp)}
                             </div>
                           </td>
@@ -727,7 +727,7 @@ export function RekonsiliasiTable({
                                   </span>
                                 </div>
                                 <div
-                                  className={`text-[10px] font-black ${
+                                  className={`text-xs font-black ${
                                     isNegativeDiff
                                       ? 'text-red-700'
                                       : isPositiveDiff
@@ -740,7 +740,7 @@ export function RekonsiliasiTable({
                                 </div>
                                 {toleransi.dalamToleransi && (
                                   <div
-                                    className="mt-0.5 text-[9px] font-black text-emerald-700"
+                                    className="mt-0.5 text-xs font-black text-emerald-700"
                                     title={
                                       toleransi.basis === 'pos' && toleransi.batasLossQty !== null
                                         ? `Susut aktual ${susutPersen !== null ? `${susutPersen.toFixed(1)}%` : '0%'} — masih di bawah batas susut ${toleransi.thresholdPersen}% POS (maks -${formatQty(item, Math.round(toleransi.batasLossQty))})`
@@ -754,7 +754,7 @@ export function RekonsiliasiTable({
                                 )}
                                 {toleransi.lewatToleransi && (
                                   <div
-                                    className="mt-0.5 text-[9px] font-black text-red-700"
+                                    className="mt-0.5 text-xs font-black text-red-700"
                                     title={
                                       toleransi.basis === 'pos'
                                         ? toleransi.lewatKarenaSurplus
@@ -771,7 +771,7 @@ export function RekonsiliasiTable({
                                   </div>
                                 )}
                                 {toleransi.basis === 'pos' && toleransi.batasLossQty !== null && (
-                                  <div className="text-[8px] font-bold text-suka-brown/50">
+                                  <div className="text-xs font-bold text-suka-brown/50">
                                     Batas susut: -{formatQty(item, Math.round(toleransi.batasLossQty))}
                                   </div>
                                 )}
@@ -786,7 +786,7 @@ export function RekonsiliasiTable({
                                 {item.diagnostics.map((diag, dIdx) => (
                                   <div
                                     key={dIdx}
-                                    className={`w-full text-left px-2 py-1 rounded-lg text-[9px] font-black leading-tight flex items-start gap-1 shadow-2xs ${
+                                    className={`w-full text-left px-2 py-1 rounded-lg text-xs font-black leading-tight flex items-start gap-1 shadow-2xs ${
                                       diag.severity === 'danger'
                                         ? 'bg-red-100 text-red-800 border border-red-200'
                                         : diag.severity === 'warning'
@@ -815,7 +815,7 @@ export function RekonsiliasiTable({
                                 ))}
                               </div>
                             ) : (
-                              <span className="text-[10px] font-bold text-emerald-700/60 bg-emerald-50 px-2 py-0.5 rounded-full">
+                              <span className="text-xs font-bold text-emerald-700/60 bg-emerald-50 px-2 py-0.5 rounded-full">
                                 Normal
                               </span>
                             )}
@@ -841,18 +841,18 @@ export function RekonsiliasiTable({
                                       Rincian Pemakaian Menu POS Terjual ({item.nama})
                                     </h4>
                                     {outletId === 'ALL' && (
-                                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[9px] font-black border border-amber-200">
+                                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-black border border-amber-200">
                                         🏢 Konsolidasi Semua Cabang
                                       </span>
                                     )}
                                   </div>
-                                  <p className="text-[10px] text-suka-brown/60 font-semibold">
+                                  <p className="text-xs text-suka-brown/60 font-semibold">
                                     Menu yang dipesan kasir dan standar resep (BOM) pemotong stok bahan ini selama periode audit.
                                   </p>
                                 </div>
                               </div>
                               {item.menu_usages && item.menu_usages.length > 0 && (
-                                <span className="text-[10px] font-black text-blue-700 bg-blue-50 px-2.5 py-1 rounded-full border border-blue-200 self-start sm:self-auto">
+                                <span className="text-xs font-black text-blue-700 bg-blue-50 px-2.5 py-1 rounded-full border border-blue-200 self-start sm:self-auto">
                                   Total Resep: {item.menu_usages.reduce((acc, m) => acc + m.total_pemakaian, 0).toLocaleString('id-ID')} {item.satuan_kecil || item.satuan}
                                 </span>
                               )}
@@ -861,7 +861,7 @@ export function RekonsiliasiTable({
                             {item.menu_usages && item.menu_usages.length > 0 ? (
                               <div className="overflow-x-auto rounded-xl border border-suka-brown/10">
                                 <table className="w-full text-xs text-left">
-                                  <thead className="bg-suka-cream/40 text-[9px] font-black text-suka-brown uppercase tracking-wider">
+                                  <thead className="bg-suka-cream/40 text-xs font-black text-suka-brown uppercase tracking-wider">
                                     <tr>
                                       <th className="p-2.5">Menu Terjual</th>
                                       <th className="p-2.5 text-right">Porsi Terjual</th>

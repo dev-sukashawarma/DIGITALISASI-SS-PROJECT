@@ -231,7 +231,7 @@ export default function InboundOutboundPage() {
   if (outletStaff && !canViewInboundOutbound) {
     return (
       <AppLayout>
-        <div className="min-h-screen bg-[#fff8f1] flex items-center justify-center px-6">
+        <div className="min-h-screen bg-suka-surface-warm flex items-center justify-center px-6">
           <div className="bg-white border border-suka-brown/10 rounded-2xl shadow-xs p-10 max-w-md text-center">
             <div className="w-14 h-14 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-center mx-auto mb-4">
               <ShieldAlert className="w-7 h-7 text-amber-600" />
@@ -249,7 +249,7 @@ export default function InboundOutboundPage() {
 
   if (!outletStaff) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#fff8f1]">
+      <div className="min-h-screen flex items-center justify-center bg-suka-surface-warm">
         <div className="text-center space-y-4">
           <Loader2 className="w-12 h-12 animate-spin text-suka-orange mx-auto" />
           <p className="text-suka-brown font-bold uppercase tracking-wider text-sm">Memuat Data...</p>
@@ -269,14 +269,14 @@ export default function InboundOutboundPage() {
 
   return (
     <AppLayout>
-      <div className="min-h-screen bg-[#fff8f1] text-[#1e1b15] pb-24">
+      <div className="min-h-screen bg-suka-surface-warm text-suka-text pb-24">
         {/* Header Banner */}
         <header className="bg-white/95 backdrop-blur-md border-b border-suka-brown/10 px-4 sm:px-6 lg:px-8 xl:px-10 py-4 flex items-center justify-between shadow-2xs sticky top-0 z-20">
           <div>
             <h1 className="text-lg sm:text-xl font-extrabold text-suka-brown tracking-tight truncate">
               Inbound / Outbound
             </h1>
-            <p className="text-[10px] text-suka-brown/60 font-bold uppercase tracking-wider mt-0.5">
+            <p className="text-xs text-suka-brown/60 font-bold uppercase tracking-wider mt-0.5">
               Barang Masuk dari Vendor & Keluar ke Outlet
             </p>
           </div>
@@ -444,7 +444,7 @@ export default function InboundOutboundPage() {
             {/* Custom Date Range Picker */}
             <div className="flex items-center gap-2 flex-wrap">
               <div className="flex items-center gap-1.5 bg-[#fcfaf8] border border-suka-brown/15 rounded-xl px-2.5 py-1">
-                <span className="text-[10px] font-extrabold text-suka-brown/60 uppercase">Dari</span>
+                <span className="text-xs font-extrabold text-suka-brown/60 uppercase">Dari</span>
                 <input
                   type="date"
                   value={startDate}
@@ -456,7 +456,7 @@ export default function InboundOutboundPage() {
               <span className="text-xs font-black text-suka-brown/40">—</span>
 
               <div className="flex items-center gap-1.5 bg-[#fcfaf8] border border-suka-brown/15 rounded-xl px-2.5 py-1">
-                <span className="text-[10px] font-extrabold text-suka-brown/60 uppercase">Sampai</span>
+                <span className="text-xs font-extrabold text-suka-brown/60 uppercase">Sampai</span>
                 <input
                   type="date"
                   value={endDate}
@@ -489,26 +489,26 @@ export default function InboundOutboundPage() {
                       <ArrowDownCircle className="w-5 h-5" />
                     </div>
                     <div>
-                      <span className="text-[10px] font-black uppercase tracking-wider text-green-700 block">
+                      <span className="text-xs font-black uppercase tracking-wider text-green-700 block">
                         Arus Masuk
                       </span>
                       <h3 className="text-sm font-black text-suka-brown">Total Inbound</h3>
                     </div>
                   </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-green-50 text-green-700 border border-green-200">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-green-50 text-green-700 border border-green-200">
                     {summary.inCount} Transaksi
                   </span>
                 </div>
 
                 <div className="space-y-1.5 pt-2 border-t border-suka-brown/5">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[11px] font-bold text-suka-brown/60">Total Harga:</span>
+                    <span className="text-xs font-bold text-suka-brown/60">Total Harga:</span>
                     <span className="text-base sm:text-lg font-black text-green-700 tracking-tight">
                       Rp {Math.round(summary.inTotalNilai).toLocaleString('id-ID')}
                     </span>
                   </div>
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[11px] font-bold text-suka-brown/60">Total Volume:</span>
+                    <span className="text-xs font-bold text-suka-brown/60">Total Volume:</span>
                     <span className="text-xs sm:text-sm font-extrabold text-suka-brown">
                       {summary.inKgDisplay}
                     </span>
@@ -524,26 +524,26 @@ export default function InboundOutboundPage() {
                       <ArrowUpCircle className="w-5 h-5" />
                     </div>
                     <div>
-                      <span className="text-[10px] font-black uppercase tracking-wider text-red-600 block">
+                      <span className="text-xs font-black uppercase tracking-wider text-red-600 block">
                         Arus Keluar
                       </span>
                       <h3 className="text-sm font-black text-suka-brown">Total Outbound</h3>
                     </div>
                   </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-600 border border-red-200">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-600 border border-red-200">
                     {summary.outCount} Transaksi
                   </span>
                 </div>
 
                 <div className="space-y-1.5 pt-2 border-t border-suka-brown/5">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[11px] font-bold text-suka-brown/60">Total Harga:</span>
+                    <span className="text-xs font-bold text-suka-brown/60">Total Harga:</span>
                     <span className="text-base sm:text-lg font-black text-red-600 tracking-tight">
                       Rp {Math.round(summary.outTotalNilai).toLocaleString('id-ID')}
                     </span>
                   </div>
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[11px] font-bold text-suka-brown/60">Total Volume:</span>
+                    <span className="text-xs font-bold text-suka-brown/60">Total Volume:</span>
                     <span className="text-xs sm:text-sm font-extrabold text-suka-brown">
                       {summary.outKgDisplay}
                     </span>
@@ -559,20 +559,20 @@ export default function InboundOutboundPage() {
                       <Scale className="w-5 h-5" />
                     </div>
                     <div>
-                      <span className="text-[10px] font-black uppercase tracking-wider text-suka-orange block">
+                      <span className="text-xs font-black uppercase tracking-wider text-suka-orange block">
                         Net Mutasi
                       </span>
                       <h3 className="text-sm font-black text-suka-brown">Total / Selisih</h3>
                     </div>
                   </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-suka-cream text-suka-brown/70 border border-suka-brown/10">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-suka-cream text-suka-brown/70 border border-suka-brown/10">
                     Masuk - Keluar
                   </span>
                 </div>
 
                 <div className="space-y-1.5 pt-2 border-t border-suka-brown/5">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[11px] font-bold text-suka-brown/60">Selisih Harga:</span>
+                    <span className="text-xs font-bold text-suka-brown/60">Selisih Harga:</span>
                     <span className={`text-base sm:text-lg font-black tracking-tight ${
                       summary.diffNilai > 0
                         ? 'text-green-700'
@@ -584,7 +584,7 @@ export default function InboundOutboundPage() {
                     </span>
                   </div>
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[11px] font-bold text-suka-brown/60">Selisih Volume:</span>
+                    <span className="text-xs font-bold text-suka-brown/60">Selisih Volume:</span>
                     <span className={`text-xs sm:text-sm font-extrabold ${
                       summary.diffKg > 0
                         ? 'text-green-700'

@@ -1,34 +1,43 @@
 'use client'
+
 import { useAuth } from '@suka/auth'
 import { useOutletScope } from '@/hooks/useOutletScope'
+import { AppLayout } from '@/components/layout/AppLayout'
+import { PageHeader } from '@/components/common/PageHeader'
 import { ManualEntryForm } from '@/components/stok/ManualEntryForm'
 import { OutletSwitcher } from '@/components/common/OutletSwitcher'
-import Link from 'next/link'
+import { Skeleton } from '@suka/design-system'
 
 export default function NewLedgerPage() {
   const { outletStaff } = useAuth()
   const { selectedOutletId } = useOutletScope()
 
-  if (!outletStaff) return <div className="text-center py-20 text-xs font-bold text-gray-500 animate-pulse">Memuat…</div>
-  if (!selectedOutletId) return <div className="text-center py-20 text-xs font-bold text-gray-500">Akun tidak terhubung ke outlet manapun</div>
-
   return (
-    <div className="min-h-screen bg-[#fff8f1] text-[#1e1b15] pb-12">
-      <header className="bg-[#fff8f1] border-b border-[#d9c2b2]/30 px-4 py-4 flex items-center justify-between shadow-[0_2px_8px_rgba(144,77,0,0.03)] sticky top-0 z-40">
-        <div className="flex items-center gap-3 min-w-0">
-          <Link href="/stok/ledger" className="shrink-0 w-9 h-9 flex items-center justify-center rounded-full bg-white border border-[#d9c2b2]/30 text-[#f29744] hover:bg-orange-50 active:scale-95 transition-all shadow-sm" title="Kembali ke Ledger">
-            <span className="text-base">←</span>
-          </Link>
-          <h1 className="font-bold text-sm text-[#701604] uppercase tracking-tight leading-tight truncate">Entri Manual Ledger</h1>
-        </div>
-        <div className="flex items-center shrink-0">
-          <OutletSwitcher />
-        </div>
-      </header>
+    <AppLayout>
+      <div className="min-h-full bg-suka-canvas text-suka-text">
+        <PageHeader
+          title="Entri Manual Ledger"
+          backHref="/stok/ledger"
+          backLabel="Kembali ke Ledger"
+          actions={<OutletSwitcher />}
+        />
 
-      <main className="max-w-2xl mx-auto px-4 mt-8">
-        <ManualEntryForm outletId={selectedOutletId} createdBy={outletStaff.id} />
-      </main>
-    </div>
+        <div className="max-w-2xl mx-auto px-4 sm:px-6 py-6">
+          {!outletStaff ? (
+            <div className="space-y-4">
+              <Skeleton className="h-12 w-full rounded-xl" />
+              <Skeleton className="h-48 w-full rounded-2xl" />
+            </div>
+          ) : !selectedOutletId ? (
+            <div className="bg-suka-surface border border-suka-border/60 rounded-2xl p-8 text-center">
+              <p className="text-sm font-bold text-suka-brown">Akun tidak terhubung ke outlet mana pun.</p>
+              <p className="text-xs text-suka-text-muted mt-1">Pilih outlet atau hubungi admin pusat.</p>
+            </div>
+          ) : (
+            <ManualEntryForm outletId={selectedOutletId} createdBy={outletStaff.id} />
+          )}
+        </div>
+      </div>
+    </AppLayout>
   )
 }

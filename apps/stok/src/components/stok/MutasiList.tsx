@@ -35,7 +35,7 @@ function StatusBadgeList({ status }: { status: MutasiStatus }) {
   };
 
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider rounded-md border ${statusColorMap[status]}`}>
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider rounded-md border ${statusColorMap[status]}`}>
       {getIcon()}
       <span>{getLabel()}</span>
     </span>
@@ -45,8 +45,8 @@ function StatusBadgeList({ status }: { status: MutasiStatus }) {
 export function MutasiList({ items, emptyMessage }: { items: MutasiAntarOutlet[]; emptyMessage?: string }) {
   if (items.length === 0) {
     return (
-      <div className="text-center py-10 bg-white border border-[#d9c2b2]/40 rounded-2xl shadow-xs">
-        <p className="text-[#544437]/60 font-medium text-xs">
+      <div className="text-center py-10 bg-white border border-suka-border/40 rounded-2xl shadow-xs">
+        <p className="text-suka-text-muted/60 font-medium text-xs">
           {emptyMessage || 'Belum ada riwayat mutasi antar outlet.'}
         </p>
       </div>
@@ -57,11 +57,11 @@ export function MutasiList({ items, emptyMessage }: { items: MutasiAntarOutlet[]
     <div className="space-y-4">
       {items.map((mutasi) => (
         <Link href={`/stok/mutasi/${mutasi.id}`} key={mutasi.id} className="block group">
-          <div className="bg-white border border-[#d9c2b2]/40 rounded-2xl p-4 shadow-xs hover:border-suka-orange/50 transition-colors">
+          <div className="bg-white border border-suka-border/40 rounded-2xl p-4 shadow-xs hover:border-suka-orange/50 transition-colors">
             <div className="flex justify-between items-start mb-3">
               <div>
                 <StatusBadgeList status={mutasi.status} />
-                <p className="text-xs text-[#544437]/60 mt-2 font-medium">
+                <p className="text-xs text-suka-text-muted/60 mt-2 font-medium">
                   {format(new Date(mutasi.created_at), 'dd MMM yyyy HH:mm')}
                 </p>
               </div>
@@ -69,15 +69,15 @@ export function MutasiList({ items, emptyMessage }: { items: MutasiAntarOutlet[]
             
             <div className="flex items-center gap-2 mb-3">
               <div className="flex-1 bg-orange-50 border border-orange-100 rounded-lg p-2 text-center">
-                <span className="block text-[10px] text-orange-600 font-bold uppercase">Asal</span>
-                <span className="block text-sm font-bold text-[#701604]">{mutasi.outlet_asal?.nama || '-'}</span>
+                <span className="block text-xs text-orange-600 font-bold uppercase">Asal</span>
+                <span className="block text-sm font-bold text-suka-brown">{mutasi.outlet_asal?.nama || '-'}</span>
               </div>
               <div className="text-suka-brown/30 shrink-0">
                 <ArrowRight className="w-4 h-4" />
               </div>
               <div className="flex-1 bg-green-50 border border-green-100 rounded-lg p-2 text-center">
-                <span className="block text-[10px] text-green-600 font-bold uppercase">Tujuan</span>
-                <span className="block text-sm font-bold text-[#701604]">{mutasi.outlet_tujuan?.nama || '-'}</span>
+                <span className="block text-xs text-green-600 font-bold uppercase">Tujuan</span>
+                <span className="block text-sm font-bold text-suka-brown">{mutasi.outlet_tujuan?.nama || '-'}</span>
               </div>
             </div>
 
@@ -90,7 +90,7 @@ export function MutasiList({ items, emptyMessage }: { items: MutasiAntarOutlet[]
                     const rawQtyDist = b ? convertToDistribusiUnit(it.qty_diajukan, b) : it.qty_diajukan;
                     const qtyDist = Math.round(rawQtyDist * 100) / 100;
                     return (
-                      <li key={it.id} className="flex justify-between items-center text-[11px]">
+                      <li key={it.id} className="flex justify-between items-center text-xs">
                         <span className="font-semibold text-suka-brown truncate max-w-[65%]">
                           {b?.nama || '-'}
                         </span>
@@ -101,7 +101,7 @@ export function MutasiList({ items, emptyMessage }: { items: MutasiAntarOutlet[]
                     );
                   })}
                   {mutasi.items.length > 3 && (
-                    <li className="text-[10px] text-suka-brown/50 font-bold text-center pt-0.5">
+                    <li className="text-xs text-suka-brown/50 font-bold text-center pt-0.5">
                       +{mutasi.items.length - 3} bahan lainnya...
                     </li>
                   )}
@@ -109,7 +109,7 @@ export function MutasiList({ items, emptyMessage }: { items: MutasiAntarOutlet[]
               </div>
             )}
 
-            <div className="text-xs text-[#544437] font-medium border-t border-[#d9c2b2]/20 pt-3 flex justify-between">
+            <div className="text-xs text-suka-text-muted font-medium border-t border-suka-border/20 pt-3 flex justify-between">
               <span>{mutasi.items?.length || 0} Item Bahan</span>
               <span>Dibuat oleh: <span className="font-bold">{mutasi.creator?.name}</span></span>
             </div>

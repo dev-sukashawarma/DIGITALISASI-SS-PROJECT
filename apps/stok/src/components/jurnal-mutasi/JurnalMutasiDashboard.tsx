@@ -312,7 +312,7 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
           {/* Outlet & Title */}
           <div>
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-suka-orange/15 text-suka-orange">
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-suka-orange/15 text-suka-orange">
                 Audit Persediaan Bahan Baku
               </span>
               <span className="text-xs font-black text-suka-brown/60">
@@ -355,7 +355,7 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
                 <button
                   onClick={handleExportPdf}
                   disabled={pdfExporting}
-                  className="px-4 py-2.5 bg-[#701604] hover:bg-[#8B1E06] text-white rounded-2xl font-black text-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 shadow-2xs"
+                  className="px-4 py-2.5 bg-suka-brown hover:bg-[#8B1E06] text-white rounded-2xl font-black text-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 shadow-2xs"
                 >
                   {pdfExporting ? (
                     <Loader2 className="w-4 h-4 animate-spin text-amber-300" />
@@ -466,21 +466,21 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
                   <button
                     type="button"
                     onClick={() => setPresetRange('today')}
-                    className="px-2 py-1 rounded-lg text-[10px] font-black bg-suka-cream/40 hover:bg-suka-cream text-suka-brown border border-suka-brown/15 cursor-pointer"
+                    className="px-2 py-1 rounded-lg text-xs font-black bg-suka-cream/40 hover:bg-suka-cream text-suka-brown border border-suka-brown/15 cursor-pointer"
                   >
                     Hari Ini
                   </button>
                   <button
                     type="button"
                     onClick={() => setPresetRange('7days')}
-                    className="px-2 py-1 rounded-lg text-[10px] font-black bg-suka-cream/40 hover:bg-suka-cream text-suka-brown border border-suka-brown/15 cursor-pointer"
+                    className="px-2 py-1 rounded-lg text-xs font-black bg-suka-cream/40 hover:bg-suka-cream text-suka-brown border border-suka-brown/15 cursor-pointer"
                   >
                     7 Hari
                   </button>
                   <button
                     type="button"
                     onClick={() => setPresetRange('this_month')}
-                    className="px-2 py-1 rounded-lg text-[10px] font-black bg-suka-cream/40 hover:bg-suka-cream text-suka-brown border border-suka-brown/15 cursor-pointer"
+                    className="px-2 py-1 rounded-lg text-xs font-black bg-suka-cream/40 hover:bg-suka-cream text-suka-brown border border-suka-brown/15 cursor-pointer"
                   >
                     Bulan Ini
                   </button>
@@ -522,7 +522,7 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
                 <span className="font-black text-suka-brown">
                   {formatTanggalWIB(data.period.tanggal_akhir || data.period.tanggal_mulai)}
                 </span>
-                <span className="text-[11px] font-bold text-suka-brown/60">
+                <span className="text-xs font-bold text-suka-brown/60">
                   Batas awal & akhir mengikuti waktu tutup opname tiap outlet
                 </span>
               </div>
@@ -538,31 +538,31 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
               {data.outlet.id === 'ALL' && data.period.mode === 'date_range' && data.period.jendela_outlet && (() => {
                 const c = cakupanJendela(data.period.jendela_outlet)
                 return (
-                  <span className="text-[11px] font-bold text-suka-brown/60">
+                  <span className="text-xs font-bold text-suka-brown/60">
                     {c.denganPenutup} dari {c.total} outlet opname pada tanggal akhir · {c.denganBaseline} punya
                     opname sebelum tanggal mulai (tanpa opname: batas 00:00 / 23:59 WIB)
                   </span>
                 )
               })()}
               {data.period.opname_sebelumnya ? (
-                <span className="text-[11px] font-bold text-suka-brown/60">
+                <span className="text-xs font-bold text-suka-brown/60">
                   Baseline Saldo Awal: Opname {data.period.opname_sebelumnya.tanggal}
                 </span>
               ) : (
                 data.outlet.id !== 'ALL' &&
                 data.period.mode === 'date_range' && (
-                  <span className="text-[11px] font-bold text-suka-brown/60">
+                  <span className="text-xs font-bold text-suka-brown/60">
                     Tanpa opname H-1: mulai 00:00 WIB, saldo awal dari saldo sistem
                   </span>
                 )
               )}
               {data.period.opname_terpilih && data.period.mode === 'date_range' && (
-                <span className="text-[11px] font-bold text-suka-orange bg-suka-orange/10 px-2 py-0.5 rounded-md">
+                <span className="text-xs font-bold text-suka-orange bg-suka-orange/10 px-2 py-0.5 rounded-md">
                   Fisik Opname: {data.period.opname_terpilih.tanggal} ({data.period.opname_terpilih.tipe})
                 </span>
               )}
               {!data.period.opname_terpilih && data.outlet.id !== 'ALL' && data.period.mode === 'date_range' && (
-                <span className="text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md">
+                <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md">
                   Tidak ada opname pada tanggal akhir: sampai 23:59 WIB, tanpa stok fisik
                 </span>
               )}
@@ -620,7 +620,7 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
       {!loading && data && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <span className="text-[11px] font-black uppercase tracking-wider text-suka-brown/70">
+            <span className="text-xs font-black uppercase tracking-wider text-suka-brown/70">
               Ringkasan Nilai Kartu
               {data.period.mode === 'date_range' ? ' (Export Breakdown Per Tanggal)' : ''}
             </span>
@@ -629,7 +629,7 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
                 type="button"
                 disabled={cardsExporting !== null}
                 onClick={() => handleExportCards('csv')}
-                className="px-3 py-1.5 bg-white hover:bg-suka-cream/40 disabled:opacity-60 text-suka-brown border border-suka-brown/20 rounded-xl font-black text-[11px] transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 shadow-2xs"
+                className="px-3 py-1.5 bg-white hover:bg-suka-cream/40 disabled:opacity-60 text-suka-brown border border-suka-brown/20 rounded-xl font-black text-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 shadow-2xs"
                 title={
                   data.period.mode === 'date_range'
                     ? 'Ekspor breakdown harian nilai kartu ke CSV'
@@ -647,7 +647,7 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
                 type="button"
                 disabled={cardsExporting !== null}
                 onClick={() => handleExportCards('xls')}
-                className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-60 text-emerald-900 border border-emerald-200 rounded-xl font-black text-[11px] transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 shadow-2xs"
+                className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-60 text-emerald-900 border border-emerald-200 rounded-xl font-black text-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 shadow-2xs"
                 title={
                   data.period.mode === 'date_range'
                     ? 'Ekspor breakdown harian nilai kartu ke Excel (.xls)'
@@ -673,13 +673,13 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
           >
             {/* Omzet Penjualan (kotor, sama dengan baris "Omzet kotor periode" di PDF) */}
             <div className="bg-amber-50 p-3.5 rounded-2xl border border-amber-200 shadow-2xs space-y-0.5">
-              <span className="text-[10px] font-black uppercase tracking-wider text-amber-800">
+              <span className="text-xs font-black uppercase tracking-wider text-amber-800">
                 Omzet Penjualan
               </span>
               <div className="text-sm sm:text-base font-black text-amber-900">
                 {formatRp(data.totals.omzet_rp)}
               </div>
-              <p className="text-[9px] text-amber-800/70 font-bold">
+              <p className="text-xs text-amber-800/70 font-bold">
                 {data.totals.order_count.toLocaleString('id-ID')} order selesai
                 {data.totals.potongan_rp > 0 && ` · diskon ${formatRp(data.totals.potongan_rp)}`}
               </p>
@@ -688,39 +688,39 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
             {/* Saldo Awal (hanya untuk cabang spesifik) */}
             {currentOutletId !== 'ALL' && (
               <div className="bg-white p-3.5 rounded-2xl border border-suka-brown/10 shadow-2xs space-y-0.5">
-                <span className="text-[10px] font-black uppercase tracking-wider text-suka-brown/60">
+                <span className="text-xs font-black uppercase tracking-wider text-suka-brown/60">
                   1. Saldo Awal
                 </span>
                 <div className="text-sm sm:text-base font-black text-suka-brown">
                   {formatRp(data.totals.total_awal_rp)}
                 </div>
-                <p className="text-[9px] text-suka-brown/40 font-bold">Stok awal periode</p>
+                <p className="text-xs text-suka-brown/40 font-bold">Stok awal periode</p>
               </div>
             )}
 
             {/* Masuk */}
             <div className="bg-white p-3.5 rounded-2xl border border-suka-brown/10 shadow-2xs space-y-0.5">
-              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700">
+              <span className="text-xs font-black uppercase tracking-wider text-emerald-700">
                 {currentOutletId === 'ALL' ? 'Masuk (Inbound)' : '2. Masuk (Inbound)'}
               </span>
               <div className="text-sm sm:text-base font-black text-emerald-700">
                 +{formatRp(data.totals.total_masuk_rp)}
               </div>
-              <p className="text-[9px] text-emerald-700/60 font-bold">Kiriman & Pembelian · harga surat jalan</p>
+              <p className="text-xs text-emerald-700/60 font-bold">Kiriman & Pembelian · harga surat jalan</p>
             </div>
 
             {/* Pemakaian Menu POS */}
             <div className="bg-white p-3.5 rounded-2xl border border-suka-brown/10 shadow-2xs space-y-0.5">
-              <span className="text-[10px] font-black uppercase tracking-wider text-blue-700">
+              <span className="text-xs font-black uppercase tracking-wider text-blue-700">
                 {currentOutletId === 'ALL' ? 'Pemakaian POS' : '3. Pemakaian Menu'}
               </span>
               <div className="text-sm sm:text-base font-black text-blue-700">
                 -{formatRp(data.totals.total_pakai_rp)}
               </div>
-              <p className="text-[9px] text-blue-700/60 font-bold">Serapan Resep BOM · harga surat jalan (FIFO)</p>
+              <p className="text-xs text-blue-700/60 font-bold">Serapan Resep BOM · harga surat jalan (FIFO)</p>
               {data.totals.perkiraan_bahan_count > 0 && (
                 <p
-                  className="text-[9px] font-bold text-amber-600"
+                  className="text-xs font-bold text-amber-600"
                   title="Sebagian stok tidak punya harga surat jalan; dinilai harga kiriman terakhir ke outlet tersebut"
                 >
                   {data.totals.perkiraan_bahan_count} bahan harga perkiraan
@@ -730,13 +730,13 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
 
             {/* Waste */}
             <div className="bg-white p-3.5 rounded-2xl border border-suka-brown/10 shadow-2xs space-y-0.5">
-              <span className="text-[10px] font-black uppercase tracking-wider text-red-600">
+              <span className="text-xs font-black uppercase tracking-wider text-red-600">
                 {currentOutletId === 'ALL' ? 'Waste' : '4. Waste / Rusak'}
               </span>
               <div className="text-sm sm:text-base font-black text-red-600">
                 -{formatRp(data.totals.total_waste_rp)}
               </div>
-              <p className="text-[9px] text-red-600/60 font-bold">Laporan kerusakan</p>
+              <p className="text-xs text-red-600/60 font-bold">Laporan kerusakan</p>
             </div>
 
             {/* 5-7: Seharusnya Ada -> Hasil Hitung -> Selisih (hanya untuk cabang spesifik).
@@ -751,16 +751,16 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
               return (
                 <>
                   <div className="p-3.5 rounded-2xl border border-suka-brown/10 shadow-2xs space-y-0.5 bg-suka-cream/10">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-suka-brown">
+                    <span className="text-xs font-black uppercase tracking-wider text-suka-brown">
                       5. Seharusnya Ada
                     </span>
                     <div className="text-sm sm:text-base font-black text-suka-brown">
                       {formatRp(data.totals.total_sistem_rp)}
                     </div>
-                    <p className="text-[9px] text-suka-brown/50 font-bold">Menurut catatan: 1 + 2 − 3 − 4</p>
+                    <p className="text-xs text-suka-brown/50 font-bold">Menurut catatan: 1 + 2 − 3 − 4</p>
                     {!!data.totals.total_mutasi_lain_rp && Math.abs(data.totals.total_mutasi_lain_rp) >= 1 && (
                       <p
-                        className="text-[9px] text-suka-brown/60 font-bold"
+                        className="text-xs text-suka-brown/60 font-bold"
                         title="Transfer antar outlet, retur, dan penyesuaian manual"
                       >
                         termasuk mutasi lain {data.totals.total_mutasi_lain_rp > 0 ? '+' : '-'}
@@ -770,16 +770,16 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
                   </div>
 
                   <div className="p-3.5 rounded-2xl border-2 border-suka-brown/30 shadow-2xs space-y-0.5 bg-white">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-suka-brown">
+                    <span className="text-xs font-black uppercase tracking-wider text-suka-brown">
                       6. Hasil Hitung Opname
                     </span>
                     <div className="text-sm sm:text-base font-black text-suka-brown">
                       {formatRp(data.totals.total_fisik_rp)}
                     </div>
-                    <p className="text-[9px] text-suka-brown/50 font-bold">Jadi saldo awal sesi berikutnya</p>
+                    <p className="text-xs text-suka-brown/50 font-bold">Jadi saldo awal sesi berikutnya</p>
                     {takDihitung.length > 0 && (
                       <p
-                        className="text-[9px] text-amber-700 font-bold"
+                        className="text-xs text-amber-700 font-bold"
                         title="Bahan ini tidak dihitung saat opname; saldo awal sesi berikutnya memakai angka catatannya"
                       >
                         + {takDihitung.length} bahan tak dihitung ({formatRp(takDihitungRp)} menurut catatan)
@@ -792,7 +792,7 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
                       surplus ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-red-50 border-red-200 text-red-900'
                     }`}
                   >
-                    <span className="text-[10px] font-black uppercase tracking-wider">7. Selisih</span>
+                    <span className="text-xs font-black uppercase tracking-wider">7. Selisih</span>
                     <div className="text-sm sm:text-base font-black flex items-center gap-1">
                       {surplus ? (
                         <TrendingUp className="w-4 h-4 text-emerald-600" />
@@ -804,11 +804,11 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
                         {formatRp(data.totals.total_selisih_rp)}
                       </span>
                     </div>
-                    <p className="text-[9px] font-bold">
+                    <p className="text-xs font-bold">
                       Hasil hitung − seharusnya · {surplus ? 'lebih dari catatan' : 'kurang dari catatan'}
                     </p>
                     {takDihitung.length > 0 && (
-                      <p className="text-[9px] font-bold opacity-70">hanya bahan yang dihitung</p>
+                      <p className="text-xs font-bold opacity-70">hanya bahan yang dihitung</p>
                     )}
                   </div>
                 </>
@@ -819,20 +819,20 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
           {/* Diagnostic quick badges */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs px-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] font-black text-suka-brown/60 uppercase tracking-wider">
+              <span className="text-xs font-black text-suka-brown/60 uppercase tracking-wider">
                 Ringkasan Status:
               </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-suka-cream text-suka-brown">
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-suka-cream text-suka-brown">
                 {data.items.length} Bahan Terdata
               </span>
               {currentOutletId === 'ALL' ? (
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-900">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-900">
                   {data.items.filter((i) => i.masuk_qty > 0 || i.pakai_qty > 0 || i.waste_qty > 0).length} Bahan Aktif Bergerak
                 </span>
               ) : (
                 <>
                   <span
-                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                    className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                       data.totals.bahan_berselisih_count > 0
                         ? 'bg-red-100 text-red-800'
                         : 'bg-emerald-100 text-emerald-800'
@@ -842,7 +842,7 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
                   </span>
                   {!!data.totals.tukar_bahan_count && (
                     <span
-                      className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-red-600 text-white"
+                      className="px-2.5 py-0.5 rounded-full text-xs font-black bg-red-600 text-white"
                       title="Bahan sejenis (mis. FOIL 5M vs FOIL 7,6M) dengan selisih berlawanan: kemungkinan dihitung di bahan yang salah"
                     >
                       ⇄ {data.totals.tukar_bahan_count} Bahan Kemungkinan Tertukar
@@ -850,7 +850,7 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
                   )}
                   {data.totals.anomali_skala_count > 0 && (
                     <span
-                      className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-red-100 text-red-800 border border-red-200"
+                      className="px-2.5 py-0.5 rounded-full text-xs font-black bg-red-100 text-red-800 border border-red-200"
                       title="Selisih tepat kelipatan isi kemasan (pas 1 tabung, pas 1 Dus): cek salah hitung atau salah pilih bahan"
                     >
                       {data.totals.anomali_skala_count} Selisih Pas Kelipatan Kemasan
@@ -860,7 +860,7 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
               )}
             </div>
 
-            <div className="text-[11px] font-bold text-suka-brown/60">
+            <div className="text-xs font-bold text-suka-brown/60">
               Tip: Klik baris bahan untuk melihat rincian menu POS pemakai bahan tersebut.
             </div>
           </div>

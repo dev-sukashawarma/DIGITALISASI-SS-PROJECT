@@ -445,9 +445,9 @@ export function ManualEntryForm({ outletId, createdBy }: { outletId: string; cre
   }
 
   return (
-    <Card className="p-6 border border-[#d9c2b2]/45 rounded-2xl shadow-[0px_4px_12px_rgba(144,77,0,0.03)] space-y-5 bg-white">
+    <Card className="p-6 border border-suka-border/45 rounded-2xl shadow-[0px_4px_12px_rgba(144,77,0,0.03)] space-y-5 bg-white">
       <div className="flex flex-col gap-2">
-        <label className="text-xs font-bold text-[#544437]/75 uppercase tracking-wide">Tipe Transaksi</label>
+        <label className="text-xs font-bold text-suka-text-muted/75 uppercase tracking-wide">Tipe Transaksi</label>
         <div className="grid grid-cols-3 gap-2">
           {TIPE_OPTIONS.map(o => {
             const isActive = tipe === o.value;
@@ -456,10 +456,10 @@ export function ManualEntryForm({ outletId, createdBy }: { outletId: string; cre
                 key={o.value}
                 type="button"
                 onClick={() => setTipe(o.value)}
-                className={`py-2 px-3 rounded-xl font-bold text-[10px] uppercase tracking-wider text-center transition-all duration-150 cursor-pointer shadow-sm active:scale-95 ${
+                className={`py-2 px-3 rounded-xl font-bold text-xs uppercase tracking-wider text-center transition-all duration-150 cursor-pointer shadow-sm active:scale-95 ${
                   isActive
-                    ? 'bg-[#701604] border border-[#701604] text-white'
-                    : 'bg-white border border-[#d9c2b2]/40 text-[#701604]/80 hover:bg-[#fff8f1]/50'
+                    ? 'bg-suka-brown border border-suka-brown text-white'
+                    : 'bg-white border border-suka-border/40 text-suka-brown/80 hover:bg-suka-surface-warm/50'
                 }`}
               >
                 {o.label.split(' ')[0]}
@@ -470,7 +470,7 @@ export function ManualEntryForm({ outletId, createdBy }: { outletId: string; cre
       </div>
 
       <div className="flex flex-col gap-2">
-        <label className="text-xs font-bold text-[#544437]/75 uppercase tracking-wide">Pilih Bahan Baku</label>
+        <label className="text-xs font-bold text-suka-text-muted/75 uppercase tracking-wide">Pilih Bahan Baku</label>
         <Select
           value={bahanBakuId}
           onChange={(newId) => {
@@ -480,7 +480,7 @@ export function ManualEntryForm({ outletId, createdBy }: { outletId: string; cre
           placeholder="Pilih bahan baku..."
           searchPlaceholder="Cari bahan baku..."
           aria-label="Pilih Bahan Baku"
-          triggerClassName="border-[#d9c2b2]/40 px-4 py-2.5 text-[#1e1b15] font-medium shadow-sm"
+          triggerClassName="border-suka-border/40 px-4 py-2.5 text-suka-text font-medium shadow-sm"
           options={bahanBaku.map((b) => ({
             value: b.id,
             label: `${b.nama} (${b.satuan})`,
@@ -489,7 +489,7 @@ export function ManualEntryForm({ outletId, createdBy }: { outletId: string; cre
       </div>
 
       {bahanBakuId && selectedBahan && (
-        <div className={`flex items-center justify-between px-4 py-2.5 rounded-xl border text-xs font-bold ${existingSaldo <= 0 ? 'bg-[#ffdad6] border-[#ba1a1a]/20 text-[#ba1a1a]' : 'bg-[#e8f5e9] border-[#93f997]/40 text-[#006e24]'}`}>
+        <div className={`flex items-center justify-between px-4 py-2.5 rounded-xl border text-xs font-bold ${existingSaldo <= 0 ? 'bg-suka-danger-soft border-suka-danger/20 text-suka-danger' : 'bg-suka-success-soft border-[#93f997]/40 text-suka-success-deep'}`}>
           <span>Stok Existing System</span>
           <span>
             {formatTriUnitSaldoAdaptive(
@@ -507,15 +507,15 @@ export function ManualEntryForm({ outletId, createdBy }: { outletId: string; cre
 
       {bahanBakuId && tipe === 'adjustment' && selectedBahan && (
         <div className="flex flex-col gap-2">
-          <label className="text-xs font-bold text-[#544437]/75 uppercase tracking-wide">Arah Penyesuaian</label>
+          <label className="text-xs font-bold text-suka-text-muted/75 uppercase tracking-wide">Arah Penyesuaian</label>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => setAdjDirection('in')}
-              className={`py-2 px-3 rounded-xl font-bold text-[10px] uppercase tracking-wider text-center transition-all duration-150 cursor-pointer shadow-sm active:scale-95 ${
+              className={`py-2 px-3 rounded-xl font-bold text-xs uppercase tracking-wider text-center transition-all duration-150 cursor-pointer shadow-sm active:scale-95 ${
                 adjDirection === 'in'
                   ? 'bg-emerald-600 border border-emerald-600 text-white'
-                  : 'bg-white border border-[#d9c2b2]/40 text-[#544437]/80 hover:bg-emerald-50'
+                  : 'bg-white border border-suka-border/40 text-suka-text-muted/80 hover:bg-emerald-50'
               }`}
             >
               + Penambahan Stok
@@ -523,10 +523,10 @@ export function ManualEntryForm({ outletId, createdBy }: { outletId: string; cre
             <button
               type="button"
               onClick={() => setAdjDirection('out')}
-              className={`py-2 px-3 rounded-xl font-bold text-[10px] uppercase tracking-wider text-center transition-all duration-150 cursor-pointer shadow-sm active:scale-95 ${
+              className={`py-2 px-3 rounded-xl font-bold text-xs uppercase tracking-wider text-center transition-all duration-150 cursor-pointer shadow-sm active:scale-95 ${
                 adjDirection === 'out'
                   ? 'bg-rose-600 border border-rose-600 text-white'
-                  : 'bg-white border border-[#d9c2b2]/40 text-[#544437]/80 hover:bg-rose-50'
+                  : 'bg-white border border-suka-border/40 text-suka-text-muted/80 hover:bg-rose-50'
               }`}
             >
               - Pengurangan Stok
@@ -537,7 +537,7 @@ export function ManualEntryForm({ outletId, createdBy }: { outletId: string; cre
 
       {bahanBakuId && (
         <div className="flex flex-col gap-2">
-          <label className="text-xs font-bold text-[#544437]/75 uppercase tracking-wide">Kuantitas</label>
+          <label className="text-xs font-bold text-suka-text-muted/75 uppercase tracking-wide">Kuantitas</label>
           <div className="flex items-center gap-2">
             <Input
               type="number"
@@ -545,7 +545,7 @@ export function ManualEntryForm({ outletId, createdBy }: { outletId: string; cre
               placeholder="Qty"
               value={qty}
               onChange={e => setQty(e.target.value)}
-              className="flex-1 px-4 py-2.5 border border-[#d9c2b2]/40 rounded-xl bg-white text-xs text-[#1e1b15] placeholder-[#544437]/40 focus:outline-none focus:ring-1 focus:ring-[#f29744] focus:border-[#f29744] transition-all shadow-sm"
+              className="flex-1 px-4 py-2.5 border border-suka-border/40 rounded-xl bg-white text-xs text-suka-text placeholder-suka-text-muted/40 focus:outline-none focus:ring-1 focus:ring-suka-orange focus:border-suka-orange transition-all shadow-sm"
             />
             {selectedBahan && (
               <Select
@@ -554,7 +554,7 @@ export function ManualEntryForm({ outletId, createdBy }: { outletId: string; cre
                 aria-label="Pilih Satuan"
                 minMenuWidth={130}
                 className="min-w-[110px] shrink-0"
-                triggerClassName="px-4 py-2.5 border-[#d9c2b2]/40 text-[#1e1b15] shadow-sm"
+                triggerClassName="px-4 py-2.5 border-suka-border/40 text-suka-text shadow-sm"
                 options={[
                   { value: 'besar', label: selectedBahan.satuan },
                   ...(selectedBahan.satuan_tengah && selectedBahan.faktor_tengah
@@ -572,8 +572,8 @@ export function ManualEntryForm({ outletId, createdBy }: { outletId: string; cre
             <div
               className={`flex flex-col gap-1 px-4 py-2.5 rounded-xl border text-xs font-bold ${
                 preview.lipat !== null && preview.lipat >= 10
-                  ? 'bg-[#ffdad6] border-[#ba1a1a]/20 text-[#ba1a1a]'
-                  : 'bg-[#fff7ed] border-[#d9c2b2]/40 text-[#544437]'
+                  ? 'bg-suka-danger-soft border-suka-danger/20 text-suka-danger'
+                  : 'bg-suka-surface-tint border-suka-border/40 text-suka-text-muted'
               }`}
             >
               <div className="flex items-center justify-between gap-3">
@@ -603,19 +603,19 @@ export function ManualEntryForm({ outletId, createdBy }: { outletId: string; cre
 
       {pakaiVendor && bahanBakuId && selectedBahan && (
         vendorTakBerhak ? (
-          <p className="text-xs font-bold text-[#ba1a1a] bg-[#ffdad6] border border-[#ba1a1a]/20 p-3 rounded-xl">
+          <p className="text-xs font-bold text-suka-danger bg-suka-danger-soft border border-suka-danger/20 p-3 rounded-xl">
             {selectedBahan.nama} punya lebih dari satu vendor. Penyesuaian bahan ini di Gudang Pusat
             hanya untuk kitchen, purchasing, admin, atau owner.
           </p>
         ) : vendorGagal && !bolehVendor ? null : vendorGagal ? (
-          <p className="text-xs font-bold text-[#ba1a1a] bg-[#ffdad6] border border-[#ba1a1a]/20 p-3 rounded-xl">
+          <p className="text-xs font-bold text-suka-danger bg-suka-danger-soft border border-suka-danger/20 p-3 rounded-xl">
             Gagal memuat vendor: {vendorGagal}. Muat ulang halaman sebelum menyimpan.
           </p>
         ) : vendorsBahan === undefined ? (
-          <p className="text-[11px] font-medium text-[#544437]/60">Memuat vendor…</p>
+          <p className="text-xs font-medium text-suka-text-muted/60">Memuat vendor…</p>
         ) : butuhVendor ? (
           <div className="flex flex-col gap-1">
-            <label className="text-xs font-bold text-[#544437]/75 uppercase tracking-wide">
+            <label className="text-xs font-bold text-suka-text-muted/75 uppercase tracking-wide">
               {arahVendor === 'masuk' ? 'Vendor barang masuk' : 'Dipotong dari vendor'}
             </label>
             <PilihVendorBahan
@@ -633,16 +633,16 @@ export function ManualEntryForm({ outletId, createdBy }: { outletId: string; cre
 
       {tipe === 'waste' && bahanBakuId && (
         <div className="flex flex-col gap-2">
-          <label className="text-xs font-bold text-[#544437]/75 uppercase tracking-wide">Foto Bukti</label>
+          <label className="text-xs font-bold text-suka-text-muted/75 uppercase tracking-wide">Foto Bukti</label>
           <Input 
             type="file" 
             accept="image/*"
             capture="environment"
             onChange={e => setFile(e.target.files?.[0] || null)}
-            className="px-4 py-2.5 border border-[#d9c2b2]/40 rounded-xl bg-white text-xs text-[#1e1b15] placeholder-[#544437]/40 focus:outline-none focus:ring-1 focus:ring-[#f29744] focus:border-[#f29744] transition-all shadow-sm cursor-pointer"
+            className="px-4 py-2.5 border border-suka-border/40 rounded-xl bg-white text-xs text-suka-text placeholder-suka-text-muted/40 focus:outline-none focus:ring-1 focus:ring-suka-orange focus:border-suka-orange transition-all shadow-sm cursor-pointer"
             required
           />
-          <p className="text-[10px] font-medium text-[#544437]/60">Upload foto fisik barang yang rusak/terbuang.</p>
+          <p className="text-xs font-medium text-suka-text-muted/60">Upload foto fisik barang yang rusak/terbuang.</p>
         </div>
       )}
 
@@ -652,7 +652,7 @@ export function ManualEntryForm({ outletId, createdBy }: { outletId: string; cre
           type="button"
           disabled={!isCurrentValid}
           onClick={handleAddItem}
-          className="w-full py-3 bg-[#f29744] hover:bg-orange-600 active:scale-95 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-sm cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+          className="w-full py-3 bg-suka-orange hover:bg-orange-600 active:scale-95 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-sm cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
         >
           + Tambah ke Daftar Item
         </button>
@@ -660,15 +660,15 @@ export function ManualEntryForm({ outletId, createdBy }: { outletId: string; cre
 
       {/* Draft Items List */}
       {draftItems.length > 0 && (
-        <div className="border-t border-[#d9c2b2]/40 pt-4 space-y-3">
+        <div className="border-t border-suka-border/40 pt-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold text-[#701604] uppercase tracking-wide">
+            <h3 className="text-xs font-bold text-suka-brown uppercase tracking-wide">
               Daftar Item Entri ({draftItems.length})
             </h3>
             <button
               type="button"
               onClick={() => setDraftItems([])}
-              className="text-[10px] font-bold text-[#ba1a1a] hover:underline cursor-pointer"
+              className="text-xs font-bold text-suka-danger hover:underline cursor-pointer"
             >
               Hapus Semua
             </button>
@@ -680,15 +680,15 @@ export function ManualEntryForm({ outletId, createdBy }: { outletId: string; cre
                 key={item.id}
                 className={`flex items-center justify-between p-3 rounded-xl text-xs ${
                   (item.lipatStok ?? 0) >= 10
-                    ? 'bg-[#ffdad6] border border-[#ba1a1a]/30'
-                    : 'bg-[#fff8f1] border border-[#d9c2b2]/40'
+                    ? 'bg-suka-danger-soft border border-suka-danger/30'
+                    : 'bg-suka-surface-warm border border-suka-border/40'
                 }`}
               >
                 <div className="space-y-0.5 min-w-0 pr-2">
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-[#1e1b15] truncate">{idx + 1}. {item.bahanBakuNama}</span>
+                    <span className="font-bold text-suka-text truncate">{idx + 1}. {item.bahanBakuNama}</span>
                     <span
-                      className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-md ${
+                      className={`text-xs font-extrabold uppercase px-1.5 py-0.5 rounded-md ${
                         item.tipe === 'adjustment'
                           ? 'bg-amber-100 text-amber-800'
                           : item.tipe === 'waste'
@@ -700,16 +700,16 @@ export function ManualEntryForm({ outletId, createdBy }: { outletId: string; cre
                     </span>
                   </div>
                   <p
-                    className={`text-[11px] font-medium ${
+                    className={`text-xs font-medium ${
                       (item.lipatStok ?? 0) >= 10
-                        ? 'text-[#ba1a1a] font-semibold'
-                        : 'text-[#544437]/80 truncate'
+                        ? 'text-suka-danger font-semibold'
+                        : 'text-suka-text-muted/80 truncate'
                     }`}
                   >
                     {item.summaryText}
                   </p>
                   {(item.lipatStok ?? 0) >= 10 && (
-                    <p className="text-[11px] font-bold text-[#ba1a1a] leading-snug flex items-start gap-1">
+                    <p className="text-xs font-bold text-suka-danger leading-snug flex items-start gap-1">
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                       <span>
                         {item.lipatStok!.toLocaleString('id-ID', { maximumFractionDigits: 0 })}× stok yang ada
@@ -722,7 +722,7 @@ export function ManualEntryForm({ outletId, createdBy }: { outletId: string; cre
                 <button
                   type="button"
                   onClick={() => handleRemoveItem(item.id)}
-                  className="shrink-0 text-gray-400 hover:text-[#ba1a1a] p-1 font-bold transition-colors cursor-pointer text-sm"
+                  className="shrink-0 text-gray-400 hover:text-suka-danger p-1 font-bold transition-colors cursor-pointer text-sm"
                   title="Hapus Item"
                 >
                   <X className="w-4 h-4" />
@@ -734,7 +734,7 @@ export function ManualEntryForm({ outletId, createdBy }: { outletId: string; cre
       )}
 
       <div className="flex flex-col gap-2">
-        <label className="text-xs font-bold text-[#544437]/75 uppercase tracking-wide">
+        <label className="text-xs font-bold text-suka-text-muted/75 uppercase tracking-wide">
           {tipe === 'waste' ? 'Alasan Waste' : 'Keterangan'}
         </label>
         {tipe === 'waste' ? (
@@ -744,7 +744,7 @@ export function ManualEntryForm({ outletId, createdBy }: { outletId: string; cre
             placeholder="Pilih alasan..."
             searchPlaceholder="Cari alasan waste..."
             aria-label="Alasan Waste"
-            triggerClassName="px-4 py-2.5 border-[#d9c2b2]/40 text-[#1e1b15] shadow-sm"
+            triggerClassName="px-4 py-2.5 border-suka-border/40 text-suka-text shadow-sm"
             options={WASTE_REASONS.map((r) => ({ value: r, label: r }))}
           />
         ) : (
@@ -752,17 +752,17 @@ export function ManualEntryForm({ outletId, createdBy }: { outletId: string; cre
             placeholder={needsReason ? 'Alasan penyesuaian (wajib)' : 'Catatan tambahan'}
             value={catatan}
             onChange={e => setCatatan(e.target.value)}
-            className="px-4 py-2.5 border border-[#d9c2b2]/40 rounded-xl bg-white text-xs text-[#1e1b15] placeholder-[#544437]/40 focus:outline-none focus:ring-1 focus:ring-[#f29744] focus:border-[#f29744] transition-all shadow-sm"
+            className="px-4 py-2.5 border border-suka-border/40 rounded-xl bg-white text-xs text-suka-text placeholder-suka-text-muted/40 focus:outline-none focus:ring-1 focus:ring-suka-orange focus:border-suka-orange transition-all shadow-sm"
           />
         )}
       </div>
 
-      {errorMsg && <p className="text-xs font-bold text-[#ba1a1a] bg-[#ffdad6] border border-[#ba1a1a]/20 p-3 rounded-xl">{errorMsg}</p>}
+      {errorMsg && <p className="text-xs font-bold text-suka-danger bg-suka-danger-soft border border-suka-danger/20 p-3 rounded-xl">{errorMsg}</p>}
 
       <Button
         disabled={!isFormSubmittable || busy}
         onClick={submit}
-        className="w-full bg-[#f29744] hover:bg-orange-600 active:bg-orange-700 text-white font-bold py-3.5 rounded-xl transition-all shadow-sm text-xs uppercase tracking-wider active:scale-95 disabled:opacity-40 disabled:pointer-events-none"
+        className="w-full bg-suka-orange hover:bg-orange-600 active:bg-orange-700 text-white font-bold py-3.5 rounded-xl transition-all shadow-sm text-xs uppercase tracking-wider active:scale-95 disabled:opacity-40 disabled:pointer-events-none"
       >
         {busy
           ? 'Menyimpan…'

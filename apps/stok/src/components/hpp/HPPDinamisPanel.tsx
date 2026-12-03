@@ -116,7 +116,7 @@ export function HPPDinamisPanel() {
               <tbody>
                 {data.menu.map((m) => (
                   <tr key={m.menu_item_id} className="border-t border-suka-brown/5">
-                    <td className="py-1.5 pr-3">{m.menu_nama}{!m.punya_resep && <span className="ml-1 text-[10px] text-suka-brown/40">(tanpa resep)</span>}</td>
+                    <td className="py-1.5 pr-3">{m.menu_nama}{!m.punya_resep && <span className="ml-1 text-xs text-suka-brown/40">(tanpa resep)</span>}</td>
                     <td className="pr-3 text-right">{m.qty_terjual}</td>
                     <td className="pr-3 text-right">{rp(m.hpp_override_unit)}</td>
                     <td className="pr-3 text-right">{rp(m.hpp_teoritis_unit)}</td>
@@ -158,9 +158,9 @@ export function HPPDinamisPanel() {
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-xl bg-suka-cream p-3">
-      <p className="text-[10px] font-bold uppercase tracking-wide text-suka-brown/60">{label}</p>
+      <p className="text-xs font-bold uppercase tracking-wide text-suka-brown/60">{label}</p>
       <p className="mt-1 text-lg font-black text-suka-brown">{value}</p>
-      {sub && <p className="text-[11px] text-suka-brown/60">{sub}</p>}
+      {sub && <p className="text-xs text-suka-brown/60">{sub}</p>}
     </div>
   )
 }

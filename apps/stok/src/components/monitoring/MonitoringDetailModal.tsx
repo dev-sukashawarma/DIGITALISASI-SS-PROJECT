@@ -47,20 +47,20 @@ export function MonitoringDetailModal({ item, onClose, isOpen }: MonitoringDetai
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/45 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-[#fff8f1] rounded-2xl max-w-lg w-full max-h-[85vh] overflow-y-auto border border-[#d9c2b2]/35 shadow-2xl flex flex-col">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 bg-black/45 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      <div className="bg-suka-surface-warm rounded-2xl max-w-lg w-full max-h-[85vh] overflow-y-auto border border-suka-border/35 shadow-2xl flex flex-col">
         {/* Header */}
-        <div className="sticky top-0 bg-gradient-to-r from-[#701604] to-[#a43c26] p-5 text-white flex justify-between items-center border-b border-[#701604]/10 z-10">
+        <div className="sticky top-0 bg-gradient-to-r from-suka-brown to-suka-warning p-5 text-white flex justify-between items-center border-b border-suka-brown/10 z-10">
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-lg font-bold uppercase tracking-tight">{item.item_name}</h2>
               {isWastePending && (
-                <span className="bg-yellow-100 text-yellow-800 text-[9px] font-bold px-1.5 py-0.5 rounded border border-yellow-200">
+                <span className="bg-yellow-100 text-yellow-800 text-xs font-bold px-1.5 py-0.5 rounded border border-yellow-200">
                   WASTE PENDING
                 </span>
               )}
             </div>
-            <p className="text-[11px] font-semibold opacity-85 mt-0.5 uppercase tracking-wider">{item.outlet_name}</p>
+            <p className="text-xs font-semibold opacity-85 mt-0.5 uppercase tracking-wider">{item.outlet_name}</p>
           </div>
           <button
             onClick={onClose}
@@ -74,16 +74,16 @@ export function MonitoringDetailModal({ item, onClose, isOpen }: MonitoringDetai
         {/* Content */}
         <div className="p-5 space-y-5 flex-1">
           {isLoading ? (
-            <div className="text-center py-8 text-sm font-semibold text-[#544437]/75 animate-pulse">Loading details...</div>
+            <div className="text-center py-8 text-sm font-semibold text-suka-text-muted/75 animate-pulse">Loading details...</div>
           ) : error ? (
-            <div className="bg-[#ffdad6] text-[#ba1a1a] p-4 rounded-xl border border-[#ba1a1a]/25 text-xs font-bold">
+            <div className="bg-suka-danger-soft text-suka-danger p-4 rounded-xl border border-suka-danger/25 text-xs font-bold">
               Error: {error}
             </div>
           ) : detail ? (
             <>
               {/* Unit Info */}
               {(detail.satuan_kecil || detail.satuan_tengah) && (
-                <div className="bg-[#fff8f1] border border-[#d9c2b2]/50 p-2.5 rounded-xl text-[#544437] text-xs font-semibold flex items-center gap-2 shadow-sm">
+                <div className="bg-suka-surface-warm border border-suka-border/50 p-2.5 rounded-xl text-suka-text-muted text-xs font-semibold flex items-center gap-2 shadow-sm">
                   <span className="text-sm">ℹ️</span>
                   <span>
                     Keterangan: 1 <span className="capitalize">{detail.satuan}</span> 
@@ -92,7 +92,7 @@ export function MonitoringDetailModal({ item, onClose, isOpen }: MonitoringDetai
                     {detail.satuan_kecil && detail.faktor_tampilan ? ` = ${detail.faktor_tampilan} ` : ''}
                     {detail.satuan_kecil && detail.faktor_tampilan ? <span className="capitalize">{detail.satuan_kecil}</span> : ''}
                     {detail.satuan_tengah && detail.faktor_tengah && detail.satuan_kecil && detail.faktor_tampilan && (
-                      <span className="ml-1 text-[#544437]/80">
+                      <span className="ml-1 text-suka-text-muted/80">
                         (1 <span className="capitalize">{detail.satuan_tengah}</span> = {detail.faktor_tampilan / detail.faktor_tengah} <span className="capitalize">{detail.satuan_kecil}</span>)
                       </span>
                     )}
@@ -101,28 +101,28 @@ export function MonitoringDetailModal({ item, onClose, isOpen }: MonitoringDetai
               )}
 
               {/* Current Status */}
-              <div className="grid grid-cols-2 gap-4 bg-white p-4 rounded-xl border border-[#d9c2b2]/40 shadow-sm">
+              <div className="grid grid-cols-2 gap-4 bg-white p-4 rounded-xl border border-suka-border/40 shadow-sm">
                 <div>
-                  <p className="text-[10px] font-bold text-[#544437]/70 uppercase tracking-wider">Stok Aktual</p>
-                  <p className="text-2xl font-black text-[#904d00] mt-1">
+                  <p className="text-xs font-bold text-suka-text-muted/70 uppercase tracking-wider">Stok Aktual</p>
+                  <p className="text-2xl font-black text-suka-amber-deep mt-1">
                     {formatCompositeSaldoAdaptive(detail.current_qty, detail.saldo_is_gram, detail.satuan ?? '', detail.satuan_kecil, detail.faktor_tampilan)}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold text-[#544437]/70 uppercase tracking-wider">Threshold</p>
-                  <p className="text-2xl font-black text-[#544437] mt-1">
-                    {detail.threshold} <span className="text-xs font-bold text-[#544437]/50 capitalize">{detail.satuan}</span>
+                  <p className="text-xs font-bold text-suka-text-muted/70 uppercase tracking-wider">Threshold</p>
+                  <p className="text-2xl font-black text-suka-text-muted mt-1">
+                    {detail.threshold} <span className="text-xs font-bold text-suka-text-muted/50 capitalize">{detail.satuan}</span>
                   </p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold text-[#544437]/70 uppercase tracking-wider">Status Stok</p>
+                  <p className="text-xs font-bold text-suka-text-muted/70 uppercase tracking-wider">Status Stok</p>
                   <div className="mt-1.5">
                     <StatusBadge status={detail.status} isFlagged={detail.is_flagged} />
                   </div>
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold text-[#544437]/70 uppercase tracking-wider">Opname Terakhir</p>
-                  <p className="text-sm font-bold text-[#544437] mt-1.5">
+                  <p className="text-xs font-bold text-suka-text-muted/70 uppercase tracking-wider">Opname Terakhir</p>
+                  <p className="text-sm font-bold text-suka-text-muted mt-1.5">
                     {detail.last_opname_date
                       ? new Date(detail.last_opname_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
                       : 'Never'}
@@ -168,55 +168,55 @@ export function MonitoringDetailModal({ item, onClose, isOpen }: MonitoringDetai
                 const formattedDelta = parsedRaw?.d || formatDiscrepancyQty(deltaQty);
 
                 return (
-                  <div className="bg-[#ffdcc2]/20 border border-[#f29744]/35 p-4 rounded-xl space-y-2.5">
-                    <h3 className="font-bold text-xs text-[#a43c26] uppercase tracking-wider flex items-center gap-1.5">
+                  <div className="bg-suka-surface-peach/20 border border-suka-orange/35 p-4 rounded-xl space-y-2.5">
+                    <h3 className="font-bold text-xs text-suka-warning uppercase tracking-wider flex items-center gap-1.5">
                       <span>⚠️</span> Flagged Discrepancy
                     </h3>
-                    <dl className="space-y-1.5 text-xs text-[#544437] font-medium">
-                      <div className="flex justify-between border-b border-[#f29744]/15 pb-1">
-                        <dt className="text-[#544437]/70">Jenis Selisih:</dt>
-                        <dd className="font-bold text-[#a43c26] capitalize">{detail.discrepancy_details.type.replace('_', ' ')}</dd>
+                    <dl className="space-y-1.5 text-xs text-suka-text-muted font-medium">
+                      <div className="flex justify-between border-b border-suka-orange/15 pb-1">
+                        <dt className="text-suka-text-muted/70">Jenis Selisih:</dt>
+                        <dd className="font-bold text-suka-warning capitalize">{detail.discrepancy_details.type.replace('_', ' ')}</dd>
                       </div>
                       {formattedPemakaian && (
-                        <div className="flex justify-between border-b border-[#f29744]/15 pb-1 bg-amber-500/10 px-1.5 py-0.5 rounded">
-                          <dt className="text-[#701604] font-semibold flex items-center gap-1">
+                        <div className="flex justify-between border-b border-suka-orange/15 pb-1 bg-amber-500/10 px-1.5 py-0.5 rounded">
+                          <dt className="text-suka-brown font-semibold flex items-center gap-1">
                             <span>🍽️</span> Terpakai Penjualan (BOM):
                           </dt>
-                          <dd className="font-bold text-[#a43c26]">
+                          <dd className="font-bold text-suka-warning">
                             {formattedPemakaian}
                           </dd>
                         </div>
                       )}
-                      <div className="flex justify-between border-b border-[#f29744]/15 pb-1">
-                        <dt className="text-[#544437]/70">Stok Sistem:</dt>
-                        <dd className="font-bold text-[#1e1b15]">
+                      <div className="flex justify-between border-b border-suka-orange/15 pb-1">
+                        <dt className="text-suka-text-muted/70">Stok Sistem:</dt>
+                        <dd className="font-bold text-suka-text">
                           {formattedSystem}
                         </dd>
                       </div>
-                      <div className="flex justify-between border-b border-[#f29744]/15 pb-1">
-                        <dt className="text-[#544437]/70">Stok Fisik:</dt>
-                        <dd className="font-bold text-[#ba1a1a]">
+                      <div className="flex justify-between border-b border-suka-orange/15 pb-1">
+                        <dt className="text-suka-text-muted/70">Stok Fisik:</dt>
+                        <dd className="font-bold text-suka-danger">
                           {formattedFisik}
                         </dd>
                       </div>
-                      <div className="flex justify-between border-b border-[#f29744]/15 pb-1">
-                        <dt className="text-[#544437]/70">Selisih:</dt>
-                        <dd className={`font-black ${deltaQty < 0 ? 'text-[#ba1a1a]' : 'text-[#006e24]'}`}>
+                      <div className="flex justify-between border-b border-suka-orange/15 pb-1">
+                        <dt className="text-suka-text-muted/70">Selisih:</dt>
+                        <dd className={`font-black ${deltaQty < 0 ? 'text-suka-danger' : 'text-suka-success-deep'}`}>
                           {deltaQty > 0 && !formattedDelta.startsWith('+') && !formattedDelta.startsWith('-') ? `+${formattedDelta}` : formattedDelta}
                         </dd>
                       </div>
                       {parsedRaw?.t && (
-                        <div className="flex justify-between border-b border-[#f29744]/15 pb-1">
-                          <dt className="text-[#0a7d2c] font-bold">🎯 Target Kitchen:</dt>
-                          <dd className="font-bold text-[#0a7d2c]">
+                        <div className="flex justify-between border-b border-suka-orange/15 pb-1">
+                          <dt className="text-suka-success font-bold">🎯 Target Kitchen:</dt>
+                          <dd className="font-bold text-suka-success">
                             {parsedRaw.t}
                           </dd>
                         </div>
                       )}
                       {manualCatatan && (
                         <div className="pt-1">
-                          <dt className="text-[#544437]/70 font-semibold mb-1">Catatan Opname:</dt>
-                          <dd className="font-bold text-[#1e1b15] bg-white/60 p-2 rounded-lg border border-[#f29744]/15 italic">
+                          <dt className="text-suka-text-muted/70 font-semibold mb-1">Catatan Opname:</dt>
+                          <dd className="font-bold text-suka-text bg-white/60 p-2 rounded-lg border border-suka-orange/15 italic">
                             {manualCatatan}
                           </dd>
                         </div>
@@ -229,23 +229,23 @@ export function MonitoringDetailModal({ item, onClose, isOpen }: MonitoringDetai
               {/* Recent Ledger */}
               {detail.recent_ledger && detail.recent_ledger.length > 0 && (
                 <div className="space-y-2">
-                  <h3 className="font-bold text-xs text-[#544437]/80 uppercase tracking-wider">Recent Movements</h3>
+                  <h3 className="font-bold text-xs text-suka-text-muted/80 uppercase tracking-wider">Recent Movements</h3>
                   <div className="space-y-2 max-h-[200px] overflow-y-auto pr-1 no-scrollbar">
                     {detail.recent_ledger.map((ledger, idx) => (
                       <div
                         key={idx}
-                        className="flex justify-between items-start p-3 bg-white border border-[#d9c2b2]/30 rounded-xl shadow-xs"
+                        className="flex justify-between items-start p-3 bg-white border border-suka-border/30 rounded-xl shadow-xs"
                       >
                         <div className="flex-1 space-y-0.5">
-                          <p className="font-bold text-xs text-[#1e1b15] capitalize">{ledger.type.replace('_', ' ')}</p>
+                          <p className="font-bold text-xs text-suka-text capitalize">{ledger.type.replace('_', ' ')}</p>
                           {ledger.notes && (
-                            <p className="text-xs text-[#544437]/80 italic">{ledger.notes}</p>
+                            <p className="text-xs text-suka-text-muted/80 italic">{ledger.notes}</p>
                           )}
-                          <p className="text-[10px] text-[#544437]/60 font-semibold pt-1">
+                          <p className="text-xs text-suka-text-muted/60 font-semibold pt-1">
                             {new Date(ledger.created_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })}
                           </p>
                         </div>
-                        <p className={`font-black text-sm ml-4 whitespace-nowrap ${ledger.qty > 0 ? 'text-[#006e24]' : 'text-[#ba1a1a]'}`}>
+                        <p className={`font-black text-sm ml-4 whitespace-nowrap ${ledger.qty > 0 ? 'text-suka-success-deep' : 'text-suka-danger'}`}>
                           {formatCompositeDeltaAdaptive(ledger.qty, detail.saldo_is_gram, detail.satuan ?? '', detail.satuan_kecil, detail.faktor_tampilan)}
                         </p>
                       </div>
@@ -255,7 +255,7 @@ export function MonitoringDetailModal({ item, onClose, isOpen }: MonitoringDetai
               )}
 
               {/* Last Updated */}
-              <div className="border-t border-[#d9c2b2]/20 pt-4 text-[10px] text-[#544437]/60 font-bold uppercase tracking-wider">
+              <div className="border-t border-suka-border/20 pt-4 text-xs text-suka-text-muted/60 font-bold uppercase tracking-wider">
                 <p>Last updated: {new Date(detail.last_updated).toLocaleString('id-ID')}</p>
               </div>
             </>
@@ -263,18 +263,18 @@ export function MonitoringDetailModal({ item, onClose, isOpen }: MonitoringDetai
         </div>
 
         {/* Footer */}
-        <div className={`bg-[#faf2e9]/50 p-4 border-t border-[#d9c2b2]/25 flex ${isOwner ? 'justify-end' : 'justify-between'} rounded-b-2xl`}>
+        <div className={`bg-suka-surface-muted/50 p-4 border-t border-suka-border/25 flex ${isOwner ? 'justify-end' : 'justify-between'} rounded-b-2xl`}>
           {!isOwner && (
             <button
               onClick={() => setIsWasteModalOpen(true)}
-              className="px-4 py-2 border border-[#f29744] text-[#a43c26] bg-[#ffdcc2]/30 rounded-xl text-xs font-bold hover:bg-[#ffdcc2]/50 active:scale-95 transition-all shadow-xs cursor-pointer"
+              className="px-4 py-2 border border-suka-orange text-suka-warning bg-suka-surface-peach/30 rounded-xl text-xs font-bold hover:bg-suka-surface-peach/50 active:scale-95 transition-all shadow-xs cursor-pointer"
             >
               🗑️ Lapor Waste
             </button>
           )}
           <button
             onClick={onClose}
-            className="px-4 py-2 border border-[#d9c2b2]/50 text-[#544437] bg-white rounded-xl text-xs font-bold hover:bg-[#faf2e9] active:scale-95 transition-all shadow-xs cursor-pointer"
+            className="px-4 py-2 border border-suka-border/50 text-suka-text-muted bg-white rounded-xl text-xs font-bold hover:bg-suka-surface-muted active:scale-95 transition-all shadow-xs cursor-pointer"
           >
             Close
           </button>

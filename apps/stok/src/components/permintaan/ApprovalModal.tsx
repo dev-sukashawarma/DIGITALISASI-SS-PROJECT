@@ -313,7 +313,7 @@ export function ApprovalModal({ permintaan, onClose, onDone, canApprove = true }
       role="presentation"
     >
       <div
-        className="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4 p-6 border border-[#d9c2b2]/40 space-y-5 max-h-[95vh] overflow-y-auto flex flex-col"
+        className="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4 p-6 border border-suka-border/40 space-y-5 max-h-[95vh] overflow-y-auto flex flex-col"
         onClick={(e: React.MouseEvent) => e.stopPropagation()}
         aria-modal="true"
         aria-labelledby="approval-modal-title"
@@ -321,31 +321,31 @@ export function ApprovalModal({ permintaan, onClose, onDone, canApprove = true }
       >
         {/* Header */}
         <div>
-          <h2 id="approval-modal-title" className="text-lg font-bold text-[#701604]">
+          <h2 id="approval-modal-title" className="text-lg font-bold text-suka-brown">
             Persetujuan Permintaan
           </h2>
-          <p className="text-xs font-semibold text-[#1e1b15] mt-1">
+          <p className="text-xs font-semibold text-suka-text mt-1">
             Outlet: {permintaan.outlet_name ?? permintaan.outlet_id}
           </p>
-          <p className="text-[11px] text-[#544437]/60 mt-0.5">
+          <p className="text-xs text-suka-text-muted/60 mt-0.5">
             Dibuat: {new Date(permintaan.created_at).toLocaleString('id-ID')}
           </p>
         </div>
 
         {/* Target Menu Summary */}
         {Array.isArray(permintaan.target_metadata) && permintaan.target_metadata.length > 0 && (
-          <div className="bg-[#faf2e9] p-3 rounded-xl border border-[#d9c2b2]/30 text-sm space-y-2">
-            <p className="font-bold text-[#701604] text-xs uppercase tracking-wide">Target Penjualan</p>
+          <div className="bg-suka-surface-muted p-3 rounded-xl border border-suka-border/30 text-sm space-y-2">
+            <p className="font-bold text-suka-brown text-xs uppercase tracking-wide">Target Penjualan</p>
             <div className="space-y-1">
               {permintaan.target_metadata.map((tm: any, i: number) => (
-                <div key={i} className="flex justify-between items-center text-[11px] text-[#544437]">
+                <div key={i} className="flex justify-between items-center text-xs text-suka-text-muted">
                   <span>{tm.qty}x {tm.nama}</span>
-                  <span className="font-semibold text-[#1e1b15]">Rp {(tm.qty * (tm.harga_jual || 0)).toLocaleString('id-ID')}</span>
+                  <span className="font-semibold text-suka-text">Rp {(tm.qty * (tm.harga_jual || 0)).toLocaleString('id-ID')}</span>
                 </div>
               ))}
             </div>
-            <div className="pt-2 border-t border-[#d9c2b2]/30 flex justify-between items-center text-xs">
-              <span className="font-bold text-[#544437]">Estimasi Omzet</span>
+            <div className="pt-2 border-t border-suka-border/30 flex justify-between items-center text-xs">
+              <span className="font-bold text-suka-text-muted">Estimasi Omzet</span>
               <span className="font-bold text-[#2b5914] bg-[#e3f5d5] px-2 py-0.5 rounded border border-[#c3e3af]">
                 Rp {permintaan.target_metadata.reduce((acc: number, tm: any) => acc + (tm.qty * (tm.harga_jual || 0)), 0).toLocaleString('id-ID')}
               </span>
@@ -366,25 +366,25 @@ export function ApprovalModal({ permintaan, onClose, onDone, canApprove = true }
               const isOverStock = crosscheckData && crosscheckData[it.bahan_baku_id] && qtyDisetujuiBase > gudangStokBase
 
               return (
-              <div key={it.bahan_baku_id} className="border-b border-[#d9c2b2]/10 pb-2">
+              <div key={it.bahan_baku_id} className="border-b border-suka-border/10 pb-2">
               <div className="flex items-center justify-between gap-4">
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-bold text-[#1e1b15] truncate">{it.nama ?? it.bahan_baku_id}</p>
+                  <p className="text-sm font-bold text-suka-text truncate">{it.nama ?? it.bahan_baku_id}</p>
                   {calculatedMap[it.bahan_baku_id] !== undefined && (
-                    <p className="text-[10px] font-medium text-[#544437] mt-0.5">
+                    <p className="text-xs font-medium text-suka-text-muted mt-0.5">
                       HPP Penggunaan: <span className="font-bold">{Number(calculatedMap[it.bahan_baku_id]).toFixed(2)}</span> {it.satuan ?? ''} | 
                       Pembulatan: <span className="font-bold">{Math.ceil(calculatedMap[it.bahan_baku_id])}</span> {it.satuan ?? ''}
                     </p>
                   )}
-                  <p className="text-[11px] font-semibold text-[#544437] mt-0.5">Diminta: <span className="font-bold text-[#701604]">{qtyDiminta} {distUnit}</span></p>
+                  <p className="text-xs font-semibold text-suka-text-muted mt-0.5">Diminta: <span className="font-bold text-suka-brown">{qtyDiminta} {distUnit}</span></p>
                   {isFetchingCrosscheck ? (
-                    <p className="text-[10px] text-[#544437]/60 mt-0.5 animate-pulse">Memuat stok...</p>
+                    <p className="text-xs text-suka-text-muted/60 mt-0.5 animate-pulse">Memuat stok...</p>
                   ) : crosscheckData && crosscheckData[it.bahan_baku_id] ? (
-                    <p className="text-[10px] text-[#544437] mt-0.5 font-medium">
+                    <p className="text-xs text-suka-text-muted mt-0.5 font-medium">
                       Stok Outlet: {b ? formatTriUnitSaldoAdaptive(crosscheckData[it.bahan_baku_id].outletStok, crosscheckData[it.bahan_baku_id].outletSaldoIsGram, b.satuan, b.satuan_tengah, b.faktor_tengah, b.satuan_kecil, b.faktor_tampilan) : `${Math.round(crosscheckData[it.bahan_baku_id].outletStok * 100) / 100} ${it.satuan ?? ''}`} | Stok Gudang: {b ? formatTriUnitSaldoAdaptive(crosscheckData[it.bahan_baku_id].gudangStok, crosscheckData[it.bahan_baku_id].gudangSaldoIsGram, b.satuan, b.satuan_tengah, b.faktor_tengah, b.satuan_kecil, b.faktor_tampilan) : `${Math.round(crosscheckData[it.bahan_baku_id].gudangStok * 100) / 100} ${it.satuan ?? ''}`}
                     </p>
                   ) : (
-                    <p className="text-[10px] text-[#544437]/60 mt-0.5">(Stok tidak dapat dimuat)</p>
+                    <p className="text-xs text-suka-text-muted/60 mt-0.5">(Stok tidak dapat dimuat)</p>
                   )}
                 </div>
                 
@@ -396,13 +396,13 @@ export function ApprovalModal({ permintaan, onClose, onDone, canApprove = true }
                   <div className={`flex items-center border rounded-xl px-1 py-0.5 ${
                     isOverStock
                       ? 'bg-orange-50 border-orange-200'
-                      : 'bg-[#faf2e9] border-[#d9c2b2]/30'
+                      : 'bg-suka-surface-muted border-suka-border/30'
                   }`}>
                     <button
                       type="button"
                       onClick={() => handleMinus(it.bahan_baku_id)}
                       disabled={loading}
-                      className="w-8 h-8 flex items-center justify-center text-[#904d00] hover:bg-[#efe7dd] rounded-lg transition-colors font-bold text-lg disabled:opacity-40"
+                      className="w-8 h-8 flex items-center justify-center text-suka-amber-deep hover:bg-[#efe7dd] rounded-lg transition-colors font-bold text-lg disabled:opacity-40"
                       aria-label={`Kurangi ${it.nama ?? it.bahan_baku_id}`}
                     >
                       -
@@ -418,17 +418,17 @@ export function ApprovalModal({ permintaan, onClose, onDone, canApprove = true }
                       className={`w-12 bg-transparent border-none text-center font-bold focus:ring-0 p-0 text-sm ${
                         isOverStock
                           ? 'text-orange-600'
-                          : 'text-[#1e1b15]'
+                          : 'text-suka-text'
                       }`}
                       disabled={loading}
                       aria-label={`Jumlah disetujui ${it.nama ?? it.bahan_baku_id}`}
                     />
-                    <span className="text-[10px] font-bold text-[#904d00] mr-1">{distUnit}</span>
+                    <span className="text-xs font-bold text-suka-amber-deep mr-1">{distUnit}</span>
                     <button
                       type="button"
                       onClick={() => handlePlus(it.bahan_baku_id)}
                       disabled={loading}
-                      className="w-8 h-8 flex items-center justify-center text-[#904d00] hover:bg-[#efe7dd] rounded-lg transition-colors font-bold text-lg disabled:opacity-40"
+                      className="w-8 h-8 flex items-center justify-center text-suka-amber-deep hover:bg-[#efe7dd] rounded-lg transition-colors font-bold text-lg disabled:opacity-40"
                       aria-label={`Tambah ${it.nama ?? it.bahan_baku_id}`}
                     >
                       +
@@ -450,19 +450,19 @@ export function ApprovalModal({ permintaan, onClose, onDone, canApprove = true }
               )
             })}
           </div>
-          <p className="text-[10px] text-[#544437]/50">Set qty 0 untuk menolak item tertentu</p>
+          <p className="text-xs text-suka-text-muted/50">Set qty 0 untuk menolak item tertentu</p>
         </div>
 
         {/* Nilai & Budget */}
         <div className="space-y-2">
-          <div className="flex justify-between items-center text-xs font-bold text-[#544437] bg-[#faf2e9] p-2.5 rounded-xl">
+          <div className="flex justify-between items-center text-xs font-bold text-suka-text-muted bg-suka-surface-muted p-2.5 rounded-xl">
             <div className="flex items-center gap-2">
               <span>Total Nilai Permintaan</span>
-              <span className="text-[9px] font-extrabold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-200">
+              <span className="text-xs font-extrabold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-200">
                 Tahap Developer (Bisa Diabaikan)
               </span>
             </div>
-            <span className="text-[#701604] font-black">Rp {liveEstimate.totalNilai.toLocaleString('id-ID')}</span>
+            <span className="text-suka-brown font-black">Rp {liveEstimate.totalNilai.toLocaleString('id-ID')}</span>
           </div>
           <BudgetBadge status={budgetStatus} projectedAdd={liveEstimate.totalNilai} />
         </div>
@@ -477,11 +477,11 @@ export function ApprovalModal({ permintaan, onClose, onDone, canApprove = true }
                   Ada {pendingReturs.length} Penggantian Retur untuk Outlet Ini!
                 </span>
               </div>
-              <span className="text-[10px] font-bold bg-purple-200/80 text-purple-900 px-2 py-0.5 rounded-full">
+              <span className="text-xs font-bold bg-purple-200/80 text-purple-900 px-2 py-0.5 rounded-full">
                 Gabung Rute
               </span>
             </div>
-            <p className="text-[11px] text-purple-900/85 leading-relaxed">
+            <p className="text-xs text-purple-900/85 leading-relaxed">
               Fisik retur telah ditimbang di Kitchen. Centang di bawah untuk otomatis menerbitkan Surat Jalan Pengganti (Rp 0) bersamaan dengan pengiriman ini:
             </p>
             <div className="space-y-2">
@@ -508,10 +508,10 @@ export function ApprovalModal({ permintaan, onClose, onDone, canApprove = true }
                       }}
                       className="mt-0.5 text-purple-700 rounded focus:ring-purple-600 cursor-pointer"
                     />
-                    <div className="min-w-0 flex-1 text-[11px]">
+                    <div className="min-w-0 flex-1 text-xs">
                       <div className="flex items-center justify-between">
                         <span className="font-mono font-bold text-purple-900">{r.nomor_retur}</span>
-                        <span className="text-[10px] text-gray-500">
+                        <span className="text-xs text-gray-500">
                           {new Date(r.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}
                         </span>
                       </div>
@@ -519,7 +519,7 @@ export function ApprovalModal({ permintaan, onClose, onDone, canApprove = true }
                         {r.items?.map((it: any) => `${it.bahan_baku?.nama ?? 'Bahan'}: ${it.qty_diterima_kitchen ?? it.qty_klaim} ${it.bahan_baku?.satuan ?? ''}`).join(', ')}
                       </div>
                       {r.catatan_kitchen && (
-                        <p className="text-[10px] text-gray-500 italic mt-0.5">
+                        <p className="text-xs text-gray-500 italic mt-0.5">
                           &ldquo;{r.catatan_kitchen}&rdquo;
                         </p>
                       )}
@@ -533,7 +533,7 @@ export function ApprovalModal({ permintaan, onClose, onDone, canApprove = true }
 
         {/* Alasan */}
         <div>
-          <label className="block text-xs font-semibold text-[#544437] mb-1">
+          <label className="block text-xs font-semibold text-suka-text-muted mb-1">
             Alasan Penolakan (wajib jika menolak seluruh permintaan)
           </label>
           <textarea
@@ -544,14 +544,14 @@ export function ApprovalModal({ permintaan, onClose, onDone, canApprove = true }
               setErrorMsg(null)
             }}
             placeholder="Tulis alasan jika menolak permintaan ini…"
-            className="w-full border border-[#d9c2b2] rounded-xl px-3 py-2 text-xs bg-[#faf2e9]/40 resize-none focus:outline-none focus:ring-2 focus:ring-[#f29744]/50 focus:border-[#f29744] text-[#1e1b15]"
+            className="w-full border border-suka-border rounded-xl px-3 py-2 text-xs bg-suka-surface-muted/40 resize-none focus:outline-none focus:ring-2 focus:ring-suka-orange/50 focus:border-suka-orange text-suka-text"
             disabled={loading}
           />
         </div>
 
         {/* Error */}
         {errorMsg && (
-          <p className="text-xs font-bold text-[#ba1a1a] bg-[#ffdad6] border border-[#ba1a1a]/20 p-2.5 rounded-xl" role="alert">
+          <p className="text-xs font-bold text-suka-danger bg-suka-danger-soft border border-suka-danger/20 p-2.5 rounded-xl" role="alert">
             {errorMsg}
           </p>
         )}
@@ -565,7 +565,7 @@ export function ApprovalModal({ permintaan, onClose, onDone, canApprove = true }
 
         {!canApprove && (
           <p
-            className="text-xs font-semibold text-[#544437] bg-[#f5ede3] border border-[#d9c2b2]/60 p-2.5 rounded-xl mb-4 flex items-start gap-2"
+            className="text-xs font-semibold text-suka-text-muted bg-[#f5ede3] border border-suka-border/60 p-2.5 rounded-xl mb-4 flex items-start gap-2"
             role="status"
           >
             <span>👁️</span>
@@ -582,7 +582,7 @@ export function ApprovalModal({ permintaan, onClose, onDone, canApprove = true }
             type="button"
             onClick={onClose}
             disabled={loading}
-            className="px-4 py-3 text-xs uppercase font-bold tracking-wider rounded-xl text-[#544437] border border-[#d9c2b2] hover:bg-[#f7f0ea] transition active:scale-95 disabled:opacity-50"
+            className="px-4 py-3 text-xs uppercase font-bold tracking-wider rounded-xl text-suka-text-muted border border-suka-border hover:bg-[#f7f0ea] transition active:scale-95 disabled:opacity-50"
           >
             Batal
           </button>
@@ -600,7 +600,7 @@ export function ApprovalModal({ permintaan, onClose, onDone, canApprove = true }
             onClick={handleApprove}
             disabled={loading || !canApprove || adaGalatVendor}
             title={canApprove ? undefined : 'Hanya Gudang Pusat, admin, atau owner yang boleh menyetujui'}
-            className="px-5 py-3 text-xs uppercase font-bold tracking-wider rounded-xl bg-[#f29744] text-white hover:bg-[#e0873a] transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#f29744]"
+            className="px-5 py-3 text-xs uppercase font-bold tracking-wider rounded-xl bg-suka-orange text-white hover:bg-[#e0873a] transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-suka-orange"
           >
             Setujui
           </button>

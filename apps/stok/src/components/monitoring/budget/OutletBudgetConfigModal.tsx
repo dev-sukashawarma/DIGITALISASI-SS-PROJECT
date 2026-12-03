@@ -75,7 +75,7 @@ export function OutletBudgetConfigModal({ outlet, onClose, onSuccess }: Props) {
   const rawNominal = Number(nominal.replace(/\D/g, '')) || 0
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
       <div className="bg-white border border-suka-brown/15 rounded-3xl w-full max-w-xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="px-6 py-4 border-b border-suka-brown/10 flex items-center justify-between bg-suka-cream/30">
@@ -106,7 +106,7 @@ export function OutletBudgetConfigModal({ outlet, onClose, onSuccess }: Props) {
                 <p className="font-bold text-suka-brown">
                   Terakhir disetel oleh <span className="text-suka-orange">{outlet.updatedByStaffName}</span>
                 </p>
-                <p className="text-suka-brown/60 text-[11px] flex items-center gap-1">
+                <p className="text-suka-brown/60 text-xs flex items-center gap-1">
                   <Clock className="w-3 h-3 text-suka-brown/40" />
                   {outlet.updatedAt ? new Date(outlet.updatedAt).toLocaleString('id-ID') : '-'}
                 </p>
@@ -134,7 +134,7 @@ export function OutletBudgetConfigModal({ outlet, onClose, onSuccess }: Props) {
 
             {/* Quick amount chips */}
             <div className="flex items-center gap-1.5 flex-wrap pt-1">
-              <span className="text-[10px] font-bold text-suka-brown/50 uppercase tracking-wider mr-1">
+              <span className="text-xs font-bold text-suka-brown/50 uppercase tracking-wider mr-1">
                 Pilihan Cepat:
               </span>
               {QUICK_AMOUNTS.map((amt) => (
@@ -142,7 +142,7 @@ export function OutletBudgetConfigModal({ outlet, onClose, onSuccess }: Props) {
                   type="button"
                   key={amt}
                   onClick={() => setNominal(String(amt))}
-                  className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+                  className={`text-xs font-bold px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
                     rawNominal === amt
                       ? 'bg-suka-orange text-white border-suka-orange shadow-2xs'
                       : 'bg-suka-cream/30 hover:bg-suka-cream text-suka-brown/70 border-suka-brown/10'
@@ -195,10 +195,10 @@ export function OutletBudgetConfigModal({ outlet, onClose, onSuccess }: Props) {
                   <p className="text-xs text-suka-brown/50 italic">Belum ada riwayat perubahan tercatat.</p>
                 ) : (
                   history.map((h) => (
-                    <div key={h.id} className="bg-suka-cream/30 border border-suka-brown/10 rounded-xl p-2.5 text-[11px]">
+                    <div key={h.id} className="bg-suka-cream/30 border border-suka-brown/10 rounded-xl p-2.5 text-xs">
                       <div className="flex items-center justify-between font-bold text-suka-brown">
                         <span>{formatRupiah(h.nominalBaru)} ({h.periodTypeBaru})</span>
-                        <span className="text-[10px] text-suka-brown/50 font-normal">
+                        <span className="text-xs text-suka-brown/50 font-normal">
                           {new Date(h.changedAt).toLocaleDateString('id-ID')}
                         </span>
                       </div>

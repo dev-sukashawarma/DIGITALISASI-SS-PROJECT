@@ -50,7 +50,7 @@ export function AuditNotesModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
       <div className="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-suka-brown/10 flex flex-col">
         {/* Header */}
         <div className="px-6 py-4 bg-suka-brown text-white flex items-center justify-between">
@@ -58,7 +58,7 @@ export function AuditNotesModal({
             <FileEdit className="w-5 h-5 text-amber-300" />
             <div>
               <h3 className="font-black text-sm uppercase tracking-wider">Catatan Temuan Audit</h3>
-              <p className="text-[10px] text-amber-200/80 font-bold">
+              <p className="text-xs text-amber-200/80 font-bold">
                 {outletName} {opnameTanggal ? `• Opname ${opnameTanggal}` : ''}
               </p>
             </div>
@@ -85,7 +85,7 @@ export function AuditNotesModal({
           )}
 
           <div>
-            <label className="block text-[11px] font-black uppercase tracking-wider text-suka-brown/70 mb-1.5">
+            <label className="block text-xs font-black uppercase tracking-wider text-suka-brown/70 mb-1.5">
               Isi Catatan Investigasi
             </label>
             <textarea

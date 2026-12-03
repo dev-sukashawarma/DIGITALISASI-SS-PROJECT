@@ -106,7 +106,7 @@ export default function SsoHandoffPage() {
   }, [attempt])
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#fff8f1] px-6 text-center">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-suka-surface-warm px-6 text-center">
       {error ? (
         <>
           <p className="text-base font-semibold text-red-700">Sesi tidak bisa dilanjutkan</p>

@@ -82,8 +82,8 @@ export function LedgerDetail({ ledgerId }: { ledgerId: string }) {
     load()
   }, [ledgerId])
 
-  if (error) return <p className="text-xs font-bold text-[#ba1a1a] bg-[#ffdad6] border border-[#ba1a1a]/20 p-4 rounded-xl">{error}</p>
-  if (!l) return <div className="text-center py-8 text-xs font-bold text-[#544437]/50 animate-pulse">Memuat Detail...</div>
+  if (error) return <p className="text-xs font-bold text-suka-danger bg-suka-danger-soft border border-suka-danger/20 p-4 rounded-xl">{error}</p>
+  if (!l) return <div className="text-center py-8 text-xs font-bold text-suka-text-muted/50 animate-pulse">Memuat Detail...</div>
 
   const isPositive = l.qty > 0;
   const unit = l.bahan_baku?.satuan || '';
@@ -91,26 +91,26 @@ export function LedgerDetail({ ledgerId }: { ledgerId: string }) {
   const faktorTampilan = l.bahan_baku?.faktor_tampilan ?? null;
 
   const getTipeBadge = (tipe: string) => {
-    let style = 'bg-[#faf2e9] text-[#701604] border-[#d9c2b2]/40';
+    let style = 'bg-suka-surface-muted text-suka-brown border-suka-border/40';
     if (tipe === 'terima_kiriman' || tipe === 'transfer_masuk') {
-      style = 'bg-[#93f997]/15 text-[#006e24] border-[#93f997]/25';
+      style = 'bg-[#93f997]/15 text-suka-success-deep border-[#93f997]/25';
     } else if (tipe === 'waste' || tipe === 'pemakaian') {
-      style = 'bg-[#ffdad6] text-[#ba1a1a] border-[#ba1a1a]/10';
+      style = 'bg-suka-danger-soft text-suka-danger border-suka-danger/10';
     } else if (tipe === 'transfer_keluar') {
-      style = 'bg-[#ffdcc2] text-[#904d00] border-[#ffdcc2]/10';
+      style = 'bg-suka-surface-peach text-suka-amber-deep border-suka-surface-peach/10';
     }
     return (
-      <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider border ${style}`}>
+      <span className={`px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider border ${style}`}>
         {LABEL_MAP[tipe] || tipe}
       </span>
     );
   };
 
   return (
-    <Card className="p-6 border border-[#d9c2b2]/45 rounded-2xl shadow-[0px_4px_12px_rgba(144,77,0,0.03)] space-y-5 bg-white">
-      <div className="flex justify-between items-center border-b border-[#d9c2b2]/20 pb-4">
+    <Card className="p-6 border border-suka-border/45 rounded-2xl shadow-[0px_4px_12px_rgba(144,77,0,0.03)] space-y-5 bg-white">
+      <div className="flex justify-between items-center border-b border-suka-border/20 pb-4">
         <div>
-          <span className="text-[9px] font-black text-[#544437]/50 uppercase tracking-widest leading-none">ID LOG</span>
+          <span className="text-xs font-black text-suka-text-muted/50 uppercase tracking-widest leading-none">ID LOG</span>
           <p className="text-xs font-mono font-bold text-gray-500 mt-1.5 leading-none truncate max-w-[150px] lg:max-w-xs">{l.id}</p>
         </div>
         {getTipeBadge(l.tipe)}
@@ -119,9 +119,9 @@ export function LedgerDetail({ ledgerId }: { ledgerId: string }) {
       <div className="space-y-4">
         {l.ref_waste_id ? (
           <>
-            <div className="flex justify-between items-center border-b border-[#d9c2b2]/10 pb-3.5">
-              <span className="text-xs font-bold text-[#544437]/70">Waktu Dilaporkan</span>
-              <span className="text-xs font-semibold text-[#1e1b15]">
+            <div className="flex justify-between items-center border-b border-suka-border/10 pb-3.5">
+              <span className="text-xs font-bold text-suka-text-muted/70">Waktu Dilaporkan</span>
+              <span className="text-xs font-semibold text-suka-text">
                 {l.waste_created_at ? new Date(l.waste_created_at).toLocaleString('id-ID', {
                   weekday: 'long',
                   day: 'numeric',
@@ -132,14 +132,14 @@ export function LedgerDetail({ ledgerId }: { ledgerId: string }) {
                 }) : '-'}
               </span>
             </div>
-            <div className="flex justify-between items-center border-b border-[#d9c2b2]/10 pb-3.5">
-              <span className="text-xs font-bold text-[#544437]/70">Dilaporkan Oleh</span>
-              <span className="text-xs font-semibold text-[#1e1b15]">{l.waste_reporter_name || 'Tidak Diketahui'}</span>
+            <div className="flex justify-between items-center border-b border-suka-border/10 pb-3.5">
+              <span className="text-xs font-bold text-suka-text-muted/70">Dilaporkan Oleh</span>
+              <span className="text-xs font-semibold text-suka-text">{l.waste_reporter_name || 'Tidak Diketahui'}</span>
             </div>
             
-            <div className="flex justify-between items-center border-b border-[#d9c2b2]/10 pb-3.5">
-              <span className="text-xs font-bold text-[#544437]/70">Waktu Disetujui</span>
-              <span className="text-xs font-semibold text-[#1e1b15]">
+            <div className="flex justify-between items-center border-b border-suka-border/10 pb-3.5">
+              <span className="text-xs font-bold text-suka-text-muted/70">Waktu Disetujui</span>
+              <span className="text-xs font-semibold text-suka-text">
                 {l.waste_updated_at ? new Date(l.waste_updated_at).toLocaleString('id-ID', {
                   weekday: 'long',
                   day: 'numeric',
@@ -150,16 +150,16 @@ export function LedgerDetail({ ledgerId }: { ledgerId: string }) {
                 }) : '-'}
               </span>
             </div>
-            <div className="flex justify-between items-center border-b border-[#d9c2b2]/10 pb-3.5">
-              <span className="text-xs font-bold text-[#544437]/70">Disetujui Oleh</span>
-              <span className="text-xs font-semibold text-[#1e1b15]">{l.waste_approver_name || l.generic_creator_name || 'Sistem'}</span>
+            <div className="flex justify-between items-center border-b border-suka-border/10 pb-3.5">
+              <span className="text-xs font-bold text-suka-text-muted/70">Disetujui Oleh</span>
+              <span className="text-xs font-semibold text-suka-text">{l.waste_approver_name || l.generic_creator_name || 'Sistem'}</span>
             </div>
           </>
         ) : (
           <>
-            <div className="flex justify-between items-center border-b border-[#d9c2b2]/10 pb-3.5">
-              <span className="text-xs font-bold text-[#544437]/70">Waktu Transaksi</span>
-              <span className="text-xs font-semibold text-[#1e1b15]">
+            <div className="flex justify-between items-center border-b border-suka-border/10 pb-3.5">
+              <span className="text-xs font-bold text-suka-text-muted/70">Waktu Transaksi</span>
+              <span className="text-xs font-semibold text-suka-text">
                 {new Date(l.created_at).toLocaleString('id-ID', {
                   weekday: 'long',
                   day: 'numeric',
@@ -170,47 +170,47 @@ export function LedgerDetail({ ledgerId }: { ledgerId: string }) {
                 })}
               </span>
             </div>
-            <div className="flex justify-between items-center border-b border-[#d9c2b2]/10 pb-3.5">
-              <span className="text-xs font-bold text-[#544437]/70">Dibuat Oleh</span>
-              <span className="text-xs font-semibold text-[#1e1b15]">{l.generic_creator_name || 'Sistem'}</span>
+            <div className="flex justify-between items-center border-b border-suka-border/10 pb-3.5">
+              <span className="text-xs font-bold text-suka-text-muted/70">Dibuat Oleh</span>
+              <span className="text-xs font-semibold text-suka-text">{l.generic_creator_name || 'Sistem'}</span>
             </div>
           </>
         )}
 
-        <div className="flex justify-between items-center border-b border-[#d9c2b2]/10 pb-3.5">
-          <span className="text-xs font-bold text-[#544437]/70">Bahan Baku</span>
-          <span className="text-xs font-extrabold text-[#701604] uppercase">
+        <div className="flex justify-between items-center border-b border-suka-border/10 pb-3.5">
+          <span className="text-xs font-bold text-suka-text-muted/70">Bahan Baku</span>
+          <span className="text-xs font-extrabold text-suka-brown uppercase">
             {l.bahan_baku?.nama || 'Memuat...'}
           </span>
         </div>
 
-        <div className="flex justify-between items-center border-b border-[#d9c2b2]/10 pb-3.5">
-          <span className="text-xs font-bold text-[#544437]/70">Jumlah Perubahan</span>
-          <span className={`text-sm font-bold ${isPositive ? 'text-[#0a7d2c]' : 'text-[#ba1a1a]'}`}>
+        <div className="flex justify-between items-center border-b border-suka-border/10 pb-3.5">
+          <span className="text-xs font-bold text-suka-text-muted/70">Jumlah Perubahan</span>
+          <span className={`text-sm font-bold ${isPositive ? 'text-suka-success' : 'text-suka-danger'}`}>
             {formatCompositeDeltaAdaptive(l.qty, l.saldo_is_gram, unit, satuanKecil, faktorTampilan)}
           </span>
         </div>
 
-        <div className="flex justify-between items-center border-b border-[#d9c2b2]/10 pb-3.5">
-          <span className="text-xs font-bold text-[#544437]/70">Mutasi Saldo</span>
-          <span className="text-xs font-semibold text-[#1e1b15]">
+        <div className="flex justify-between items-center border-b border-suka-border/10 pb-3.5">
+          <span className="text-xs font-bold text-suka-text-muted/70">Mutasi Saldo</span>
+          <span className="text-xs font-semibold text-suka-text">
             {formatCompositeSaldoAdaptive(l.saldo_sebelum, l.saldo_is_gram, unit, satuanKecil, faktorTampilan)} → <span className="font-bold">{formatCompositeSaldoAdaptive(l.saldo_sesudah, l.saldo_is_gram, unit, satuanKecil, faktorTampilan)}</span>
           </span>
         </div>
 
         {l.catatan && (
-          <div className="flex flex-col gap-1.5 border-b border-[#d9c2b2]/10 pb-3.5">
-            <span className="text-xs font-bold text-[#544437]/70">Catatan</span>
-            <span className="text-xs font-medium text-gray-600 bg-[#fff8f1]/50 p-2.5 rounded-lg border border-[#d9c2b2]/20">
+          <div className="flex flex-col gap-1.5 border-b border-suka-border/10 pb-3.5">
+            <span className="text-xs font-bold text-suka-text-muted/70">Catatan</span>
+            <span className="text-xs font-medium text-gray-600 bg-suka-surface-warm/50 p-2.5 rounded-lg border border-suka-border/20">
               {l.catatan.replace(/\|ID\|[^|)]+/g, '').replace(/\|NOTE\|[^|)]+/g, '').replace(/\s+\)/g, ')').trim()}
             </span>
           </div>
         )}
 
         {l.waste_photo_url && (
-          <div className="flex flex-col gap-1.5 border-b border-[#d9c2b2]/10 pb-3.5">
-            <span className="text-xs font-bold text-[#544437]/70">Foto Lampiran</span>
-            <div className="mt-2 w-full max-w-sm h-64 relative rounded-xl overflow-hidden border border-[#d9c2b2]/30 shadow-sm bg-[#faf2e9]">
+          <div className="flex flex-col gap-1.5 border-b border-suka-border/10 pb-3.5">
+            <span className="text-xs font-bold text-suka-text-muted/70">Foto Lampiran</span>
+            <div className="mt-2 w-full max-w-sm h-64 relative rounded-xl overflow-hidden border border-suka-border/30 shadow-sm bg-suka-surface-muted">
               <Image 
                 src={l.waste_photo_url} 
                 alt="Foto Lampiran Waste" 
@@ -223,15 +223,15 @@ export function LedgerDetail({ ledgerId }: { ledgerId: string }) {
         )}
 
         {l.ref_shipment_id && (
-          <div className="flex justify-between items-center border-b border-[#d9c2b2]/10 pb-3.5">
-            <span className="text-xs font-bold text-[#544437]/70">Referensi Kiriman</span>
+          <div className="flex justify-between items-center border-b border-suka-border/10 pb-3.5">
+            <span className="text-xs font-bold text-suka-text-muted/70">Referensi Kiriman</span>
             <span className="text-xs font-mono font-bold text-gray-500 truncate max-w-[150px]">{l.ref_shipment_id}</span>
           </div>
         )}
 
         {l.ref_opname_id && (
-          <div className="flex justify-between items-center border-b border-[#d9c2b2]/10 pb-3.5">
-            <span className="text-xs font-bold text-[#544437]/70">Referensi Opname</span>
+          <div className="flex justify-between items-center border-b border-suka-border/10 pb-3.5">
+            <span className="text-xs font-bold text-suka-text-muted/70">Referensi Opname</span>
             <span className="text-xs font-mono font-bold text-gray-500 truncate max-w-[150px]">{l.ref_opname_id}</span>
           </div>
         )}

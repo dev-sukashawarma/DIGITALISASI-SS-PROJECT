@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react'
 import { useAuth } from '@suka/auth'
-import { Store, LogOut, RefreshCw, Shield, ChevronDown } from 'lucide-react'
+import { Store, LogOut, RefreshCw, Shield, ChevronDown, MapPin } from 'lucide-react'
 
 interface UserAvatarDropdownProps {
   className?: string
@@ -14,18 +14,22 @@ export function UserAvatarDropdown({ className = '', showName = false }: UserAva
   const [isOpen, setIsOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
 
-  // Close when clicked outside
+  // Close when clicked outside or Escape pressed
   useEffect(() => {
+    if (!isOpen) return
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsOpen(false)
       }
     }
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside)
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsOpen(false)
     }
+    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', handleKeyDown)
     return () => {
       document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleKeyDown)
     }
   }, [isOpen])
 
@@ -43,15 +47,29 @@ export function UserAvatarDropdown({ className = '', showName = false }: UserAva
 
   const getRoleLabel = (role?: string) => {
     switch (role) {
-      case 'kitchen': return 'Central Kitchen'
-      case 'spv': return 'Supervisor'
-      case 'admin': return 'Admin Pusat'
-      case 'owner': return 'Owner'
+      case 'kitchen':
+        return 'Central Kitchen'
+      case 'purchasing':
+        return 'Purchasing'
+      case 'spv':
+        return 'Supervisor'
+      case 'admin':
+        return 'Admin Pusat'
+      case 'owner':
+        return 'Owner'
+      case 'regional_manager':
+        return 'Regional Manager'
       case 'area_manager':
-      case 'leader': return 'Area Leader'
-      case 'mitra': return 'Mitra'
-      case 'admin_finance': return 'Finance'
-      default: return 'Outlet Staff'
+      case 'leader':
+        return 'Area Leader'
+      case 'mitra':
+        return 'Mitra'
+      case 'admin_finance':
+        return 'Finance'
+      case 'developer':
+        return 'Developer'
+      default:
+        return 'Outlet Staff'
     }
   }
 
@@ -69,47 +87,53 @@ export function UserAvatarDropdown({ className = '', showName = false }: UserAva
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 p-1 rounded-2xl hover:bg-suka-cream/50 transition-all cursor-pointer active:scale-95 border border-transparent hover:border-suka-brown/10"
+        aria-expanded={isOpen}
+        aria-haspopup="menu"
         aria-label="Menu Pengguna"
+        className="min-h-11 min-w-11 flex items-center justify-center gap-2 px-2 py-1.5 rounded-xl hover:bg-suka-surface-muted transition-colors cursor-pointer active:scale-95 border border-transparent hover:border-suka-border/60"
       >
-        <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-suka-orange to-orange-500 text-white font-black text-xs flex items-center justify-center shadow-2xs">
+        <div className="size-8 rounded-full bg-suka-orange text-white font-extrabold text-xs flex items-center justify-center shadow-2xs shrink-0">
           {initials}
         </div>
         {showName && outletStaff && (
           <div className="hidden sm:flex flex-col text-left">
-            <span className="text-xs font-black text-suka-brown truncate max-w-[120px] leading-tight">
+            <span className="text-xs font-extrabold text-suka-brown truncate max-w-[120px] leading-tight">
               {outletStaff.name}
             </span>
-            <span className="text-[9px] font-bold text-suka-orange uppercase tracking-wider">
+            <span className="text-xs font-semibold text-suka-orange leading-tight">
               {getRoleLabel(outletStaff.role)}
             </span>
           </div>
         )}
-        <ChevronDown className="w-3.5 h-3.5 text-suka-brown/50" />
+        <ChevronDown className="size-4 text-suka-text-muted shrink-0" aria-hidden="true" />
       </button>
 
       {/* Floating Menu Popover */}
       {isOpen && (
-        <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-3xl shadow-xl border border-suka-brown/10 p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+        <div
+          role="menu"
+          className="absolute right-0 top-full mt-2 w-64 bg-suka-surface rounded-2xl shadow-[var(--shadow-elevated)] border border-suka-border/60 p-2 z-50 animate-scale-in"
+        >
           {/* User Info Header */}
-          <div className="p-3 bg-suka-cream/40 rounded-2xl border border-suka-brown/10 mb-2">
+          <div className="p-3 bg-suka-surface-warm rounded-xl border border-suka-border-subtle mb-2">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-full bg-suka-orange text-white font-black text-xs flex items-center justify-center shrink-0 shadow-2xs">
+              <div className="size-9 rounded-full bg-suka-orange text-white font-extrabold text-xs flex items-center justify-center shrink-0">
                 {initials}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-black text-suka-brown truncate leading-tight">
+                <div className="text-xs font-extrabold text-suka-brown truncate leading-tight">
                   {outletStaff?.name || 'Pengguna'}
                 </div>
-                <div className="text-[10px] font-bold text-suka-brown/60 truncate mt-0.5 flex items-center gap-1">
-                  <Shield className="w-3 h-3 text-suka-orange" />
+                <div className="text-xs font-semibold text-suka-text-muted truncate mt-0.5 flex items-center gap-1">
+                  <Shield className="size-3.5 text-suka-orange shrink-0" aria-hidden="true" />
                   <span>{getRoleLabel(outletStaff?.role)}</span>
                 </div>
               </div>
             </div>
             {outletStaff?.outlets?.name && (
-              <div className="mt-2 pt-2 border-t border-suka-brown/10 text-[10px] font-extrabold text-suka-orange truncate uppercase tracking-wider">
-                📍 {outletStaff.outlets.name}
+              <div className="mt-2 pt-2 border-t border-suka-border-subtle text-xs font-bold text-suka-brown truncate flex items-center gap-1.5">
+                <MapPin className="size-3.5 text-suka-orange shrink-0" aria-hidden="true" />
+                <span className="truncate">{outletStaff.outlets.name}</span>
               </div>
             )}
           </div>
@@ -117,35 +141,38 @@ export function UserAvatarDropdown({ className = '', showName = false }: UserAva
           {/* Menu Actions */}
           <div className="space-y-1">
             <a
+              role="menuitem"
               href={resolvedPortalUrl}
-              className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-suka-brown hover:bg-suka-cream/60 transition-colors"
+              className="min-h-11 flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-suka-brown hover:bg-suka-surface-muted transition-colors"
             >
-              <Store className="w-4 h-4 text-suka-orange" />
+              <Store className="size-4 text-suka-orange shrink-0" aria-hidden="true" />
               <span>Portal Aplikasi Utama</span>
             </a>
 
             <button
               type="button"
+              role="menuitem"
               onClick={() => {
                 setIsOpen(false)
                 window.location.reload()
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-suka-brown hover:bg-suka-cream/60 transition-colors cursor-pointer text-left"
+              className="w-full min-h-11 flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-suka-brown hover:bg-suka-surface-muted transition-colors cursor-pointer text-left"
             >
-              <RefreshCw className="w-4 h-4 text-suka-brown/60" />
+              <RefreshCw className="size-4 text-suka-text-muted shrink-0" aria-hidden="true" />
               <span>Muat Ulang Halaman</span>
             </button>
           </div>
 
           {/* Logout Action */}
-          <div className="mt-1 pt-1 border-t border-suka-brown/10">
+          <div className="mt-1 pt-1 border-t border-suka-border-subtle">
             <button
               type="button"
+              role="menuitem"
               onClick={handleLogout}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-black text-red-600 hover:bg-red-50 transition-colors cursor-pointer text-left"
+              className="w-full min-h-11 flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-extrabold text-suka-danger hover:bg-red-50 transition-colors cursor-pointer text-left"
             >
-              <LogOut className="w-4 h-4 text-red-600" />
-              <span>Keluar (Logout)</span>
+              <LogOut className="size-4 text-suka-danger shrink-0" aria-hidden="true" />
+              <span>Keluar</span>
             </button>
           </div>
         </div>

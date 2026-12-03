@@ -306,8 +306,8 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
     return bahanBaku.filter(b => isBahanOpname(b) && !opnamedBahanIds.has(b.id));
   }, [bahanBaku, opnamedBahanIds]);
 
-  if (error) return <p className="text-xs font-bold text-[#ba1a1a] bg-[#ffdad6] border border-[#ba1a1a]/20 p-4 rounded-xl">{error}</p>
-  if (!opname || bahanLoading) return <div className="text-center py-12 text-xs font-bold text-[#544437]/50 animate-pulse">Memuat Detail Opname...</div>
+  if (error) return <p className="text-xs font-bold text-suka-danger bg-suka-danger-soft border border-suka-danger/20 p-4 rounded-xl">{error}</p>
+  if (!opname || bahanLoading) return <div className="text-center py-12 text-xs font-bold text-suka-text-muted/50 animate-pulse">Memuat Detail Opname...</div>
 
   const isFinalized = opname.status === 'finalized';
   const isPending = opname.status === 'pending_approval';
@@ -340,7 +340,7 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
           <span className="text-xl flex-shrink-0">⏳</span>
           <div>
             <p className="font-bold text-amber-800 text-xs uppercase tracking-wide">Menunggu Persetujuan Leader</p>
-            <p className="text-[10px] text-amber-700/80 mt-0.5">
+            <p className="text-xs text-amber-700/80 mt-0.5">
               Opname ini memiliki selisih kritis dan sedang menunggu keputusan dari Leader.
             </p>
           </div>
@@ -352,79 +352,79 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
         <div className="bg-red-50 border border-red-200 rounded-2xl p-4 flex items-start gap-3">
           <span className="text-xl flex-shrink-0">❌</span>
           <div>
-            <p className="font-bold text-[#ba1a1a] text-xs uppercase tracking-wide">Opname Ditolak</p>
+            <p className="font-bold text-suka-danger text-xs uppercase tracking-wide">Opname Ditolak</p>
             {opname.approval_notes && (
-              <p className="text-[10px] text-red-700 mt-1 font-medium">
+              <p className="text-xs text-red-700 mt-1 font-medium">
                 Alasan: {opname.approval_notes}
               </p>
             )}
-            <p className="text-[10px] text-red-600/70 mt-1">Silakan lakukan opname ulang.</p>
+            <p className="text-xs text-red-600/70 mt-1">Silakan lakukan opname ulang.</p>
           </div>
         </div>
       )}
 
       {/* Overview Metadata Card */}
-      <div className="bg-white border border-[#d9c2b2]/45 rounded-2xl shadow-[0px_4px_12px_rgba(144,77,0,0.03)] p-5 space-y-4">
-        <div className="flex justify-between items-center border-b border-[#d9c2b2]/20 pb-4">
+      <div className="bg-white border border-suka-border/45 rounded-2xl shadow-[0px_4px_12px_rgba(144,77,0,0.03)] p-5 space-y-4">
+        <div className="flex justify-between items-center border-b border-suka-border/20 pb-4">
           <div>
-            <span className="text-[9px] font-black text-[#544437]/50 uppercase tracking-widest leading-none">ID OPNAME</span>
+            <span className="text-xs font-black text-suka-text-muted/50 uppercase tracking-widest leading-none">ID OPNAME</span>
             <p className="text-xs font-mono font-bold text-gray-500 mt-1.5 leading-none truncate max-w-[150px] lg:max-w-xs">{opname.id}</p>
           </div>
           {isFinalized ? (
-            <span className="bg-[#93f997]/15 text-[#006e24] border border-[#93f997]/25 px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider">
+            <span className="bg-[#93f997]/15 text-suka-success-deep border border-[#93f997]/25 px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider">
               Selesai
             </span>
           ) : (
-            <span className="bg-[#ffdcc2] text-[#904d00] border border-[#ffdcc2]/10 px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider">
+            <span className="bg-suka-surface-peach text-suka-amber-deep border border-suka-surface-peach/10 px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider">
               Draft
             </span>
           )}
         </div>
 
         <div className="space-y-3">
-          <div className="flex justify-between items-center border-b border-[#d9c2b2]/10 pb-2.5">
-            <span className="text-xs font-bold text-[#544437]/70">Tanggal Opname</span>
-            <span className="text-xs font-bold text-[#1e1b15]">{formattedDate}</span>
+          <div className="flex justify-between items-center border-b border-suka-border/10 pb-2.5">
+            <span className="text-xs font-bold text-suka-text-muted/70">Tanggal Opname</span>
+            <span className="text-xs font-bold text-suka-text">{formattedDate}</span>
           </div>
 
           {waktuFinalisasi && (
-            <div className="flex justify-between items-center border-b border-[#d9c2b2]/10 pb-2.5">
-              <span className="text-xs font-bold text-[#544437]/70">Waktu Finalisasi</span>
-              <span className="text-xs font-bold text-[#1e1b15] text-right">{waktuFinalisasi}</span>
+            <div className="flex justify-between items-center border-b border-suka-border/10 pb-2.5">
+              <span className="text-xs font-bold text-suka-text-muted/70">Waktu Finalisasi</span>
+              <span className="text-xs font-bold text-suka-text text-right">{waktuFinalisasi}</span>
             </div>
           )}
 
-          <div className="flex justify-between items-center border-b border-[#d9c2b2]/10 pb-2.5">
-            <span className="text-xs font-bold text-[#544437]/70">Tipe Opname</span>
-            <span className="text-[9px] font-bold uppercase tracking-wider text-[#701604]/60 bg-[#faf2e9] px-2.5 py-0.5 rounded border border-[#d9c2b2]/30">
+          <div className="flex justify-between items-center border-b border-suka-border/10 pb-2.5">
+            <span className="text-xs font-bold text-suka-text-muted/70">Tipe Opname</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-suka-brown/60 bg-suka-surface-muted px-2.5 py-0.5 rounded border border-suka-border/30">
               {TIPE_LABEL[opname.tipe] || opname.tipe}
             </span>
           </div>
 
           {opname.outlet_staff?.name && (
-            <div className="flex justify-between items-center border-b border-[#d9c2b2]/10 pb-2.5">
-              <span className="text-xs font-bold text-[#544437]/70">Petugas Pencatat</span>
-              <span className="text-xs font-bold text-[#701604] uppercase">{opname.outlet_staff.name}</span>
+            <div className="flex justify-between items-center border-b border-suka-border/10 pb-2.5">
+              <span className="text-xs font-bold text-suka-text-muted/70">Petugas Pencatat</span>
+              <span className="text-xs font-bold text-suka-brown uppercase">{opname.outlet_staff.name}</span>
             </div>
           )}
 
           {opname.notes && (
             <div className="flex flex-col gap-1.5 pt-1">
-              <span className="text-xs font-bold text-[#544437]/70">Catatan</span>
-              <span className="text-xs font-medium text-gray-600 bg-[#fff8f1]/50 p-2.5 rounded-lg border border-[#d9c2b2]/20">
+              <span className="text-xs font-bold text-suka-text-muted/70">Catatan</span>
+              <span className="text-xs font-medium text-gray-600 bg-suka-surface-warm/50 p-2.5 rounded-lg border border-suka-border/20">
                 {opname.notes}
               </span>
             </div>
           )}
 
           {canViewJurnalMutasi(role) && (
-            <div className="pt-2 border-t border-[#d9c2b2]/10 flex flex-col sm:flex-row gap-2">
+            <div className="pt-2 border-t border-suka-border/10 flex flex-col sm:flex-row gap-2">
               {canViewHqAnalysis && (
                 <button
                   type="button"
                   onClick={handleExportPdfHq}
                   disabled={exportingPdf}
-                  className="flex-1 py-2.5 px-4 bg-[#701604] hover:bg-[#581002] disabled:opacity-50 text-white rounded-xl font-black text-xs transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer active:scale-98"
+                  className="flex-1 py-2.5 px-4 bg-suka-brown hover:bg-[#581002] disabled:opacity-50 text-white rounded-xl font-black text-xs transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer active:scale-98"
                 >
                   {exportingPdf ? (
                     <>
@@ -453,52 +453,52 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
 
       {/* Stat Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <div className="bg-white border border-[#d9c2b2]/45 rounded-xl p-3.5 shadow-xs">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-[#544437]/60">Total Master Bahan</span>
-          <p className="text-base font-black text-[#1e1b15] mt-0.5">{items.length + skippedBahan.length} Bahan</p>
+        <div className="bg-white border border-suka-border/45 rounded-xl p-3.5 shadow-xs">
+          <span className="text-xs font-bold uppercase tracking-wider text-suka-text-muted/60">Total Master Bahan</span>
+          <p className="text-base font-black text-suka-text mt-0.5">{items.length + skippedBahan.length} Bahan</p>
         </div>
-        <div className="bg-[#e8f5e9]/60 border border-[#0a7d2c]/20 rounded-xl p-3.5 shadow-xs">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-[#0a7d2c]">Di-opname (Dihitung)</span>
-          <p className="text-base font-black text-[#0a7d2c] mt-0.5">{items.length} Bahan</p>
+        <div className="bg-suka-success-soft/60 border border-suka-success/20 rounded-xl p-3.5 shadow-xs">
+          <span className="text-xs font-bold uppercase tracking-wider text-suka-success">Di-opname (Dihitung)</span>
+          <p className="text-base font-black text-suka-success mt-0.5">{items.length} Bahan</p>
         </div>
         <div className="bg-gray-50/80 border border-gray-200/80 rounded-xl p-3.5 shadow-xs col-span-2 sm:col-span-1">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Dilewati (Skip)</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-gray-500">Dilewati (Skip)</span>
           <p className="text-base font-black text-gray-600 mt-0.5">{skippedBahan.length} Bahan</p>
         </div>
       </div>
 
       {/* Threshold & Loss Analysis Summary for Kitchen, Admin, and Finance */}
       {canViewThresholdAndLoss && items.length > 0 && (
-        <div className="bg-[#fff4e5]/70 border border-[#f29744]/35 rounded-2xl p-4 space-y-3 shadow-xs">
+        <div className="bg-suka-surface-tint/70 border border-suka-orange/35 rounded-2xl p-4 space-y-3 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="text-lg">📊</span>
               <div>
-                <h4 className="text-xs font-black text-[#701604] uppercase tracking-wide">
+                <h4 className="text-xs font-black text-suka-brown uppercase tracking-wide">
                   Analisis Threshold & Loss ({roleLabel})
                 </h4>
-                <p className="text-[10px] text-[#544437]/75 font-medium">
-                  Susut POS: <strong className="text-[#701604]">{SUSUT_POS_AYAM_SAPI_PERSEN}%</strong> (Ayam, Sapi · 2×) • <strong className="text-[#701604]">{SUSUT_POS_KENTANG_PERSEN}%</strong> (Kentang) • <strong className="text-[#701604]">{SUSUT_POS_SAOS_PERSEN}%</strong> (Saos) • Bulk lain <strong className="text-[#701604]">±{THRESHOLD_BULK_PERSEN}%</strong> (Sistem) • Count <strong className="text-[#701604]">0%</strong>
+                <p className="text-xs text-suka-text-muted/75 font-medium">
+                  Susut POS: <strong className="text-suka-brown">{SUSUT_POS_AYAM_SAPI_PERSEN}%</strong> (Ayam, Sapi · 2×) • <strong className="text-suka-brown">{SUSUT_POS_KENTANG_PERSEN}%</strong> (Kentang) • <strong className="text-suka-brown">{SUSUT_POS_SAOS_PERSEN}%</strong> (Saos) • Bulk lain <strong className="text-suka-brown">±{THRESHOLD_BULK_PERSEN}%</strong> (Sistem) • Count <strong className="text-suka-brown">0%</strong>
                 </p>
               </div>
             </div>
-            <span className="self-start sm:self-auto text-[9px] font-extrabold uppercase tracking-wider bg-[#f29744]/20 text-[#701604] border border-[#f29744]/40 px-2.5 py-1 rounded-lg">
+            <span className="self-start sm:self-auto text-xs font-extrabold uppercase tracking-wider bg-suka-orange/20 text-suka-brown border border-suka-orange/40 px-2.5 py-1 rounded-lg">
               Mode Analisis Aktif
             </span>
           </div>
 
           <div className="grid grid-cols-3 gap-2 pt-0.5">
-            <div className="bg-white border border-[#d9c2b2]/30 rounded-xl p-2.5 text-center">
-              <span className="text-[8px] font-bold uppercase tracking-wider text-gray-500">Pas (0 Selisih)</span>
+            <div className="bg-white border border-suka-border/30 rounded-xl p-2.5 text-center">
+              <span className="text-xs font-bold uppercase tracking-wider text-gray-500">Pas (0 Selisih)</span>
               <p className="text-base font-black text-gray-700 mt-0.5">{stats.pas} Bahan</p>
             </div>
-            <div className="bg-[#e8f5e9]/80 border border-[#0a7d2c]/20 rounded-xl p-2.5 text-center">
-              <span className="text-[8px] font-bold uppercase tracking-wider text-[#0a7d2c]">Dalam Toleransi</span>
-              <p className="text-base font-black text-[#0a7d2c] mt-0.5">{stats.withinTol} Bahan</p>
+            <div className="bg-suka-success-soft/80 border border-suka-success/20 rounded-xl p-2.5 text-center">
+              <span className="text-xs font-bold uppercase tracking-wider text-suka-success">Dalam Toleransi</span>
+              <p className="text-base font-black text-suka-success mt-0.5">{stats.withinTol} Bahan</p>
             </div>
             <div className="bg-red-50 border border-red-200 rounded-xl p-2.5 text-center">
-              <span className="text-[8px] font-bold uppercase tracking-wider text-[#ba1a1a]">Melebihi Toleransi</span>
-              <p className="text-base font-black text-[#ba1a1a] mt-0.5">{stats.flagged} Bahan</p>
+              <span className="text-xs font-bold uppercase tracking-wider text-suka-danger">Melebihi Toleransi</span>
+              <p className="text-base font-black text-suka-danger mt-0.5">{stats.flagged} Bahan</p>
             </div>
           </div>
         </div>
@@ -506,16 +506,16 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
 
       {/* Opname Items Log List */}
       <div className="space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#d9c2b2]/30 pb-2">
-          <h3 className="text-xs font-black text-[#544437]/50 uppercase tracking-widest pl-1">Daftar Item Opname</h3>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-suka-border/30 pb-2">
+          <h3 className="text-xs font-black text-suka-text-muted/50 uppercase tracking-widest pl-1">Daftar Item Opname</h3>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => setActiveTab('opnamed')}
-              className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
                 activeTab === 'opnamed'
-                  ? 'bg-[#701604] text-white shadow-xs'
-                  : 'bg-white text-[#544437]/70 hover:bg-[#faf2e9] border border-[#d9c2b2]/40'
+                  ? 'bg-suka-brown text-white shadow-xs'
+                  : 'bg-white text-suka-text-muted/70 hover:bg-suka-surface-muted border border-suka-border/40'
               }`}
             >
               Di-opname ({items.length})
@@ -524,7 +524,7 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
               <button
                 type="button"
                 onClick={() => setActiveTab('skipped')}
-                className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
                   activeTab === 'skipped'
                     ? 'bg-gray-700 text-white shadow-xs'
                     : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-300'
@@ -564,18 +564,18 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
                         <h4 className={`text-sm font-black uppercase tracking-wider leading-tight ${meta.title}`}>
                           {meta.judul}
                         </h4>
-                        <p className="text-[10px] font-medium text-[#544437]/75 mt-0.5">
+                        <p className="text-xs font-medium text-suka-text-muted/75 mt-0.5">
                           {meta.sub}
                           {canViewThresholdAndLoss && <> · Toleransi {meta.toleransi}</>}
                         </p>
                       </div>
                     </div>
                     <div className="flex flex-shrink-0 flex-col items-end gap-1">
-                      <span className={`text-[10px] font-black px-2 py-0.5 rounded-md ${meta.countChip}`}>
+                      <span className={`text-xs font-black px-2 py-0.5 rounded-md ${meta.countChip}`}>
                         {rows.length} bahan
                       </span>
                       {canViewThresholdAndLoss && jmlFlag > 0 && (
-                        <span className="text-[9px] font-black uppercase tracking-wider text-[#ba1a1a] bg-red-50 border border-red-200 px-2 py-0.5 rounded-md">
+                        <span className="text-xs font-black uppercase tracking-wider text-suka-danger bg-red-50 border border-red-200 px-2 py-0.5 rounded-md">
                           ⚠️ {jmlFlag} melebihi
                         </span>
                       )}
@@ -632,51 +632,51 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
                         key={it.id}
                         className={`p-4 rounded-xl border flex justify-between items-center transition-all duration-200 ${
                           isFlagged
-                            ? 'bg-[#ffdad6]/10 border-[#ba1a1a]/30 shadow-[0_2px_8px_rgba(186,26,26,0.03)]'
-                            : 'bg-white border-[#d9c2b2]/45 shadow-[0_2px_8px_rgba(144,77,0,0.015)] hover:border-[#f29744]/30'
+                            ? 'bg-suka-danger-soft/10 border-suka-danger/30 shadow-[0_2px_8px_rgba(186,26,26,0.03)]'
+                            : 'bg-white border-suka-border/45 shadow-[0_2px_8px_rgba(144,77,0,0.015)] hover:border-suka-orange/30'
                         }`}
                       >
                         {/* Left: Material Name and Category Badge */}
                         <div className="min-w-0 space-y-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-[8px] font-bold uppercase tracking-wider text-[#701604]/60 bg-[#faf2e9] px-1.5 py-0.5 rounded border border-[#d9c2b2]/25">
+                            <span className="text-xs font-bold uppercase tracking-wider text-suka-brown/60 bg-suka-surface-muted px-1.5 py-0.5 rounded border border-suka-border/25">
                               {category || 'Bahan'}
                             </span>
                             {isFlagged && (
-                              <span className="text-[8px] font-bold uppercase bg-[#ffdad6] text-[#ba1a1a] px-1.5 py-0.5 rounded border border-[#ba1a1a]/10">
+                              <span className="text-xs font-bold uppercase bg-suka-danger-soft text-suka-danger px-1.5 py-0.5 rounded border border-suka-danger/10">
                                 ⚠️ Selisih Kritis
                               </span>
                             )}
                           </div>
-                          <h4 className="font-bold text-[#1e1b15] text-xs uppercase tracking-wide truncate">
+                          <h4 className="font-bold text-suka-text text-xs uppercase tracking-wide truncate">
                             {name}
                           </h4>
-                          <p className="text-[9px] text-[#544437]/65">
-                            Fisik Crew: <span className="font-bold text-[#1e1b15]">{qtyFisikText}</span> • Sistem: <span className="font-semibold">{formatGram(it.qty_system)}</span>
+                          <p className="text-xs text-suka-text-muted/65">
+                            Fisik Crew: <span className="font-bold text-suka-text">{qtyFisikText}</span> • Sistem: <span className="font-semibold">{formatGram(it.qty_system)}</span>
                           </p>
                           {bomUsage[it.bahan_baku_id] !== undefined && bomUsage[it.bahan_baku_id] > 0 && (
-                            <p className="text-[9px] font-semibold text-[#a43c26] bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md inline-flex items-center gap-1 mt-0.5">
+                            <p className="text-xs font-semibold text-suka-warning bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md inline-flex items-center gap-1 mt-0.5">
                               <span>🍽️</span> Terpakai Penjualan (BOM): <span className="font-bold">{formatGram(bomUsage[it.bahan_baku_id])}</span>
                             </p>
                           )}
                           {wasteByBahan[it.bahan_baku_id]?.masuk > 0 && (
-                            <p className="text-[9px] font-semibold text-[#544437] bg-gray-500/10 border border-gray-400/25 px-2 py-0.5 rounded-md flex w-fit flex-wrap items-center gap-1 mt-0.5">
+                            <p className="text-xs font-semibold text-suka-text-muted bg-gray-500/10 border border-gray-400/25 px-2 py-0.5 rounded-md flex w-fit flex-wrap items-center gap-1 mt-0.5">
                               <span>🗑️</span> Waste disetujui (sudah memotong Sistem): <span className="font-bold">{formatGram(wasteByBahan[it.bahan_baku_id].masuk)}</span>
                             </p>
                           )}
                           {wasteByBahan[it.bahan_baku_id]?.belum > 0 && (
-                            <p className="text-[9px] font-semibold text-[#ba1a1a] bg-[#ffdad6]/60 border border-[#ba1a1a]/20 px-2 py-0.5 rounded-md flex w-fit flex-wrap items-center gap-1 mt-0.5">
+                            <p className="text-xs font-semibold text-suka-danger bg-suka-danger-soft/60 border border-suka-danger/20 px-2 py-0.5 rounded-md flex w-fit flex-wrap items-center gap-1 mt-0.5">
                               <span>⏳</span> Waste belum disetujui saat opname: <span className="font-bold">{formatGram(wasteByBahan[it.bahan_baku_id].belum)}</span>
-                              <span className="font-medium text-[#ba1a1a]/80">({wasteByBahan[it.bahan_baku_id].jmlBelum} laporan · ikut terbaca sebagai loss)</span>
+                              <span className="font-medium text-suka-danger/80">({wasteByBahan[it.bahan_baku_id].jmlBelum} laporan · ikut terbaca sebagai loss)</span>
                             </p>
                           )}
                           {targetKitchenText && (
-                            <p className="text-[9px] font-bold text-[#0a7d2c] mt-0.5">
+                            <p className="text-xs font-bold text-suka-success mt-0.5">
                               🎯 Target Kitchen: <span>{targetKitchenText}</span>
                             </p>
                           )}
                           {it.catatan && !it.catatan.startsWith('[RAW]') && (
-                            <p className="text-[8px] text-gray-500 font-medium italic mt-0.5">
+                            <p className="text-xs text-gray-500 font-medium italic mt-0.5">
                               * {it.catatan}
                             </p>
                           )}
@@ -685,14 +685,14 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
                           {canViewThresholdAndLoss && it.qty_fisik !== null && (
                             <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
                               {/* Persentase Loss / Susut / Surplus */}
-                              <span className={`text-[9px] font-black px-2 py-0.5 rounded border inline-flex items-center gap-1 ${
+                              <span className={`text-xs font-black px-2 py-0.5 rounded border inline-flex items-center gap-1 ${
                                 selisihPersenInfo.isLoss
                                   ? isFlagged
-                                    ? 'bg-[#ffdad6] text-[#ba1a1a] border-[#ba1a1a]/25'
+                                    ? 'bg-suka-danger-soft text-suka-danger border-suka-danger/25'
                                     : 'bg-orange-100 text-orange-800 border-orange-200'
                                   : selisihPersenInfo.isSurplus
                                     ? isFlagged
-                                      ? 'bg-[#ffdad6] text-[#ba1a1a] border-[#ba1a1a]/25'
+                                      ? 'bg-suka-danger-soft text-suka-danger border-suka-danger/25'
                                       : 'bg-emerald-100 text-emerald-800 border-emerald-200'
                                     : 'bg-gray-100 text-gray-700 border-gray-200'
                               }`}>
@@ -709,30 +709,30 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
                               </span>
 
                               {/* Nilai Toleransi Threshold */}
-                              <span className="text-[9px] font-medium text-[#544437]/80 bg-[#faf2e9] border border-[#d9c2b2]/40 px-2 py-0.5 rounded">
+                              <span className="text-xs font-medium text-suka-text-muted/80 bg-suka-surface-muted border border-suka-border/40 px-2 py-0.5 rounded">
                                 {toleransi.basis === 'pos' ? (
                                   <>
-                                    Batas Susut: <strong className="text-[#701604] font-bold">{thresholdPersen}% POS</strong>
+                                    Batas Susut: <strong className="text-suka-brown font-bold">{thresholdPersen}% POS</strong>
                                     {toleransi.batasLossQty !== null && (
-                                      <span className="text-[8px] text-[#544437]/70 ml-1">
+                                      <span className="text-xs text-suka-text-muted/70 ml-1">
                                         (maks -{formatGram(Math.round(toleransi.batasLossQty))} · surplus 0%)
                                       </span>
                                     )}
                                   </>
                                 ) : (
                                   <>
-                                    Threshold: <strong className="text-[#701604] font-bold">±{thresholdPersen}%</strong>
-                                    <span className="text-[8px] text-[#544437]/60 ml-0.5">({thresholdPersen === 0 ? 'Hitung' : 'Timbang'})</span>
+                                    Threshold: <strong className="text-suka-brown font-bold">±{thresholdPersen}%</strong>
+                                    <span className="text-xs text-suka-text-muted/60 ml-0.5">({thresholdPersen === 0 ? 'Hitung' : 'Timbang'})</span>
                                   </>
                                 )}
                               </span>
 
                               {/* Status Terhadap Threshold */}
                               {it.selisih !== 0 && (
-                                <span className={`text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded border ${
+                                <span className={`text-xs font-black uppercase tracking-wider px-1.5 py-0.5 rounded border ${
                                   isFlagged
-                                    ? 'bg-red-50 text-[#ba1a1a] border-red-200 animate-pulse-subtle'
-                                    : 'bg-emerald-50 text-[#0a7d2c] border-emerald-200'
+                                    ? 'bg-red-50 text-suka-danger border-red-200 animate-pulse-subtle'
+                                    : 'bg-emerald-50 text-suka-success border-emerald-200'
                                 }`}>
                                   {toleransi.lewatKarenaSurplus
                                     ? '⚠️ Surplus (Batas 0%)'
@@ -746,13 +746,13 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
 
                           {/* Analisa Kemungkinan Penyebab Selisih — Khusus Gudang Pusat (HQ) */}
                           {canViewHqAnalysis && it.qty_fisik !== null && Math.abs(it.selisih) > 0.01 && (
-                            <div className="mt-2 pt-2 border-t border-[#d9c2b2]/30 space-y-1.5">
-                              <div className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-wider text-[#701604]">
-                                <SearchCheck className="w-3 h-3 text-[#f29744]" />
+                            <div className="mt-2 pt-2 border-t border-suka-border/30 space-y-1.5">
+                              <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-suka-brown">
+                                <SearchCheck className="w-3 h-3 text-suka-orange" />
                                 <span>Kemungkinan Penyebab Selisih (HQ)</span>
                               </div>
                               {hqLoading && !kemungkinanByBahan[it.bahan_baku_id] ? (
-                                <p className="text-[9px] text-[#544437]/60 italic animate-pulse">
+                                <p className="text-xs text-suka-text-muted/60 italic animate-pulse">
                                   Menganalisa jejak transaksi & pola input...
                                 </p>
                               ) : (kemungkinanByBahan[it.bahan_baku_id] ?? []).length > 0 ? (
@@ -760,9 +760,9 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
                                   {(kemungkinanByBahan[it.bahan_baku_id] ?? []).slice(0, 3).map((k, kIdx) => (
                                     <div
                                       key={`${k.kategori}-${kIdx}`}
-                                      className={`rounded-lg px-2 py-1.5 border text-[9px] leading-snug ${
+                                      className={`rounded-lg px-2 py-1.5 border text-xs leading-snug ${
                                         k.tingkat === 'tinggi'
-                                          ? 'bg-red-50/75 border-red-200/80 text-[#701604]'
+                                          ? 'bg-red-50/75 border-red-200/80 text-suka-brown'
                                           : k.tingkat === 'sedang'
                                             ? 'bg-amber-50/80 border-amber-200/80 text-[#7c3f00]'
                                             : 'bg-slate-50 border-slate-200/80 text-slate-700'
@@ -770,9 +770,9 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
                                     >
                                       <div className="flex items-center gap-1.5 flex-wrap">
                                         <span
-                                          className={`px-1.5 py-0.2 rounded text-[7.5px] font-black uppercase tracking-wider ${
+                                          className={`px-1.5 py-0.5 rounded text-[7.5px] font-black uppercase tracking-wider ${
                                             k.tingkat === 'tinggi'
-                                              ? 'bg-[#ba1a1a] text-white'
+                                              ? 'bg-suka-danger text-white'
                                               : k.tingkat === 'sedang'
                                                 ? 'bg-amber-600 text-white'
                                                 : 'bg-slate-500 text-white'
@@ -782,10 +782,10 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
                                         </span>
                                         <span className="font-extrabold">{k.judul}</span>
                                       </div>
-                                      <p className="mt-0.5 text-[9px] font-medium opacity-90">{k.ringkas}</p>
+                                      <p className="mt-0.5 text-xs font-medium opacity-90">{k.ringkas}</p>
                                     </div>
                                   ))}
-                                  <p className="text-[8px] text-[#544437]/55 italic">
+                                  <p className="text-xs text-suka-text-muted/55 italic">
                                     {(kemungkinanByBahan[it.bahan_baku_id] ?? []).length > 3
                                       ? `+${(kemungkinanByBahan[it.bahan_baku_id] ?? []).length - 3} kemungkinan lainnya & rincian nomor dokumen tersedia di Export PDF HQ.`
                                       : 'Rincian bukti dokumen & analisa lengkap tersedia di Export PDF HQ.'}
@@ -799,21 +799,21 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
                         {/* Right: Discrepancy indicator */}
                         <div className="text-right flex-shrink-0 pl-3">
                           {it.qty_fisik === null ? (
-                            <span className="text-[10px] text-gray-400 font-bold italic">Belum terhitung</span>
+                            <span className="text-xs text-gray-400 font-bold italic">Belum terhitung</span>
                           ) : it.selisih === 0 ? (
                             <div className="flex flex-col items-end">
-                              <span className="text-[10px] text-gray-500 font-bold bg-[#faf2e9]/50 border border-[#d9c2b2]/20 px-2.5 py-0.5 rounded">
+                              <span className="text-xs text-gray-500 font-bold bg-suka-surface-muted/50 border border-suka-border/20 px-2.5 py-0.5 rounded">
                                 Pas (0)
                               </span>
                               {canViewThresholdAndLoss && (
-                                <span className="text-[9px] font-semibold text-gray-400 mt-0.5">0.0%</span>
+                                <span className="text-xs font-semibold text-gray-400 mt-0.5">0.0%</span>
                               )}
                             </div>
                           ) : (
                             <div className="flex flex-col items-end">
-                              <span className={`text-[10px] font-black px-2.5 py-0.5 rounded border ${
+                              <span className={`text-xs font-black px-2.5 py-0.5 rounded border ${
                                 isFlagged
-                                  ? 'bg-[#ffdad6] text-[#ba1a1a] border-[#ba1a1a]/15 font-black animate-pulse-subtle'
+                                  ? 'bg-suka-danger-soft text-suka-danger border-suka-danger/15 font-black animate-pulse-subtle'
                                   : it.selisih < 0
                                     ? 'bg-orange-50 text-orange-700 border-orange-100'
                                     : 'bg-green-50 text-green-700 border-green-100'
@@ -821,8 +821,8 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
                                 {it.selisih > 0 ? '+' : ''}{formatGram(it.selisih)}
                               </span>
                               {canViewThresholdAndLoss && (
-                                <span className={`text-[9px] font-black mt-0.5 ${
-                                  isFlagged ? 'text-[#ba1a1a]' : it.selisih < 0 ? 'text-orange-700' : 'text-green-700'
+                                <span className={`text-xs font-black mt-0.5 ${
+                                  isFlagged ? 'text-suka-danger' : it.selisih < 0 ? 'text-orange-700' : 'text-green-700'
                                 }`}>
                                   {toleransi.basis === 'pos' && susutPersen !== null
                                     ? `Susut ${susutPersen.toFixed(1)}%`
@@ -850,15 +850,15 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
                 className="p-3.5 rounded-xl border border-gray-200 bg-gray-50/70 flex justify-between items-center shadow-2xs"
               >
                 <div className="min-w-0 space-y-1">
-                  <span className="text-[8px] font-bold uppercase tracking-wider text-gray-500 bg-gray-200/70 px-1.5 py-0.5 rounded border border-gray-300/40">
+                  <span className="text-xs font-bold uppercase tracking-wider text-gray-500 bg-gray-200/70 px-1.5 py-0.5 rounded border border-gray-300/40">
                     {b.kategori || 'Bahan'}
                   </span>
                   <h4 className="font-bold text-gray-700 text-xs uppercase tracking-wide truncate">
                     {b.nama}
                   </h4>
-                  <p className="text-[9px] text-gray-400">Satuan: {b.satuan}</p>
+                  <p className="text-xs text-gray-400">Satuan: {b.satuan}</p>
                 </div>
-                <span className="text-[9px] font-bold text-gray-500 bg-white border border-gray-300/70 px-2.5 py-1 rounded-lg flex-shrink-0">
+                <span className="text-xs font-bold text-gray-500 bg-white border border-gray-300/70 px-2.5 py-1 rounded-lg flex-shrink-0">
                   ⚪ Dilewati (Tidak Di-opname)
                 </span>
               </div>
@@ -876,10 +876,10 @@ const TIPE_META = {
     sub: 'Ditimbang / diukur',
     toleransi: `Susut POS (Ayam & Sapi ${SUSUT_POS_AYAM_SAPI_PERSEN}%, Kentang ${SUSUT_POS_KENTANG_PERSEN}%, Saos ${SUSUT_POS_SAOS_PERSEN}%) · Bulk lain ±${THRESHOLD_BULK_PERSEN}%`,
     icon: '⚖️',
-    header: 'bg-[#fff4e5] border-[#f29744]/40 border-l-[#f29744]',
-    iconBg: 'bg-[#f29744]/20',
-    title: 'text-[#904d00]',
-    countChip: 'bg-[#f29744]/20 text-[#904d00]',
+    header: 'bg-suka-surface-tint border-suka-orange/40 border-l-[#f29744]',
+    iconBg: 'bg-suka-orange/20',
+    title: 'text-suka-amber-deep',
+    countChip: 'bg-suka-orange/20 text-suka-amber-deep',
   },
   count: {
     judul: 'Count Material',

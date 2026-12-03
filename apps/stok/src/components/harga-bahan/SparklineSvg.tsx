@@ -17,7 +17,7 @@ export function SparklineSvg({
     return (
       <div 
         style={{ width, height }} 
-        className={`flex items-center justify-center text-[10px] text-suka-brown/30 font-medium italic ${className}`}
+        className={`flex items-center justify-center text-xs text-suka-brown/30 font-medium italic ${className}`}
       >
         —
       </div>

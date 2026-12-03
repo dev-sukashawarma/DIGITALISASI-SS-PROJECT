@@ -2,7 +2,7 @@ import { Card } from '@suka/design-system'
 
 export function GridSkeleton({ cards = 18 }: { cards?: number }) {
   return (
-    <div className="p-4 sm:p-6 space-y-4 animate-in fade-in duration-500">
+    <div className="p-4 sm:p-6 space-y-4 animate-fade-in">
       <div className="h-7 w-56 bg-suka-gray-200 rounded-lg animate-pulse" />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {Array.from({ length: cards }).map((_, i) => (

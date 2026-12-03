@@ -1,14 +1,9 @@
-import { Badge } from '@suka/design-system'
-import type { StokLevel } from '@/types/stok'
+'use client'
 
-const MAP: Record<StokLevel, { label: string; icon: string; variant: string }> = {
-  aman:    { label: 'Aman',    icon: '🟢', variant: 'success' },
-  menipis: { label: 'Menipis', icon: '🟡', variant: 'warning' },
-  kritis:  { label: 'Kritis',  icon: '🔴', variant: 'danger' },
-  unknown: { label: 'Belum ada batas', icon: '⚪', variant: 'default' },
-}
+import React from 'react'
+import type { StokLevel } from '@/types/stok'
+import { StockStatusBadge } from '@/components/common/StockStatusBadge'
 
 export function StokStatusBadge({ level }: { level: StokLevel }) {
-  const m = MAP[level]
-  return <Badge variant={m.variant as any}>{m.icon} {m.label}</Badge>
+  return <StockStatusBadge status={level} />
 }

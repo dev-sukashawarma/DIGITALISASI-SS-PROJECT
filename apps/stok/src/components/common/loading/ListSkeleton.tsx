@@ -2,7 +2,7 @@ import { Card } from '@suka/design-system'
 
 export function ListSkeleton({ rows = 6, title = 'Memuat...' }: { rows?: number; title?: string }) {
   return (
-    <div className="space-y-4 p-4 max-w-2xl mx-auto animate-in fade-in duration-500">
+    <div className="space-y-4 p-4 max-w-2xl mx-auto animate-fade-in">
       <div className="h-7 w-40 bg-suka-gray-200 rounded-lg animate-pulse" />
       {Array.from({ length: rows }).map((_, i) => (
         <Card key={i} className="p-4 flex items-center gap-4">

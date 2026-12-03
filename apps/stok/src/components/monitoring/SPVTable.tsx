@@ -9,12 +9,12 @@ import { ChevronUp, ChevronDown, ArrowUpDown, Eye, Edit3, Check, X } from 'lucid
 /** Label kategori untuk SPV Dashboard */
 const getKategoriLabel = (kategori: string): string => {
   const upper = (kategori || '').toUpperCase();
-  
+
   switch (upper) {
-    case 'FOOD & BEVERAGE': return '🥩 Food & Beverage';
-    case 'BUMBU':           return '🌶️ Bumbu';
-    case 'PACKAGING':       return '📦 Packaging';
-    case 'OPERASIONAL':     return '📋 Operasional';
+    case 'FOOD & BEVERAGE': return 'Food & Beverage';
+    case 'BUMBU':           return 'Bumbu';
+    case 'PACKAGING':       return 'Packaging';
+    case 'OPERASIONAL':     return 'Operasional';
     default: return kategori || 'Bahan Baku';
   }
 };
@@ -138,7 +138,7 @@ export function SPVTable({
         <div className="overflow-hidden border border-suka-brown/10 rounded-2xl shadow-xs bg-white">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-suka-cream/40 text-suka-brown/70 border-b border-suka-brown/10 text-[10px] font-black uppercase tracking-wider">
+              <tr className="bg-suka-cream/40 text-suka-brown/70 border-b border-suka-brown/10 text-xs font-black uppercase tracking-wider">
                 <th className="py-4 px-5">Nama Bahan</th>
                 <th className="py-4 px-3 text-right">Threshold</th>
                 <th className="py-4 px-3 text-right">Sat. Besar</th>
@@ -263,11 +263,11 @@ export function SPVTable({
             {item.item_name}
           </div>
           <div className="flex items-center gap-2 text-xs text-suka-brown/60 mt-0.5">
-            <span className="text-[11px] font-medium">{getKategoriLabel(item.kategori)}</span>
+            <span className="text-xs font-medium">{getKategoriLabel(item.kategori)}</span>
             {source !== 'UNKNOWN' && (
               <>
                 <span>·</span>
-                <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-md ${
+                <span className={`text-xs font-bold px-1.5 py-0.5 rounded-md ${
                   source === 'KITCHEN' || source === 'GUDANG_PUSAT'
                     ? 'bg-amber-50 text-amber-700 border border-amber-200'
                     : 'bg-blue-50 text-blue-700 border border-blue-200'
@@ -308,15 +308,17 @@ export function SPVTable({
           ) : (
             <div className="flex items-center gap-1 justify-end">
               <span className="font-bold text-suka-brown/80 text-xs">
-                {item.threshold} <span className="text-[10px] font-normal text-suka-brown/50">{formatUnit(item.satuan)}</span>
+                {item.threshold} <span className="text-xs font-normal text-suka-brown/50">{formatUnit(item.satuan)}</span>
               </span>
               {onThresholdChange && (
                 <button
+                  type="button"
                   onClick={(e) => startEditing(item, e)}
-                  className="p-0.5 text-suka-brown/30 hover:text-suka-orange rounded opacity-0 group-hover:opacity-100 transition-all cursor-pointer"
+                  aria-label={`Ubah batas minimum ${item.item_name}`}
+                  className="size-8 inline-flex items-center justify-center text-suka-text-muted/60 hover:text-suka-orange hover:bg-suka-surface-muted rounded-lg opacity-70 group-hover:opacity-100 transition-colors cursor-pointer"
                   title="Ubah Nilai Threshold"
                 >
-                  <Edit3 className="w-3 h-3" />
+                  <Edit3 className="size-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -325,13 +327,13 @@ export function SPVTable({
 
         {/* Satuan Besar */}
         <td className={`py-3.5 px-3 text-right font-bold text-xs ${statusTextColor}`}>
-          {formatNum(large)} <span className="text-[10px] font-normal opacity-70">{formatUnit(item.satuan)}</span>
+          {formatNum(large)} <span className="text-xs font-normal opacity-70">{formatUnit(item.satuan)}</span>
         </td>
 
         {/* Satuan Tengah */}
         <td className={`py-3.5 px-3 text-right font-bold text-xs ${statusTextColor}`}>
           {item.satuan_tengah ? (
-            <>{formatNum(medium)} <span className="text-[10px] font-normal opacity-70">{formatUnit(item.satuan_tengah)}</span></>
+            <>{formatNum(medium)} <span className="text-xs font-normal opacity-70">{formatUnit(item.satuan_tengah)}</span></>
           ) : (
             <span className="text-suka-brown/30 font-normal">—</span>
           )}
@@ -340,7 +342,7 @@ export function SPVTable({
         {/* Satuan Kecil */}
         <td className={`py-3.5 px-3 text-right font-bold text-xs ${statusTextColor}`}>
           {item.satuan_kecil ? (
-            <>{formatNum(small)} <span className="text-[10px] font-normal opacity-70">{formatUnit(item.satuan_kecil)}</span></>
+            <>{formatNum(small)} <span className="text-xs font-normal opacity-70">{formatUnit(item.satuan_kecil)}</span></>
           ) : (
             <span className="text-suka-brown/30 font-normal">—</span>
           )}
@@ -349,19 +351,19 @@ export function SPVTable({
         {/* Status Badge */}
         <td className="py-3.5 px-3 text-center">
           {item.status === 'below' && (
-            <span className="inline-flex items-center gap-1 bg-red-50 text-red-600 border border-red-200/80 px-2 py-0.5 rounded-full font-black text-[9px] uppercase tracking-wider shadow-2xs">
+            <span className="inline-flex items-center gap-1 bg-red-50 text-red-600 border border-red-200/80 px-2 py-0.5 rounded-full font-black text-xs uppercase tracking-wider shadow-2xs">
               <span className="w-1.5 h-1.5 rounded-full bg-red-600 animate-pulse" />
               Kritis
             </span>
           )}
           {item.status === 'warning' && (
-            <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200/80 px-2 py-0.5 rounded-full font-black text-[9px] uppercase tracking-wider shadow-2xs">
+            <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200/80 px-2 py-0.5 rounded-full font-black text-xs uppercase tracking-wider shadow-2xs">
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
               Menipis
             </span>
           )}
           {item.status === 'ok' && (
-            <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200/80 px-2 py-0.5 rounded-full font-black text-[9px] uppercase tracking-wider shadow-2xs">
+            <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200/80 px-2 py-0.5 rounded-full font-black text-xs uppercase tracking-wider shadow-2xs">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               Aman
             </span>
@@ -369,7 +371,7 @@ export function SPVTable({
         </td>
 
         {/* Opname Terakhir */}
-        <td className="py-3.5 px-3 text-right text-[11px] font-medium text-suka-brown/60 whitespace-nowrap">
+        <td className="py-3.5 px-3 text-right text-xs font-medium text-suka-brown/60 whitespace-nowrap">
           {getRelativeTimeString(item.last_opname_date)}
         </td>
 
@@ -394,7 +396,7 @@ export function SPVTable({
       <div className="hidden md:block overflow-hidden border border-suka-brown/10 rounded-2xl shadow-xs bg-white">
         <table className="w-full text-left border-collapse min-w-[840px]">
           <thead>
-            <tr className="bg-suka-cream/40 text-suka-brown/70 border-b border-suka-brown/10 text-[10px] font-black uppercase tracking-widest">
+            <tr className="bg-suka-cream/40 text-suka-brown/70 border-b border-suka-brown/10 text-xs font-black uppercase tracking-widest">
               <th className="py-3.5 px-5 cursor-pointer group" onClick={() => handleSort('item_name')}>
                 <div className="flex items-center gap-1.5">
                   <span>Nama Bahan Baku</span>
@@ -478,7 +480,7 @@ export function SPVTable({
 
                 return sortedLabels.map((label) => (
                   <React.Fragment key={label}>
-                    <tr className="bg-[#faf2e9] border-y border-suka-brown/15">
+                    <tr className="bg-suka-surface-muted border-y border-suka-brown/15">
                       <td colSpan={8} className="py-2.5 px-5 font-black text-suka-brown text-xs uppercase tracking-wide">
                         {label} ({grouped[label].length} Item)
                       </td>
@@ -518,7 +520,7 @@ export function SPVTable({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <span className="text-[10px] font-bold uppercase text-suka-brown/60 bg-suka-cream/80 px-2 py-0.5 rounded-md">
+                    <span className="text-xs font-bold uppercase text-suka-brown/60 bg-suka-cream/80 px-2 py-0.5 rounded-md">
                       {getKategoriLabel(item.kategori)}
                     </span>
                     <h3 className="font-extrabold text-suka-brown text-sm mt-1">
@@ -527,15 +529,15 @@ export function SPVTable({
                   </div>
 
                   {item.status === 'below' ? (
-                    <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-600 border border-red-200 text-[9px] font-black uppercase">
+                    <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-600 border border-red-200 text-xs font-black uppercase">
                       Kritis
                     </span>
                   ) : item.status === 'warning' ? (
-                    <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[9px] font-black uppercase">
+                    <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-xs font-black uppercase">
                       Menipis
                     </span>
                   ) : (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-black uppercase">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-black uppercase">
                       Aman
                     </span>
                   )}
@@ -544,34 +546,34 @@ export function SPVTable({
                 {/* 3 Units Breakdown */}
                 <div className="grid grid-cols-3 gap-2 bg-suka-cream/20 p-2.5 rounded-xl border border-suka-brown/5 text-center">
                   <div>
-                    <span className="text-[9px] text-suka-brown/50 font-bold uppercase tracking-wider block">Sat. Besar</span>
+                    <span className="text-xs text-suka-brown/50 font-bold uppercase tracking-wider block">Sat. Besar</span>
                     <span className="text-xs font-black text-suka-brown">
-                      {formatNum(large)} <span className="text-[9px] font-normal text-suka-brown/60">{formatUnit(item.satuan)}</span>
+                      {formatNum(large)} <span className="text-xs font-normal text-suka-brown/60">{formatUnit(item.satuan)}</span>
                     </span>
                   </div>
                   <div>
-                    <span className="text-[9px] text-suka-brown/50 font-bold uppercase tracking-wider block">Sat. Tengah</span>
+                    <span className="text-xs text-suka-brown/50 font-bold uppercase tracking-wider block">Sat. Tengah</span>
                     <span className="text-xs font-black text-suka-brown">
                       {item.satuan_tengah ? (
-                        <>{formatNum(medium)} <span className="text-[9px] font-normal text-suka-brown/60">{formatUnit(item.satuan_tengah)}</span></>
+                        <>{formatNum(medium)} <span className="text-xs font-normal text-suka-brown/60">{formatUnit(item.satuan_tengah)}</span></>
                       ) : '—'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[9px] text-suka-brown/50 font-bold uppercase tracking-wider block">Sat. Kecil</span>
+                    <span className="text-xs text-suka-brown/50 font-bold uppercase tracking-wider block">Sat. Kecil</span>
                     <span className="text-xs font-black text-suka-brown">
                       {item.satuan_kecil ? (
-                        <>{formatNum(small)} <span className="text-[9px] font-normal text-suka-brown/60">{formatUnit(item.satuan_kecil)}</span></>
+                        <>{formatNum(small)} <span className="text-xs font-normal text-suka-brown/60">{formatUnit(item.satuan_kecil)}</span></>
                       ) : '—'}
                     </span>
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between text-xs pt-1">
-                  <span className="text-[10px] text-suka-brown/50">
+                  <span className="text-xs text-suka-brown/50">
                     Batas Min: <strong className="text-suka-brown font-bold">{item.threshold} {formatUnit(item.satuan)}</strong>
                   </span>
-                  <span className="text-[10px] text-suka-brown/50">
+                  <span className="text-xs text-suka-brown/50">
                     Opname: {getRelativeTimeString(item.last_opname_date)}
                   </span>
                 </div>

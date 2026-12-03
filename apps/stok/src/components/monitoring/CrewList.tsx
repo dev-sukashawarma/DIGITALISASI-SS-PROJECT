@@ -64,9 +64,9 @@ const formatUnit = (unit: string | null | undefined): string => {
 };
 
 const KATEGORI_ORDER: { key: string; label: string; headerColor: string }[] = [
-  { key: 'FOOD & BEVERAGE', label: '🥩 Food & Beverage', headerColor: 'text-[#904d00]' },
+  { key: 'FOOD & BEVERAGE', label: '🥩 Food & Beverage', headerColor: 'text-suka-amber-deep' },
   { key: 'BUMBU',           label: '🌶️ Bumbu',           headerColor: 'text-[#7c3300]' },
-  { key: 'PACKAGING',       label: '📦 Packaging',       headerColor: 'text-[#544437]' },
+  { key: 'PACKAGING',       label: '📦 Packaging',       headerColor: 'text-suka-text-muted' },
   { key: 'OPERASIONAL',     label: '📋 Operasional',     headerColor: 'text-[#006496]' },
 ];
 
@@ -167,7 +167,7 @@ export function CrewList({ items, onItemClick, loading = false }: CrewListProps)
             <h3 className="font-extrabold text-suka-brown text-sm sm:text-base group-hover:text-suka-orange transition-colors truncate">
               {item.item_name}
             </h3>
-            <div className="flex items-center gap-2 text-[11px] text-suka-brown/60 mt-0.5 font-medium">
+            <div className="flex items-center gap-2 text-xs text-suka-brown/60 mt-0.5 font-medium">
               <span className="flex items-center gap-1">
                 <MapPin className="w-3 h-3 text-suka-brown/40" />
                 {getStorageLocation(item.kategori, item.item_name)}
@@ -179,17 +179,17 @@ export function CrewList({ items, onItemClick, loading = false }: CrewListProps)
 
           <div>
             {item.status === 'below' ? (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-red-50 text-red-600 border border-red-200 text-[10px] font-black uppercase">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-red-50 text-red-600 border border-red-200 text-xs font-black uppercase">
                 <span className="w-1.5 h-1.5 rounded-full bg-red-600 animate-pulse" />
                 Kritis
               </span>
             ) : item.status === 'warning' ? (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-black uppercase">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-xs font-black uppercase">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                 Menipis
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black uppercase">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-black uppercase">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                 Aman
               </span>
@@ -200,24 +200,24 @@ export function CrewList({ items, onItemClick, loading = false }: CrewListProps)
         {/* 3 Unit Breakdown Grid */}
         <div className="grid grid-cols-3 gap-2 bg-suka-cream/20 p-2.5 rounded-xl border border-suka-brown/5 text-center">
           <div>
-            <span className="text-[9px] text-suka-brown/50 font-bold uppercase tracking-wider block">Sat. Besar</span>
+            <span className="text-xs text-suka-brown/50 font-bold uppercase tracking-wider block">Sat. Besar</span>
             <span className="text-xs font-black text-suka-brown">
-              {formatNum(large)} <span className="text-[9px] font-normal text-suka-brown/60">{formatUnit(item.satuan)}</span>
+              {formatNum(large)} <span className="text-xs font-normal text-suka-brown/60">{formatUnit(item.satuan)}</span>
             </span>
           </div>
           <div>
-            <span className="text-[9px] text-suka-brown/50 font-bold uppercase tracking-wider block">Sat. Tengah</span>
+            <span className="text-xs text-suka-brown/50 font-bold uppercase tracking-wider block">Sat. Tengah</span>
             <span className="text-xs font-black text-suka-brown">
               {item.satuan_tengah ? (
-                <>{formatNum(medium)} <span className="text-[9px] font-normal text-suka-brown/60">{formatUnit(item.satuan_tengah)}</span></>
+                <>{formatNum(medium)} <span className="text-xs font-normal text-suka-brown/60">{formatUnit(item.satuan_tengah)}</span></>
               ) : '—'}
             </span>
           </div>
           <div>
-            <span className="text-[9px] text-suka-brown/50 font-bold uppercase tracking-wider block">Sat. Kecil</span>
+            <span className="text-xs text-suka-brown/50 font-bold uppercase tracking-wider block">Sat. Kecil</span>
             <span className="text-xs font-black text-suka-brown">
               {item.satuan_kecil ? (
-                <>{formatNum(small)} <span className="text-[9px] font-normal text-suka-brown/60">{formatUnit(item.satuan_kecil)}</span></>
+                <>{formatNum(small)} <span className="text-xs font-normal text-suka-brown/60">{formatUnit(item.satuan_kecil)}</span></>
               ) : '—'}
             </span>
           </div>
@@ -239,7 +239,7 @@ export function CrewList({ items, onItemClick, loading = false }: CrewListProps)
           }`}
         >
           <div className="text-xl font-black">{belowCount}</div>
-          <div className="text-[10px] font-bold uppercase tracking-wider mt-0.5">Kritis</div>
+          <div className="text-xs font-bold uppercase tracking-wider mt-0.5">Kritis</div>
         </button>
 
         <button
@@ -251,12 +251,12 @@ export function CrewList({ items, onItemClick, loading = false }: CrewListProps)
           }`}
         >
           <div className="text-xl font-black">{flaggedCount}</div>
-          <div className="text-[10px] font-bold uppercase tracking-wider mt-0.5">Selisih</div>
+          <div className="text-xs font-bold uppercase tracking-wider mt-0.5">Selisih</div>
         </button>
 
         <div className="p-3.5 rounded-2xl border border-emerald-200 bg-emerald-50 text-center text-emerald-800">
           <div className="text-xl font-black text-emerald-700">{okCount}</div>
-          <div className="text-[10px] font-bold uppercase tracking-wider mt-0.5">Aman</div>
+          <div className="text-xs font-bold uppercase tracking-wider mt-0.5">Aman</div>
         </div>
       </div>
 
@@ -310,7 +310,7 @@ export function CrewList({ items, onItemClick, loading = false }: CrewListProps)
                   <h4 className="font-extrabold text-xs text-suka-brown uppercase tracking-wider">
                     {cat.label}
                   </h4>
-                  <span className="text-[10px] font-bold text-suka-brown/50">
+                  <span className="text-xs font-bold text-suka-brown/50">
                     {catItems.length} Item
                   </span>
                 </div>

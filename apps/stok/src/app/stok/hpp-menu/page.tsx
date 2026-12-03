@@ -9,14 +9,14 @@ import { UserAvatarDropdown } from '@/components/common/UserAvatarDropdown'
 export default function HPPMenuPage() {
   return (
     <AppLayout>
-      <div className="min-h-screen bg-[#fffdfa] flex flex-col">
+      <div className="min-h-screen bg-suka-canvas flex flex-col">
         {/* Top Header Bar */}
         <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-suka-brown/10 px-4 sm:px-6 py-3.5 flex items-center justify-between shadow-2xs">
           <div>
             <h1 className="font-black text-base sm:text-lg text-suka-brown leading-tight font-display tracking-tight">
               HPP Setiap Menu (Food Cost)
             </h1>
-            <p className="text-[10px] text-suka-brown/60 font-extrabold tracking-widest uppercase mt-0.5">
+            <p className="text-xs text-suka-brown/60 font-extrabold tracking-widest uppercase mt-0.5">
               Analisis Margin & Komposisi Resep (BOM)
             </p>
           </div>

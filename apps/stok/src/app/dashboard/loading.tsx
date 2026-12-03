@@ -3,7 +3,7 @@ import { PackageSearch, Loader2 } from 'lucide-react'
 
 export default function StokDashboardLoading() {
   return (
-    <div className="flex flex-col h-full bg-suka-cream p-4 sm:p-6 gap-6 animate-in fade-in duration-500 overflow-hidden">
+    <div className="flex flex-col h-full bg-suka-cream p-4 sm:p-6 gap-6 animate-fade-in overflow-hidden">
       {/* Header Skeleton */}
       <div className="flex justify-between items-center mb-2">
         <div>

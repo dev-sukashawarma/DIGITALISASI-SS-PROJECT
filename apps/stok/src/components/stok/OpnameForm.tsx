@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { toast as sonnerToast } from 'sonner';
+import { AlertTriangle, CheckCircle2, ClipboardCheck, ExternalLink, FileEdit, Save, Search } from 'lucide-react';
+import { AppModal } from '@/components/common/AppModal';
 import { useBahanBaku } from '@/hooks/useBahanBaku';
 import { useStokBalance } from '@/hooks/useStokBalance';
 import { useOpnameActions } from '@/hooks/useOpname';
@@ -203,11 +206,13 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
   const [searchTerm, setSearchTerm] = useState('');
   const [activeCategory, setActiveCategory] = useState('all');
 
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'warning' } | null>(null);
-
   const showToast = (message: string, type: 'success' | 'warning' = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 4500);
+    const clean = message.replace(/^[⚠️🔴🟢✅⛔🚨]+\s*/u, '');
+    if (type === 'warning') {
+      sonnerToast.warning(clean, { duration: 5000 });
+    } else {
+      sonnerToast.success(clean, { duration: 4000 });
+    }
   };
 
   // Isian draft untuk bahan yang satuannya diganti SESUDAH draft mulai diisi bermakna satuan
@@ -794,10 +799,12 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
 
   if (bahanError) {
     return (
-      <div className="bg-red-50 border border-red-200 rounded-2xl p-6 text-center shadow-sm max-w-lg mx-auto">
-        <span className="text-3xl">⚠️</span>
-        <p className="text-red-700 font-extrabold mt-2">Gagal Muat Bahan Baku</p>
-        <p className="text-xs text-red-600/80 mt-1">{bahanError}</p>
+      <div className="bg-red-50 border border-red-200 rounded-2xl p-6 text-center shadow-xs max-w-lg mx-auto space-y-2">
+        <div className="size-12 rounded-2xl bg-red-100 text-suka-danger flex items-center justify-center mx-auto">
+          <AlertTriangle className="size-6" aria-hidden="true" />
+        </div>
+        <p className="text-suka-danger font-extrabold">Gagal Muat Bahan Baku</p>
+        <p className="text-xs text-red-700">{bahanError}</p>
       </div>
     );
   }
@@ -805,28 +812,19 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
   if (isBahanLoading || isBalanceLoading) {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-center">
-        <div className="w-10 h-10 border-4 border-[#701604] border-t-transparent rounded-full animate-spin mx-auto"></div>
-        <p className="text-[#701604]/70 font-bold uppercase tracking-wider text-xs mt-4 animate-pulse">Memuat data inventaris...</p>
+        <div className="size-10 border-4 border-suka-brown border-t-transparent rounded-full animate-spin mx-auto"></div>
+        <p className="text-suka-brown/75 font-bold uppercase tracking-wider text-xs mt-4">Memuat data inventaris...</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-5 relative pb-24">
-      {toast && (
-        <div className={`fixed bottom-6 right-6 px-6 py-4 rounded-2xl shadow-2xl border flex items-center gap-3 z-50 animate-toast-in font-bold text-sm text-white transition-all ${
-          toast.type === 'success' ? 'bg-[#0a7d2c] border-[#93f997]/30 shadow-[0px_8px_24px_rgba(10,125,44,0.15)]' : 'bg-[#ba1a1a] border-[#ffdad6]/30 shadow-[0px_8px_24px_rgba(186,26,26,0.15)]'
-        }`}>
-          <span>{toast.type === 'success' ? '✅' : '🚨'}</span>
-          <span>{toast.message}</span>
-        </div>
-      )}
-
+    <div className="space-y-5 relative pb-8">
       {lastDraftSavedAt && (
-        <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#fff4e5] border border-[#f29744]/30 text-[#701604] text-[10px] font-bold uppercase tracking-wider">
-          <span>📝</span>
+        <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-suka-surface-tint border border-suka-orange/35 text-suka-brown text-xs font-bold">
+          <FileEdit className="size-4 text-suka-orange shrink-0" aria-hidden="true" />
           <span>
-            Draft — terakhir update{' '}
+            Draft tersimpan — terakhir diperbarui{' '}
             {new Date(lastDraftSavedAt).toLocaleString('id-ID', {
               day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit',
             })}
@@ -836,16 +834,18 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
 
       {/* Warning Banner: Surat Jalan Belum Diterima / Dalam Transit */}
       {pendingSuratJalans.length > 0 && (
-        <div className="p-4 bg-amber-50 border-2 border-amber-300 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+        <div className="p-4 bg-amber-50 border-2 border-amber-300 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
           <div className="flex items-start gap-3">
-            <span className="text-2xl mt-0.5">⚠️</span>
+            <div className="size-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+              <AlertTriangle className="size-5" aria-hidden="true" />
+            </div>
             <div className="space-y-1">
-              <h4 className="text-xs font-black uppercase tracking-wider text-amber-900 font-display">
+              <h4 className="text-sm font-extrabold text-amber-950">
                 Ada {pendingSuratJalans.length} Surat Jalan Dalam Transit (Belum Diterima)
               </h4>
-              <p className="text-[11px] text-amber-800 leading-relaxed font-medium">
-                Terdapat kiriman barang dari Gudang Pusat yang masih berstatus <strong>dikirim / transit</strong> ({pendingSuratJalans.map((s) => s.document_number || `SJ-${s.id.slice(0, 8).toUpperCase()}`).join(', ')}). 
-                <strong> Buka tab TRANSIT di menu Distribusi lalu klik "Terima Barang" sebelum Opname</strong> agar stok fisik tidak tercatat ganda!
+              <p className="text-xs text-amber-900 leading-relaxed font-medium">
+                Terdapat kiriman barang dari Gudang Pusat yang masih berstatus <strong>dikirim / transit</strong> ({pendingSuratJalans.map((s) => s.document_number || `SJ-${s.id.slice(0, 8).toUpperCase()}`).join(', ')}).
+                <strong> Buka tab TRANSIT di menu Distribusi lalu klik &quot;Terima Barang&quot; sebelum Opname</strong> agar stok fisik tidak tercatat ganda.
               </p>
             </div>
           </div>
@@ -853,36 +853,39 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
             href="/distribusi/surat-jalan?tab=dikirim"
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full sm:w-auto px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold uppercase tracking-wider text-center shrink-0 shadow-sm transition-all"
+            className="w-full sm:w-auto min-h-11 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 shadow-xs transition-colors"
           >
-            Buka Tab Transit ↗
+            <span>Buka Tab Transit</span>
+            <ExternalLink className="size-3.5" aria-hidden="true" />
           </a>
         </div>
       )}
 
       {/* Progress Widget */}
-      <div className="bg-white border border-[#d9c2b2]/45 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0px_4px_12px_rgba(144,77,0,0.03)]">
+      <div className="bg-suka-surface border border-suka-border/60 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[var(--shadow-card)]">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-black uppercase tracking-wider text-[#701604]">📊 Progres Opname</span>
-            <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#f29744]/15 text-[#701604] border border-[#f29744]/30">
+          <div className="flex items-center gap-2 flex-wrap">
+            <ClipboardCheck className="size-4 text-suka-orange shrink-0" aria-hidden="true" />
+            <span className="text-xs font-extrabold uppercase tracking-wider text-suka-brown">Progres Opname</span>
+            <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-suka-orange/15 text-suka-brown border border-suka-orange/30 tabular-nums">
               {filledCount} dari {relevantBahan.length} Bahan Terisi
             </span>
             {unfilledCount === 0 && relevantBahan.length > 0 && (
-              <span className="text-[9px] font-bold px-2 py-0.5 rounded-md bg-[#e8f5e9] text-[#0a7d2c] border border-[#0a7d2c]/20">
-                ✅ Lengkap
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-suka-success-soft text-suka-success border border-suka-success/20 inline-flex items-center gap-1">
+                <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                <span>Lengkap</span>
               </span>
             )}
           </div>
-          <p className="text-[10px] text-[#544437]/70">
+          <p className="text-xs text-suka-text-muted">
             {unfilledCount > 0
               ? `${unfilledCount} bahan belum diisi (akan dilewati jika tidak diisi)`
               : 'Semua bahan baku telah dihitung'}
           </p>
         </div>
-        <div className="w-full sm:w-48 bg-gray-100 rounded-full h-2.5 overflow-hidden border border-gray-200/60 flex-shrink-0">
+        <div className="w-full sm:w-48 bg-suka-gray-100 rounded-full h-2.5 overflow-hidden border border-suka-gray-200 shrink-0">
           <div
-            className={`h-full transition-all duration-300 ${filledCount === relevantBahan.length && relevantBahan.length > 0 ? 'bg-[#0a7d2c]' : 'bg-[#f29744]'}`}
+            className={`h-full transition-all duration-300 ${filledCount === relevantBahan.length && relevantBahan.length > 0 ? 'bg-suka-success' : 'bg-suka-orange'}`}
             style={{ width: `${relevantBahan.length > 0 ? (filledCount / relevantBahan.length) * 100 : 0}%` }}
           />
         </div>
@@ -890,17 +893,18 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
 
       <div className="space-y-3">
         <div className="relative">
+          <Search className="size-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-suka-text-muted/60" aria-hidden="true" />
           <input
             type="text"
-            className="w-full px-4 py-2.5 pl-9 rounded-xl border border-[#d9c2b2]/40 bg-white focus:outline-none focus:ring-1 focus:ring-[#f29744] focus:border-[#f29744] text-xs text-[#1e1b15] placeholder-[#544437]/45 font-medium transition-all shadow-sm"
+            aria-label="Cari nama bahan baku"
+            className="w-full min-h-11 px-4 py-2.5 pl-10 rounded-xl border border-suka-border/60 bg-suka-surface focus:border-suka-orange text-sm text-suka-text placeholder:text-suka-text-muted/60 font-medium transition-colors shadow-2xs"
             placeholder="Cari nama bahan baku di sini..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
-          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#544437]/40 text-xs">🔍</span>
         </div>
 
-        <div className="flex gap-2 overflow-x-auto pb-1.5 -mx-4 px-4 no-scrollbar">
+        <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 scrollbar-none">
           {Object.entries(CATEGORY_LABELS).map(([key, label]) => {
             const isActive = activeCategory === key;
             return (
@@ -908,10 +912,10 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
                 key={key}
                 type="button"
                 onClick={() => setActiveCategory(key)}
-                className={`px-3 py-1.5 rounded-lg text-[9px] font-bold uppercase tracking-wider transition-all border whitespace-nowrap cursor-pointer shadow-sm ${
+                className={`min-h-10 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border whitespace-nowrap cursor-pointer ${
                   isActive
-                    ? 'bg-[#f29744] border-[#f29744] text-white shadow-sm'
-                    : 'bg-white border-[#d9c2b2]/40 text-[#544437]/80 hover:bg-[#fff8f1]/50'
+                    ? 'bg-suka-orange border-suka-orange text-white shadow-xs'
+                    : 'bg-suka-surface border-suka-border/60 text-suka-text-muted hover:bg-suka-surface-warm'
                 }`}
               >
                 {label}
@@ -923,15 +927,15 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
             <button
               type="button"
               onClick={() => setActiveCategory('unfilled')}
-              className={`px-3 py-1.5 rounded-lg text-[9px] font-bold uppercase tracking-wider transition-all border whitespace-nowrap cursor-pointer shadow-sm flex items-center gap-1 ${
+              className={`min-h-10 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
                 activeCategory === 'unfilled'
-                  ? 'bg-amber-600 border-amber-600 text-white shadow-sm'
-                  : 'bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100'
+                  ? 'bg-amber-600 border-amber-600 text-white shadow-xs'
+                  : 'bg-amber-50 border-amber-300 text-amber-950 hover:bg-amber-100'
               }`}
             >
               <span>Belum Terisi</span>
-              <span className={`px-1.5 py-0.2 rounded-full text-[8px] font-black ${
-                activeCategory === 'unfilled' ? 'bg-white text-amber-700' : 'bg-amber-200 text-amber-900'
+              <span className={`px-2 py-0.5 rounded-full text-xs font-extrabold leading-none tabular-nums ${
+                activeCategory === 'unfilled' ? 'bg-white text-amber-800' : 'bg-amber-200 text-amber-950'
               }`}>
                 {unfilledCount}
               </span>
@@ -961,21 +965,21 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
               key={b.id}
               className={`p-5 rounded-xl border flex flex-col justify-between transition-all duration-200 bg-white shadow-[0px_4px_12px_rgba(144,77,0,0.03)] ${
                 hasTarget
-                  ? 'border-[#0a7d2c]/40 shadow-[0px_4px_12px_rgba(10,125,44,0.06)]'
-                  : 'border-[#d9c2b2]/45 hover:border-[#f29744]/45'
+                  ? 'border-suka-success/40 shadow-[0px_4px_12px_rgba(10,125,44,0.06)]'
+                  : 'border-suka-border/45 hover:border-suka-orange/45'
               }`}
             >
               <div className="flex justify-between items-start gap-3">
                 <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-1">
-                    <span className="text-[9px] font-bold uppercase tracking-wider text-[#701604]/60 bg-[#faf2e9] px-2 py-0.5 rounded border border-[#d9c2b2]/30">
+                    <span className="text-xs font-bold uppercase tracking-wider text-suka-brown/60 bg-suka-surface-muted px-2 py-0.5 rounded border border-suka-border/30">
                       {CATEGORY_LABELS[b.kategori] || b.kategori}
                     </span>
                   </div>
-                  <h3 className="font-bold text-[#1e1b15] text-sm uppercase tracking-wide mt-2 leading-tight truncate">
+                  <h3 className="font-bold text-suka-text text-sm uppercase tracking-wide mt-2 leading-tight truncate">
                     {b.nama}
                   </h3>
-                  <p className="text-[10px] text-[#544437]/60 font-semibold mt-1">
+                  <p className="text-xs text-suka-text-muted/60 font-semibold mt-1">
                     Satuan: <span className="text-gray-700 font-bold">{tanpaBesar ? b.satuan_tengah : b.satuan}</span>
                     {b.satuan_tengah && !tanpaBesar && ` ➜ ${b.satuan_tengah}`}
                     {adaSatuanKecil(b) && ` ➜ ${b.satuan_kecil}`}
@@ -985,11 +989,11 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
                 <div className="text-right min-w-[65px] flex-shrink-0">
                   {hasTarget ? (
                     <div className="space-y-0.5">
-                      <p className="text-[9px] font-black text-[#0a7d2c] uppercase tracking-wider">🎯 Target</p>
+                      <p className="text-xs font-black text-suka-success uppercase tracking-wider">🎯 Target</p>
                     </div>
                   ) : isSaved ? (
                     <div className="space-y-0.5">
-                      <p className="text-xs font-black text-[#0a7d2c]">✓ Diisi</p>
+                      <p className="text-xs font-black text-suka-success">✓ Diisi</p>
                     </div>
                   ) : null}
                 </div>
@@ -999,10 +1003,10 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
               {isMultiVendor ? (
                 <div className="mt-4 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[9px] font-bold text-[#544437]/50 uppercase tracking-wider">
+                    <span className="text-xs font-bold text-suka-text-muted/50 uppercase tracking-wider">
                       Hitung Fisik per Vendor
                     </span>
-                    <span className="text-xs font-black text-[#701604] flex-shrink-0">
+                    <span className="text-xs font-black text-suka-brown flex-shrink-0">
                       {vendorTotal?.total !== null && vendorTotal?.total !== undefined
                         ? `Total: ${vendorTotal.total.toFixed(2)} ${b.satuan}`
                         : vendorTotal?.sebagian
@@ -1012,7 +1016,7 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
                   </div>
 
                   {vendorTotal?.sebagian && (
-                    <p className="text-[10px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5 leading-relaxed">
+                    <p className="text-xs font-bold text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5 leading-relaxed">
                       ⚠️ Isi hitungan untuk SEMUA vendor bahan ini, atau kosongkan semuanya kalau belum dihitung.
                     </p>
                   )}
@@ -1020,18 +1024,18 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
                   {(vendorList || []).map((v) => {
                     const vInp = sub[v.vendor_id] || {};
                     return (
-                      <div key={v.vendor_id} className="border border-[#d9c2b2]/40 rounded-lg p-2.5 bg-[#faf2e9]/25">
-                        <p className="text-[10px] font-bold text-[#701604]/80 mb-1.5 truncate" title={v.vendor_nama}>
+                      <div key={v.vendor_id} className="border border-suka-border/40 rounded-lg p-2.5 bg-suka-surface-muted/25">
+                        <p className="text-xs font-bold text-suka-brown/80 mb-1.5 truncate" title={v.vendor_nama}>
                           {v.vendor_nama}
                         </p>
                         <div className="flex flex-wrap gap-2 items-center justify-end">
                           <div className="flex flex-col items-center">
-                            <span className="text-[9px] font-bold text-[#544437]/60 uppercase mb-1">{b.satuan}</span>
+                            <span className="text-xs font-bold text-suka-text-muted/60 uppercase mb-1">{b.satuan}</span>
                             <input
                               type="number"
                               inputMode="decimal"
                               min={0}
-                              className="w-14 text-center bg-white border border-[#d9c2b2]/45 rounded-lg font-extrabold text-xs text-[#701604] py-1 shadow-inner focus:ring-1 focus:ring-[#f29744] focus:border-[#f29744]"
+                              className="w-14 text-center bg-white border border-suka-border/45 rounded-lg font-extrabold text-xs text-suka-brown py-1 shadow-inner focus:ring-1 focus:ring-suka-orange focus:border-suka-orange"
                               placeholder="0"
                               value={vInp.besar ?? ''}
                               onChange={(e) => handleSubVendorChange(b.id, v.vendor_id, 'besar', e.target.value)}
@@ -1040,14 +1044,14 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
 
                           {b.satuan_tengah && (
                             <>
-                              <span className="text-[10px] font-bold text-[#544437]/40 mt-3">+</span>
+                              <span className="text-xs font-bold text-suka-text-muted/40 mt-3">+</span>
                               <div className="flex flex-col items-center">
-                                <span className="text-[9px] font-bold text-[#544437]/60 uppercase mb-1">{b.satuan_tengah}</span>
+                                <span className="text-xs font-bold text-suka-text-muted/60 uppercase mb-1">{b.satuan_tengah}</span>
                                 <input
                                   type="number"
                                   inputMode="decimal"
                                   min={0}
-                                  className="w-14 text-center bg-white border border-[#d9c2b2]/45 rounded-lg font-extrabold text-xs text-[#701604] py-1 shadow-inner focus:ring-1 focus:ring-[#f29744] focus:border-[#f29744]"
+                                  className="w-14 text-center bg-white border border-suka-border/45 rounded-lg font-extrabold text-xs text-suka-brown py-1 shadow-inner focus:ring-1 focus:ring-suka-orange focus:border-suka-orange"
                                   placeholder="0"
                                   value={vInp.tengah ?? ''}
                                   onChange={(e) => handleSubVendorChange(b.id, v.vendor_id, 'tengah', e.target.value)}
@@ -1058,14 +1062,14 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
 
                           {adaSatuanKecil(b) && (
                             <>
-                              <span className="text-[10px] font-bold text-[#544437]/40 mt-3">+</span>
+                              <span className="text-xs font-bold text-suka-text-muted/40 mt-3">+</span>
                               <div className="flex flex-col items-center">
-                                <span className="text-[9px] font-bold text-[#544437]/60 uppercase mb-1">{b.satuan_kecil}</span>
+                                <span className="text-xs font-bold text-suka-text-muted/60 uppercase mb-1">{b.satuan_kecil}</span>
                                 <input
                                   type="number"
                                   inputMode="decimal"
                                   min={0}
-                                  className="w-14 text-center bg-white border border-[#d9c2b2]/45 rounded-lg font-extrabold text-xs text-[#701604] py-1 shadow-inner focus:ring-1 focus:ring-[#f29744] focus:border-[#f29744]"
+                                  className="w-14 text-center bg-white border border-suka-border/45 rounded-lg font-extrabold text-xs text-suka-brown py-1 shadow-inner focus:ring-1 focus:ring-suka-orange focus:border-suka-orange"
                                   placeholder="0"
                                   value={vInp.kecil ?? ''}
                                   onChange={(e) => handleSubVendorChange(b.id, v.vendor_id, 'kecil', e.target.value)}
@@ -1080,19 +1084,19 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
                 </div>
               ) : (
                 <div className="mt-4">
-                  <span className="text-[9px] font-bold text-[#544437]/50 uppercase tracking-wider">
+                  <span className="text-xs font-bold text-suka-text-muted/50 uppercase tracking-wider">
                     Stok Fisik Crew
                   </span>
                   <div className="mt-1.5 flex flex-wrap gap-2 items-center justify-end">
                     {/* Input untuk Satuan Besar -- disembunyikan di outlet bila barang dikirim per satuan tengah */}
                     {!tanpaBesar && (
                     <div className="flex flex-col items-center">
-                      <span className="text-[9px] font-bold text-[#544437]/60 uppercase mb-1">{b.satuan}</span>
+                      <span className="text-xs font-bold text-suka-text-muted/60 uppercase mb-1">{b.satuan}</span>
                       <input
                         type="number"
                         inputMode="decimal"
                         min={0}
-                        className="w-16 text-center bg-[#faf2e9]/30 border border-[#d9c2b2]/45 rounded-lg font-extrabold text-sm text-[#701604] py-1.5 shadow-inner focus:ring-1 focus:ring-[#f29744] focus:border-[#f29744]"
+                        className="w-16 text-center bg-suka-surface-muted/30 border border-suka-border/45 rounded-lg font-extrabold text-sm text-suka-brown py-1.5 shadow-inner focus:ring-1 focus:ring-suka-orange focus:border-suka-orange"
                         placeholder="0"
                         value={inp.besar ?? ''}
                         onChange={(e) => handleInputChange(b.id, 'besar', e.target.value)}
@@ -1104,15 +1108,15 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
                     {b.satuan_tengah && (
                       <>
                         {!tanpaBesar && (
-                          <span className="text-[10px] font-bold text-[#544437]/40 mt-3">+</span>
+                          <span className="text-xs font-bold text-suka-text-muted/40 mt-3">+</span>
                         )}
                         <div className="flex flex-col items-center">
-                          <span className="text-[9px] font-bold text-[#544437]/60 uppercase mb-1">{b.satuan_tengah}</span>
+                          <span className="text-xs font-bold text-suka-text-muted/60 uppercase mb-1">{b.satuan_tengah}</span>
                           <input
                             type="number"
                             inputMode="decimal"
                             min={0}
-                            className="w-16 text-center bg-[#faf2e9]/30 border border-[#d9c2b2]/45 rounded-lg font-extrabold text-sm text-[#701604] py-1.5 shadow-inner focus:ring-1 focus:ring-[#f29744] focus:border-[#f29744]"
+                            className="w-16 text-center bg-suka-surface-muted/30 border border-suka-border/45 rounded-lg font-extrabold text-sm text-suka-brown py-1.5 shadow-inner focus:ring-1 focus:ring-suka-orange focus:border-suka-orange"
                             placeholder="0"
                             value={inp.tengah ?? ''}
                             onChange={(e) => handleInputChange(b.id, 'tengah', e.target.value)}
@@ -1124,14 +1128,14 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
                     {/* Input untuk Satuan Kecil */}
                     {adaSatuanKecil(b) && (
                       <>
-                        <span className="text-[10px] font-bold text-[#544437]/40 mt-3">+</span>
+                        <span className="text-xs font-bold text-suka-text-muted/40 mt-3">+</span>
                         <div className="flex flex-col items-center">
-                          <span className="text-[9px] font-bold text-[#544437]/60 uppercase mb-1">{b.satuan_kecil}</span>
+                          <span className="text-xs font-bold text-suka-text-muted/60 uppercase mb-1">{b.satuan_kecil}</span>
                           <input
                             type="number"
                             inputMode="decimal"
                             min={0}
-                            className="w-16 text-center bg-[#faf2e9]/30 border border-[#d9c2b2]/45 rounded-lg font-extrabold text-sm text-[#701604] py-1.5 shadow-inner focus:ring-1 focus:ring-[#f29744] focus:border-[#f29744]"
+                            className="w-16 text-center bg-suka-surface-muted/30 border border-suka-border/45 rounded-lg font-extrabold text-sm text-suka-brown py-1.5 shadow-inner focus:ring-1 focus:ring-suka-orange focus:border-suka-orange"
                             placeholder="0"
                             value={inp.kecil ?? ''}
                             onChange={(e) => handleInputChange(b.id, 'kecil', e.target.value)}
@@ -1145,19 +1149,19 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
 
               {/* Input Target — hanya untuk role kitchen */}
               {isKitchen && (
-                <div className="mt-3 pt-3 border-t border-[#0a7d2c]/15">
-                  <span className="text-[9px] font-bold text-[#0a7d2c]/70 uppercase tracking-wider">
-                    🎯 Target Kitchen <span className="font-normal text-[#544437]/50">(opsional — override fisik)</span>
+                <div className="mt-3 pt-3 border-t border-suka-success/15">
+                  <span className="text-xs font-bold text-suka-success/70 uppercase tracking-wider">
+                    🎯 Target Kitchen <span className="font-normal text-suka-text-muted/50">(opsional — override fisik)</span>
                   </span>
                   <div className="mt-1.5 flex flex-wrap gap-2 items-center justify-end">
                     {/* Target Satuan Besar */}
                     <div className="flex flex-col items-center">
-                      <span className="text-[9px] font-bold text-[#0a7d2c]/60 uppercase mb-1">{b.satuan}</span>
+                      <span className="text-xs font-bold text-suka-success/60 uppercase mb-1">{b.satuan}</span>
                       <input
                         type="number"
                         inputMode="decimal"
                         min={0}
-                        className="w-16 text-center bg-[#e8f5e9]/40 border border-[#0a7d2c]/30 rounded-lg font-extrabold text-sm text-[#0a7d2c] py-1.5 shadow-inner focus:ring-1 focus:ring-[#0a7d2c]/50 focus:border-[#0a7d2c]/60 placeholder-[#0a7d2c]/30"
+                        className="w-16 text-center bg-suka-success-soft/40 border border-suka-success/30 rounded-lg font-extrabold text-sm text-suka-success py-1.5 shadow-inner focus:ring-1 focus:ring-suka-success/50 focus:border-suka-success/60 placeholder-suka-success/30"
                         placeholder="–"
                         value={tgt.besar ?? ''}
                         onChange={(e) => handleTargetChange(b.id, 'besar', e.target.value)}
@@ -1167,14 +1171,14 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
                     {/* Target Satuan Tengah */}
                     {b.satuan_tengah && (
                       <>
-                        <span className="text-[10px] font-bold text-[#0a7d2c]/30 mt-3">+</span>
+                        <span className="text-xs font-bold text-suka-success/30 mt-3">+</span>
                         <div className="flex flex-col items-center">
-                          <span className="text-[9px] font-bold text-[#0a7d2c]/60 uppercase mb-1">{b.satuan_tengah}</span>
+                          <span className="text-xs font-bold text-suka-success/60 uppercase mb-1">{b.satuan_tengah}</span>
                           <input
                             type="number"
                             inputMode="decimal"
                             min={0}
-                            className="w-16 text-center bg-[#e8f5e9]/40 border border-[#0a7d2c]/30 rounded-lg font-extrabold text-sm text-[#0a7d2c] py-1.5 shadow-inner focus:ring-1 focus:ring-[#0a7d2c]/50 focus:border-[#0a7d2c]/60 placeholder-[#0a7d2c]/30"
+                            className="w-16 text-center bg-suka-success-soft/40 border border-suka-success/30 rounded-lg font-extrabold text-sm text-suka-success py-1.5 shadow-inner focus:ring-1 focus:ring-suka-success/50 focus:border-suka-success/60 placeholder-suka-success/30"
                             placeholder="–"
                             value={tgt.tengah ?? ''}
                             onChange={(e) => handleTargetChange(b.id, 'tengah', e.target.value)}
@@ -1186,14 +1190,14 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
                     {/* Target Satuan Kecil */}
                     {adaSatuanKecil(b) && (
                       <>
-                        <span className="text-[10px] font-bold text-[#0a7d2c]/30 mt-3">+</span>
+                        <span className="text-xs font-bold text-suka-success/30 mt-3">+</span>
                         <div className="flex flex-col items-center">
-                          <span className="text-[9px] font-bold text-[#0a7d2c]/60 uppercase mb-1">{b.satuan_kecil}</span>
+                          <span className="text-xs font-bold text-suka-success/60 uppercase mb-1">{b.satuan_kecil}</span>
                           <input
                             type="number"
                             inputMode="decimal"
                             min={0}
-                            className="w-16 text-center bg-[#e8f5e9]/40 border border-[#0a7d2c]/30 rounded-lg font-extrabold text-sm text-[#0a7d2c] py-1.5 shadow-inner focus:ring-1 focus:ring-[#0a7d2c]/50 focus:border-[#0a7d2c]/60 placeholder-[#0a7d2c]/30"
+                            className="w-16 text-center bg-suka-success-soft/40 border border-suka-success/30 rounded-lg font-extrabold text-sm text-suka-success py-1.5 shadow-inner focus:ring-1 focus:ring-suka-success/50 focus:border-suka-success/60 placeholder-suka-success/30"
                             placeholder="–"
                             value={tgt.kecil ?? ''}
                             onChange={(e) => handleTargetChange(b.id, 'kecil', e.target.value)}
@@ -1209,45 +1213,51 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
         })}
 
         {filteredBahan.length === 0 && (
-          <div className="col-span-full text-center py-12 bg-white rounded-2xl border border-[#d9c2b2]/40 p-8 shadow-[0px_4px_12px_rgba(144,77,0,0.03)]">
-            <span className="text-3xl">🔍</span>
-            <p className="font-bold text-sm text-[#701604]/80 mt-2">Bahan Baku Tidak Ditemukan</p>
-            <p className="text-xs text-gray-500 mt-1">Coba gunakan kata kunci lain atau pilih kategori berbeda.</p>
+          <div className="col-span-full text-center py-12 bg-suka-surface rounded-2xl border border-suka-border/60 p-8 shadow-[var(--shadow-card)] space-y-2">
+            <div className="size-12 rounded-2xl bg-suka-surface-muted text-suka-text-muted flex items-center justify-center mx-auto">
+              <Search className="size-6" aria-hidden="true" />
+            </div>
+            <p className="font-extrabold text-sm text-suka-brown">Bahan Baku Tidak Ditemukan</p>
+            <p className="text-xs text-suka-text-muted">Coba gunakan kata kunci lain atau pilih kategori berbeda.</p>
           </div>
         )}
       </div>
 
-      <div className="bg-white border border-[#d9c2b2]/45 p-5 rounded-2xl shadow-[0px_4px_12px_rgba(144,77,0,0.03)] space-y-4">
+      <div className="bg-suka-surface border border-suka-border/60 p-5 rounded-2xl shadow-[var(--shadow-card)] space-y-4">
         <div>
-          <label className="block text-[9px] font-bold uppercase tracking-wider text-[#544437]/60 mb-2 pl-1">
+          <label htmlFor="opname-notes" className="block text-xs font-bold uppercase tracking-wider text-suka-text-muted mb-2">
             Catatan Tambahan
           </label>
           <textarea
+            id="opname-notes"
             placeholder="Masukkan keterangan atau penyebab selisih di sini (opsional)..."
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="w-full px-4 py-3 border border-[#d9c2b2]/40 rounded-xl bg-white focus:outline-none focus:ring-1 focus:ring-[#f29744] focus:border-[#f29744] text-xs text-[#1e1b15] placeholder-[#544437]/45 font-medium min-h-[80px] transition-all resize-y"
+            className="w-full px-4 py-3 border border-suka-border/70 rounded-xl bg-suka-surface focus:border-suka-orange text-sm text-suka-text placeholder:text-suka-text-muted/60 font-medium min-h-[84px] transition-colors resize-y"
           />
         </div>
 
         <div className="flex flex-col sm:flex-row gap-2.5">
           <button
+            type="button"
             disabled={busy}
             onClick={handleSaveDraft}
-            className="w-full sm:w-auto sm:flex-1 py-3 px-4 bg-white hover:bg-[#faf2e9] active:bg-[#f5e9db] text-[#701604] border border-[#d9c2b2]/60 transition-all rounded-xl font-bold uppercase tracking-wider text-xs shadow-sm disabled:opacity-50 active:scale-[0.99] cursor-pointer"
+            className="w-full sm:w-auto sm:flex-1 min-h-12 py-3 px-4 bg-suka-surface hover:bg-suka-surface-muted text-suka-brown border border-suka-border transition-colors rounded-xl font-bold text-xs inline-flex items-center justify-center gap-2 shadow-2xs disabled:opacity-50 active:scale-[0.99] cursor-pointer"
           >
-            💾 Simpan Draft
+            <Save className="size-4 text-suka-orange" aria-hidden="true" />
+            <span>Simpan Draft</span>
           </button>
 
           <button
+            type="button"
             disabled={busy}
             onClick={handleFinalizeClick}
-            className="w-full sm:w-auto sm:flex-[2] py-3 bg-[#701604] hover:bg-[#591002] active:bg-[#430b01] text-white transition-all rounded-xl font-bold uppercase tracking-wider text-xs shadow-md disabled:opacity-50 disabled:hover:bg-[#701604] active:scale-[0.99] cursor-pointer"
+            className="w-full sm:w-auto sm:flex-[2] min-h-12 py-3 px-4 bg-suka-brown hover:bg-suka-brown-dark active:bg-suka-brown-darker text-white transition-colors rounded-xl font-bold text-xs shadow-sm disabled:opacity-50 active:scale-[0.99] cursor-pointer"
           >
             {busy ? (
               <span className="flex items-center justify-center gap-2">
-                <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                Menyimpan Data Opname...
+                <span className="size-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                <span>Menyimpan Data Opname...</span>
               </span>
             ) : (
               'Finalisasi Opname & Simpan'
@@ -1256,138 +1266,128 @@ export function OpnameForm({ outletId, createdBy, role }: { outletId: string; cr
         </div>
       </div>
 
-      {/* Confirmation Modal when there are unfilled items */}
-      {showUnfilledModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="bg-white border border-[#d9c2b2]/60 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl animate-scale-in">
-            <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-amber-100 border border-amber-300/60 flex items-center justify-center text-xl flex-shrink-0">
-                ⚠️
-              </div>
-              <div className="space-y-1">
-                <h3 className="font-extrabold text-sm text-[#701604]">
-                  Ada {unfilledCount} Bahan Belum Diisi
-                </h3>
-                <p className="text-xs text-[#544437]/80">
-                  {filledCount} dari {relevantBahan.length} bahan terisi.
-                </p>
-              </div>
-            </div>
-
-            <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-900 leading-relaxed space-y-1">
-              <p className="font-bold">⚠️ Perhatian Stok Sistem:</p>
-              <p>
-                Bahan yang dikosongkan <strong>tidak akan di-opname (dilewati)</strong>. Saldo sistem untuk bahan tersebut tetap aman dan tidak akan berubah.
-              </p>
-            </div>
-
-            <div className="flex gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowUnfilledModal(false);
-                  setActiveCategory('unfilled');
-                }}
-                className="flex-1 py-2.5 px-3 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-xl font-bold text-xs cursor-pointer transition-all active:scale-[0.99]"
-              >
-                🔍 Periksa Bahan
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowUnfilledModal(false);
-                  // Lewat gerbang penurunan drastis, bukan langsung finalisasi —
-                  // kalau langsung, jalur "ada bahan belum diisi" akan melewati
-                  // peringatan yang justru paling perlu di kasus BNR.
-                  lanjutkanKeFinalisasi();
-                }}
-                className="flex-1 py-2.5 px-3 bg-[#701604] hover:bg-[#591002] active:bg-[#430b01] text-white rounded-xl font-bold text-xs cursor-pointer transition-all shadow-md active:scale-[0.99]"
-              >
-                Lanjutkan ({filledCount} Item)
-              </button>
-            </div>
+      {/* Accessible Confirmation Modal when there are unfilled items */}
+      <AppModal
+        open={showUnfilledModal}
+        onClose={() => setShowUnfilledModal(false)}
+        size="md"
+        title={
+          <span className="inline-flex items-center gap-2.5">
+            <span className="size-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+              <AlertTriangle className="size-5" aria-hidden="true" />
+            </span>
+            <span>Ada {unfilledCount} Bahan Belum Diisi</span>
+          </span>
+        }
+        subtitle={`${filledCount} dari ${relevantBahan.length} bahan sudah terisi.`}
+        footer={
+          <div className="w-full flex gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setShowUnfilledModal(false);
+                setActiveCategory('unfilled');
+              }}
+              className="flex-1 min-h-11 py-2.5 px-3 bg-suka-surface border border-suka-border hover:bg-suka-surface-muted text-suka-text-muted rounded-xl font-bold text-xs cursor-pointer transition-colors"
+            >
+              Periksa Bahan
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowUnfilledModal(false);
+                lanjutkanKeFinalisasi();
+              }}
+              className="flex-1 min-h-11 py-2.5 px-3 bg-suka-brown hover:bg-suka-brown-dark text-white rounded-xl font-bold text-xs cursor-pointer transition-colors shadow-xs"
+            >
+              Lanjutkan ({filledCount} Item)
+            </button>
           </div>
+        }
+      >
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-950 leading-relaxed space-y-1">
+          <p className="font-extrabold">Perhatian Stok Sistem</p>
+          <p>
+            Bahan yang dikosongkan <strong>tidak akan di-opname (dilewati)</strong>. Saldo sistem untuk bahan tersebut tetap aman dan tidak akan berubah.
+          </p>
         </div>
-      )}
+      </AppModal>
 
-      {penurunanDrastis.length > 0 && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="bg-white border border-[#d9c2b2]/60 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl animate-scale-in">
-            <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-red-100 border border-red-300/60 flex items-center justify-center text-xl shrink-0">
-                ⚠️
-              </div>
-              <div className="space-y-1">
-                <h3 className="font-extrabold text-sm text-[#701604]">
-                  {penurunanDrastis.length} Bahan Turun Drastis
-                </h3>
-                <p className="text-xs text-[#544437]/80">
-                  Hitungan fisik jauh di bawah catatan sistem.
-                </p>
-              </div>
-            </div>
-
-            <div className="max-h-56 overflow-y-auto rounded-xl border border-red-200 bg-red-50/60 divide-y divide-red-200/70">
-              {penurunanDrastis.map((it) => (
-                <div key={it.id} className="px-3.5 py-2.5">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-bold text-xs text-[#701604]">{it.nama}</span>
-                    {it.habisTotal && (
-                      <span className="shrink-0 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                        habis total
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-[11px] text-red-900/90 leading-relaxed">
-                    Sistem <strong>{it.sistemText}</strong> → fisik{' '}
-                    <strong>{it.fisikText}</strong>
-                  </p>
-                  {it.bolehLewati && (
-                    <button
-                      type="button"
-                      onClick={() => skipItem(it.id)}
-                      className="mt-1.5 py-1 px-2.5 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-lg font-bold text-[10px] cursor-pointer transition-all active:scale-[0.99]"
-                    >
-                      Belum dihitung — lewati
-                    </button>
+      {/* Accessible Confirmation Modal for drastic stock drops */}
+      <AppModal
+        open={penurunanDrastis.length > 0}
+        onClose={() => setPenurunanDrastis([])}
+        size="md"
+        title={
+          <span className="inline-flex items-center gap-2.5">
+            <span className="size-9 rounded-xl bg-red-100 text-suka-danger flex items-center justify-center shrink-0">
+              <AlertTriangle className="size-5" aria-hidden="true" />
+            </span>
+            <span>{penurunanDrastis.length} Bahan Turun Drastis</span>
+          </span>
+        }
+        subtitle="Hitungan fisik jauh di bawah catatan sistem."
+        footer={
+          <div className="w-full flex gap-2.5">
+            <button
+              type="button"
+              onClick={() => setPenurunanDrastis([])}
+              className="flex-1 min-h-11 py-2.5 px-3 bg-suka-surface border border-suka-border hover:bg-suka-surface-muted text-suka-text-muted rounded-xl font-bold text-xs cursor-pointer transition-colors"
+            >
+              Periksa Lagi
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPenurunanDrastis([]);
+                executeFinalize();
+              }}
+              className="flex-1 min-h-11 py-2.5 px-3 bg-suka-danger hover:bg-red-800 text-white rounded-xl font-bold text-xs cursor-pointer transition-colors shadow-xs"
+            >
+              Ya, Sudah Saya Hitung
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <div className="max-h-56 overflow-y-auto rounded-xl border border-red-200 bg-red-50/70 divide-y divide-red-200/70">
+            {penurunanDrastis.map((it) => (
+              <div key={it.id} className="px-3.5 py-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="font-extrabold text-xs text-suka-brown">{it.nama}</span>
+                  {it.habisTotal && (
+                    <span className="shrink-0 rounded-full bg-suka-danger px-2 py-0.5 text-xs font-bold text-white">
+                      habis total
+                    </span>
                   )}
                 </div>
-              ))}
-            </div>
+                <p className="mt-1 text-xs text-red-950 leading-relaxed">
+                  Sistem <strong>{it.sistemText}</strong> → fisik{' '}
+                  <strong>{it.fisikText}</strong>
+                </p>
+                {it.bolehLewati && (
+                  <button
+                    type="button"
+                    onClick={() => skipItem(it.id)}
+                    className="mt-2 min-h-9 py-1.5 px-3 bg-suka-surface border border-suka-border hover:bg-suka-surface-muted text-suka-text rounded-lg font-bold text-xs cursor-pointer transition-colors"
+                  >
+                    Belum dihitung — lewati
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
 
-            <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-900 leading-relaxed">
-              Pastikan bahan-bahan di atas memang benar-benar sudah dihitung dan
-              jumlahnya sesegitu. Setelah difinalisasi, selisihnya langsung
-              memotong stok dan <strong>tidak bisa dibatalkan</strong>.
-              <span className="mt-1.5 block">
-                Kalau bahannya <strong>belum sempat dihitung</strong>, tekan
-                &quot;Belum dihitung&quot; — bahan itu dilewati dan stoknya tetap aman.
-                Mengisi <strong>0</strong> berarti fisiknya benar-benar habis.
-              </span>
-            </div>
-
-            <div className="flex gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => setPenurunanDrastis([])}
-                className="flex-1 py-2.5 px-3 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-xl font-bold text-xs cursor-pointer transition-all active:scale-[0.99]"
-              >
-                🔍 Periksa Lagi
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPenurunanDrastis([]);
-                  executeFinalize();
-                }}
-                className="flex-1 py-2.5 px-3 bg-red-700 hover:bg-red-800 active:bg-red-900 text-white rounded-xl font-bold text-xs cursor-pointer transition-all shadow-md active:scale-[0.99]"
-              >
-                Ya, Sudah Saya Hitung
-              </button>
-            </div>
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-950 leading-relaxed space-y-1.5">
+            <p>
+              Pastikan bahan-bahan di atas benar-benar sudah dihitung. Setelah difinalisasi, selisihnya langsung memotong stok dan <strong>tidak bisa dibatalkan</strong>.
+            </p>
+            <p>
+              Kalau bahannya <strong>belum sempat dihitung</strong>, tekan &quot;Belum dihitung — lewati&quot; agar stoknya tetap aman. Mengisi <strong>0</strong> berarti fisiknya benar-benar habis.
+            </p>
           </div>
         </div>
-      )}
+      </AppModal>
     </div>
   );
 }

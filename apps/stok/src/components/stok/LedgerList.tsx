@@ -198,7 +198,7 @@ function TransaksiExpandedDetail({ outletId, transaksiKey, isDelivery }: { outle
       {groupKeys.map((groupName) => (
         <div key={groupName} className="space-y-2.5">
           {showGroupHeaders && (
-            <h5 className="text-[10px] font-bold uppercase text-gray-500 tracking-wider bg-gray-50 px-2 py-1 rounded inline-flex items-center gap-1.5 border border-gray-100">
+            <h5 className="text-xs font-bold uppercase text-gray-500 tracking-wider bg-gray-50 px-2 py-1 rounded inline-flex items-center gap-1.5 border border-gray-100">
               <PackageOpen className="w-3 h-3" />
               {groupName}
             </h5>
@@ -327,12 +327,12 @@ export function LedgerList({ items }: { items: LedgerTransaksiSummary[] }) {
         <div className="relative">
           <input
             type="text"
-            className="w-full px-4 py-2.5 pl-9 rounded-xl border border-[#d9c2b2]/40 bg-white focus:outline-none focus:ring-1 focus:ring-[#f29744] focus:border-[#f29744] text-xs sm:text-sm text-[#1e1b15] placeholder-[#544437]/45 font-medium transition-all shadow-sm"
+            className="w-full px-4 py-2.5 pl-9 rounded-xl border border-suka-border/40 bg-white focus:outline-none focus:ring-1 focus:ring-suka-orange focus:border-suka-orange text-xs sm:text-sm text-suka-text placeholder-suka-text-muted/45 font-medium transition-all shadow-sm"
             placeholder="Cari nama bahan baku atau nomor order/opname..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#544437]/50" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-suka-text-muted/50" />
         </div>
 
         <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 no-scrollbar">
@@ -344,13 +344,13 @@ export function LedgerList({ items }: { items: LedgerTransaksiSummary[] }) {
                 key={key}
                 type="button"
                 onClick={() => setActiveFilter(key)}
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all border whitespace-nowrap cursor-pointer shadow-sm ${
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all border whitespace-nowrap cursor-pointer shadow-sm ${
                   isActive
-                    ? 'bg-[#701604] border-[#701604] text-white shadow-sm'
-                    : 'bg-white border-[#d9c2b2]/40 text-[#544437]/80 hover:bg-[#fff8f1]/50 hover:border-[#d9c2b2]'
+                    ? 'bg-suka-brown border-suka-brown text-white shadow-sm'
+                    : 'bg-white border-suka-border/40 text-suka-text-muted/80 hover:bg-suka-surface-warm/50 hover:border-suka-border'
                 }`}
               >
-                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-white' : 'text-[#544437]/60'}`} />
+                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-white' : 'text-suka-text-muted/60'}`} />
                 {item.label}
               </button>
             );
@@ -358,7 +358,7 @@ export function LedgerList({ items }: { items: LedgerTransaksiSummary[] }) {
           <button
             type="button"
             onClick={() => setShowGlosarium(true)}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all border whitespace-nowrap cursor-pointer shadow-sm bg-white border-[#f29744]/40 text-[#f29744] hover:bg-orange-50"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all border whitespace-nowrap cursor-pointer shadow-sm bg-white border-suka-orange/40 text-suka-orange hover:bg-orange-50"
           >
             <BookOpen className="w-3.5 h-3.5" />
             Glosarium
@@ -393,10 +393,10 @@ export function LedgerList({ items }: { items: LedgerTransaksiSummary[] }) {
                 </span>
                 <div className="truncate space-y-1 text-left">
                   <div className="flex items-center gap-2">
-                    <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500 bg-gray-100 px-2 py-0.5 rounded border border-gray-200">
+                    <span className="text-xs font-bold uppercase tracking-wider text-gray-500 bg-gray-100 px-2 py-0.5 rounded border border-gray-200">
                       {title}
                     </span>
-                    <span className="text-[10px] text-gray-400 font-medium flex items-center gap-1">
+                    <span className="text-xs text-gray-400 font-medium flex items-center gap-1">
                       <Clock className="w-3 h-3" /> {relativeTime}
                     </span>
                   </div>
@@ -420,17 +420,17 @@ export function LedgerList({ items }: { items: LedgerTransaksiSummary[] }) {
                       {(isDelivery && bahan?.nama) ? (formatDeliveryUnit(t.single_qty ?? 0, bahan.nama, false) ?? formatCompositeDeltaAdaptive(t.single_qty ?? 0, isGram, satuan, bahan?.satuanKecil ?? null, bahan?.faktorTampilan ?? null)) : formatCompositeDeltaAdaptive(t.single_qty ?? 0, isGram, satuan, bahan?.satuanKecil ?? null, bahan?.faktorTampilan ?? null)}
                     </p>
                     {isPending ? (
-                      <p className="text-[10px] text-amber-700 font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200 inline-block">
+                      <p className="text-xs text-amber-700 font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200 inline-block">
                         Menunggu Verifikasi
                       </p>
                     ) : (
-                      <p className="text-[10px] text-gray-500 font-bold bg-gray-50 px-2 py-0.5 rounded border border-gray-200 inline-block">
+                      <p className="text-xs text-gray-500 font-bold bg-gray-50 px-2 py-0.5 rounded border border-gray-200 inline-block">
                         Saldo: {(isDelivery && bahan?.nama) ? (formatDeliveryUnit(t.single_saldo_sesudah ?? 0, bahan.nama, true) ?? formatCompositeSaldoAdaptive(t.single_saldo_sesudah ?? 0, isGram, satuan, bahan?.satuanKecil ?? null, bahan?.faktorTampilan ?? null)) : formatCompositeSaldoAdaptive(t.single_saldo_sesudah ?? 0, isGram, satuan, bahan?.satuanKecil ?? null, bahan?.faktorTampilan ?? null)}
                       </p>
                     )}
                   </>
                 ) : (
-                  <span className="flex items-center justify-end gap-1 text-[11px] font-bold text-gray-400 bg-gray-50 px-2 py-1 rounded-lg border border-gray-200 transition-colors">
+                  <span className="flex items-center justify-end gap-1 text-xs font-bold text-gray-400 bg-gray-50 px-2 py-1 rounded-lg border border-gray-200 transition-colors">
                     {isExpanded ? (
                       <>Tutup <ChevronUp className="w-3 h-3" /></>
                     ) : (
@@ -445,7 +445,7 @@ export function LedgerList({ items }: { items: LedgerTransaksiSummary[] }) {
           if (isManual) {
             const innerClasses = isPending
               ? "bg-white rounded-2xl border border-amber-200 p-4.5 shadow-sm mb-3 opacity-90 block"
-              : "bg-white rounded-2xl border border-[#d9c2b2]/45 p-4.5 shadow-[0px_4px_12px_rgba(144,77,0,0.03)] hover:border-[#f29744]/45 hover:shadow-md transition-all duration-200 mb-3 cursor-pointer active:scale-[0.98] block";
+              : "bg-white rounded-2xl border border-suka-border/45 p-4.5 shadow-[0px_4px_12px_rgba(144,77,0,0.03)] hover:border-suka-orange/45 hover:shadow-md transition-all duration-200 mb-3 cursor-pointer active:scale-[0.98] block";
 
             const inner = (
               <div className={innerClasses}>
@@ -467,7 +467,7 @@ export function LedgerList({ items }: { items: LedgerTransaksiSummary[] }) {
           return (
             <div
               key={t.transaksi_key}
-              className="bg-white rounded-2xl border border-[#d9c2b2]/45 p-4.5 shadow-[0px_4px_12px_rgba(144,77,0,0.03)] hover:border-[#f29744]/45 hover:shadow-md transition-all duration-200 mb-3"
+              className="bg-white rounded-2xl border border-suka-border/45 p-4.5 shadow-[0px_4px_12px_rgba(144,77,0,0.03)] hover:border-suka-orange/45 hover:shadow-md transition-all duration-200 mb-3"
             >
               <button
                 type="button"

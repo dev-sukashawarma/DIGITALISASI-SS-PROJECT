@@ -58,10 +58,10 @@ export default function OpnamePage() {
 
   if (!outletStaff) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#fff8f1]">
+      <div className="min-h-screen flex items-center justify-center bg-suka-surface-warm">
         <div className="text-center space-y-4">
-          <Loader2 className="w-12 h-12 animate-spin text-[#701604] mx-auto" />
-          <p className="text-[#701604] font-bold uppercase tracking-wider text-sm">Memuat Data Karyawan...</p>
+          <Loader2 className="w-12 h-12 animate-spin text-suka-brown mx-auto" />
+          <p className="text-suka-brown font-bold uppercase tracking-wider text-sm">Memuat Data Karyawan...</p>
         </div>
       </div>
     );
@@ -69,14 +69,14 @@ export default function OpnamePage() {
 
   return (
     <AppLayout>
-      <div className="min-h-screen bg-[#fff8f1] text-[#1e1b15] pb-24">
+      <div className="min-h-screen bg-suka-surface-warm text-suka-text pb-24">
         {/* Header Banner */}
         <header className="bg-white/95 backdrop-blur-md border-b border-suka-brown/10 px-4 sm:px-6 py-4 flex items-center justify-between shadow-2xs sticky top-0 z-20">
           <div>
             <h1 className="text-lg sm:text-xl font-extrabold text-suka-brown tracking-tight truncate">
               Riwayat Opname
             </h1>
-            <p className="text-[10px] text-suka-brown/60 font-bold uppercase tracking-wider mt-0.5">
+            <p className="text-xs text-suka-brown/60 font-bold uppercase tracking-wider mt-0.5">
               Pencatatan Fisik & Selisih Stok
             </p>
           </div>
@@ -101,14 +101,14 @@ export default function OpnamePage() {
 
           {/* Tab Switcher Khusus Gudang Pusat (HQ) + Manajemen */}
           {canExportPdf && (
-            <div className="flex items-center gap-1.5 p-1 bg-white rounded-2xl border border-[#d9c2b2]/45 shadow-2xs w-fit">
+            <div className="flex items-center gap-1.5 p-1 bg-white rounded-2xl border border-suka-border/45 shadow-2xs w-fit">
               <button
                 type="button"
                 onClick={() => setActiveTab('daftar')}
                 className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
                   activeTab === 'daftar'
-                    ? 'bg-[#701604] text-white shadow-xs'
-                    : 'text-[#544437]/80 hover:bg-[#faf2e9]'
+                    ? 'bg-suka-brown text-white shadow-xs'
+                    : 'text-suka-text-muted/80 hover:bg-suka-surface-muted'
                 }`}
               >
                 <ClipboardList className="w-3.5 h-3.5" />
@@ -119,8 +119,8 @@ export default function OpnamePage() {
                 onClick={() => setActiveTab('mutasi_bulanan')}
                 className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
                   activeTab === 'mutasi_bulanan'
-                    ? 'bg-[#701604] text-white shadow-xs'
-                    : 'text-[#544437]/80 hover:bg-[#faf2e9]'
+                    ? 'bg-suka-brown text-white shadow-xs'
+                    : 'text-suka-text-muted/80 hover:bg-suka-surface-muted'
                 }`}
               >
                 <BarChart3 className="w-3.5 h-3.5" />

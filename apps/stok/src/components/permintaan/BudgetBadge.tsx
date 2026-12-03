@@ -44,10 +44,10 @@ export function BudgetBadge({ status, projectedAdd = 0, compact = false }: Props
         ? 'Mendekati Budget'
         : 'Dalam Budget'
     return (
-      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border inline-flex items-center gap-1 ${VARIANT_STYLE[variant]}`}>
+      <span className={`text-xs font-bold px-2 py-0.5 rounded-lg border inline-flex items-center gap-1 ${VARIANT_STYLE[variant]}`}>
         {variant === 'red' && <AlertTriangle className="w-2.5 h-2.5" />}
         <span>{label}</span>
-        <span className="text-[8px] opacity-75 font-normal">(Tahap Dev - Bisa Diabaikan)</span>
+        <span className="text-xs opacity-75 font-normal">(Tahap Dev - Bisa Diabaikan)</span>
       </span>
     )
   }
@@ -61,17 +61,17 @@ export function BudgetBadge({ status, projectedAdd = 0, compact = false }: Props
             <span>
               Sisa Budget {periodLabel}: <strong className="font-black">Rp {Math.max(0, sisaProyeksi).toLocaleString('id-ID')}</strong> dari Rp {status.nominal.toLocaleString('id-ID')}
             </span>
-            <span className="text-[9px] font-extrabold text-amber-800 bg-amber-100/90 px-1.5 py-0.5 rounded border border-amber-300 shadow-2xs">
+            <span className="text-xs font-extrabold text-amber-800 bg-amber-100/90 px-1.5 py-0.5 rounded border border-amber-300 shadow-2xs">
               Tahap Developer (Bisa Diabaikan)
             </span>
           </div>
           {projectedAdd > 0 && (
-            <span className="block font-medium opacity-80 text-[11px]">
+            <span className="block font-medium opacity-80 text-xs">
               (Termasuk estimasi keranjang saat ini: -Rp {projectedAdd.toLocaleString('id-ID')})
             </span>
           )}
           {sisaProyeksi < 0 && (
-            <span className="block font-black text-red-700 text-[11px] mt-1 bg-red-100/80 p-2 rounded-lg border border-red-200">
+            <span className="block font-black text-red-700 text-xs mt-1 bg-red-100/80 p-2 rounded-lg border border-red-200">
               ⚠️ Catatan: Saldo tidak mencukupi (Minus Rp {Math.abs(sisaProyeksi).toLocaleString('id-ID')}). Pengajuan tetap dapat dilakukan selama tahap developer (bisa diabaikan).
             </span>
           )}

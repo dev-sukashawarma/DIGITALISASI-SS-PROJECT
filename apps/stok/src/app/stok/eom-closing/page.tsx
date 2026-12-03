@@ -676,13 +676,13 @@ export default function StokEomClosingPage() {
           <div>
             <div className="text-xs font-extrabold flex items-center gap-2">
               <span>{isVerified ? 'DOKUMEN RESMI TELAH DIVERIFIKASI & TERKUNCI' : 'STATUS: DRAFT MENUNGGU VERIFIKASI PIC KITCHEN'}</span>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
+              <span className={`text-xs px-2 py-0.5 rounded-full font-black ${
                 isVerified ? 'bg-emerald-200 text-emerald-800' : 'bg-amber-200 text-amber-800'
               }`}>
                 Periode: {MONTHS[month - 1]} {year}
               </span>
             </div>
-            <p className="text-[11px] text-suka-gray-600 mt-0.5">
+            <p className="text-xs text-suka-gray-600 mt-0.5">
               {isVerified
                 ? 'Diverifikasi oleh SPV Kitchen & Logistik • Terhubung langsung ke EOM Closing HUB Admin Dashboard.'
                 : 'Periksa fisik stok 19 outlet dan bahan baku utama di bawah, lalu klik tombol verifikasi di sebelah kanan.'}
@@ -712,7 +712,7 @@ export default function StokEomClosingPage() {
       {/* 3. 4 Kartu KPI Highlights */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="p-4 rounded-2xl border bg-amber-50/70 border-amber-300 shadow-sm">
-          <div className="text-[10px] uppercase font-bold text-suka-gray-500 tracking-wider">
+          <div className="text-xs uppercase font-bold text-suka-gray-500 tracking-wider">
             NILAI ASET STOK FISIK (SO)
           </div>
           <div className="text-base font-black mt-1 text-amber-800">
@@ -720,7 +720,7 @@ export default function StokEomClosingPage() {
           </div>
         </div>
         <div className="p-4 rounded-2xl border bg-white border-suka-gray-200 shadow-sm">
-          <div className="text-[10px] uppercase font-bold text-suka-gray-500 tracking-wider flex items-center gap-1">
+          <div className="text-xs uppercase font-bold text-suka-gray-500 tracking-wider flex items-center gap-1">
             <TrendingDown size={12} className="text-rose-500" />
             KERUGIAN FOOD WASTE
           </div>
@@ -729,7 +729,7 @@ export default function StokEomClosingPage() {
           </div>
         </div>
         <div className="p-4 rounded-2xl border bg-white border-suka-gray-200 shadow-sm">
-          <div className="text-[10px] uppercase font-bold text-suka-gray-500 tracking-wider flex items-center gap-1">
+          <div className="text-xs uppercase font-bold text-suka-gray-500 tracking-wider flex items-center gap-1">
             <Scale size={12} className="text-amber-500" />
             KERUGIAN SHRINKAGE
           </div>
@@ -738,7 +738,7 @@ export default function StokEomClosingPage() {
           </div>
         </div>
         <div className="p-4 rounded-2xl border bg-emerald-50/70 border-emerald-300 shadow-sm">
-          <div className="text-[10px] uppercase font-bold text-suka-gray-500 tracking-wider">
+          <div className="text-xs uppercase font-bold text-suka-gray-500 tracking-wider">
             RASIO TOTAL SUSUT
           </div>
           <div className="text-base font-black mt-1 text-emerald-800">
@@ -755,7 +755,7 @@ export default function StokEomClosingPage() {
               <Package size={16} className="text-suka-orange" />
               Tabel Audit Fisik 10 Bahan Baku Pokok Terpenting
             </h3>
-            <p className="text-[11px] text-suka-gray-500 mt-0.5">
+            <p className="text-xs text-suka-gray-500 mt-0.5">
               Pencocokan stok sistem vs stok fisik di Gudang Pusat dan seluruh cabang.
             </p>
           </div>
@@ -790,7 +790,7 @@ export default function StokEomClosingPage() {
                   <td className="py-2 px-3 text-right text-suka-gray-700">{formatRupiah(m.shrinkRp)}</td>
                   <td className="py-2 px-3 text-right text-rose-700">{formatRupiah(m.wasteRp)}</td>
                   <td className="py-2 px-3 text-center">
-                    <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                    <span className="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
                       {m.status}
                     </span>
                   </td>
@@ -809,11 +809,11 @@ export default function StokEomClosingPage() {
               <Store size={16} className="text-suka-orange" />
               Lampiran I: Rekapitulasi Stock Opname Per Cabang Outlet (19 Cabang)
             </h3>
-            <p className="text-[11px] text-suka-gray-500 mt-0.5">
+            <p className="text-xs text-suka-gray-500 mt-0.5">
               Nilai persediaan fisik dan akumulasi kerugian bahan per cabang.
             </p>
           </div>
-          <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+          <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
             19/19 Cabang Tuntas Opname
           </span>
         </div>
@@ -842,7 +842,7 @@ export default function StokEomClosingPage() {
                     <td className="py-2 px-3 text-center text-suka-gray-400">{o.no}</td>
                     <td className="py-2 px-4 font-bold text-suka-ink">{o.name}</td>
                     <td className="py-2 px-3 text-center">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                      <span className={`px-2 py-0.5 rounded text-xs font-semibold ${
                         o.type === 'Internal'
                           ? 'bg-amber-50 text-amber-800 border border-amber-200'
                           : 'bg-blue-50 text-blue-800 border border-blue-200'
@@ -900,7 +900,7 @@ export default function StokEomClosingPage() {
           placeholder="Tuliskan catatan kondisi fisik freezer, penyebab waste tinggi, atau klarifikasi selisih opname..."
           className="w-full text-xs p-3 rounded-xl border border-suka-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/30 text-suka-ink"
         />
-        <p className="text-[11px] text-suka-gray-500 italic">
+        <p className="text-xs text-suka-gray-500 italic">
           * Catatan ini akan otomatis tertaut ke dokumen Berita Acara resmi dan terbaca oleh Owner di EOM Closing HUB Admin Dashboard.
         </p>
       </div>

@@ -92,10 +92,10 @@ export function DetailOutletMonitoring({ outletId }: { outletId: string }) {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#fff8f1]">
+      <div className="min-h-screen flex items-center justify-center bg-suka-surface-warm">
         <div className="text-center space-y-4">
-          <div className="w-12 h-12 border-4 border-[#701604] border-t-transparent rounded-full animate-spin mx-auto"></div>
-          <p className="text-[#701604] font-bold uppercase tracking-wider text-sm">Memuat detail outlet...</p>
+          <div className="w-12 h-12 border-4 border-suka-brown border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p className="text-suka-brown font-bold uppercase tracking-wider text-sm">Memuat detail outlet...</p>
         </div>
       </div>
     );
@@ -103,14 +103,14 @@ export function DetailOutletMonitoring({ outletId }: { outletId: string }) {
 
   if (error) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#fff8f1] gap-6">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-suka-surface-warm gap-6">
         <div className="text-center">
-          <p className="text-xl font-bold text-[#ba1a1a] mb-2">⚠️ Error</p>
-          <p className="text-[#701604]/70 font-semibold">{error}</p>
+          <p className="text-xl font-bold text-suka-danger mb-2">⚠️ Error</p>
+          <p className="text-suka-brown/70 font-semibold">{error}</p>
         </div>
         <button
           onClick={() => router.back()}
-          className="px-6 py-3 bg-[#701604] text-white rounded-lg font-bold uppercase tracking-wider hover:opacity-85 transition-opacity shadow-[0px_4px_12px_rgba(112,22,4,0.15)]"
+          className="px-6 py-3 bg-suka-brown text-white rounded-lg font-bold uppercase tracking-wider hover:opacity-85 transition-opacity shadow-[0px_4px_12px_rgba(112,22,4,0.15)]"
         >
           ← Kembali ke Papan
         </button>
@@ -146,7 +146,7 @@ export function DetailOutletMonitoring({ outletId }: { outletId: string }) {
                 <p className="text-2xl md:text-3xl font-black font-mono text-suka-brown tracking-tight leading-none">
                   {currentTime.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} <span className="text-sm font-black">WIB</span>
                 </p>
-                <p className="text-[11px] font-black uppercase text-suka-brown/75 tracking-wider mt-1.5">
+                <p className="text-xs font-black uppercase text-suka-brown/75 tracking-wider mt-1.5">
                   {currentTime.toLocaleDateString('id-ID', { weekday: 'long' })}, {currentTime.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })}
                 </p>
               </>
@@ -161,7 +161,7 @@ export function DetailOutletMonitoring({ outletId }: { outletId: string }) {
               ⚡ LIVE MONITOR
             </span>
             {lastUpdated && (
-              <p className="text-[10px] text-suka-brown/65 font-bold uppercase tracking-wide">
+              <p className="text-xs text-suka-brown/65 font-bold uppercase tracking-wide">
                 Pembaruan Terakhir: <span className="font-mono text-suka-green bg-suka-green/10 border border-suka-green/20 px-2 py-0.5 rounded font-black">{lastUpdated.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} WIB</span>
               </p>
             )}
@@ -174,7 +174,7 @@ export function DetailOutletMonitoring({ outletId }: { outletId: string }) {
         {/* 1. Dashboard Stats Summary Grid */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           <div className="bg-white border-2 border-suka-brown/15 rounded-2xl p-5 shadow-[0px_4px_12px_rgba(112,22,4,0.04)] flex flex-col justify-between">
-            <span className="text-[11px] font-black uppercase text-suka-brown/60 tracking-wider">Total Bahan</span>
+            <span className="text-xs font-black uppercase text-suka-brown/60 tracking-wider">Total Bahan</span>
             <div className="flex items-baseline gap-1 mt-2">
               <span className="text-3xl font-black font-display text-suka-ink">{stats.total}</span>
               <span className="text-xs text-suka-brown/50 font-bold">jenis</span>
@@ -183,17 +183,17 @@ export function DetailOutletMonitoring({ outletId }: { outletId: string }) {
 
           <button
             onClick={() => setStatusFilter(statusFilter === 'below' ? 'all' : 'below')}
-            className={`text-left bg-white border-2 rounded-2xl p-5 shadow-[0px_4px_12px_rgba(112,22,4,0.04)] hover:border-[#ba1a1a]/50 transition-all flex flex-col justify-between group ${
-              statusFilter === 'below' ? 'border-[#ba1a1a] bg-[#ffdad6]/10 ring-2 ring-[#ba1a1a]/25' : 'border-suka-brown/15'
+            className={`text-left bg-white border-2 rounded-2xl p-5 shadow-[0px_4px_12px_rgba(112,22,4,0.04)] hover:border-suka-danger/50 transition-all flex flex-col justify-between group ${
+              statusFilter === 'below' ? 'border-suka-danger bg-suka-danger-soft/10 ring-2 ring-suka-danger/25' : 'border-suka-brown/15'
             }`}
           >
-            <span className="text-[11px] font-black uppercase text-[#ba1a1a] tracking-wider flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#ba1a1a] animate-pulse"></span>
+            <span className="text-xs font-black uppercase text-suka-danger tracking-wider flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-suka-danger animate-pulse"></span>
               Stok Kritis
             </span>
             <div className="flex items-baseline gap-1 mt-2">
-              <span className="text-3xl font-black font-display text-[#ba1a1a] group-hover:scale-105 transition-transform">{stats.below}</span>
-              <span className="text-xs text-[#ba1a1a]/75 font-bold">bahan</span>
+              <span className="text-3xl font-black font-display text-suka-danger group-hover:scale-105 transition-transform">{stats.below}</span>
+              <span className="text-xs text-suka-danger/75 font-bold">bahan</span>
             </div>
           </button>
 
@@ -203,7 +203,7 @@ export function DetailOutletMonitoring({ outletId }: { outletId: string }) {
               statusFilter === 'warning' ? 'border-suka-orange bg-suka-orange/5 ring-2 ring-suka-orange/20' : 'border-suka-brown/15'
             }`}
           >
-            <span className="text-[11px] font-black uppercase text-suka-orange tracking-wider flex items-center gap-1.5">
+            <span className="text-xs font-black uppercase text-suka-orange tracking-wider flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-suka-orange"></span>
               Stok Menipis
             </span>
@@ -219,7 +219,7 @@ export function DetailOutletMonitoring({ outletId }: { outletId: string }) {
               statusFilter === 'ok' ? 'border-suka-green bg-suka-green/5 ring-2 ring-suka-green/20' : 'border-suka-brown/15'
             }`}
           >
-            <span className="text-[11px] font-black uppercase text-suka-green tracking-wider flex items-center gap-1.5">
+            <span className="text-xs font-black uppercase text-suka-green tracking-wider flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-suka-green"></span>
               Stok Aman
             </span>
@@ -265,8 +265,8 @@ export function DetailOutletMonitoring({ outletId }: { outletId: string }) {
               onClick={() => setStatusFilter('below')}
               className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all border-2 flex items-center gap-1.5 ${
                 statusFilter === 'below'
-                  ? 'bg-[#ba1a1a] border-[#ba1a1a] text-white shadow-[0px_4px_12px_rgba(186,26,26,0.25)]'
-                  : 'bg-white border-suka-brown/15 text-[#ba1a1a] hover:bg-[#ba1a1a]/5'
+                  ? 'bg-suka-danger border-suka-danger text-white shadow-[0px_4px_12px_rgba(186,26,26,0.25)]'
+                  : 'bg-white border-suka-brown/15 text-suka-danger hover:bg-suka-danger/5'
               }`}
             >
               Kritis
@@ -331,10 +331,10 @@ export function DetailOutletMonitoring({ outletId }: { outletId: string }) {
               let barColor = 'bg-suka-green shadow-[0_0_8px_rgba(10,125,44,0.3)]';
 
               if (item.status === 'below') {
-                statusBgColor = 'bg-white border-[#ba1a1a]/30 shadow-[0px_4px_16px_rgba(186,26,26,0.04)]';
-                statusPill = 'bg-[#ffdad6] text-[#ba1a1a] border-[#ba1a1a]/20';
+                statusBgColor = 'bg-white border-suka-danger/30 shadow-[0px_4px_16px_rgba(186,26,26,0.04)]';
+                statusPill = 'bg-suka-danger-soft text-suka-danger border-suka-danger/20';
                 statusLabel = 'Kritis';
-                barColor = 'bg-[#ba1a1a] shadow-[0_0_8px_rgba(186,26,26,0.3)]';
+                barColor = 'bg-suka-danger shadow-[0_0_8px_rgba(186,26,26,0.3)]';
               } else if (item.status === 'warning') {
                 statusBgColor = 'bg-white border-suka-orange/30 shadow-[0px_4px_16px_rgba(242,151,68,0.04)]';
                 statusPill = 'bg-suka-orange/10 text-suka-orange border-suka-orange/20';
@@ -349,10 +349,10 @@ export function DetailOutletMonitoring({ outletId }: { outletId: string }) {
                 >
                   {/* Top Status & Indicator */}
                   <div className="flex items-center justify-between">
-                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${statusPill}`}>
+                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider border ${statusPill}`}>
                       {statusLabel}
                     </span>
-                    <span className="text-[10px] font-black text-suka-brown/40 uppercase tracking-widest font-mono">
+                    <span className="text-xs font-black text-suka-brown/40 uppercase tracking-widest font-mono">
                       ID: {item.bahan_baku_id.slice(0, 4)}
                     </span>
                   </div>
@@ -374,7 +374,7 @@ export function DetailOutletMonitoring({ outletId }: { outletId: string }) {
                         badgeLabel = 'Outlet';
                       }
                       return (
-                        <span className={`inline-block mt-1 px-1.5 py-0.5 text-[9px] font-bold uppercase rounded border ${badgeClass}`}>
+                        <span className={`inline-block mt-1 px-1.5 py-0.5 text-xs font-bold uppercase rounded border ${badgeClass}`}>
                           {badgeLabel}
                         </span>
                       )
@@ -383,7 +383,7 @@ export function DetailOutletMonitoring({ outletId }: { outletId: string }) {
 
                   <div className="bg-suka-cream/35 border border-suka-brown/5 rounded-xl p-2.5 flex items-center justify-between">
                     <div>
-                      <p className="text-[9px] font-black uppercase text-suka-brown/50 tracking-wider">Stok Aktual</p>
+                      <p className="text-xs font-black uppercase text-suka-brown/50 tracking-wider">Stok Aktual</p>
                       {/* current_qty bisa tersimpan dalam satuan kecil (gram); tampilkan per
                           satuan besar/tengah/kecil agar sebanding dengan Batas Minimum. */}
                       <span className="text-xl font-black font-mono text-suka-ink">
@@ -399,18 +399,18 @@ export function DetailOutletMonitoring({ outletId }: { outletId: string }) {
                       </span>
                     </div>
                     <div className="text-right">
-                      <p className="text-[9px] font-black uppercase text-suka-brown/50 tracking-wider">Batas Minimum</p>
+                      <p className="text-xs font-black uppercase text-suka-brown/50 tracking-wider">Batas Minimum</p>
                       <span className="text-xs font-bold font-mono text-suka-brown/70">
-                        {item.threshold} <span className="text-[9px] font-medium">{item.satuan}</span>
+                        {item.threshold} <span className="text-xs font-medium">{item.satuan}</span>
                       </span>
                     </div>
                   </div>
 
                   {/* Progress Gauge */}
                   <div className="space-y-1">
-                    <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-wide">
+                    <div className="flex justify-between items-center text-xs font-black uppercase tracking-wide">
                       <span className="text-suka-brown/50">Kapasitas Aman</span>
-                      <span className={item.status === 'below' ? 'text-[#ba1a1a]' : item.status === 'warning' ? 'text-suka-orange' : 'text-suka-green'}>
+                      <span className={item.status === 'below' ? 'text-suka-danger' : item.status === 'warning' ? 'text-suka-orange' : 'text-suka-green'}>
                         {percent}%
                       </span>
                     </div>
@@ -421,12 +421,12 @@ export function DetailOutletMonitoring({ outletId }: { outletId: string }) {
 
                   {/* Ledger Feed Section */}
                   <div className="border-t border-suka-brown/10 pt-2 mt-1 flex-1 flex flex-col justify-end">
-                    <p className="text-[9px] font-black uppercase text-suka-brown/45 tracking-wider mb-1.5">
+                    <p className="text-xs font-black uppercase text-suka-brown/45 tracking-wider mb-1.5">
                       Mutasi Terakhir
                     </p>
                     
                     {ledgerList.length === 0 ? (
-                      <p className="text-[10px] text-suka-brown/40 font-bold italic py-1">
+                      <p className="text-xs text-suka-brown/40 font-bold italic py-1">
                         Belum ada transaksi
                       </p>
                     ) : (
@@ -439,20 +439,20 @@ export function DetailOutletMonitoring({ outletId }: { outletId: string }) {
                           });
                           const isAdd = log.qty > 0;
                           return (
-                            <div key={index} className="flex items-center justify-between text-[10px] font-bold">
+                            <div key={index} className="flex items-center justify-between text-xs font-bold">
                               {/* Left: action type & date */}
                               <div className="flex items-center gap-1.5 text-suka-brown/65">
-                                <span className="text-[8px] bg-suka-brown/10 px-1 rounded uppercase tracking-wide">
+                                <span className="text-xs bg-suka-brown/10 px-1 rounded uppercase tracking-wide">
                                   {formatLedgerType(log.tipe)}
                                 </span>
-                                <span className="font-mono text-[9px] text-suka-brown/50">{dateString}</span>
+                                <span className="font-mono text-xs text-suka-brown/50">{dateString}</span>
                               </div>
                               
                               {/* Right: amount badge */}
-                              <span className={`px-1.5 py-0.5 rounded font-mono text-[9px] font-black ${
+                              <span className={`px-1.5 py-0.5 rounded font-mono text-xs font-black ${
                                 isAdd 
                                   ? 'bg-suka-green/10 text-suka-green' 
-                                  : 'bg-[#ffdad6] text-[#ba1a1a]'
+                                  : 'bg-suka-danger-soft text-suka-danger'
                               }`}>
                                 {isAdd ? '+' : ''}{log.qty}
                               </span>

@@ -39,7 +39,7 @@ export function TransferSuggestionPanel({
         >
           <div className="space-y-1">
             <span
-              className={`inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+              className={`inline-block text-xs font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full ${
                 s.recipientStatus === 'below'
                   ? 'bg-red-100 text-red-700'
                   : 'bg-amber-100 text-amber-700'

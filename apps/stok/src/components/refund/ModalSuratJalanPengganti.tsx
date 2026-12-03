@@ -309,20 +309,20 @@ export function ModalSuratJalanPengganti({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-200">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fade-in">
       <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-emerald-200/60 max-h-[90vh] overflow-y-auto space-y-5">
         {/* Header Modal */}
         <div className="flex items-start justify-between pb-4 border-b border-gray-100">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-black text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md uppercase tracking-wider">
+              <span className="text-xs font-black text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md uppercase tracking-wider">
                 Dokumen Resmi
               </span>
-              <span className="text-[10px] font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md uppercase tracking-wider">
+              <span className="text-xs font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md uppercase tracking-wider">
                 Status: {sj?.status ?? 'dikirim'}
               </span>
             </div>
-            <h3 className="font-extrabold text-[#1e1b15] text-lg mt-1">
+            <h3 className="font-extrabold text-suka-text text-lg mt-1">
               Surat Jalan Pengganti
             </h3>
             <p className="text-xs text-gray-500 font-mono font-bold">
@@ -354,11 +354,11 @@ export function ModalSuratJalanPengganti({
             {/* Meta Info Box */}
             <div className="p-4 bg-emerald-50/50 rounded-xl border border-emerald-100 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
-                <span className="text-[10px] text-gray-500 font-bold uppercase block">
+                <span className="text-xs text-gray-500 font-bold uppercase block">
                   Asal Pengiriman
                 </span>
                 <p className="font-extrabold text-gray-900">Central Kitchen (HQ) — Gudang Pusat</p>
-                <span className="text-[10px] text-gray-400 block mt-0.5">
+                <span className="text-xs text-gray-400 block mt-0.5">
                   Diterbitkan {new Date(sj.created_at).toLocaleDateString('id-ID', {
                     day: 'numeric',
                     month: 'short',
@@ -370,13 +370,13 @@ export function ModalSuratJalanPengganti({
               </div>
 
               <div>
-                <span className="text-[10px] text-gray-500 font-bold uppercase block">
+                <span className="text-xs text-gray-500 font-bold uppercase block">
                   Outlet Tujuan (Penerima)
                 </span>
                 <p className="font-extrabold text-gray-900">
                   {(Array.isArray(sj.outlets) ? sj.outlets[0]?.name : (sj.outlets as any)?.name) ?? 'Outlet'}
                 </p>
-                <span className="text-[10px] text-emerald-800 font-bold block mt-0.5">
+                <span className="text-xs text-emerald-800 font-bold block mt-0.5">
                   Ref. Retur: {retur?.nomor_retur ?? sj.ref_retur_id ?? '—'}
                 </span>
               </div>
@@ -385,7 +385,7 @@ export function ModalSuratJalanPengganti({
                 <div className="sm:col-span-2 pt-2 border-t border-emerald-100 flex items-center gap-2">
                   <Truck className="w-4 h-4 text-blue-700 shrink-0" />
                   <div>
-                    <span className="text-[10px] text-gray-500 font-bold uppercase block">
+                    <span className="text-xs text-gray-500 font-bold uppercase block">
                       Ekspedisi / Kurir Pengantar
                     </span>
                     <p className="font-bold text-blue-950">
@@ -402,10 +402,10 @@ export function ModalSuratJalanPengganti({
             {sj.verification_code && (
               <div className="p-3 bg-amber-50 rounded-xl border border-amber-200/80 flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] text-amber-800 font-bold uppercase block">
+                  <span className="text-xs text-amber-800 font-bold uppercase block">
                     Kode Verifikasi Penerimaan
                   </span>
-                  <p className="text-[11px] text-amber-900">
+                  <p className="text-xs text-amber-900">
                     Gunakan kode ini saat memverifikasi kedatangan fisik barang di outlet.
                   </p>
                 </div>
@@ -417,12 +417,12 @@ export function ModalSuratJalanPengganti({
 
             {/* Items Table */}
             <div>
-              <h4 className="font-extrabold uppercase text-[11px] text-gray-600 mb-2">
+              <h4 className="font-extrabold uppercase text-xs text-gray-600 mb-2">
                 Daftar Bahan Baku Pengganti 100%
               </h4>
               <div className="border border-gray-200 rounded-xl overflow-hidden shadow-2xs">
                 <table className="w-full text-xs">
-                  <thead className="bg-gray-50 text-gray-600 border-b border-gray-200 text-[10px] font-extrabold uppercase">
+                  <thead className="bg-gray-50 text-gray-600 border-b border-gray-200 text-xs font-extrabold uppercase">
                     <tr>
                       <th className="p-2.5 text-center w-8">#</th>
                       <th className="p-2.5 text-left">Nama Bahan</th>
@@ -451,7 +451,7 @@ export function ModalSuratJalanPengganti({
             </div>
 
             {/* Note box */}
-            <div className="p-3 bg-blue-50/60 rounded-xl border border-blue-100 text-[11px] text-blue-900 flex items-start gap-2">
+            <div className="p-3 bg-blue-50/60 rounded-xl border border-blue-100 text-xs text-blue-900 flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
               <p>
                 Surat Jalan Pengganti ini resmi tercatat di ledger sistem distribusi. Saldo stok outlet akan kembali pulih 100% setelah diverifikasi kedatangannya di outlet.
@@ -462,7 +462,7 @@ export function ModalSuratJalanPengganti({
 
         {/* Footer Actions */}
         <div className="flex items-center justify-between pt-3 border-t border-gray-100 flex-wrap gap-2">
-          <div className="text-[11px] text-gray-400 font-medium italic">
+          <div className="text-xs text-gray-400 font-medium italic">
             Klik tombol Cetak untuk print fisik atau simpan format PDF.
           </div>
 

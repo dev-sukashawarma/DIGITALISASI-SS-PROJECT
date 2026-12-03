@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Select } from '@suka/design-system';
+import { toast } from 'sonner';
 import { refreshLaporanPenjualan } from '@/app/actions/laporanPenjualan';
 
 type DateRange = 'today' | 'yesterday' | '7days' | '30days' | 'all' | 'custom';
@@ -181,7 +182,7 @@ export default function LaporanPenjualanClient({
   const handleApplyCustom = () => {
     if (!localStart || !localEnd) return;
     if (localEnd < localStart) {
-      alert('Tanggal akhir tidak boleh lebih awal dari tanggal awal');
+      toast.error('Tanggal akhir tidak boleh lebih awal dari tanggal awal');
       return;
     }
     updateCustomRange(localStart, localEnd);
@@ -225,28 +226,28 @@ export default function LaporanPenjualanClient({
 
   return (
     <AppLayout>
-      <div className="min-h-screen bg-[#fff8f1] text-[#1e1b15] pb-28">
+      <div className="min-h-screen bg-suka-surface-warm text-suka-text pb-28">
       {/* ── Top Header Bar ── */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#d9c2b2]/40 shadow-xs px-4 sm:px-6 py-3.5">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-suka-border/40 shadow-xs px-4 sm:px-6 py-3.5">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
               href="/dashboard"
-              className="w-9 h-9 rounded-xl bg-[#faf2e9] hover:bg-[#ffdcc2] text-[#701604] flex items-center justify-center transition-all border border-[#d9c2b2]/50 active:scale-95 shrink-0"
+              className="w-9 h-9 rounded-xl bg-suka-surface-muted hover:bg-suka-surface-peach text-suka-brown flex items-center justify-center transition-all border border-suka-border/50 active:scale-95 shrink-0"
               title="Kembali ke Dashboard Stok"
             >
               <ArrowLeft className="w-5 h-5" />
             </Link>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-lg sm:text-xl font-black text-[#701604] tracking-tight flex items-center gap-2">
+                <h1 className="text-lg sm:text-xl font-black text-suka-brown tracking-tight flex items-center gap-2">
                   <span>📈</span> Laporan Penjualan Semua Outlet
                 </h1>
-                <span className="text-[10px] font-black uppercase tracking-wider bg-[#ffdcc2] text-[#701604] px-2 py-0.5 rounded-md border border-[#f29744]/30">
+                <span className="text-xs font-black uppercase tracking-wider bg-suka-surface-peach text-suka-brown px-2 py-0.5 rounded-md border border-suka-orange/30">
                   👨‍🍳 {staffName}
                 </span>
               </div>
-              <p className="text-xs font-semibold text-[#544437]/70 mt-0.5">
+              <p className="text-xs font-semibold text-suka-text-muted/70 mt-0.5">
                 Pantau volume porsi, omzet kotor, & tren permintaan menu untuk produksi dapur.
               </p>
             </div>
@@ -256,7 +257,7 @@ export default function LaporanPenjualanClient({
             <button
               onClick={handleRefresh}
               disabled={isRefreshing}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-[#faf2e9] border border-[#d9c2b2] text-[#544437] rounded-xl text-xs font-bold shadow-xs active:scale-95 transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-suka-surface-muted border border-suka-border text-suka-text-muted rounded-xl text-xs font-bold shadow-xs active:scale-95 transition-all cursor-pointer"
               title="Perbarui Data Transaksi"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-suka-orange' : ''}`} />
@@ -269,7 +270,7 @@ export default function LaporanPenjualanClient({
       {/* ── Main Container ── */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 mt-5 space-y-6">
         {/* ── Control & Filter Bar ── */}
-        <div className="bg-white border border-[#d9c2b2]/60 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
+        <div className="bg-white border border-suka-border/60 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
           {/* Row 1: Date Presets & Outlet Filter */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             {/* Date Preset Buttons & Custom Date Range */}
@@ -280,8 +281,8 @@ export default function LaporanPenjualanClient({
                   onClick={() => updateFilters('range', r)}
                   className={`px-3.5 py-2 rounded-xl text-xs font-black whitespace-nowrap transition-all cursor-pointer ${
                     range === r
-                      ? 'bg-[#f29744] text-white shadow-sm ring-2 ring-[#f29744]/20'
-                      : 'bg-[#faf2e9] text-[#544437] hover:bg-[#ffdcc2] hover:text-[#701604]'
+                      ? 'bg-suka-orange text-white shadow-sm ring-2 ring-suka-orange/20'
+                      : 'bg-suka-surface-muted text-suka-text-muted hover:bg-suka-surface-peach hover:text-suka-brown'
                   }`}
                 >
                   {RANGE_LABELS[r]}
@@ -303,8 +304,8 @@ export default function LaporanPenjualanClient({
                 }}
                 className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
                   range === 'custom'
-                    ? 'bg-[#f29744] text-white shadow-sm ring-2 ring-[#f29744]/20'
-                    : 'bg-[#faf2e9] text-[#544437] hover:bg-[#ffdcc2]'
+                    ? 'bg-suka-orange text-white shadow-sm ring-2 ring-suka-orange/20'
+                    : 'bg-suka-surface-muted text-suka-text-muted hover:bg-suka-surface-peach'
                 }`}
               >
                 <Calendar className="w-3.5 h-3.5" />
@@ -320,8 +321,8 @@ export default function LaporanPenjualanClient({
 
             {/* Outlet Filter Dropdown */}
             <div className="flex items-center gap-2">
-              <span className="text-xs font-black text-[#544437] uppercase tracking-wider flex items-center gap-1 shrink-0">
-                <Store className="w-3.5 h-3.5 text-[#f29744]" /> Outlet:
+              <span className="text-xs font-black text-suka-text-muted uppercase tracking-wider flex items-center gap-1 shrink-0">
+                <Store className="w-3.5 h-3.5 text-suka-orange" /> Outlet:
               </span>
               <Select
                 value={outletFilter}
@@ -329,7 +330,7 @@ export default function LaporanPenjualanClient({
                 aria-label="Filter Outlet Laporan Penjualan"
                 searchPlaceholder="Cari outlet..."
                 className="w-full sm:w-64"
-                triggerClassName="bg-[#faf2e9] border-[#d9c2b2] text-[#1e1b15]"
+                triggerClassName="bg-suka-surface-muted border-suka-border text-suka-text"
                 options={[{ value: 'all', label: `Semua Outlet Aktif (${jumlahOutletAktif ?? outlets.filter((o) => !o.tutup).length})` }]}
                 groups={[
                   ...(internalOutlets.length > 0
@@ -361,14 +362,14 @@ export default function LaporanPenjualanClient({
 
           {/* Row 2: Custom Date Inline Bar (directly inline, no modal) */}
           {range === 'custom' && (
-            <div className="flex flex-wrap items-center gap-3 p-3 bg-[#faf2e9] rounded-xl border border-[#d9c2b2] animate-in fade-in">
-              <span className="text-xs font-black text-[#701604] flex items-center gap-1.5">
-                <Calendar className="w-4 h-4 text-[#f29744]" />
+            <div className="flex flex-wrap items-center gap-3 p-3 bg-suka-surface-muted rounded-xl border border-suka-border animate-fade-in">
+              <span className="text-xs font-black text-suka-brown flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-suka-orange" />
                 <span>Pilih Tanggal:</span>
               </span>
 
               <div className="flex items-center gap-2">
-                <label className="text-[11px] font-bold text-[#544437]">Dari:</label>
+                <label className="text-xs font-bold text-suka-text-muted">Dari:</label>
                 <input
                   type="date"
                   value={localStart}
@@ -378,12 +379,12 @@ export default function LaporanPenjualanClient({
                       e.currentTarget.showPicker();
                     } catch (_) {}
                   }}
-                  className="bg-white border border-[#d9c2b2] text-xs font-bold text-[#1e1b15] px-3 py-1.5 rounded-lg outline-none cursor-pointer focus:ring-2 focus:ring-[#f29744]"
+                  className="bg-white border border-suka-border text-xs font-bold text-suka-text px-3 py-1.5 rounded-lg outline-none cursor-pointer focus:ring-2 focus:ring-suka-orange"
                 />
               </div>
 
               <div className="flex items-center gap-2">
-                <label className="text-[11px] font-bold text-[#544437]">Sampai:</label>
+                <label className="text-xs font-bold text-suka-text-muted">Sampai:</label>
                 <input
                   type="date"
                   value={localEnd}
@@ -394,7 +395,7 @@ export default function LaporanPenjualanClient({
                       e.currentTarget.showPicker();
                     } catch (_) {}
                   }}
-                  className="bg-white border border-[#d9c2b2] text-xs font-bold text-[#1e1b15] px-3 py-1.5 rounded-lg outline-none cursor-pointer focus:ring-2 focus:ring-[#f29744]"
+                  className="bg-white border border-suka-border text-xs font-bold text-suka-text px-3 py-1.5 rounded-lg outline-none cursor-pointer focus:ring-2 focus:ring-suka-orange"
                 />
               </div>
 
@@ -402,14 +403,14 @@ export default function LaporanPenjualanClient({
                 type="button"
                 onClick={handleApplyCustom}
                 disabled={!localStart || !localEnd || localEnd < localStart}
-                className="px-4 py-1.5 bg-[#f29744] hover:bg-[#d97c2e] disabled:bg-gray-200 disabled:text-gray-400 text-white rounded-lg text-xs font-black shadow-xs transition-all active:scale-95 cursor-pointer"
+                className="px-4 py-1.5 bg-suka-orange hover:bg-[#d97c2e] disabled:bg-gray-200 disabled:text-gray-400 text-white rounded-lg text-xs font-black shadow-xs transition-all active:scale-95 cursor-pointer"
               >
                 Terapkan
               </button>
 
               {/* Quick shortcut pills */}
               <div className="flex items-center gap-1.5 sm:ml-auto">
-                <span className="text-[10px] text-[#544437]/70 font-bold mr-1">Cepat:</span>
+                <span className="text-xs text-suka-text-muted/70 font-bold mr-1">Cepat:</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -418,7 +419,7 @@ export default function LaporanPenjualanClient({
                     setLocalEnd(t);
                     updateCustomRange(t, t);
                   }}
-                  className="px-2 py-1 text-[10px] font-bold rounded-md bg-white hover:bg-[#ffdcc2] text-[#701604] border border-[#d9c2b2]/60 cursor-pointer transition-colors"
+                  className="px-2 py-1 text-xs font-bold rounded-md bg-white hover:bg-suka-surface-peach text-suka-brown border border-suka-border/60 cursor-pointer transition-colors"
                 >
                   Hari Ini
                 </button>
@@ -431,7 +432,7 @@ export default function LaporanPenjualanClient({
                     setLocalEnd(t);
                     updateCustomRange(startStr, t);
                   }}
-                  className="px-2 py-1 text-[10px] font-bold rounded-md bg-white hover:bg-[#ffdcc2] text-[#701604] border border-[#d9c2b2]/60 cursor-pointer transition-colors"
+                  className="px-2 py-1 text-xs font-bold rounded-md bg-white hover:bg-suka-surface-peach text-suka-brown border border-suka-border/60 cursor-pointer transition-colors"
                 >
                   Bulan Ini
                 </button>
@@ -451,7 +452,7 @@ export default function LaporanPenjualanClient({
                     setLocalEnd(endStr);
                     updateCustomRange(startStr, endStr);
                   }}
-                  className="px-2 py-1 text-[10px] font-bold rounded-md bg-white hover:bg-[#ffdcc2] text-[#701604] border border-[#d9c2b2]/60 cursor-pointer transition-colors"
+                  className="px-2 py-1 text-xs font-bold rounded-md bg-white hover:bg-suka-surface-peach text-suka-brown border border-suka-border/60 cursor-pointer transition-colors"
                 >
                   Bulan Lalu
                 </button>
@@ -460,9 +461,9 @@ export default function LaporanPenjualanClient({
           )}
 
           {/* Row 3: Channel Filter Pills */}
-          <div className="flex items-center gap-2 pt-2 border-t border-[#d9c2b2]/40 overflow-x-auto pb-1 scrollbar-none">
-            <span className="text-[11px] font-black text-[#544437] uppercase tracking-wider shrink-0 flex items-center gap-1 mr-1">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[#f29744]" /> Channel:
+          <div className="flex items-center gap-2 pt-2 border-t border-suka-border/40 overflow-x-auto pb-1 scrollbar-none">
+            <span className="text-xs font-black text-suka-text-muted uppercase tracking-wider shrink-0 flex items-center gap-1 mr-1">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-suka-orange" /> Channel:
             </span>
             {[
               { id: 'all', label: 'Semua Channel' },
@@ -480,8 +481,8 @@ export default function LaporanPenjualanClient({
                 onClick={() => updateFilters('channel', ch.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                   channelFilter === ch.id
-                    ? 'bg-[#701604] text-white shadow-xs'
-                    : 'bg-[#faf2e9]/70 text-[#544437] hover:bg-[#ffdcc2] hover:text-[#701604]'
+                    ? 'bg-suka-brown text-white shadow-xs'
+                    : 'bg-suka-surface-muted/70 text-suka-text-muted hover:bg-suka-surface-peach hover:text-suka-brown'
                 }`}
               >
                 {ch.label}
@@ -493,24 +494,24 @@ export default function LaporanPenjualanClient({
         {/* ── 4 Top KPI Cards ── */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Card 1: Omzet Kotor */}
-          <div className="bg-gradient-to-br from-[#f29744] to-[#e68329] p-5 rounded-2xl text-white shadow-md flex flex-col justify-between relative overflow-hidden">
+          <div className="bg-gradient-to-br from-suka-orange to-[#e68329] p-5 rounded-2xl text-white shadow-md flex flex-col justify-between relative overflow-hidden">
             <div className="absolute -right-4 -top-4 w-20 h-20 bg-white/10 rounded-full pointer-events-none" />
             <div>
               <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center mb-3">
                 <Banknote className="w-5 h-5 text-white" />
               </div>
-              <p className="text-[11px] font-black text-white/85 uppercase tracking-wider">Total Omzet Kotor</p>
+              <p className="text-xs font-black text-white/85 uppercase tracking-wider">Total Omzet Kotor</p>
               <h3 className="text-2xl sm:text-3xl font-black mt-1 tracking-tight">
                 {formatRupiah(analytics.totalRevenue)}
               </h3>
             </div>
-            <div className="mt-3 pt-3 border-t border-white/20 text-[11px] font-bold text-white/90 space-y-0.5">
+            <div className="mt-3 pt-3 border-t border-white/20 text-xs font-bold text-white/90 space-y-0.5">
               <div className="flex justify-between">
                 <span>Net (Diterima):</span>
                 <span>{formatRupiah(analytics.netRevenue)}</span>
               </div>
               {analytics.totalDeductions > 0 && (
-                <div className="flex justify-between text-white/75 text-[10px]">
+                <div className="flex justify-between text-white/75 text-xs">
                   <span>Diskon / Subsidi:</span>
                   <span>- {formatRupiah(analytics.totalDeductions)}</span>
                 </div>
@@ -519,49 +520,49 @@ export default function LaporanPenjualanClient({
           </div>
 
           {/* Card 2: Total Porsi Terjual */}
-          <div className="bg-white border border-[#d9c2b2]/70 p-5 rounded-2xl shadow-xs flex flex-col justify-between">
+          <div className="bg-white border border-suka-border/70 p-5 rounded-2xl shadow-xs flex flex-col justify-between">
             <div>
               <div className="w-10 h-10 bg-emerald-50 rounded-xl flex items-center justify-center mb-3">
                 <UtensilsCrossed className="w-5 h-5 text-emerald-600" />
               </div>
-              <p className="text-[11px] font-black text-[#544437]/70 uppercase tracking-wider">Total Menu Terjual</p>
-              <h3 className="text-2xl sm:text-3xl font-black text-[#1e1b15] mt-1 tracking-tight">
-                {analytics.totalItemsSold.toLocaleString('id-ID')} <span className="text-sm font-bold text-[#544437]">Porsi</span>
+              <p className="text-xs font-black text-suka-text-muted/70 uppercase tracking-wider">Total Menu Terjual</p>
+              <h3 className="text-2xl sm:text-3xl font-black text-suka-text mt-1 tracking-tight">
+                {analytics.totalItemsSold.toLocaleString('id-ID')} <span className="text-sm font-bold text-suka-text-muted">Porsi</span>
               </h3>
             </div>
-            <p className="text-[11px] font-bold text-emerald-600 mt-3 pt-3 border-t border-[#d9c2b2]/30 flex items-center gap-1">
+            <p className="text-xs font-bold text-emerald-600 mt-3 pt-3 border-t border-suka-border/30 flex items-center gap-1">
               <span>🍲</span> Total item diproduksi dapur
             </p>
           </div>
 
           {/* Card 3: Total Transaksi Selesai */}
-          <div className="bg-white border border-[#d9c2b2]/70 p-5 rounded-2xl shadow-xs flex flex-col justify-between">
+          <div className="bg-white border border-suka-border/70 p-5 rounded-2xl shadow-xs flex flex-col justify-between">
             <div>
               <div className="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center mb-3">
                 <ShoppingBag className="w-5 h-5 text-blue-600" />
               </div>
-              <p className="text-[11px] font-black text-[#544437]/70 uppercase tracking-wider">Pesanan Selesai</p>
-              <h3 className="text-2xl sm:text-3xl font-black text-[#1e1b15] mt-1 tracking-tight">
-                {analytics.totalOrders.toLocaleString('id-ID')} <span className="text-sm font-bold text-[#544437]">Order</span>
+              <p className="text-xs font-black text-suka-text-muted/70 uppercase tracking-wider">Pesanan Selesai</p>
+              <h3 className="text-2xl sm:text-3xl font-black text-suka-text mt-1 tracking-tight">
+                {analytics.totalOrders.toLocaleString('id-ID')} <span className="text-sm font-bold text-suka-text-muted">Order</span>
               </h3>
             </div>
-            <p className="text-[11px] font-bold text-[#544437]/70 mt-3 pt-3 border-t border-[#d9c2b2]/30">
-              Rata-rata/order: <span className="font-black text-[#701604]">{formatRupiah(analytics.avgOrderValue)}</span>
+            <p className="text-xs font-bold text-suka-text-muted/70 mt-3 pt-3 border-t border-suka-border/30">
+              Rata-rata/order: <span className="font-black text-suka-brown">{formatRupiah(analytics.avgOrderValue)}</span>
             </p>
           </div>
 
           {/* Card 4: Jam Tersibuk Dapur */}
-          <div className="bg-white border border-[#d9c2b2]/70 p-5 rounded-2xl shadow-xs flex flex-col justify-between">
+          <div className="bg-white border border-suka-border/70 p-5 rounded-2xl shadow-xs flex flex-col justify-between">
             <div>
               <div className="w-10 h-10 bg-purple-50 rounded-xl flex items-center justify-center mb-3">
                 <Clock className="w-5 h-5 text-purple-600" />
               </div>
-              <p className="text-[11px] font-black text-[#544437]/70 uppercase tracking-wider">Jam Puncak Dapur</p>
-              <h3 className="text-2xl sm:text-3xl font-black text-[#701604] mt-1 tracking-tight">
+              <p className="text-xs font-black text-suka-text-muted/70 uppercase tracking-wider">Jam Puncak Dapur</p>
+              <h3 className="text-2xl sm:text-3xl font-black text-suka-brown mt-1 tracking-tight">
                 {analytics.peakHour !== null ? `${String(analytics.peakHour).padStart(2, '0')}:00 WIB` : '—'}
               </h3>
             </div>
-            <p className="text-[11px] font-bold text-purple-700 mt-3 pt-3 border-t border-[#d9c2b2]/30 flex items-center gap-1">
+            <p className="text-xs font-bold text-purple-700 mt-3 pt-3 border-t border-suka-border/30 flex items-center gap-1">
               <Flame className="w-3.5 h-3.5 text-orange-500" /> Jam lonjakan pesanan tertinggi
             </p>
           </div>
@@ -570,13 +571,13 @@ export default function LaporanPenjualanClient({
         {/* ── Mid Section: Channel Breakdown & Hourly Trend ── */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Kolom 1: Distribusi Channel Penjualan */}
-          <div className="bg-white border border-[#d9c2b2]/60 rounded-2xl p-5 shadow-xs space-y-4">
+          <div className="bg-white border border-suka-border/60 rounded-2xl p-5 shadow-xs space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="font-black text-base text-[#701604] flex items-center gap-2">
+                <h2 className="font-black text-base text-suka-brown flex items-center gap-2">
                   <span>📊</span> Distribusi Channel Penjualan
                 </h2>
-                <p className="text-xs font-semibold text-[#544437]/70">Porsi & omzet per saluran penjualan</p>
+                <p className="text-xs font-semibold text-suka-text-muted/70">Porsi & omzet per saluran penjualan</p>
               </div>
             </div>
 
@@ -590,27 +591,27 @@ export default function LaporanPenjualanClient({
                   const porsiPercent = analytics.totalItemsSold > 0 ? (data.porsi / analytics.totalItemsSold) * 100 : 0;
 
                   return (
-                    <div key={chKey} className="p-3.5 bg-[#faf2e9]/50 rounded-xl border border-[#d9c2b2]/30 space-y-2">
+                    <div key={chKey} className="p-3.5 bg-suka-surface-muted/50 rounded-xl border border-suka-border/30 space-y-2">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <span className="text-base">{cfg.icon}</span>
                           <div>
-                            <p className="text-xs font-black text-[#1e1b15]">{cfg.label}</p>
-                            <p className="text-[10px] font-bold text-[#544437]/70">
+                            <p className="text-xs font-black text-suka-text">{cfg.label}</p>
+                            <p className="text-xs font-bold text-suka-text-muted/70">
                               {data.pesananTakDihitung
                                 ? `${data.pesananTakDihitung} Pesanan (bukan transaksi)`
-                                : `${data.count} Transaksi`} • <span className="text-[#701604] font-black">{data.porsi} Porsi ({porsiPercent.toFixed(1)}%)</span>
+                                : `${data.count} Transaksi`} • <span className="text-suka-brown font-black">{data.porsi} Porsi ({porsiPercent.toFixed(1)}%)</span>
                             </p>
                           </div>
                         </div>
                         <div className="text-right">
-                          <p className="text-xs font-black text-[#701604]">{formatRupiah(data.revenue)}</p>
-                          <p className="text-[10px] font-bold text-[#544437]/70">{revPercent.toFixed(1)}% Omzet</p>
+                          <p className="text-xs font-black text-suka-brown">{formatRupiah(data.revenue)}</p>
+                          <p className="text-xs font-bold text-suka-text-muted/70">{revPercent.toFixed(1)}% Omzet</p>
                         </div>
                       </div>
 
                       {/* Visual Progress Bar */}
-                      <div className="w-full bg-[#d9c2b2]/30 h-2 rounded-full overflow-hidden">
+                      <div className="w-full bg-suka-border/30 h-2 rounded-full overflow-hidden">
                         <div
                           className={`h-full ${cfg.bar} rounded-full transition-all duration-500`}
                           style={{ width: `${Math.max(revPercent, 2)}%` }}
@@ -621,7 +622,7 @@ export default function LaporanPenjualanClient({
                 })}
 
               {analytics.totalOrders === 0 && (
-                <div className="text-center py-8 text-xs font-bold text-[#544437]/50 italic">
+                <div className="text-center py-8 text-xs font-bold text-suka-text-muted/50 italic">
                   Tidak ada transaksi pada filter periode ini.
                 </div>
               )}
@@ -629,17 +630,17 @@ export default function LaporanPenjualanClient({
           </div>
 
           {/* Kolom 2: Grafik Jam Sibuk (Hourly Trend) */}
-          <div className="bg-white border border-[#d9c2b2]/60 rounded-2xl p-5 shadow-xs space-y-4">
+          <div className="bg-white border border-suka-border/60 rounded-2xl p-5 shadow-xs space-y-4">
             <div>
-              <h2 className="font-black text-base text-[#701604] flex items-center gap-2">
+              <h2 className="font-black text-base text-suka-brown flex items-center gap-2">
                 <span>⏰</span> Pola Waktu Pemesanan (WIB)
               </h2>
-              <p className="text-xs font-semibold text-[#544437]/70">Distribusi jumlah pesanan per jam untuk persiapan dapur</p>
+              <p className="text-xs font-semibold text-suka-text-muted/70">Distribusi jumlah pesanan per jam untuk persiapan dapur</p>
             </div>
 
             {/* Custom Interactive SVG / HTML5 Bar Chart */}
             <div className="pt-2">
-              <div className="h-48 flex items-end gap-1 sm:gap-1.5 px-2 border-b border-[#d9c2b2]/60 pb-1">
+              <div className="h-48 flex items-end gap-1 sm:gap-1.5 px-2 border-b border-suka-border/60 pb-1">
                 {analytics.hourly.slice(7, 24).map((count, idx) => {
                   const hour = idx + 7;
                   const heightPercent = maxHourlyCount > 0 ? (count / maxHourlyCount) * 100 : 0;
@@ -653,17 +654,17 @@ export default function LaporanPenjualanClient({
                     >
                       {/* Tooltip on hover */}
                       <div className="absolute bottom-full mb-2 hidden group-hover:flex flex-col items-center z-30 pointer-events-none">
-                        <div className="bg-[#1e1b15] text-white text-[10px] rounded-lg py-1.5 px-2.5 shadow-lg whitespace-nowrap font-bold">
-                          <p className="text-[#ffdcc2] font-black">{String(hour).padStart(2, '0')}:00 WIB</p>
+                        <div className="bg-suka-text text-white text-xs rounded-lg py-1.5 px-2.5 shadow-lg whitespace-nowrap font-bold">
+                          <p className="text-suka-surface-peach font-black">{String(hour).padStart(2, '0')}:00 WIB</p>
                           <p>{count} Order</p>
-                          <p className="text-[#f29744]">{porsi} Porsi Menu</p>
+                          <p className="text-suka-orange">{porsi} Porsi Menu</p>
                         </div>
-                        <div className="w-2 h-2 bg-[#1e1b15] rotate-45 -mt-1" />
+                        <div className="w-2 h-2 bg-suka-text rotate-45 -mt-1" />
                       </div>
 
                       {/* Count label above peak bar */}
                       {isPeak && (
-                        <span className="text-[9px] font-black text-[#ba1a1a] mb-1 leading-none">
+                        <span className="text-xs font-black text-suka-danger mb-1 leading-none">
                           🔥
                         </span>
                       )}
@@ -672,10 +673,10 @@ export default function LaporanPenjualanClient({
                       <div
                         className={`w-full rounded-t-md transition-all duration-300 ${
                           isPeak
-                            ? 'bg-[#ba1a1a] shadow-xs'
+                            ? 'bg-suka-danger shadow-xs'
                             : count > 0
-                            ? 'bg-[#f29744] hover:bg-[#e68329]'
-                            : 'bg-[#d9c2b2]/30'
+                            ? 'bg-suka-orange hover:bg-[#e68329]'
+                            : 'bg-suka-border/30'
                         }`}
                         style={{ height: `${Math.max(heightPercent, count > 0 ? 8 : 2)}%` }}
                       />
@@ -685,7 +686,7 @@ export default function LaporanPenjualanClient({
               </div>
 
               {/* Hour X-Axis Labels */}
-              <div className="flex items-center justify-between text-[9px] font-bold text-[#544437]/60 pt-2 px-2">
+              <div className="flex items-center justify-between text-xs font-bold text-suka-text-muted/60 pt-2 px-2">
                 <span>07:00</span>
                 <span>10:00</span>
                 <span>12:00 (Siang)</span>
@@ -696,9 +697,9 @@ export default function LaporanPenjualanClient({
               </div>
             </div>
 
-            <div className="p-3 bg-[#faf2e9] rounded-xl border border-[#d9c2b2]/40 text-xs font-semibold text-[#544437] flex items-center justify-between">
+            <div className="p-3 bg-suka-surface-muted rounded-xl border border-suka-border/40 text-xs font-semibold text-suka-text-muted flex items-center justify-between">
               <span>💡 Puncak beban masak:</span>
-              <span className="font-black text-[#701604]">
+              <span className="font-black text-suka-brown">
                 {analytics.peakHour !== null
                   ? `Pukul ${String(analytics.peakHour).padStart(2, '0')}:00 WIB (${analytics.hourly[analytics.peakHour]} Order, ${analytics.hourlyPorsi[analytics.peakHour]} Porsi)`
                   : 'Belum ada data'}
@@ -710,24 +711,24 @@ export default function LaporanPenjualanClient({
         {/* ── Bottom Section: Best Sellers Demand & Outlet Breakdown ── */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Kolom 1 & 2: Menu Terlaris (2 Kolom Lebar) */}
-          <div className="lg:col-span-2 bg-white border border-[#d9c2b2]/60 rounded-2xl p-5 shadow-xs space-y-4">
+          <div className="lg:col-span-2 bg-white border border-suka-border/60 rounded-2xl p-5 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="font-black text-base text-[#701604] flex items-center gap-2">
+                <h2 className="font-black text-base text-suka-brown flex items-center gap-2">
                   <span>🍳</span> Menu & Item Terjual ({analytics.bestSellers.length})
                 </h2>
-                <p className="text-xs font-semibold text-[#544437]/70">Daftar item untuk perhitungan kebutuhan bahan baku</p>
+                <p className="text-xs font-semibold text-suka-text-muted/70">Daftar item untuk perhitungan kebutuhan bahan baku</p>
               </div>
 
               {/* Search Bar */}
               <div className="relative w-full sm:w-64">
-                <Search className="w-4 h-4 text-[#544437]/50 absolute left-3 top-2.5" />
+                <Search className="w-4 h-4 text-suka-text-muted/50 absolute left-3 top-2.5" />
                 <input
                   type="text"
                   placeholder="Cari nama menu..."
                   value={menuSearch}
                   onChange={(e) => setMenuSearch(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 bg-[#faf2e9] border border-[#d9c2b2] rounded-xl text-xs font-bold text-[#1e1b15] outline-none focus:ring-2 focus:ring-[#f29744]"
+                  className="w-full pl-9 pr-3 py-1.5 bg-suka-surface-muted border border-suka-border rounded-xl text-xs font-bold text-suka-text outline-none focus:ring-2 focus:ring-suka-orange"
                 />
               </div>
             </div>
@@ -742,29 +743,29 @@ export default function LaporanPenjualanClient({
                 return (
                   <div
                     key={item.fromPackage ? `${item.name}-pkg-${item.fromPackage}` : item.name}
-                    className="p-3.5 bg-[#faf2e9]/40 hover:bg-[#faf2e9] rounded-xl border border-[#d9c2b2]/30 transition-all space-y-2"
+                    className="p-3.5 bg-suka-surface-muted/40 hover:bg-suka-surface-muted rounded-xl border border-suka-border/30 transition-all space-y-2"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span
                           className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-black shrink-0 ${
                             isTop3
-                              ? 'bg-[#f29744] text-white shadow-xs'
-                              : 'bg-[#d9c2b2]/50 text-[#544437]'
+                              ? 'bg-suka-orange text-white shadow-xs'
+                              : 'bg-suka-border/50 text-suka-text-muted'
                           }`}
                         >
                           {index + 1}
                         </span>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <p className="text-xs font-black text-[#1e1b15] truncate">{item.name}</p>
+                            <p className="text-xs font-black text-suka-text truncate">{item.name}</p>
                             {item.fromPackage && (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-md bg-[#ffdcc2] text-[#701604] border border-[#f29744]/40 shrink-0">
+                              <span className="inline-flex items-center gap-1 text-xs font-black px-2 py-0.5 rounded-md bg-suka-surface-peach text-suka-brown border border-suka-orange/40 shrink-0">
                                 <span>📦</span> Dari {item.fromPackage}
                               </span>
                             )}
                           </div>
-                          <p className="text-[10px] font-bold text-[#544437]/70">
+                          <p className="text-xs font-bold text-suka-text-muted/70">
                             {item.fromPackage ? (
                               <>
                                 <span className="text-emerald-700 font-black">Termasuk Paket</span> • {totalPorsiPercent.toFixed(1)}% total dapur
@@ -779,16 +780,16 @@ export default function LaporanPenjualanClient({
                       </div>
 
                       <div className="text-right shrink-0">
-                        <span className="inline-block bg-[#ffdcc2] text-[#701604] border border-[#f29744]/40 px-2.5 py-1 rounded-lg text-xs font-black">
+                        <span className="inline-block bg-suka-surface-peach text-suka-brown border border-suka-orange/40 px-2.5 py-1 rounded-lg text-xs font-black">
                           {item.qty.toLocaleString('id-ID')} Porsi
                         </span>
                       </div>
                     </div>
 
                     {/* Progress relative to #1 best seller */}
-                    <div className="w-full bg-[#d9c2b2]/20 h-1.5 rounded-full overflow-hidden">
+                    <div className="w-full bg-suka-border/20 h-1.5 rounded-full overflow-hidden">
                       <div
-                        className="bg-[#f29744] h-full rounded-full transition-all duration-300"
+                        className="bg-suka-orange h-full rounded-full transition-all duration-300"
                         style={{ width: `${Math.max(percentage, 3)}%` }}
                       />
                     </div>
@@ -797,7 +798,7 @@ export default function LaporanPenjualanClient({
               })}
 
               {filteredBestSellers.length === 0 && (
-                <div className="text-center py-12 text-xs font-bold text-[#544437]/50 italic">
+                <div className="text-center py-12 text-xs font-bold text-suka-text-muted/50 italic">
                   Tidak ada menu yang sesuai dengan pencarian.
                 </div>
               )}
@@ -805,22 +806,22 @@ export default function LaporanPenjualanClient({
           </div>
 
           {/* Kolom 3: Performa Penjualan per Outlet */}
-          <div className="bg-white border border-[#d9c2b2]/60 rounded-2xl p-5 shadow-xs space-y-4 flex flex-col">
+          <div className="bg-white border border-suka-border/60 rounded-2xl p-5 shadow-xs space-y-4 flex flex-col">
             <div>
-              <h2 className="font-black text-base text-[#701604] flex items-center gap-2">
+              <h2 className="font-black text-base text-suka-brown flex items-center gap-2">
                 <span>🏢</span> Volume per Outlet
               </h2>
-              <p className="text-xs font-semibold text-[#544437]/70">Peringkat konsumsi porsi per outlet</p>
+              <p className="text-xs font-semibold text-suka-text-muted/70">Peringkat konsumsi porsi per outlet</p>
             </div>
 
             {/* Separasi / Tab Kategori Outlet */}
-            <div className="flex items-center bg-[#faf2e9] p-1 rounded-xl border border-[#d9c2b2]/50 text-xs font-black">
+            <div className="flex items-center bg-suka-surface-muted p-1 rounded-xl border border-suka-border/50 text-xs font-black">
               <button
                 onClick={() => setOutletCategoryTab('all')}
                 className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
                   outletCategoryTab === 'all'
-                    ? 'bg-white text-[#701604] shadow-xs'
-                    : 'text-[#544437] hover:text-[#701604]'
+                    ? 'bg-white text-suka-brown shadow-xs'
+                    : 'text-suka-text-muted hover:text-suka-brown'
                 }`}
               >
                 Semua ({analytics.outletVolumeList.length})
@@ -829,8 +830,8 @@ export default function LaporanPenjualanClient({
                 onClick={() => setOutletCategoryTab('internal')}
                 className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
                   outletCategoryTab === 'internal'
-                    ? 'bg-[#f29744] text-white shadow-xs'
-                    : 'text-[#544437] hover:text-[#701604]'
+                    ? 'bg-suka-orange text-white shadow-xs'
+                    : 'text-suka-text-muted hover:text-suka-brown'
                 }`}
               >
                 🏢 Internal
@@ -840,7 +841,7 @@ export default function LaporanPenjualanClient({
                 className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
                   outletCategoryTab === 'mitra'
                     ? 'bg-blue-600 text-white shadow-xs'
-                    : 'text-[#544437] hover:text-[#701604]'
+                    : 'text-suka-text-muted hover:text-suka-brown'
                 }`}
               >
                 🤝 Mitra
@@ -849,13 +850,13 @@ export default function LaporanPenjualanClient({
 
             {/* Search Outlet */}
             <div className="relative w-full">
-              <Search className="w-3.5 h-3.5 text-[#544437]/50 absolute left-3 top-2.5" />
+              <Search className="w-3.5 h-3.5 text-suka-text-muted/50 absolute left-3 top-2.5" />
               <input
                 type="text"
                 placeholder="Cari nama outlet..."
                 value={outletSearch}
                 onChange={(e) => setOutletSearch(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 bg-[#faf2e9] border border-[#d9c2b2] rounded-xl text-xs font-bold text-[#1e1b15] outline-none focus:ring-2 focus:ring-[#f29744]"
+                className="w-full pl-8 pr-3 py-1.5 bg-suka-surface-muted border border-suka-border rounded-xl text-xs font-bold text-suka-text outline-none focus:ring-2 focus:ring-suka-orange"
               />
             </div>
 
@@ -867,34 +868,34 @@ export default function LaporanPenjualanClient({
                 return (
                   <div
                     key={outlet.outletId}
-                    className="p-3 bg-[#faf2e9]/50 hover:bg-[#faf2e9] rounded-xl border border-[#d9c2b2]/30 flex items-center justify-between gap-3 transition-colors"
+                    className="p-3 bg-suka-surface-muted/50 hover:bg-suka-surface-muted rounded-xl border border-suka-border/30 flex items-center justify-between gap-3 transition-colors"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-5 h-5 rounded-full bg-[#d9c2b2]/50 text-[#544437] flex items-center justify-center text-[10px] font-black shrink-0">
+                      <span className="w-5 h-5 rounded-full bg-suka-border/50 text-suka-text-muted flex items-center justify-center text-xs font-black shrink-0">
                         {idx + 1}
                       </span>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <p className="text-xs font-black text-[#1e1b15] truncate">{outlet.outletName}</p>
+                          <p className="text-xs font-black text-suka-text truncate">{outlet.outletName}</p>
                           <span
-                            className={`text-[9px] font-black px-1.5 py-0.2 rounded shrink-0 uppercase ${
+                            className={`text-xs font-black px-1.5 py-0.5 rounded shrink-0 uppercase ${
                               isMitra
                                 ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                                : 'bg-[#ffdcc2] text-[#701604] border border-[#f29744]/30'
+                                : 'bg-suka-surface-peach text-suka-brown border border-suka-orange/30'
                             }`}
                           >
                             {isMitra ? 'Mitra' : 'Internal'}
                           </span>
                         </div>
-                        <p className="text-[10px] font-bold text-[#544437]/70 mt-0.5">
+                        <p className="text-xs font-bold text-suka-text-muted/70 mt-0.5">
                           {outlet.totalOrders} Order • {formatRupiah(outlet.totalRevenue)}
                         </p>
                       </div>
                     </div>
 
                     <div className="text-right shrink-0">
-                      <span className="text-xs font-black text-[#701604]">
-                        {outlet.itemsSold.toLocaleString('id-ID')} <span className="text-[10px] text-[#544437] font-bold">porsi</span>
+                      <span className="text-xs font-black text-suka-brown">
+                        {outlet.itemsSold.toLocaleString('id-ID')} <span className="text-xs text-suka-text-muted font-bold">porsi</span>
                       </span>
                     </div>
                   </div>
@@ -902,7 +903,7 @@ export default function LaporanPenjualanClient({
               })}
 
               {filteredOutletVolumes.length === 0 && (
-                <div className="text-center py-8 text-xs font-bold text-[#544437]/50 italic">
+                <div className="text-center py-8 text-xs font-bold text-suka-text-muted/50 italic">
                   Tidak ada outlet ditemukan.
                 </div>
               )}

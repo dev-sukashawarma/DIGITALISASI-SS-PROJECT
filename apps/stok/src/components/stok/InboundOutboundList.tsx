@@ -380,7 +380,7 @@ export function InboundOutboundList({ items }: Props) {
                 </h3>
               </div>
 
-              <div className="flex items-center gap-2 text-[10px] font-black uppercase flex-wrap">
+              <div className="flex items-center gap-2 text-xs font-black uppercase flex-wrap">
                 {group.inCount > 0 && (
                   <span className="bg-green-50 text-green-700 border border-green-200 px-2.5 py-1 rounded-lg flex items-center gap-1">
                     <ArrowDownCircle className="w-3.5 h-3.5" /> {group.inCount} Masuk {group.inTotalNominal > 0 && `(Rp ${group.inTotalNominal.toLocaleString('id-ID')})`}
@@ -398,7 +398,7 @@ export function InboundOutboundList({ items }: Props) {
             <div className="bg-white border border-suka-brown/10 rounded-2xl shadow-xs overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm whitespace-nowrap border-collapse">
-                  <thead className="bg-[#fcfaf8] border-b border-suka-brown/10 text-suka-brown/70 font-bold tracking-wider uppercase text-[10px]">
+                  <thead className="bg-[#fcfaf8] border-b border-suka-brown/10 text-suka-brown/70 font-bold tracking-wider uppercase text-xs">
                     <tr>
                       <th className="px-5 py-3 w-20">Waktu</th>
                       <th className="px-5 py-3">Bahan Baku</th>
@@ -436,7 +436,7 @@ export function InboundOutboundList({ items }: Props) {
                                 {item.bahan_baku?.nama || 'Unknown'}
                               </span>
                               {item.outlet_nama && (
-                                <span className="text-[10px] font-semibold text-suka-brown/60 flex items-center gap-1 mt-0.5">
+                                <span className="text-xs font-semibold text-suka-brown/60 flex items-center gap-1 mt-0.5">
                                   <Store className="w-3 h-3 text-suka-orange/70" />
                                   {item.outlet_nama}
                                 </span>
@@ -444,11 +444,11 @@ export function InboundOutboundList({ items }: Props) {
                             </td>
                             <td className="px-5 py-3.5">
                               <div className="flex items-center gap-2">
-                                <span className={`px-2.5 py-0.5 rounded border uppercase text-[10px] font-black ${colorClass}`}>
+                                <span className={`px-2.5 py-0.5 rounded border uppercase text-xs font-black ${colorClass}`}>
                                   {item.tipe}
                                 </span>
                                 <span
-                                  className={`px-2 py-0.5 rounded-lg border text-[10px] font-black inline-flex items-center gap-1 ${badge.className}`}
+                                  className={`px-2 py-0.5 rounded-lg border text-xs font-black inline-flex items-center gap-1 ${badge.className}`}
                                   title={item.kategori}
                                 >
                                   <badge.Icon className="w-3 h-3" /> {badge.label}
@@ -476,13 +476,13 @@ export function InboundOutboundList({ items }: Props) {
                                 <div className="flex flex-col items-end">
                                   <span className="text-xs font-bold text-suka-brown">
                                     Rp {Math.round(calc.hargaPerDistUnit).toLocaleString('id-ID')}{' '}
-                                    <span className="text-[11px] font-medium text-suka-brown/60">
+                                    <span className="text-xs font-medium text-suka-brown/60">
                                       / {calc.unitLabel.toLowerCase()}
                                     </span>
                                   </span>
                                   {effectivePrice !== null && calc.distFactor > 1 && (
                                     <span
-                                      className="text-[10px] text-suka-brown/40"
+                                      className="text-xs text-suka-brown/40"
                                       title={`Harga master: Rp ${effectivePrice.toLocaleString('id-ID')} / ${item.bahan_baku?.satuan || 'satuan'}`}
                                     >
                                       (Master: Rp {effectivePrice.toLocaleString('id-ID')}/{item.bahan_baku?.satuan || 'satuan'})
@@ -518,7 +518,7 @@ export function InboundOutboundList({ items }: Props) {
                                     <span className="text-sm font-black text-red-700 bg-red-100/80 border border-red-200 px-3 py-1.5 rounded-xl shadow-2xs">
                                       Rp {batch.totalNominal.toLocaleString('id-ID')}
                                     </span>
-                                    <span className="text-[10px] font-bold text-suka-brown/60 pr-1">
+                                    <span className="text-xs font-bold text-suka-brown/60 pr-1">
                                       ({batch.items.length} item kirim)
                                     </span>
                                   </div>
@@ -549,7 +549,7 @@ export function InboundOutboundList({ items }: Props) {
                                   <span className="text-suka-brown/80 block font-bold" title={item.nomor_po || ''}>
                                     {item.supplier_nama}
                                     {item.nomor_po && (
-                                      <span className="block text-[10px] font-medium text-suka-brown/50">
+                                      <span className="block text-xs font-medium text-suka-brown/50">
                                         {item.nomor_po}
                                       </span>
                                     )}

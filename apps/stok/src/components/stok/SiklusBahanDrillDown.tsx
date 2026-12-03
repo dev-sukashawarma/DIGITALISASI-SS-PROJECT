@@ -85,6 +85,7 @@ export interface SiklusBahanDrillDownProps {
   startDate: string
   endDate: string
   targetHariBuffer: number
+  jumlahHariPeriode?: number
 }
 
 export function SiklusBahanDrillDown({
@@ -92,6 +93,7 @@ export function SiklusBahanDrillDown({
   startDate,
   endDate,
   targetHariBuffer,
+  jumlahHariPeriode,
 }: SiklusBahanDrillDownProps) {
   const [tab, setTab] = useState<'hq' | 'vendor' | 'po' | 'sj'>('hq')
 
@@ -292,20 +294,25 @@ export function SiklusBahanDrillDown({
                   <span>Kalkulator PO Gudang ({targetHariBuffer} Hari)</span>
                 </div>
                 <div className="space-y-1 text-[11px] text-suka-text-muted">
-                  <div className="flex justify-between">
-                    <span>Rata-rata Keluar HQ / Hari</span>
+                  <div className="flex justify-between gap-2">
+                    <span>
+                      Rata-rata Keluar HQ / Hari
+                      {jumlahHariPeriode ? (
+                        <span className="text-[10px] opacity-75"> (÷ {jumlahHariPeriode} hr)</span>
+                      ) : null}
+                    </span>
                     <strong className="text-suka-text tabular-nums">{fmtQty(item.rata_pakai_harian_qty, item)}</strong>
                   </div>
-                  <div className="flex justify-between">
+                  <div className="flex justify-between gap-2">
                     <span>Kebutuhan Target ({targetHariBuffer} hr)</span>
                     <strong className="text-suka-text tabular-nums">{fmtQty(kebutuhanTarget, item)}</strong>
                   </div>
                   <div className="border-t border-suka-border/40 my-1" />
-                  <div className="flex justify-between">
+                  <div className="flex justify-between gap-2">
                     <span>− Sisa Stok Gudang HQ</span>
                     <span className="tabular-nums">{fmtQty(Math.max(0, item.stok_akhir_hq_qty), item)}</span>
                   </div>
-                  <div className="flex justify-between">
+                  <div className="flex justify-between gap-2">
                     <span>− PO Terbuka (Belum Masuk)</span>
                     <span className="text-blue-700 font-semibold tabular-nums">{fmtQty(item.po_terbuka_qty, item)}</span>
                   </div>
@@ -321,6 +328,23 @@ export function SiklusBahanDrillDown({
                         </div>
                       )}
                     </div>
+                  </div>
+                </div>
+                <div className="pt-1.5 border-t border-suka-border/40 text-[10px] text-suka-text-muted leading-snug space-y-0.5">
+                  <div>
+                    <strong className="text-suka-text">Alasan Status:</strong>{' '}
+                    {rek.ketahanan_hari === null
+                      ? 'Belum ada keluar HQ di periode ini.'
+                      : rek.status_stok === 'KRITIS_PO'
+                        ? `Tahan ${rek.ketahanan_hari.toFixed(1)} hr (< 3 hr) → Segera PO.`
+                        : rek.status_stok === 'RENCANA_PO'
+                          ? rek.saran_po_qty > 0.01
+                            ? `Tahan ${rek.ketahanan_hari.toFixed(1)} hr (≤ ${targetHariBuffer} hr) → Rencana PO.`
+                            : `Tahan ${rek.ketahanan_hari.toFixed(1)} hr (≤ ${targetHariBuffer} hr) → Rencana PO, kebutuhan sudah tertutup PO terbuka.`
+                          : `Tahan ${rek.ketahanan_hari.toFixed(1)} hr (> ${targetHariBuffer} hr) → Stok Aman.`}
+                  </div>
+                  <div className="opacity-75">
+                    *Sisa Gudang HQ tidak memasukkan barang In-Transit yang sudah dikirim ke outlet.
                   </div>
                 </div>
               </div>

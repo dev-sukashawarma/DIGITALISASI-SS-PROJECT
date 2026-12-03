@@ -25,6 +25,7 @@ import {
   Table2,
   BarChart3,
   Info,
+  HelpCircle,
   ExternalLink,
   SlidersHorizontal,
   ClipboardCheck,
@@ -163,6 +164,7 @@ export function SiklusBahanDashboard() {
   const [selectedKategori, setSelectedKategori] = useState('ALL')
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [exportingPdf, setExportingPdf] = useState(false)
+  const [showRumusPo, setShowRumusPo] = useState(false)
 
   // Reset centang Draft PO setiap kali periode atau aturan buffer berubah agar tidak mengirim rekomendasi basi
   useEffect(() => {
@@ -546,56 +548,118 @@ export function SiklusBahanDashboard() {
         </div>
 
         {viewLens !== 'mutasi_bulanan' && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-suka-border/40">
-            <p className="text-[11px] text-suka-text-muted flex items-center gap-1.5">
-              <Info className="size-3.5 text-suka-orange shrink-0" />
-              {viewLens === 'ringkas' && (
-                <span>
-                  Alur Gudang HQ: <strong>Masuk PO → Distribusi SJ ke Outlet → Sisa Gudang → Saran PO</strong>. (Audit per-outlet tersedia di tab <strong>Jurnal &amp; Rekonsiliasi</strong>.)
+          <div className="space-y-2 pt-2 border-t border-suka-border/40">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="text-[11px] text-suka-text-muted flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="inline-flex items-center gap-1.5">
+                  <Info className="size-3.5 text-suka-orange shrink-0" />
+                  {viewLens === 'ringkas' && (
+                    <span>
+                      Alur Gudang HQ: <strong>Masuk PO → Distribusi SJ ke Outlet → Sisa Gudang → Saran PO</strong>.
+                    </span>
+                  )}
+                  {viewLens === 'rencana_po' && (
+                    <span>
+                      Ketahanan stok gudang dihitung dari <strong>rata-rata kirim/keluar HQ per hari</strong> untuk target{' '}
+                      <strong>{modeBuffer === 'per_kategori' ? 'buffer per kategori' : `${targetHariBuffer} hari`}</strong>,
+                      otomatis dikurangi PO terbuka.
+                    </span>
+                  )}
+                  {viewLens === 'audit_bocor' && (
+                    <span>
+                      Memisahkan selisih khusus jalur gudang: <strong>Opname Gudang HQ</strong> vs <strong>Selisih &amp; In-Transit Surat Jalan</strong>.
+                    </span>
+                  )}
+                  {viewLens === 'lengkap' && (
+                    <span>
+                      Seluruh kolom mutasi Gudang HQ dalam 1 tabel. Gunakan tombol <strong>PDF</strong> atau <strong>CSV</strong> untuk arsip.
+                    </span>
+                  )}
                 </span>
-              )}
-              {viewLens === 'rencana_po' && (
-                <span>
-                  Ketahanan stok gudang dihitung dari <strong>rata-rata kirim/keluar HQ per hari</strong> untuk target{' '}
-                  <strong>{modeBuffer === 'per_kategori' ? 'buffer per kategori' : `${targetHariBuffer} hari`}</strong>,
-                  otomatis dikurangi PO terbuka.
-                </span>
-              )}
-              {viewLens === 'audit_bocor' && (
-                <span>
-                  Memisahkan selisih khusus jalur gudang: <strong>Opname Gudang HQ</strong> vs <strong>Selisih &amp; In-Transit Surat Jalan</strong>.
-                </span>
-              )}
-              {viewLens === 'lengkap' && (
-                <span>
-                  Seluruh kolom mutasi Gudang HQ dalam 1 tabel. Gunakan tombol <strong>PDF</strong> atau <strong>CSV</strong> untuk arsip.
-                </span>
-              )}
-            </p>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <div className="relative">
-                <input
-                  type="text"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Cari nama bahan..."
-                  className="w-44 sm:w-52 px-2.5 py-1.5 pl-7 rounded-lg border border-suka-border/60 bg-suka-surface-warm text-xs font-medium text-suka-text focus:outline-none focus:border-suka-orange"
-                />
-                <Search className="size-3.5 text-suka-text-muted/60 absolute left-2 top-1/2 -translate-y-1/2" />
+                {viewLens !== 'audit_bocor' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowRumusPo((v) => !v)}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold transition-colors cursor-pointer ${
+                      showRumusPo
+                        ? 'bg-suka-brown text-white border-suka-brown'
+                        : 'bg-suka-surface-warm text-suka-brown border-suka-border/60 hover:border-suka-orange/60'
+                    }`}
+                  >
+                    <HelpCircle className="size-3" />
+                    <span>{showRumusPo ? 'Tutup cara hitung' : 'Cara hitung Status & Saran PO'}</span>
+                  </button>
+                )}
               </div>
-              <select
-                value={selectedKategori}
-                onChange={(e) => setSelectedKategori(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg border border-suka-border/60 bg-suka-surface text-xs font-bold text-suka-brown"
-              >
-                <option value="ALL">Semua Kategori</option>
-                <option value="FOOD & BEVERAGE">Food &amp; Beverage</option>
-                <option value="BUMBU">Bumbu</option>
-                <option value="PACKAGING">Packaging</option>
-                <option value="OPERASIONAL">Operasional</option>
-              </select>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    placeholder="Cari nama bahan..."
+                    className="w-44 sm:w-52 px-2.5 py-1.5 pl-7 rounded-lg border border-suka-border/60 bg-suka-surface-warm text-xs font-medium text-suka-text focus:outline-none focus:border-suka-orange"
+                  />
+                  <Search className="size-3.5 text-suka-text-muted/60 absolute left-2 top-1/2 -translate-y-1/2" />
+                </div>
+                <select
+                  value={selectedKategori}
+                  onChange={(e) => setSelectedKategori(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-lg border border-suka-border/60 bg-suka-surface text-xs font-bold text-suka-brown"
+                >
+                  <option value="ALL">Semua Kategori</option>
+                  <option value="FOOD & BEVERAGE">Food &amp; Beverage</option>
+                  <option value="BUMBU">Bumbu</option>
+                  <option value="PACKAGING">Packaging</option>
+                  <option value="OPERASIONAL">Operasional</option>
+                </select>
+              </div>
             </div>
+
+            {showRumusPo && viewLens !== 'audit_bocor' && (
+              <div className="rounded-xl bg-suka-surface-warm/80 border border-suka-border/50 p-3 grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] text-suka-text-muted">
+                <div className="space-y-1">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-suka-brown">
+                    Rumus Ketahanan &amp; Saran PO
+                  </div>
+                  <ul className="space-y-0.5 leading-relaxed">
+                    <li>
+                      • <strong className="text-suka-text">Rata keluar / hari</strong> = Total Keluar HQ ÷{' '}
+                      <strong>{report?.jumlah_hari ?? 1} hari berjalan</strong> pada periode ini.
+                    </li>
+                    <li>
+                      • <strong className="text-suka-text">Ketahanan stok</strong> = Sisa Gudang HQ ÷ Rata keluar / hari{' '}
+                      <span className="opacity-80">(In-Transit tidak dihitung karena sudah dikirim ke outlet)</span>.
+                    </li>
+                    <li>
+                      • <strong className="text-suka-text">Saran PO Baru</strong> = (Rata keluar / hari × Target Buffer{' '}
+                      <strong>{modeBuffer === 'per_kategori' ? 'per kategori' : `${targetHariBuffer} hr`}</strong>) − Sisa Gudang HQ − PO Berjalan.
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-suka-brown">
+                    Arti Status Badge
+                  </div>
+                  <ul className="space-y-0.5 leading-relaxed">
+                    <li>
+                      • <strong className="text-[#ba1a1a]">Segera PO</strong>: ketahanan <strong>&lt; 3 hari</strong> (atau masih butuh PO &amp; stok HQ &lt; 2 hari).
+                    </li>
+                    <li>
+                      • <strong className="text-amber-800">Rencana PO</strong>: ketahanan <strong>≤ target buffer</strong> atau masih ada saran PO &gt; 0.
+                    </li>
+                    <li>
+                      • <strong className="text-emerald-700">Stok Aman</strong>: ketahanan <strong>&gt; target buffer</strong> dan saran PO = 0.
+                    </li>
+                    <li>
+                      • <strong className="text-slate-600">Belum Keluar</strong>: belum ada pengiriman keluar di periode ini.
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -763,7 +827,17 @@ export function SiklusBahanDashboard() {
                           <th className="py-2.5 px-3 text-right">Keluar / Kirim SJ</th>
                           <th className="py-2.5 px-3 text-right">Selisih HQ / SJ</th>
                           <th className="py-2.5 px-3 text-right">Sisa Gudang HQ</th>
-                          <th className="py-2.5 px-3 text-right">Status &amp; Saran PO</th>
+                          <th className="py-2.5 px-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => setShowRumusPo((v) => !v)}
+                              title="Lihat cara hitung Status & Saran PO"
+                              className="inline-flex items-center gap-1 hover:underline cursor-pointer"
+                            >
+                              <span>Status &amp; Saran PO</span>
+                              <HelpCircle className="size-3 opacity-80" />
+                            </button>
+                          </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-suka-border/35 text-xs">
@@ -771,6 +845,11 @@ export function SiklusBahanDashboard() {
                           const isExpanded = expandedId === it.bahan_baku_id
                           const titik = ringkasTitikSelisihHq(it)
                           const selisihHqSjRp = it.selisih_hq_rp + it.selisih_sj_rp
+                          const itemTargetHari = getItemTargetHari(it.kategori)
+                          const poTooltip =
+                            it.ketahanan_hari !== null
+                              ? `Tahan ${it.ketahanan_hari.toFixed(1)} hr (Sisa ${fmtQty(it.stok_akhir_hq_qty, it)} ÷ ${fmtQty(it.rata_pakai_harian_qty, it)}/hr) · Target ${itemTargetHari} hr${it.po_terbuka_qty > 0.01 ? ` · PO berjalan ${fmtQty(it.po_terbuka_qty, it)}` : ''}. Klik baris untuk lihat Kalkulator PO.`
+                              : 'Belum ada keluar HQ di periode ini. Klik baris untuk detail.'
                           return (
                             <React.Fragment key={it.bahan_baku_id}>
                               <tr
@@ -826,16 +905,36 @@ export function SiklusBahanDashboard() {
                                       : fmtRpPlain(it.stok_akhir_total_rp)}
                                   </div>
                                 </td>
-                                <td className="py-2 px-3 text-right">
+                                <td className="py-2 px-3 text-right" title={poTooltip}>
                                   <div className="flex flex-col items-end gap-0.5">
                                     <StatusPoBadge status={it.status_stok} />
-                                    <span className="text-[10px] text-suka-text-muted font-semibold tabular-nums">
-                                      {it.saran_po_qty > 0.01
-                                        ? `Saran PO: ${fmtQty(it.saran_po_qty, it)}`
-                                        : it.ketahanan_hari !== null
-                                          ? `Cukup ${it.ketahanan_hari.toFixed(1)} hari`
-                                          : 'Belum ada keluar'}
-                                    </span>
+                                    {it.saran_po_qty > 0.01 ? (
+                                      <>
+                                        <span className="text-[10px] text-suka-text font-semibold tabular-nums">
+                                          Saran PO: {fmtQty(it.saran_po_qty, it)}
+                                        </span>
+                                        {it.ketahanan_hari !== null && (
+                                          <span className="text-[10px] text-suka-text-muted tabular-nums">
+                                            Tahan {it.ketahanan_hari.toFixed(1)} hr · target {itemTargetHari} hr
+                                          </span>
+                                        )}
+                                      </>
+                                    ) : it.ketahanan_hari !== null ? (
+                                      <>
+                                        <span className="text-[10px] text-suka-text-muted font-semibold tabular-nums">
+                                          Tahan {it.ketahanan_hari.toFixed(1)} hr (target {itemTargetHari} hr)
+                                        </span>
+                                        {it.status_stok === 'RENCANA_PO' && it.po_terbuka_qty > 0.01 && (
+                                          <span className="text-[10px] text-blue-700 tabular-nums">
+                                            PO berjalan cukup ({fmtQty(it.po_terbuka_qty, it)})
+                                          </span>
+                                        )}
+                                      </>
+                                    ) : (
+                                      <span className="text-[10px] text-suka-text-muted font-semibold">
+                                        Belum ada keluar
+                                      </span>
+                                    )}
                                   </div>
                                 </td>
                               </tr>
@@ -846,7 +945,8 @@ export function SiklusBahanDashboard() {
                                         item={it}
                                         startDate={activeRange.startDate}
                                         endDate={activeRange.endDate}
-                                        targetHariBuffer={getItemTargetHari(it.kategori)}
+                                        targetHariBuffer={itemTargetHari}
+                                        jumlahHariPeriode={report.jumlah_hari}
                                       />
                                     </td>
                                   </tr>
@@ -1028,6 +1128,7 @@ export function SiklusBahanDashboard() {
                                         startDate={activeRange.startDate}
                                         endDate={activeRange.endDate}
                                         targetHariBuffer={itemTargetHari}
+                                        jumlahHariPeriode={report.jumlah_hari}
                                       />
                                     </td>
                                   </tr>
@@ -1218,6 +1319,7 @@ export function SiklusBahanDashboard() {
                                         startDate={activeRange.startDate}
                                         endDate={activeRange.endDate}
                                         targetHariBuffer={getItemTargetHari(it.kategori)}
+                                        jumlahHariPeriode={report.jumlah_hari}
                                       />
                                     </td>
                                   </tr>
@@ -1308,6 +1410,7 @@ export function SiklusBahanDashboard() {
                                         startDate={activeRange.startDate}
                                         endDate={activeRange.endDate}
                                         targetHariBuffer={getItemTargetHari(it.kategori)}
+                                        jumlahHariPeriode={report.jumlah_hari}
                                       />
                                     </td>
                                   </tr>

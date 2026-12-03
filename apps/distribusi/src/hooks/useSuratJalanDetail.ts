@@ -13,6 +13,9 @@ interface Item {
   foto_path?: string | null
   vendor_id?: string | null
   vendor?: { id: string; nama: string } | null
+  resolusi_selisih?: 'kembali_gudang' | 'loss_perjalanan' | 'salah_input_outlet' | null
+  resolusi_catatan?: string | null
+  resolusi_at?: string | null
   bahan_baku?: {
     id?: string
     nama: string

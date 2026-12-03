@@ -43,6 +43,23 @@ export type KategoriPenyebabHq =
 
 export type TingkatKeyakinan = 'tinggi' | 'sedang' | 'rendah'
 
+export interface DokumenSjTerkaitHq {
+  id: string
+  document_number: string
+  outlet_tujuan: string
+  status: string
+  qty_dikirim_label: string
+  qty_terima_label: string | null
+  ada_selisih_terima: boolean
+  setelah_opname?: boolean
+  /** Waktu draft SJ dibuat (ISO) */
+  created_at?: string | null
+  /** Waktu dokumen SJ diverifikasi kirim & memotong stok Gudang HQ (ISO) */
+  verif_gudang_at?: string | null
+  /** Waktu finalisasi Opname HQ pembanding (ISO) */
+  opname_cutoff_at?: string | null
+}
+
 export interface KemungkinanSelisihHq {
   kategori: KategoriPenyebabHq
   /** Skor 0–100 untuk mengurutkan kemungkinan terkuat di atas */
@@ -56,6 +73,8 @@ export interface KemungkinanSelisihHq {
   detail: string
   /** Daftar bukti dokumen/transaksi pendukung (nomor SJ, PO, Retur, dsb.) */
   bukti: string[]
+  /** Metadata terstruktur Surat Jalan terkait (status live & link langsung ke app Distribusi) */
+  surat_jalan_terkait?: DokumenSjTerkaitHq[]
 }
 
 export interface BahanInfoHq {
@@ -97,12 +116,14 @@ export interface SuratJalanBuktiHq {
   outlet_tujuan: string
   status: string
   created_at: string
+  /** Waktu dokumen SJ diverifikasi kirim & memotong stok Gudang HQ (ISO) */
+  verif_gudang_at?: string | null
   bahan_baku_id: string
   /** Qty dikirim dalam satuan kecil */
   qty_dikirim_kecil: number
   /** Qty diterima dalam satuan kecil (null bila belum diverifikasi) */
   qty_terima_kecil: number | null
-  /** True bila dibuat sesudah waktu cutoff opname (dalam jendela dekat) */
+  /** True bila diverif kirim / dibuat sesudah waktu cutoff opname (dalam jendela dekat) */
   setelah_opname?: boolean
 }
 
@@ -144,6 +165,8 @@ export interface AdjustmentBuktiHq {
 export interface DiagnosaHqContext {
   items: OpnameItemInputHq[]
   bahanMap: Record<string, BahanInfoHq>
+  /** Waktu finalisasi Opname HQ (ISO) untuk membandingkan jam verif dokumen SJ */
+  opname_cutoff_at?: string | null
   pasanganSubstitusi?: [string, string][]
   prevOpnameItems?: PrevOpnameItemHq[]
   wastePending?: WastePendingHq[]
@@ -202,7 +225,15 @@ function rasioKemiripan(a: number, b: number): number {
   return Math.min(aa, bb) / Math.max(aa, bb)
 }
 
-const SJ_STATUS_TERBUKA = new Set(['draft', 'pending', 'dikirim', 'in_transit', 'menunggu_verifikasi'])
+const SJ_STATUS_TERBUKA = new Set([
+  'draft',
+  'pending',
+  'dikirim',
+  'dikirim_lengkap',
+  'in_transit',
+  'menunggu_verifikasi',
+  'diterima_sebagian',
+])
 const PO_STATUS_TERBUKA = new Set(['draft', 'dikirim_ke_supplier', 'sebagian_diterima'])
 const RETUR_STATUS_BELUM_DITERIMA = new Set(['diajukan', 'disetujui_manager', 'dalam_pengiriman'])
 
@@ -446,6 +477,21 @@ export function analisaSelisihOpnameHq(ctx: DiagnosaHqContext): Record<string, K
           return `${s.document_number} -> ${s.outlet_tujuan} (${s.status}, ${beda})`
         })
 
+        const sjTerkaitPending: DokumenSjTerkaitHq[] = gabungan.slice(0, 3).map((s) => ({
+          id: s.id,
+          document_number: s.document_number,
+          outlet_tujuan: s.outlet_tujuan,
+          status: s.status,
+          qty_dikirim_label: fmtQty(s.qty_dikirim_kecil, b),
+          qty_terima_label: s.qty_terima_kecil !== null ? fmtQty(s.qty_terima_kecil, b) : null,
+          ada_selisih_terima:
+            s.qty_terima_kecil !== null && Math.abs(s.qty_dikirim_kecil - s.qty_terima_kecil) > 0.01,
+          setelah_opname: s.setelah_opname,
+          created_at: s.created_at,
+          verif_gudang_at: s.verif_gudang_at ?? null,
+          opname_cutoff_at: ctx.opname_cutoff_at ?? null,
+        }))
+
         tambah({
           kategori: 'SJ_PENDING',
           skor,
@@ -456,32 +502,60 @@ export function analisaSelisihOpnameHq(ctx: DiagnosaHqContext): Record<string, K
               ? `${gabungan.length} SJ keluar belum tuntas/beda terima — fisik kemungkinan sudah keluar gudang.`
               : `${gabungan.length} SJ keluar belum tuntas/beda terima — sistem terpotong namun barang kemungkinan masih di rak.`,
           bukti: buktiSj,
+          surat_jalan_terkait: sjTerkaitPending,
         })
+      }
+
+      const opCutoffMs = ctx.opname_cutoff_at ? Date.parse(ctx.opname_cutoff_at) : NaN
+      const isSjMepetAtauPascaOpname = (s: SuratJalanBuktiHq): boolean => {
+        if (s.setelah_opname) return true
+        if (!Number.isFinite(opCutoffMs)) return false
+        const effMs = Date.parse(s.verif_gudang_at || s.created_at)
+        if (!Number.isFinite(effMs)) return false
+        // Pasca opname atau mepet <= 30 menit sebelum jam opname
+        return effMs >= opCutoffMs - 30 * 60 * 1000
       }
 
       const sjSelesaiCocok = sjList.filter(
         (s) =>
           !SJ_STATUS_TERBUKA.has(s.status.toLowerCase()) &&
-          dekatDengan(s.qty_dikirim_kecil, absSelisih, 0.05),
+          s.status.toLowerCase() !== 'dibatalkan' &&
+          dekatDengan(s.qty_dikirim_kecil, absSelisih, 0.05) &&
+          isSjMepetAtauPascaOpname(s),
       )
       if (sjSelesaiCocok.length > 0) {
         const adaSetelah = sjSelesaiCocok.some((s) => s.setelah_opname)
-        const skor = adaSetelah && selisih < 0 ? 84 : 62
+        const skor = adaSetelah && selisih < 0 ? 84 : 68
         const buktiCocok = sjSelesaiCocok
           .slice(0, 2)
           .map(
             (s) =>
-              `${s.document_number} -> ${s.outlet_tujuan} (${fmtQty(s.qty_dikirim_kecil, b)}, ${fmtTanggalSingkat(s.created_at)}${s.setelah_opname ? ', pasca opname' : ''})`,
+              `${s.document_number} -> ${s.outlet_tujuan} (${fmtQty(s.qty_dikirim_kecil, b)}, ${fmtTanggalSingkat(s.verif_gudang_at || s.created_at)}${s.setelah_opname ? ', kirim pasca opname' : ', mepet jam opname'})`,
           )
+        const sjTerkaitCocok: DokumenSjTerkaitHq[] = sjSelesaiCocok.slice(0, 2).map((s) => ({
+          id: s.id,
+          document_number: s.document_number,
+          outlet_tujuan: s.outlet_tujuan,
+          status: s.status,
+          qty_dikirim_label: fmtQty(s.qty_dikirim_kecil, b),
+          qty_terima_label: s.qty_terima_kecil !== null ? fmtQty(s.qty_terima_kecil, b) : null,
+          ada_selisih_terima:
+            s.qty_terima_kecil !== null && Math.abs(s.qty_dikirim_kecil - s.qty_terima_kecil) > 0.01,
+          setelah_opname: s.setelah_opname,
+          created_at: s.created_at,
+          verif_gudang_at: s.verif_gudang_at ?? null,
+          opname_cutoff_at: ctx.opname_cutoff_at ?? null,
+        }))
         tambah({
           kategori: 'SJ_KELUAR_COCOK',
           skor,
-          judul: adaSetelah ? 'Barang Keluar Sebelum SJ Dibuat' : 'Qty Selisih Cocok dengan Surat Jalan',
-          ringkas: `Besarnya selisih cocok dengan ${sjSelesaiCocok[0].document_number} (${fmtQty(sjSelesaiCocok[0].qty_dikirim_kecil, b)}).`,
+          judul: adaSetelah ? 'Barang Keluar Sebelum SJ Dikirim' : 'SJ Mepet Jam Opname',
+          ringkas: `Selisih cocok dengan ${sjSelesaiCocok[0].document_number} (${fmtQty(sjSelesaiCocok[0].qty_dikirim_kecil, b)}).`,
           detail: adaSetelah
-            ? 'Surat Jalan dibuat sesudah waktu opname dengan qty sama — kemungkinan fisik sudah diambil sebelum SJ diinput.'
-            : 'Qty selisih cocok dengan pengiriman periode ini — cek kemungkinan salah potong / salah input SJ.',
+            ? 'Surat Jalan dikirim sesudah waktu opname dengan qty sama — kemungkinan fisik sudah keluar sebelum SJ dikirim.'
+            : 'Surat Jalan dikirim sangat mepet dengan jam opname — cek apakah fisik ikut terhitung atau sudah diambil.',
           bukti: buktiCocok,
+          surat_jalan_terkait: sjTerkaitCocok,
         })
       }
     }

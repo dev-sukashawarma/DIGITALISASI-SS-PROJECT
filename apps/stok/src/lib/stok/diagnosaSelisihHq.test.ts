@@ -274,6 +274,86 @@ describe('analisaSelisihOpnameHq', () => {
 
     expect(res['ayam'].some((k) => k.kategori === 'SJ_PENDING')).toBe(true)
     expect(res['ayam'].some((k) => k.kategori === 'ADJUSTMENT_MANUAL')).toBe(true)
+    const sjDiag = res['ayam'].find((k) => k.kategori === 'SJ_PENDING')
+    expect(sjDiag?.surat_jalan_terkait?.[0]).toMatchObject({
+      id: 'sj-1',
+      document_number: 'SJ-2026-012',
+      status: 'dikirim',
+      outlet_tujuan: 'SUKA SHAWARMA BNR',
+    })
+  })
+
+  it('tidak memunculkan SJ normal yang sudah dikirim jauh sebelum opname & diterima lengkap', () => {
+    const res = analisaSelisihOpnameHq({
+      items: [
+        {
+          bahan_baku_id: 'ayam',
+          qty_system: 50000,
+          qty_fisik: 45000,
+          selisih: -5000,
+          flagged: true,
+        },
+      ],
+      bahanMap: BAHAN_MAP,
+      opname_cutoff_at: '2026-12-02T13:40:00Z', // 20:40 WIB
+      suratJalan: [
+        {
+          id: '96f2625b-1111-2222',
+          document_number: 'SJ-96F2625B',
+          outlet_tujuan: 'MITRA PEKAYON',
+          status: 'selesai',
+          created_at: '2026-12-02T01:58:00Z',
+          verif_gudang_at: '2026-12-02T02:05:00Z', // 09:05 WIB (-11j 35m sebelum opname)
+          bahan_baku_id: 'ayam',
+          qty_dikirim_kecil: 5000,
+          qty_terima_kecil: 5000,
+          setelah_opname: false,
+        },
+      ],
+    })
+
+    expect(res['ayam'].some((k) => k.kategori === 'SJ_KELUAR_COCOK')).toBe(false)
+    expect(res['ayam'].some((k) => k.kategori === 'SJ_PENDING')).toBe(false)
+  })
+
+  it('menyertakan metadata surat_jalan_terkait untuk SJ_KELUAR_COCOK jika dikirim pasca/mepet jam opname', () => {
+    const res = analisaSelisihOpnameHq({
+      items: [
+        {
+          bahan_baku_id: 'ayam',
+          qty_system: 50000,
+          qty_fisik: 45000,
+          selisih: -5000,
+          flagged: true,
+        },
+      ],
+      bahanMap: BAHAN_MAP,
+      opname_cutoff_at: '2026-12-02T13:40:00Z', // 20:40 WIB
+      suratJalan: [
+        {
+          id: '96f2625b-1111-2222',
+          document_number: 'SJ-96F2625B',
+          outlet_tujuan: 'MITRA PONDOK AREN',
+          status: 'selesai',
+          created_at: '2026-12-02T10:00:00Z',
+          verif_gudang_at: '2026-12-02T14:05:00Z', // 21:05 WIB (+25 mnt pasca opname)
+          bahan_baku_id: 'ayam',
+          qty_dikirim_kecil: 5000,
+          qty_terima_kecil: 5000,
+          setelah_opname: true,
+        },
+      ],
+    })
+
+    const cocok = res['ayam'].find((k) => k.kategori === 'SJ_KELUAR_COCOK')
+    expect(cocok).toBeDefined()
+    expect(cocok?.surat_jalan_terkait?.[0]).toMatchObject({
+      id: '96f2625b-1111-2222',
+      document_number: 'SJ-96F2625B',
+      status: 'selesai',
+      ada_selisih_terima: false,
+      setelah_opname: true,
+    })
   })
 
   it('memberikan fallback SUSUT_TIDAK_TERCATAT bila tidak ada sinyal cocok', () => {

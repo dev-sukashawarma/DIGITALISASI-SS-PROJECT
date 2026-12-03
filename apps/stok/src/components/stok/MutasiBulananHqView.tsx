@@ -28,6 +28,7 @@ import {
 } from '@/lib/stok/periodeOpname'
 import { fetchMutasiBulananHqAction } from '@/app/actions/mutasiBulananHq'
 import { exportMutasiBulananHqToPdf } from '@/lib/export/exportMutasiBulananHqPdf'
+import { SuratJalanDistribusiChips } from '@/components/stok/SuratJalanDistribusiChips'
 import type { MutasiBulananItemHq, StatusPolaBulananHq } from '@/lib/stok/mutasiBulananHq'
 import { formatTriUnitSaldoFromGram } from '@/lib/format/compositeUnit'
 
@@ -671,6 +672,7 @@ export function MutasiBulananHqView({
                                             <span>{k.judul}</span>
                                           </div>
                                           <p className="mt-0.5 text-xs opacity-90">{k.ringkas}</p>
+                                          <SuratJalanDistribusiChips list={k.surat_jalan_terkait} />
                                         </div>
                                       ))}
                                     </div>

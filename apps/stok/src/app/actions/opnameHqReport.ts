@@ -439,6 +439,51 @@ async function buildHqSessionReports(
         })),
     }))
 
+    // Ambil jam verifikasi kirim Gudang (saat ledger transfer_keluar memotong stok HQ)
+    const sjVerifGudangAt: Record<string, string> = {}
+    const sjIdsRelevan = sjRows.filter((s) => s.items.length > 0).map((s) => s.id)
+    if (sjIdsRelevan.length > 0) {
+      const { data: sjLed } = await supabase
+        .from('ledger_stok')
+        .select('ref_shipment_id, created_at')
+        .eq('outlet_id', GUDANG_PUSAT_ID)
+        .eq('tipe', 'transfer_keluar')
+        .in('ref_shipment_id', sjIdsRelevan)
+      for (const l of sjLed ?? []) {
+        const sid = l.ref_shipment_id as string
+        if (sid && (!sjVerifGudangAt[sid] || l.created_at < sjVerifGudangAt[sid])) {
+          sjVerifGudangAt[sid] = l.created_at
+        }
+      }
+
+      // Fallback ringan: untuk SJ non-draft/non-batal yang belum punya baris ledger, cek timestamp TTD pengirim
+      const sjTanpaLedger = sjRows
+        .filter((s) => {
+          const st = s.status.toLowerCase()
+          return s.items.length > 0 && st !== 'draft' && st !== 'dibatalkan' && !sjVerifGudangAt[s.id]
+        })
+        .map((s) => s.id)
+        .slice(0, 25)
+      if (sjTanpaLedger.length > 0) {
+        const { data: sigRows } = await supabase
+          .from('surat_jalan')
+          .select('id, signatures')
+          .in('id', sjTanpaLedger)
+        for (const r of (sigRows ?? []) as Array<{ id: string; signatures?: Array<{ signed_at?: string }> | null }>) {
+          const times = (Array.isArray(r.signatures) ? r.signatures : [])
+            .map((sg) => sg?.signed_at)
+            .filter((t): t is string => Boolean(t))
+            .sort()
+          if (times.length > 0) {
+            sjVerifGudangAt[r.id] = times[times.length - 1]
+          }
+        }
+      }
+    }
+    for (const s of sjRows) {
+      ;(s as any).verif_gudang_at = sjVerifGudangAt[s.id] ?? null
+    }
+
     poRows = ((poRes.data ?? []) as any[]).map((p) => ({
       id: p.id,
       nomor_po: p.nomor_po || `PO-${String(p.id).slice(0, 8).toUpperCase()}`,
@@ -530,12 +575,22 @@ async function buildHqSessionReports(
     for (const sj of sjRows) {
       if (sj.items.length === 0) continue
       const sjMs = Date.parse(sj.created_at)
-      const isTerbuka = ['draft', 'pending', 'dikirim', 'in_transit', 'menunggu_verifikasi'].includes(
-        sj.status.toLowerCase(),
-      )
-      const inRange = sjMs > startMs - 24 * 3600 * 1000 && sjMs <= afterWindowMs
-      if (!inRange && !(isTerbuka && sjMs <= afterWindowMs)) continue
+      const verifAt = ((sj as any).verif_gudang_at as string | null) ?? null
+      const verifMs = verifAt ? Date.parse(verifAt) : null
+      const isTerbuka = [
+        'draft',
+        'pending',
+        'dikirim',
+        'dikirim_lengkap',
+        'in_transit',
+        'menunggu_verifikasi',
+        'diterima_sebagian',
+      ].includes(sj.status.toLowerCase())
+      const createdInRange = sjMs > startMs - 24 * 3600 * 1000 && sjMs <= afterWindowMs
+      const verifInRange = verifMs !== null && verifMs > startMs - 24 * 3600 * 1000 && verifMs <= afterWindowMs
+      if (!createdInRange && !verifInRange && !(isTerbuka && sjMs <= afterWindowMs)) continue
 
+      const effMs = verifMs ?? sjMs
       for (const it of sj.items) {
         const f = bahanMap[it.bahan_baku_id]?.faktor_tampilan || 1
         sjBukti.push({
@@ -544,10 +599,11 @@ async function buildHqSessionReports(
           outlet_tujuan: sj.outlet_tujuan,
           status: sj.status,
           created_at: sj.created_at,
+          verif_gudang_at: verifAt,
           bahan_baku_id: it.bahan_baku_id,
           qty_dikirim_kecil: it.qty_dikirim * f,
           qty_terima_kecil: it.qty_terima !== null ? it.qty_terima * f : null,
-          setelah_opname: sjMs > cutoffMs,
+          setelah_opname: effMs > cutoffMs,
         })
       }
     }
@@ -625,6 +681,7 @@ async function buildHqSessionReports(
         catatan: it.catatan,
       })),
       bahanMap,
+      opname_cutoff_at: win.cutoff,
       pasanganSubstitusi,
       prevOpnameItems,
       wastePending: Array.from(wasteAgg.values()),

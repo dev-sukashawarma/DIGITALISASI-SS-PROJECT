@@ -435,9 +435,30 @@ export async function fetchMutasiBulananHqAction(params: {
         }
       }
 
+      const sjRaw = (sjRes.data ?? []) as any[]
+      const sjIdsRelevan = sjRaw
+        .filter((sj) => (sj.surat_jalan_item ?? []).some((it: any) => selisihBahanIds.has(it.bahan_baku_id)))
+        .map((sj) => sj.id as string)
+      const sjVerifGudangAt: Record<string, string> = {}
+      if (sjIdsRelevan.length > 0) {
+        const { data: sjLed } = await serviceClient
+          .from('ledger_stok')
+          .select('ref_shipment_id, created_at')
+          .eq('outlet_id', GUDANG_PUSAT_ID)
+          .eq('tipe', 'transfer_keluar')
+          .in('ref_shipment_id', sjIdsRelevan)
+        for (const l of sjLed ?? []) {
+          const sid = l.ref_shipment_id as string
+          if (sid && (!sjVerifGudangAt[sid] || l.created_at < sjVerifGudangAt[sid])) {
+            sjVerifGudangAt[sid] = l.created_at
+          }
+        }
+      }
+
       const sjBukti: SuratJalanBuktiHq[] = []
-      for (const sj of (sjRes.data ?? []) as any[]) {
-        const sjMs = Date.parse(sj.created_at)
+      for (const sj of sjRaw) {
+        const verifAt = sjVerifGudangAt[sj.id] ?? null
+        const effMs = verifAt ? Date.parse(verifAt) : Date.parse(sj.created_at)
         for (const it of (sj.surat_jalan_item ?? []) as any[]) {
           if (!selisihBahanIds.has(it.bahan_baku_id)) continue
           const f = faktorMap.get(it.bahan_baku_id) || 1
@@ -447,11 +468,12 @@ export async function fetchMutasiBulananHqAction(params: {
             outlet_tujuan: sj.outlets?.name || 'Outlet',
             status: String(sj.status || ''),
             created_at: sj.created_at,
+            verif_gudang_at: verifAt,
             bahan_baku_id: it.bahan_baku_id,
             qty_dikirim_kecil: (Number(it.qty_dikirim) || 0) * f,
             qty_terima_kecil:
               it.qty_terima !== null && it.qty_terima !== undefined ? Number(it.qty_terima) * f : null,
-            setelah_opname: sjMs > endMs,
+            setelah_opname: effMs > endMs,
           })
         }
       }
@@ -512,6 +534,7 @@ export async function fetchMutasiBulananHqAction(params: {
           flagged: it.status_pola === 'BOCOR_PERMANEN' || it.status_pola === 'SURPLUS_PERMANEN',
         })),
         bahanMap: bahanInfoMap,
+        opname_cutoff_at: endIso,
         pasanganSubstitusi,
         wastePending: Array.from(wasteAgg.values()),
         suratJalan: sjBukti,

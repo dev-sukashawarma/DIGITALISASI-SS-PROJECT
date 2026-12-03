@@ -311,7 +311,7 @@ export default function MutasiDetailPage({ params }: { params: Promise<{ id: str
           backLabel="Kembali ke Daftar Mutasi"
         />
 
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <div className="w-full px-4 sm:px-5 py-4 space-y-4">
         {errorMsg && (
           <div className="bg-red-50 text-red-800 border border-red-200 p-4 rounded-2xl text-xs font-bold flex items-center justify-between shadow-2xs">
             <div className="flex items-center gap-2">

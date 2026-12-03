@@ -40,6 +40,13 @@ import { toast } from 'sonner'
 import { bisaLihatSemuaSj, isDriver } from '@/lib/peran'
 import { BarisPelacakanSj } from '@/components/pelacakan/BarisPelacakanSj'
 import { bisaLacakDriver } from '@/lib/peran'
+import {
+  ambilItemSelisihKurang,
+  getLabelResolusiSelisih,
+  OPSI_RESOLUSI_SELISIH,
+  susunPayloadResolusiSj,
+  type PilihanResolusiItem,
+} from '@/lib/resolusiSelisihSj'
 
 interface SaldoVendor {
   bahan_baku_id: string
@@ -145,6 +152,16 @@ export function SuratJalanDetail({ id }: { id: string }) {
   const [copiedCode, setCopiedCode] = useState(false)
   const [saldoVendor, setSaldoVendor] = useState<Record<string, SaldoVendor[]>>({})
   const [updatingVendorItem, setUpdatingVendorItem] = useState<string | null>(null)
+  const [resolusiPilihan, setResolusiPilihan] = useState<Record<string, PilihanResolusiItem>>({})
+
+  const itemSelisihList = useMemo(
+    () => ambilItemSelisihKurang(data?.surat_jalan_item),
+    [data?.surat_jalan_item]
+  )
+  const validasiResolusi = useMemo(
+    () => susunPayloadResolusiSj(itemSelisihList, resolusiPilihan),
+    [itemSelisihList, resolusiPilihan]
+  )
 
   const canCancelPO = ['kitchen', 'purchasing', 'admin', 'owner', 'developer'].includes(outletStaff?.role || '')
 
@@ -304,16 +321,43 @@ export function SuratJalanDetail({ id }: { id: string }) {
   }
 
   const handleVerifyPusat = async () => {
+    if (itemSelisihList.length > 0 && !validasiResolusi.valid) {
+      toast.warning('Pilih resolusi selisih untuk setiap item yang kurang terima terlebih dahulu.')
+      return
+    }
+
     setVerifying(true)
     try {
       const supabase = createSupabaseBrowserClient()
-      const { error } = await supabase
-        .from('surat_jalan')
-        .update({ status: 'selesai', updated_at: new Date().toISOString() })
-        .eq('id', id)
+      const { data: rpcRes, error: rpcErr } = await supabase.rpc('verifikasi_pusat_surat_jalan', {
+        p_surat_jalan_id: id,
+        p_resolusi: validasiResolusi.payload,
+      })
 
-      if (error) throw error
-      toast.success('Surat Jalan berhasil diverifikasi & diselesaikan oleh Pusat!')
+      if (rpcErr) {
+        // Fallback aman hanya jika tidak ada item selisih & RPC migrasi belum diterapkan
+        if (itemSelisihList.length === 0 && rpcErr.code === 'PGRST202') {
+          const { error: updErr } = await supabase
+            .from('surat_jalan')
+            .update({ status: 'selesai', updated_at: new Date().toISOString() })
+            .eq('id', id)
+          if (updErr) throw updErr
+        } else {
+          throw rpcErr
+        }
+      }
+
+      const jmlKembali = Number(rpcRes?.jumlah_kembali_gudang || 0)
+      const jmlOutlet = Number(rpcRes?.jumlah_koreksi_outlet || 0)
+      const ringkasanAksi: string[] = []
+      if (jmlKembali > 0) ringkasanAksi.push(`${jmlKembali} item dikembalikan ke stok HQ`)
+      if (jmlOutlet > 0) ringkasanAksi.push(`${jmlOutlet} item dikoreksi ke stok Outlet`)
+
+      toast.success(
+        ringkasanAksi.length > 0
+          ? `Surat Jalan selesai (${ringkasanAksi.join(', ')})!`
+          : 'Surat Jalan berhasil diverifikasi & diselesaikan oleh Pusat!'
+      )
       setShowConfirmModal(false)
       setTimeout(() => window.location.reload(), 1000)
     } catch (err: any) {
@@ -937,28 +981,42 @@ export function SuratJalanDetail({ id }: { id: string }) {
 
                         {/* Status Fisik */}
                         <td className="py-3.5 px-4 text-center">
-                          {item.verified_at ? (
-                            <span
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider border ${
-                                isRusak || isKurang
-                                  ? 'bg-red-50 text-red-700 border-red-200'
-                                  : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              }`}
-                            >
-                              {isRusak ? 'Rusak' : isKurang ? 'Kurang Kirim' : 'Sesuai'}
-                            </span>
-                          ) : data.auto_verified_at ? (
-                            <span
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider bg-purple-50 text-purple-700 border border-purple-200"
-                              title="Diverifikasi otomatis oleh sistem (cron)"
-                            >
-                              <Bot size={11} className="text-purple-600" /> Auto-Verif
-                            </span>
-                          ) : (
-                            <span className="text-[9px] font-bold text-suka-gray-400 bg-gray-100 px-2.5 py-1 rounded-xl">
-                              Belum Dicek
-                            </span>
-                          )}
+                          <div className="inline-flex flex-col items-center gap-1">
+                            {item.verified_at ? (
+                              <span
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider border ${
+                                  isRusak || isKurang
+                                    ? 'bg-red-50 text-red-700 border-red-200'
+                                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                }`}
+                              >
+                                {isRusak ? 'Rusak' : isKurang ? 'Kurang Kirim' : 'Sesuai'}
+                              </span>
+                            ) : data.auto_verified_at ? (
+                              <span
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider bg-purple-50 text-purple-700 border border-purple-200"
+                                title="Diverifikasi otomatis oleh sistem (cron)"
+                              >
+                                <Bot size={11} className="text-purple-600" /> Auto-Verif
+                              </span>
+                            ) : (
+                              <span className="text-[9px] font-bold text-suka-gray-400 bg-gray-100 px-2.5 py-1 rounded-xl">
+                                Belum Dicek
+                              </span>
+                            )}
+                            {item.resolusi_selisih && (() => {
+                              const resInfo = getLabelResolusiSelisih(item.resolusi_selisih)
+                              if (!resInfo) return null
+                              return (
+                                <span
+                                  title={item.resolusi_catatan || resInfo.label}
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[9px] font-bold border ${resInfo.badgeClass}`}
+                                >
+                                  {resInfo.label}
+                                </span>
+                              )
+                            })()}
+                          </div>
                         </td>
 
                       </tr>
@@ -1282,21 +1340,128 @@ export function SuratJalanDetail({ id }: { id: string }) {
         </div>
       )}
 
-      {/* Confirmation Modal for Finalize */}
+      {/* Confirmation Modal for Finalize (+ Resolusi Selisih bila diterima_sebagian) */}
       {showConfirmModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-suka-brown/10 text-center space-y-4">
-            <div className="w-14 h-14 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
-              <ShieldCheck size={28} />
-            </div>
-            <div className="space-y-1">
-              <h4 className="font-black text-sm text-suka-brown uppercase tracking-wide font-display">
-                Konfirmasi Verifikasi Pusat
-              </h4>
-              <p className="text-xs text-suka-gray-600 font-medium leading-relaxed">
-                Apakah Anda yakin ingin memvalidasi dan menyelesaikan Surat Jalan ini dari pihak Pusat?
-              </p>
-            </div>
+          <div
+            className={`bg-white rounded-3xl p-6 w-full shadow-2xl border border-suka-brown/10 space-y-4 max-h-[90vh] overflow-y-auto ${
+              itemSelisihList.length > 0 ? 'max-w-lg text-left' : 'max-w-sm text-center'
+            }`}
+          >
+            {itemSelisihList.length === 0 ? (
+              <>
+                <div className="w-14 h-14 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
+                  <ShieldCheck size={28} />
+                </div>
+                <div className="space-y-1">
+                  <h4 className="font-black text-sm text-suka-brown uppercase tracking-wide font-display">
+                    Konfirmasi Verifikasi Pusat
+                  </h4>
+                  <p className="text-xs text-suka-gray-600 font-medium leading-relaxed">
+                    Apakah Anda yakin ingin memvalidasi dan menyelesaikan Surat Jalan ini dari pihak Pusat?
+                  </p>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-start justify-between gap-3 border-b border-suka-brown/10 pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center shrink-0">
+                      <AlertTriangle size={20} />
+                    </div>
+                    <div>
+                      <h4 className="font-black text-sm text-suka-brown uppercase tracking-wide font-display">
+                        Verifikasi Akhir & Resolusi Selisih
+                      </h4>
+                      <p className="text-[11px] text-suka-gray-600 font-medium">
+                        Tentukan nasib fisik {itemSelisihList.length} bahan yang diterima kurang agar stok HQ & Outlet akurat.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmModal(false)}
+                    disabled={verifying}
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-suka-gray-500 hover:bg-suka-brown/10 cursor-pointer shrink-0"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  {itemSelisihList.map((it) => {
+                    const current = resolusiPilihan[it.id] || { tipe: '', catatan: '' }
+                    const qtyLabel = `${it.qtySelisih} ${it.satuan}`.trim()
+
+                    return (
+                      <div
+                        key={it.id}
+                        className="rounded-2xl border border-suka-brown/15 bg-[#fff8f1]/50 p-3.5 space-y-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-black text-suka-ink">{it.nama}</span>
+                          <span className="text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full tabular-nums">
+                            Kirim {it.qtyDikirim} · Terima {it.qtyTerima} · Kurang {qtyLabel}
+                          </span>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          {OPSI_RESOLUSI_SELISIH.map((opsi) => {
+                            const selected = current.tipe === opsi.tipe
+                            return (
+                              <button
+                                key={opsi.tipe}
+                                type="button"
+                                onClick={() =>
+                                  setResolusiPilihan((prev) => ({
+                                    ...prev,
+                                    [it.id]: { ...current, tipe: opsi.tipe },
+                                  }))
+                                }
+                                className={`w-full text-left p-2.5 rounded-xl border transition-all cursor-pointer ${
+                                  selected
+                                    ? 'bg-white border-emerald-500 ring-2 ring-emerald-500/15'
+                                    : 'bg-white/70 border-suka-brown/15 hover:border-suka-orange/40'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-bold text-suka-ink">{opsi.judul}</span>
+                                  <span
+                                    className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                                      selected ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-gray-300'
+                                    }`}
+                                  >
+                                    {selected && <Check size={10} />}
+                                  </span>
+                                </div>
+                                <p className="text-[11px] text-suka-gray-600 mt-0.5">{opsi.ringkas}</p>
+                                <p className="text-[10px] font-semibold text-suka-brown mt-0.5">
+                                  → {opsi.dampakStok(qtyLabel)}
+                                </p>
+                              </button>
+                            )
+                          })}
+                        </div>
+
+                        <input
+                          type="text"
+                          value={current.catatan}
+                          onChange={(e) =>
+                            setResolusiPilihan((prev) => ({
+                              ...prev,
+                              [it.id]: { ...current, catatan: e.target.value },
+                            }))
+                          }
+                          placeholder="Catatan singkat (opsional, mis. ketinggalan di freezer / kirim susulan)"
+                          className="w-full px-3 py-2 text-xs bg-white border border-suka-brown/15 rounded-xl focus:outline-none focus:border-suka-orange"
+                        />
+                      </div>
+                    )
+                  })}
+                </div>
+              </>
+            )}
+
             <div className="flex gap-2 pt-2">
               <button
                 onClick={() => setShowConfirmModal(false)}
@@ -1307,8 +1472,8 @@ export function SuratJalanDetail({ id }: { id: string }) {
               </button>
               <button
                 onClick={handleVerifyPusat}
-                disabled={verifying}
-                className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-sm cursor-pointer disabled:opacity-50"
+                disabled={verifying || (itemSelisihList.length > 0 && !validasiResolusi.valid)}
+                className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {verifying ? 'Memproses...' : 'Ya, Selesaikan'}
               </button>

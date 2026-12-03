@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
-import { Scale, FileDown, Loader2, SearchCheck, Search, X, ArrowUpDown } from 'lucide-react'
+import { Scale, FileDown, Loader2, Search, X, ArrowUpDown } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { useAuth } from '@suka/auth'
 import { toast } from 'sonner'
@@ -28,6 +28,7 @@ import { GUDANG_PUSAT_ID } from '@/lib/stok/outletPapan'
 import { isBahanOpname } from '@/lib/stok/opnameScope'
 import { ringkasWasteOpname, type WasteReportRow, type WasteOpnameRingkas } from '@/lib/stok/wasteOpname'
 import { canViewJurnalMutasi } from '@/lib/stok/navAccess'
+import { SuratJalanDistribusiChips } from '@/components/stok/SuratJalanDistribusiChips'
 
 const TIPE_LABEL: Record<string, string> = {
   harian: 'Harian',
@@ -66,7 +67,6 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
   const [exportingPdf, setExportingPdf] = useState(false)
   const { bahanBaku, loading: bahanLoading } = useBahanBaku()
 
-  // Filter & view state
   const [activeTab, setActiveTab] = useState<'opnamed' | 'skipped'>('opnamed')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [tipeFilter, setTipeFilter] = useState<'all' | 'bulk' | 'count'>('all')
@@ -296,26 +296,6 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
     load()
   }, [opnameId])
 
-  const roleLabel = useMemo(() => {
-    switch (role) {
-      case 'kitchen':
-        return 'Kitchen'
-      case 'purchasing':
-        return 'Purchasing'
-      case 'admin_finance':
-        return 'Finance'
-      case 'admin':
-        return 'Admin'
-      case 'owner':
-        return 'Owner'
-      case 'developer':
-        return 'Developer'
-      default:
-        return (role as string) || 'Staff'
-    }
-  }, [role])
-
-  // Pre-compute status per item untuk stats, filter, dan sorting prioritas
   const enrichedItems = useMemo(() => {
     return items.map((it) => {
       const b = bahanMap[it.bahan_baku_id]
@@ -387,14 +367,14 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
 
   if (error) {
     return (
-      <p className="text-xs font-bold text-suka-danger bg-suka-danger-soft border border-suka-danger/20 p-4 rounded-xl">
+      <p className="text-xs font-bold text-suka-danger bg-red-50 border border-red-200 p-4 rounded-xl">
         {error}
       </p>
     )
   }
   if (!opname || bahanLoading) {
     return (
-      <div className="text-center py-12 text-xs font-bold text-suka-text-muted/60 animate-pulse">
+      <div className="text-center py-12 text-xs font-medium text-suka-text-muted animate-pulse">
         Memuat Detail Opname...
       </div>
     )
@@ -404,7 +384,7 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
   const isPending = opname.status === 'pending_approval'
   const isRejected = opname.status === 'rejected'
   const formattedDate = new Date(opname.tanggal).toLocaleDateString('id-ID', {
-    weekday: 'short',
+    weekday: 'long',
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -431,276 +411,105 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
 
   return (
     <div className="space-y-4">
-      {/* Status Banners (Pending / Rejected) */}
+      {/* Status Banners */}
       {isPending && (
-        <div className="bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5">
-          <span className="text-base shrink-0">⏳</span>
-          <p className="text-xs text-amber-900">
-            <strong className="uppercase tracking-wide">Menunggu Persetujuan Leader:</strong> Opname ini memiliki selisih kritis dan sedang menunggu keputusan.
-          </p>
+        <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 text-xs text-amber-900">
+          <strong>Menunggu Persetujuan Leader:</strong> Opname ini memiliki selisih kritis dan menunggu verifikasi.
         </div>
       )}
 
       {isRejected && (
-        <div className="bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5">
-          <span className="text-base shrink-0">❌</span>
-          <p className="text-xs text-red-800">
-            <strong className="uppercase tracking-wide">Opname Ditolak</strong>
-            {opname.approval_notes ? ` — Alasan: ${opname.approval_notes}.` : '.'} Silakan lakukan opname ulang.
-          </p>
+        <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-2.5 text-xs text-red-800">
+          <strong>Opname Ditolak</strong>
+          {opname.approval_notes ? ` — Alasan: ${opname.approval_notes}.` : '.'} Silakan lakukan opname ulang.
         </div>
       )}
 
-      {/* TOP OVERVIEW: Grid 2 Kolom Full-Width (Metadata Kiri + KPI & Analisis Kanan) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-        {/* KIRI (5 kolom): Info Sesi Opname & Aksi */}
-        <div className="lg:col-span-5 bg-suka-surface border border-suka-border/60 rounded-xl p-3.5 shadow-2xs flex flex-col justify-between gap-3">
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2 border-b border-suka-border/40 pb-2">
-              <div className="min-w-0">
-                <span className="text-[10px] font-bold text-suka-text-muted uppercase tracking-wider block">
-                  ID Opname
-                </span>
-                <p className="text-[11px] font-mono font-bold text-suka-text-muted truncate" title={opname.id}>
-                  {opname.id}
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-suka-brown bg-suka-surface-muted px-2 py-0.5 rounded-md border border-suka-border/50">
-                  {TIPE_LABEL[opname.tipe] || opname.tipe}
-                </span>
-                {isFinalized ? (
-                  <span className="bg-emerald-50 text-suka-success border border-emerald-200 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider">
-                    Selesai
-                  </span>
-                ) : (
-                  <span className="bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider">
-                    Draft
-                  </span>
-                )}
-              </div>
+      {/* Calm Full-Width Summary Header Card */}
+      <div className="bg-white border border-suka-border/50 rounded-xl p-4 shadow-2xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+            <div className="flex items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                  isFinalized ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'
+                }`}
+              >
+                <span className={`size-1.5 rounded-full ${isFinalized ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+                {isFinalized ? 'Selesai' : 'Draft'}
+              </span>
+              <span className="text-suka-text-muted font-semibold">
+                {TIPE_LABEL[opname.tipe] || opname.tipe}
+              </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-              <div>
-                <span className="text-[10px] font-bold text-suka-text-muted uppercase block">Tanggal Opname</span>
-                <span className="font-bold text-suka-text">{formattedDate}</span>
-              </div>
-              <div>
-                <span className="text-[10px] font-bold text-suka-text-muted uppercase block">Waktu Finalisasi</span>
-                <span className="font-bold text-suka-text">{waktuFinalisasi || '—'}</span>
-              </div>
-              {opname.outlet_staff?.name && (
-                <div className="col-span-2 sm:col-span-1">
-                  <span className="text-[10px] font-bold text-suka-text-muted uppercase block">Petugas Pencatat</span>
-                  <span className="font-bold text-suka-brown uppercase">{opname.outlet_staff.name}</span>
-                </div>
-              )}
-              {opname.notes && (
-                <div className="col-span-2">
-                  <span className="text-[10px] font-bold text-suka-text-muted uppercase block">Catatan</span>
-                  <p className="text-xs text-suka-text-muted bg-suka-surface-warm px-2.5 py-1.5 rounded-lg border border-suka-border/40 mt-0.5">
-                    {opname.notes}
-                  </p>
-                </div>
-              )}
+            <div>
+              <span className="text-suka-text-muted">Tanggal: </span>
+              <span className="font-semibold text-suka-text">{formattedDate}</span>
             </div>
+
+            {waktuFinalisasi && (
+              <div>
+                <span className="text-suka-text-muted">Finalisasi: </span>
+                <span className="font-semibold text-suka-text tabular-nums">{waktuFinalisasi}</span>
+              </div>
+            )}
+
+            {opname.outlet_staff?.name && (
+              <div>
+                <span className="text-suka-text-muted">Petugas: </span>
+                <span className="font-semibold text-suka-text">{opname.outlet_staff.name}</span>
+              </div>
+            )}
           </div>
 
           {canViewJurnalMutasi(role) && (
-            <div className="pt-2 border-t border-suka-border/40 flex flex-wrap gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               {canViewHqAnalysis && (
                 <button
                   type="button"
                   onClick={handleExportPdfHq}
                   disabled={exportingPdf}
-                  className="flex-1 min-w-[160px] py-2 px-3 bg-suka-brown hover:bg-[#581002] disabled:opacity-50 text-white rounded-lg font-bold text-xs transition-colors shadow-2xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="h-8 px-3 bg-suka-brown hover:bg-[#581002] disabled:opacity-50 text-white rounded-lg font-semibold text-xs transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  {exportingPdf ? (
-                    <>
-                      <Loader2 className="size-3.5 animate-spin" />
-                      <span>Menyiapkan PDF...</span>
-                    </>
-                  ) : (
-                    <>
-                      <FileDown className="size-3.5" />
-                      <span>Export PDF HQ</span>
-                    </>
-                  )}
+                  {exportingPdf ? <Loader2 className="size-3.5 animate-spin" /> : <FileDown className="size-3.5" />}
+                  <span>Export PDF HQ</span>
                 </button>
               )}
               <Link
                 href={`/stok/jurnal-mutasi?outletId=${opname.outlet_id}&opnameId=${opname.id}`}
-                className="flex-1 min-w-[160px] py-2 px-3 bg-suka-orange hover:bg-orange-600 text-white rounded-lg font-bold text-xs transition-colors shadow-2xs inline-flex items-center justify-center gap-1.5"
+                className="h-8 px-3 bg-suka-surface-warm hover:bg-suka-surface-muted border border-suka-border/60 text-suka-brown rounded-lg font-semibold text-xs transition-colors inline-flex items-center gap-1.5"
               >
-                <Scale className="size-3.5" />
-                <span>Audit Jurnal &amp; Rekonsiliasi</span>
+                <Scale className="size-3.5 text-suka-orange" />
+                <span>Audit Jurnal</span>
               </Link>
             </div>
           )}
         </div>
 
-        {/* KANAN (7 kolom): KPI Master & Analisis Threshold (Clickable Filter!) */}
-        <div className="lg:col-span-7 bg-suka-surface border border-suka-border/60 rounded-xl p-3.5 shadow-2xs flex flex-col justify-between gap-2.5">
-          {/* Baris 1: 3 Stat Master */}
-          <div className="grid grid-cols-3 gap-2">
-            <div className="bg-suka-surface-warm border border-suka-border/50 rounded-lg px-3 py-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-suka-text-muted block">
-                Total Master
-              </span>
-              <p className="text-base font-extrabold text-suka-text tabular-nums leading-tight mt-0.5">
-                {items.length + skippedBahan.length}{' '}
-                <span className="text-[11px] font-semibold text-suka-text-muted">Bahan</span>
-              </p>
-            </div>
+        {opname.notes && (
+          <p className="text-xs text-suka-text-muted bg-suka-surface-warm/60 px-3 py-2 rounded-lg">
+            <strong className="text-suka-text">Catatan:</strong> {opname.notes}
+          </p>
+        )}
+
+        {/* Calm Inline Metrics + Clickable Filters */}
+        <div className="pt-3 border-t border-suka-border/35 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-suka-text-muted">
+              Total <strong className="text-suka-text tabular-nums">{items.length + skippedBahan.length}</strong>
+            </span>
+            <span className="text-suka-border">·</span>
             <button
               type="button"
               onClick={() => {
                 setActiveTab('opnamed')
                 setStatusFilter('all')
               }}
-              className={`text-left rounded-lg px-3 py-2 border transition-colors cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer ${
                 activeTab === 'opnamed' && statusFilter === 'all'
-                  ? 'bg-emerald-50 border-emerald-400 ring-1 ring-emerald-400/40'
-                  : 'bg-emerald-50/50 border-emerald-200 hover:border-emerald-400'
-              }`}
-            >
-              <span className="text-[10px] font-bold uppercase tracking-wider text-suka-success block">
-                Di-opname
-              </span>
-              <p className="text-base font-extrabold text-suka-success tabular-nums leading-tight mt-0.5">
-                {items.length}{' '}
-                <span className="text-[11px] font-semibold opacity-80">Bahan</span>
-              </p>
-            </button>
-            <button
-              type="button"
-              disabled={skippedBahan.length === 0}
-              onClick={() => setActiveTab('skipped')}
-              className={`text-left rounded-lg px-3 py-2 border transition-colors ${
-                skippedBahan.length === 0
-                  ? 'bg-suka-surface-warm/60 border-suka-border/40 opacity-70 cursor-default'
-                  : activeTab === 'skipped'
-                    ? 'bg-gray-100 border-gray-500 ring-1 ring-gray-400/40 cursor-pointer'
-                    : 'bg-gray-50 border-gray-200 hover:border-gray-400 cursor-pointer'
-              }`}
-            >
-              <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 block">
-                Dilewati (Skip)
-              </span>
-              <p className="text-base font-extrabold text-gray-700 tabular-nums leading-tight mt-0.5">
-                {skippedBahan.length}{' '}
-                <span className="text-[11px] font-semibold text-gray-500">Bahan</span>
-              </p>
-            </button>
-          </div>
-
-          {/* Baris 2: Analisis Threshold & Loss (Clickable untuk Filter Item) */}
-          {canViewThresholdAndLoss && items.length > 0 && (
-            <div className="bg-suka-surface-tint/60 border border-suka-orange/30 rounded-lg p-2.5 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <span className="text-[11px] font-extrabold text-suka-brown uppercase tracking-wide">
-                  Analisis Threshold &amp; Loss ({roleLabel}) — klik kartu untuk filter
-                </span>
-                <span className="text-[10px] font-bold text-suka-text-muted">
-                  Susut POS: <strong className="text-suka-brown">{SUSUT_POS_AYAM_SAPI_PERSEN}%</strong> Ayam/Sapi ·{' '}
-                  <strong className="text-suka-brown">{SUSUT_POS_KENTANG_PERSEN}%</strong> Kentang ·{' '}
-                  <strong className="text-suka-brown">{SUSUT_POS_SAOS_PERSEN}%</strong> Saos · Bulk{' '}
-                  <strong className="text-suka-brown">±{THRESHOLD_BULK_PERSEN}%</strong> · Count{' '}
-                  <strong className="text-suka-brown">0%</strong>
-                </span>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => toggleStatusFilter('flagged')}
-                  className={`rounded-lg px-3 py-2 border text-left transition-all cursor-pointer ${
-                    statusFilter === 'flagged'
-                      ? 'bg-red-600 text-white border-red-600 shadow-xs'
-                      : 'bg-red-50 border-red-200 hover:border-red-400'
-                  }`}
-                >
-                  <span
-                    className={`text-[10px] font-bold uppercase tracking-wider block ${
-                      statusFilter === 'flagged' ? 'text-red-100' : 'text-suka-danger'
-                    }`}
-                  >
-                    Melebihi Toleransi
-                  </span>
-                  <p
-                    className={`text-base font-extrabold tabular-nums leading-tight mt-0.5 ${
-                      statusFilter === 'flagged' ? 'text-white' : 'text-suka-danger'
-                    }`}
-                  >
-                    {stats.flagged} <span className="text-[11px] font-semibold opacity-85">Bahan</span>
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => toggleStatusFilter('within')}
-                  className={`rounded-lg px-3 py-2 border text-left transition-all cursor-pointer ${
-                    statusFilter === 'within'
-                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                      : 'bg-emerald-50 border-emerald-200 hover:border-emerald-400'
-                  }`}
-                >
-                  <span
-                    className={`text-[10px] font-bold uppercase tracking-wider block ${
-                      statusFilter === 'within' ? 'text-emerald-100' : 'text-suka-success'
-                    }`}
-                  >
-                    Dalam Toleransi
-                  </span>
-                  <p
-                    className={`text-base font-extrabold tabular-nums leading-tight mt-0.5 ${
-                      statusFilter === 'within' ? 'text-white' : 'text-suka-success'
-                    }`}
-                  >
-                    {stats.withinTol} <span className="text-[11px] font-semibold opacity-85">Bahan</span>
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => toggleStatusFilter('pas')}
-                  className={`rounded-lg px-3 py-2 border text-left transition-all cursor-pointer ${
-                    statusFilter === 'pas'
-                      ? 'bg-suka-brown text-white border-suka-brown shadow-xs'
-                      : 'bg-suka-surface border-suka-border/60 hover:border-suka-brown/40'
-                  }`}
-                >
-                  <span
-                    className={`text-[10px] font-bold uppercase tracking-wider block ${
-                      statusFilter === 'pas' ? 'text-white/80' : 'text-suka-text-muted'
-                    }`}
-                  >
-                    Pas (0 Selisih)
-                  </span>
-                  <p
-                    className={`text-base font-extrabold tabular-nums leading-tight mt-0.5 ${
-                      statusFilter === 'pas' ? 'text-white' : 'text-suka-text'
-                    }`}
-                  >
-                    {stats.pas} <span className="text-[11px] font-semibold opacity-80">Bahan</span>
-                  </p>
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* TOOLBAR FILTER & PENCARIAN FULL-WIDTH */}
-      <div className="bg-suka-surface border border-suka-border/60 rounded-xl p-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="inline-flex bg-suka-surface-warm p-0.5 rounded-lg border border-suka-border/50">
-            <button
-              type="button"
-              onClick={() => setActiveTab('opnamed')}
-              className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
-                activeTab === 'opnamed' ? 'bg-suka-brown text-white' : 'text-suka-text-muted hover:text-suka-brown'
+                  ? 'bg-suka-brown text-white'
+                  : 'bg-suka-surface-warm text-suka-text hover:bg-suka-surface-muted'
               }`}
             >
               Di-opname ({items.length})
@@ -709,101 +518,123 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
               <button
                 type="button"
                 onClick={() => setActiveTab('skipped')}
-                className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
-                  activeTab === 'skipped' ? 'bg-gray-700 text-white' : 'text-suka-text-muted hover:text-suka-brown'
+                className={`px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer ${
+                  activeTab === 'skipped'
+                    ? 'bg-gray-700 text-white'
+                    : 'bg-suka-surface-warm text-suka-text-muted hover:text-suka-text'
                 }`}
               >
                 Dilewati ({skippedBahan.length})
               </button>
             )}
-          </div>
 
-          {activeTab === 'opnamed' && (
-            <>
-              <div className="inline-flex bg-suka-surface-warm p-0.5 rounded-lg border border-suka-border/50">
-                {(
-                  [
-                    { k: 'all', l: 'Semua Tipe' },
-                    { k: 'bulk', l: 'Bulk' },
-                    { k: 'count', l: 'Count' },
-                  ] as const
-                ).map(({ k, l }) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => setTipeFilter(k)}
-                    className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
-                      tipeFilter === k ? 'bg-suka-orange text-white' : 'text-suka-text-muted hover:text-suka-brown'
-                    }`}
-                  >
-                    {l}
-                  </button>
-                ))}
-              </div>
-
-              {statusFilter !== 'all' && (
+            {canViewThresholdAndLoss && items.length > 0 && (
+              <>
+                <span className="text-suka-border mx-1 hidden sm:inline">|</span>
                 <button
                   type="button"
-                  onClick={() => setStatusFilter('all')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold cursor-pointer hover:bg-amber-100"
+                  onClick={() => toggleStatusFilter('flagged')}
+                  className={`px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                    statusFilter === 'flagged'
+                      ? 'bg-red-600 text-white'
+                      : 'bg-red-50 text-red-700 hover:bg-red-100'
+                  }`}
                 >
-                  <span>
-                    Filter:{' '}
-                    {statusFilter === 'flagged'
-                      ? 'Melebihi Toleransi'
-                      : statusFilter === 'within'
-                        ? 'Dalam Toleransi'
-                        : 'Pas (0)'}
-                  </span>
-                  <X className="size-3" />
+                  <span className={`size-1.5 rounded-full ${statusFilter === 'flagged' ? 'bg-white' : 'bg-red-500'}`} />
+                  <span>Melebihi ({stats.flagged})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleStatusFilter('within')}
+                  className={`px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                    statusFilter === 'within'
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                  }`}
+                >
+                  <span className={`size-1.5 rounded-full ${statusFilter === 'within' ? 'bg-white' : 'bg-emerald-500'}`} />
+                  <span>Dalam Batas ({stats.withinTol})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleStatusFilter('pas')}
+                  className={`px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer ${
+                    statusFilter === 'pas'
+                      ? 'bg-suka-brown text-white'
+                      : 'bg-suka-surface-warm text-suka-text-muted hover:text-suka-text'
+                  }`}
+                >
+                  Pas ({stats.pas})
+                </button>
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+            {activeTab === 'opnamed' && (
+              <>
+                <div className="inline-flex bg-suka-surface-warm p-0.5 rounded-lg border border-suka-border/40 text-xs">
+                  {(
+                    [
+                      { k: 'all', l: 'Semua' },
+                      { k: 'bulk', l: 'Bulk' },
+                      { k: 'count', l: 'Count' },
+                    ] as const
+                  ).map(({ k, l }) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setTipeFilter(k)}
+                      className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
+                        tipeFilter === k ? 'bg-white text-suka-brown shadow-2xs' : 'text-suka-text-muted hover:text-suka-text'
+                      }`}
+                    >
+                      {l}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSortMode((m) => (m === 'priority' ? 'name' : 'priority'))}
+                  className="h-8 px-2.5 rounded-lg border border-suka-border/50 bg-white hover:bg-suka-surface-warm text-xs font-semibold text-suka-text-muted hover:text-suka-text inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                >
+                  <ArrowUpDown className="size-3.5" />
+                  <span>{sortMode === 'priority' ? 'Kritis dulu' : 'A–Z'}</span>
+                </button>
+              </>
+            )}
+
+            <div className="relative flex-1 sm:w-56">
+              <Search className="size-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-suka-text-muted/60" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Cari bahan..."
+                className="w-full h-8 pl-8 pr-7 bg-suka-surface-warm/70 border border-suka-border/50 rounded-lg text-xs text-suka-text focus:outline-none focus:bg-white focus:border-suka-orange"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-suka-text-muted hover:text-suka-text cursor-pointer"
+                >
+                  <X className="size-3.5" />
                 </button>
               )}
-            </>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 flex-1 sm:flex-none justify-end">
-          {activeTab === 'opnamed' && (
-            <button
-              type="button"
-              onClick={() => setSortMode((m) => (m === 'priority' ? 'name' : 'priority'))}
-              className="h-8 px-2.5 rounded-lg border border-suka-border/60 bg-suka-surface-warm hover:bg-suka-surface-muted text-xs font-bold text-suka-brown inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
-              title="Ubah urutan tampilan item"
-            >
-              <ArrowUpDown className="size-3.5 text-suka-orange" />
-              <span>{sortMode === 'priority' ? 'Kritis di Atas' : 'Urut A–Z'}</span>
-            </button>
-          )}
-
-          <div className="relative w-full sm:w-56">
-            <Search className="size-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-suka-text-muted/60" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Cari nama bahan..."
-              className="w-full h-8 pl-8 pr-7 bg-suka-surface-warm border border-suka-border/60 rounded-lg text-xs font-medium text-suka-text focus:outline-none focus:border-suka-orange"
-            />
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-suka-text-muted hover:text-suka-brown cursor-pointer"
-              >
-                <X className="size-3.5" />
-              </button>
-            )}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* DAFTAR ITEM OPNAME — MULTI-COLUMN GRID */}
+      {/* DAFTAR ITEM OPNAME — CALM FULL-WIDTH TABLE */}
       {activeTab === 'opnamed' ? (
         <div className="space-y-5">
           {filteredRows.length === 0 ? (
-            <div className="bg-suka-surface border border-dashed border-suka-border rounded-xl p-8 text-center">
-              <p className="text-xs font-bold text-suka-text-muted">
-                Tidak ada bahan yang cocok dengan filter atau pencarian saat ini.
+            <div className="bg-white border border-suka-border/50 rounded-xl p-10 text-center">
+              <p className="text-xs font-medium text-suka-text-muted">
+                Tidak ada bahan yang cocok dengan filter atau pencarian.
               </p>
             </div>
           ) : (
@@ -814,64 +645,248 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
               const jmlFlag = rows.filter((r) => r.isFlagged).length
 
               return (
-                <section key={tipe} className="space-y-2.5">
-                  <div
-                    className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border border-l-[5px] px-3.5 py-2 ${meta.header}`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className={`flex size-7 shrink-0 items-center justify-center rounded-lg text-sm ${meta.iconBg}`}
-                        aria-hidden
-                      >
-                        {meta.icon}
-                      </span>
-                      <div className="flex flex-wrap items-baseline gap-x-2 min-w-0">
-                        <h4 className={`text-xs sm:text-sm font-extrabold uppercase tracking-wider ${meta.title}`}>
-                          {meta.judul}
-                        </h4>
-                        <p className="text-[11px] font-medium text-suka-text-muted">
-                          {meta.sub}
-                          {canViewThresholdAndLoss && <> · Toleransi {meta.toleransi}</>}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className={`text-[11px] font-extrabold px-2 py-0.5 rounded-md tabular-nums ${meta.countChip}`}>
+                <section key={tipe} className="space-y-2">
+                  {/* Quiet Section Title Bar */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <h3 className="text-sm font-bold text-suka-brown">{meta.judul}</h3>
+                      <span className="text-xs text-suka-text-muted">
                         {rows.length} bahan
+                        {canViewThresholdAndLoss && ` · Toleransi ${meta.toleransi}`}
                       </span>
-                      {canViewThresholdAndLoss && jmlFlag > 0 && (
-                        <span className="text-[11px] font-extrabold uppercase tracking-wide text-suka-danger bg-red-50 border border-red-200 px-2 py-0.5 rounded-md tabular-nums">
-                          ⚠️ {jmlFlag} melebihi
-                        </span>
-                      )}
-                      {canViewHqAnalysis && (
-                        <span className="hidden md:inline text-[10px] font-semibold text-suka-text-muted">
-                          · Bukti dokumen lengkap di Export PDF HQ
-                        </span>
-                      )}
+                    </div>
+                    {canViewThresholdAndLoss && jmlFlag > 0 && (
+                      <span className="text-xs font-semibold text-red-700">
+                        {jmlFlag} melebihi toleransi
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Desktop Table */}
+                  <div className="hidden md:block bg-white border border-suka-border/50 rounded-xl overflow-hidden shadow-2xs">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="bg-suka-surface-warm/80 border-b border-suka-border/40 text-[11px] font-bold uppercase tracking-wider text-suka-text-muted">
+                            <th className="py-2.5 px-4">Bahan Baku</th>
+                            <th className="py-2.5 px-3 text-right whitespace-nowrap">Fisik</th>
+                            <th className="py-2.5 px-3 text-right whitespace-nowrap">Sistem</th>
+                            <th className="py-2.5 px-3 text-right whitespace-nowrap">Selisih</th>
+                            {canViewThresholdAndLoss && (
+                              <th className="py-2.5 px-3 whitespace-nowrap">Status Toleransi</th>
+                            )}
+                            <th className="py-2.5 px-4">Keterangan / Analisa</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-suka-border/30 text-xs">
+                          {rows.map(({ it, bahan, name, category, pakaiPos, isFlagged }) => {
+                            const unit = bahan ? bahan.satuan : ''
+                            const thresholdPersen = getThresholdPersen(bahan?.satuan, bahan?.satuan_kecil, bahan?.nama)
+                            const selisihPersenInfo = computeSelisihPersen(it.selisih, it.qty_system)
+                            const toleransi = nilaiToleransiSelisih(
+                              it.selisih,
+                              it.qty_system,
+                              bahan?.satuan,
+                              bahan?.satuan_kecil,
+                              bahan?.nama,
+                              pakaiPos
+                            )
+                            const susutPersen =
+                              toleransi.basis === 'pos' && pakaiPos !== undefined
+                                ? hitungSusutAktualPersen(it.selisih, pakaiPos)
+                                : null
+
+                            const formatGram = (qty: number) =>
+                              bahan
+                                ? formatTriUnitSaldoFromGram(
+                                    qty,
+                                    bahan.satuan,
+                                    bahan.satuan_tengah,
+                                    bahan.faktor_tengah,
+                                    bahan.satuan_kecil,
+                                    bahan.faktor_tampilan
+                                  )
+                                : `${qty} ${unit}`
+
+                            const qtyFisikText = it.qty_fisik !== null ? formatGram(it.qty_fisik) : '-'
+
+                            let targetKitchenText: string | null = null
+                            try {
+                              const parsed = JSON.parse(String(it.catatan || '').replace(/^\[RAW\]\s*/, ''))
+                              if (parsed?.t) targetKitchenText = parsed.t as string
+                            } catch {
+                              // bukan JSON
+                            }
+
+                            const hqCauses = kemungkinanByBahan[it.bahan_baku_id] ?? []
+                            const bomQty = bomUsage[it.bahan_baku_id] ?? 0
+                            const wasteInfo = wasteByBahan[it.bahan_baku_id]
+
+                            return (
+                              <tr
+                                key={it.id}
+                                className={
+                                  isFlagged
+                                    ? 'bg-red-50/40 hover:bg-red-50/70 transition-colors'
+                                    : 'hover:bg-suka-surface-warm/40 transition-colors'
+                                }
+                              >
+                                {/* Nama Bahan */}
+                                <td className="py-2.5 px-4 align-top">
+                                  <div className="font-semibold text-suka-text">{name}</div>
+                                  <div className="text-[11px] text-suka-text-muted mt-0.5">{category || 'Bahan'}</div>
+                                </td>
+
+                                {/* Fisik */}
+                                <td className="py-2.5 px-3 text-right font-semibold text-suka-text whitespace-nowrap tabular-nums align-top">
+                                  {qtyFisikText}
+                                </td>
+
+                                {/* Sistem */}
+                                <td className="py-2.5 px-3 text-right text-suka-text-muted whitespace-nowrap tabular-nums align-top">
+                                  {formatGram(it.qty_system)}
+                                </td>
+
+                                {/* Selisih */}
+                                <td className="py-2.5 px-3 text-right whitespace-nowrap tabular-nums align-top">
+                                  {it.qty_fisik === null ? (
+                                    <span className="text-suka-text-muted">—</span>
+                                  ) : it.selisih === 0 ? (
+                                    <span className="text-suka-text-muted">0</span>
+                                  ) : (
+                                    <div>
+                                      <span
+                                        className={`font-bold ${
+                                          isFlagged
+                                            ? 'text-red-700'
+                                            : it.selisih < 0
+                                              ? 'text-amber-700'
+                                              : 'text-emerald-700'
+                                        }`}
+                                      >
+                                        {it.selisih > 0 ? '+' : ''}
+                                        {formatGram(it.selisih)}
+                                      </span>
+                                      {canViewThresholdAndLoss && (
+                                        <div className="text-[11px] text-suka-text-muted mt-0.5">
+                                          {toleransi.basis === 'pos' && susutPersen !== null
+                                            ? `Susut ${susutPersen.toFixed(1)}%`
+                                            : selisihPersenInfo.formatted}
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
+                                </td>
+
+                                {/* Status Toleransi */}
+                                {canViewThresholdAndLoss && (
+                                  <td className="py-2.5 px-3 whitespace-nowrap align-top">
+                                    {it.qty_fisik === null ? (
+                                      <span className="text-suka-text-muted">Belum hitung</span>
+                                    ) : it.selisih === 0 ? (
+                                      <span className="inline-flex items-center gap-1.5 text-suka-text-muted">
+                                        <span className="size-1.5 rounded-full bg-gray-300" />
+                                        Pas
+                                      </span>
+                                    ) : isFlagged ? (
+                                      <div>
+                                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-red-100/80 text-red-700 text-[11px] font-semibold">
+                                          <span className="size-1.5 rounded-full bg-red-600" />
+                                          {toleransi.lewatKarenaSurplus ? 'Surplus (0%)' : 'Melebihi'}
+                                        </span>
+                                        <div className="text-[10px] text-suka-text-muted mt-0.5">
+                                          Batas {toleransi.basis === 'pos' ? `${thresholdPersen}% POS` : `±${thresholdPersen}%`}
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <div>
+                                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold">
+                                          <span className="size-1.5 rounded-full bg-emerald-500" />
+                                          Dalam Batas
+                                        </span>
+                                        <div className="text-[10px] text-suka-text-muted mt-0.5">
+                                          Batas {toleransi.basis === 'pos' ? `${thresholdPersen}% POS` : `±${thresholdPersen}%`}
+                                        </div>
+                                      </div>
+                                    )}
+                                  </td>
+                                )}
+
+                                {/* Keterangan / Analisa (Tenang, Tanpa Box Warna-Warni) */}
+                                <td className="py-2.5 px-4 align-top text-suka-text-muted max-w-md">
+                                  <div className="space-y-1">
+                                    {bomQty > 0 && (
+                                      <div className="text-[11px]">
+                                        BOM POS: <strong className="text-suka-text">{formatGram(bomQty)}</strong>
+                                      </div>
+                                    )}
+                                    {wasteInfo?.masuk > 0 && (
+                                      <div className="text-[11px]">
+                                        Waste disetujui: <strong className="text-suka-text">{formatGram(wasteInfo.masuk)}</strong>
+                                      </div>
+                                    )}
+                                    {wasteInfo?.belum > 0 && (
+                                      <div className="text-[11px] text-red-700">
+                                        Waste pending: <strong>{formatGram(wasteInfo.belum)}</strong> ({wasteInfo.jmlBelum} laporan)
+                                      </div>
+                                    )}
+                                    {targetKitchenText && (
+                                      <div className="text-[11px] text-emerald-700">
+                                        Target Kitchen: <strong>{targetKitchenText}</strong>
+                                      </div>
+                                    )}
+                                    {it.catatan && !it.catatan.startsWith('[RAW]') && (
+                                      <div className="text-[11px] italic">{it.catatan}</div>
+                                    )}
+                                    {canViewHqAnalysis && it.qty_fisik !== null && Math.abs(it.selisih) > 0.01 && (
+                                      hqLoading && hqCauses.length === 0 ? (
+                                        <span className="text-[11px] italic animate-pulse">Menganalisa HQ...</span>
+                                      ) : hqCauses.length > 0 ? (
+                                        <div className="space-y-1">
+                                          {hqCauses.slice(0, 2).map((k, idx) => (
+                                            <div key={`${k.kategori}-${idx}`} className="text-[11px] leading-snug">
+                                              <div>
+                                                <span
+                                                  className={`font-bold ${
+                                                    k.tingkat === 'tinggi'
+                                                      ? 'text-red-700'
+                                                      : k.tingkat === 'sedang'
+                                                        ? 'text-amber-700'
+                                                        : 'text-suka-text'
+                                                  }`}
+                                                >
+                                                  {k.judul}:
+                                                </span>{' '}
+                                                <span>{k.ringkas}</span>
+                                              </div>
+                                              <SuratJalanDistribusiChips list={k.surat_jalan_terkait} />
+                                            </div>
+                                          ))}
+                                        </div>
+                                      ) : null
+                                    )}
+                                    {!(
+                                      bomQty > 0 ||
+                                      wasteInfo?.masuk > 0 ||
+                                      wasteInfo?.belum > 0 ||
+                                      targetKitchenText ||
+                                      (it.catatan && !it.catatan.startsWith('[RAW]')) ||
+                                      (canViewHqAnalysis && Math.abs(it.selisih) > 0.01 && (hqLoading || hqCauses.length > 0))
+                                    ) && <span className="text-suka-text-muted/40">—</span>}
+                                  </div>
+                                </td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
                     </div>
                   </div>
 
-                  {/* Responsive 3-Column Card Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 items-start">
-                    {rows.map(({ it, bahan, name, category, pakaiPos, isFlagged }) => {
+                  {/* Mobile Compact List */}
+                  <div className="md:hidden bg-white border border-suka-border/50 rounded-xl divide-y divide-suka-border/35 overflow-hidden">
+                    {rows.map(({ it, bahan, name, isFlagged }) => {
                       const unit = bahan ? bahan.satuan : ''
-                      const thresholdPersen = getThresholdPersen(bahan?.satuan, bahan?.satuan_kecil, bahan?.nama)
-                      const selisihPersenInfo = computeSelisihPersen(it.selisih, it.qty_system)
-                      const toleransi = nilaiToleransiSelisih(
-                        it.selisih,
-                        it.qty_system,
-                        bahan?.satuan,
-                        bahan?.satuan_kecil,
-                        bahan?.nama,
-                        pakaiPos
-                      )
-                      const susutPersen =
-                        toleransi.basis === 'pos' && pakaiPos !== undefined
-                          ? hitungSusutAktualPersen(it.selisih, pakaiPos)
-                          : null
-
                       const formatGram = (qty: number) =>
                         bahan
                           ? formatTriUnitSaldoFromGram(
@@ -884,217 +899,36 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
                             )
                           : `${qty} ${unit}`
 
-                      const qtyFisikText = it.qty_fisik !== null ? formatGram(it.qty_fisik) : '-'
-
-                      let targetKitchenText: string | null = null
-                      try {
-                        const parsed = JSON.parse(String(it.catatan || '').replace(/^\[RAW\]\s*/, ''))
-                        if (parsed?.t) targetKitchenText = parsed.t as string
-                      } catch {
-                        // bukan JSON
-                      }
-
-                      const hqCauses = kemungkinanByBahan[it.bahan_baku_id] ?? []
+                      const hqSjList = canViewHqAnalysis
+                        ? (kemungkinanByBahan[it.bahan_baku_id] ?? [])
+                            .flatMap((k) => k.surat_jalan_terkait ?? [])
+                            .slice(0, 2)
+                        : []
 
                       return (
                         <div
                           key={it.id}
-                          className={`p-3 rounded-xl border flex flex-col gap-2 transition-colors ${
-                            isFlagged
-                              ? 'bg-red-50/40 border-suka-danger/40 shadow-2xs'
-                              : it.selisih !== 0
-                                ? 'bg-suka-surface border-amber-300/70 shadow-2xs'
-                                : 'bg-suka-surface border-suka-border/55 hover:border-suka-orange/40'
-                          }`}
+                          className={`p-3 space-y-1.5 ${isFlagged ? 'bg-red-50/40' : ''}`}
                         >
-                          {/* Header Kartu: Nama + Kategori (Kiri) & Selisih (Kanan) */}
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0 space-y-0.5">
-                              <div className="flex items-center gap-1 flex-wrap">
-                                <span className="text-[10px] font-bold uppercase tracking-wide text-suka-brown/70 bg-suka-surface-muted px-1.5 py-0.5 rounded border border-suka-border/40">
-                                  {category || 'Bahan'}
-                                </span>
-                                {isFlagged && (
-                                  <span className="text-[10px] font-extrabold uppercase bg-red-100 text-suka-danger px-1.5 py-0.5 rounded border border-red-200">
-                                    Kritis
-                                  </span>
-                                )}
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-suka-text truncate">{name}</div>
+                              <div className="text-[11px] text-suka-text-muted mt-0.5 tabular-nums">
+                                Fisik {it.qty_fisik !== null ? formatGram(it.qty_fisik) : '-'} · Sistem {formatGram(it.qty_system)}
                               </div>
-                              <h4 className="font-extrabold text-suka-text text-xs uppercase tracking-tight leading-snug">
-                                {name}
-                              </h4>
                             </div>
-
-                            <div className="text-right shrink-0">
-                              {it.qty_fisik === null ? (
-                                <span className="text-[11px] text-gray-400 font-bold italic">Belum hitung</span>
-                              ) : it.selisih === 0 ? (
-                                <span className="inline-block text-[11px] text-gray-500 font-bold bg-suka-surface-muted border border-suka-border/40 px-2 py-0.5 rounded-md">
-                                  Pas (0)
-                                </span>
+                            <div className="text-right shrink-0 tabular-nums">
+                              {it.selisih === 0 ? (
+                                <span className="text-xs text-suka-text-muted">Pas</span>
                               ) : (
-                                <div className="flex flex-col items-end">
-                                  <span
-                                    className={`text-xs font-extrabold px-2 py-0.5 rounded-md border tabular-nums ${
-                                      isFlagged
-                                        ? 'bg-red-100 text-suka-danger border-red-200'
-                                        : it.selisih < 0
-                                          ? 'bg-orange-50 text-orange-700 border-orange-200'
-                                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                    }`}
-                                  >
-                                    {it.selisih > 0 ? '+' : ''}
-                                    {formatGram(it.selisih)}
-                                  </span>
-                                  {canViewThresholdAndLoss && (
-                                    <span
-                                      className={`text-[10px] font-extrabold mt-0.5 tabular-nums ${
-                                        isFlagged
-                                          ? 'text-suka-danger'
-                                          : it.selisih < 0
-                                            ? 'text-orange-700'
-                                            : 'text-emerald-700'
-                                      }`}
-                                    >
-                                      {toleransi.basis === 'pos' && susutPersen !== null
-                                        ? `Susut ${susutPersen.toFixed(1)}%`
-                                        : selisihPersenInfo.formatted}
-                                    </span>
-                                  )}
-                                </div>
+                                <span className={`text-xs font-bold ${isFlagged ? 'text-red-700' : 'text-amber-700'}`}>
+                                  {it.selisih > 0 ? '+' : ''}
+                                  {formatGram(it.selisih)}
+                                </span>
                               )}
                             </div>
                           </div>
-
-                          {/* Baris Fisik vs Sistem */}
-                          <div className="flex items-center justify-between gap-2 text-[11px] bg-suka-surface-warm/70 rounded-lg px-2.5 py-1.5 border border-suka-border/35 tabular-nums">
-                            <span className="text-suka-text-muted">
-                              Fisik: <strong className="text-suka-text">{qtyFisikText}</strong>
-                            </span>
-                            <span className="text-suka-text-muted">
-                              Sistem: <strong className="text-suka-text">{formatGram(it.qty_system)}</strong>
-                            </span>
-                          </div>
-
-                          {/* Info Tambahan (BOM / Waste / Target / Catatan) */}
-                          {(bomUsage[it.bahan_baku_id] > 0 ||
-                            wasteByBahan[it.bahan_baku_id]?.masuk > 0 ||
-                            wasteByBahan[it.bahan_baku_id]?.belum > 0 ||
-                            targetKitchenText ||
-                            (it.catatan && !it.catatan.startsWith('[RAW]'))) && (
-                            <div className="flex flex-wrap gap-1 text-[11px]">
-                              {bomUsage[it.bahan_baku_id] !== undefined && bomUsage[it.bahan_baku_id] > 0 && (
-                                <span className="font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
-                                  🍽️ BOM: <strong>{formatGram(bomUsage[it.bahan_baku_id])}</strong>
-                                </span>
-                              )}
-                              {wasteByBahan[it.bahan_baku_id]?.masuk > 0 && (
-                                <span className="font-semibold text-suka-text-muted bg-gray-100 border border-gray-200 px-2 py-0.5 rounded-md">
-                                  🗑️ Waste disetujui: <strong>{formatGram(wasteByBahan[it.bahan_baku_id].masuk)}</strong>
-                                </span>
-                              )}
-                              {wasteByBahan[it.bahan_baku_id]?.belum > 0 && (
-                                <span className="font-semibold text-suka-danger bg-red-50 border border-red-200 px-2 py-0.5 rounded-md">
-                                  ⏳ Waste pending: <strong>{formatGram(wasteByBahan[it.bahan_baku_id].belum)}</strong> (
-                                  {wasteByBahan[it.bahan_baku_id].jmlBelum})
-                                </span>
-                              )}
-                              {targetKitchenText && (
-                                <span className="font-bold text-suka-success bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
-                                  🎯 Target: {targetKitchenText}
-                                </span>
-                              )}
-                              {it.catatan && !it.catatan.startsWith('[RAW]') && (
-                                <p className="w-full text-[11px] text-suka-text-muted italic">* {it.catatan}</p>
-                              )}
-                            </div>
-                          )}
-
-                          {/* Threshold & Loss Chips (Compact) */}
-                          {canViewThresholdAndLoss && it.qty_fisik !== null && (
-                            <div className="flex flex-wrap items-center gap-1 text-[10px]">
-                              <span className="font-medium text-suka-text-muted bg-suka-surface-muted border border-suka-border/40 px-1.5 py-0.5 rounded">
-                                {toleransi.basis === 'pos' ? (
-                                  <>
-                                    Batas: <strong className="text-suka-brown">{thresholdPersen}% POS</strong>
-                                    {toleransi.batasLossQty !== null && (
-                                      <span className="ml-1 opacity-75">(-{formatGram(Math.round(toleransi.batasLossQty))})</span>
-                                    )}
-                                  </>
-                                ) : (
-                                  <>
-                                    Batas: <strong className="text-suka-brown">±{thresholdPersen}%</strong>
-                                  </>
-                                )}
-                              </span>
-                              {it.selisih !== 0 && (
-                                <span
-                                  className={`font-extrabold uppercase tracking-wide px-1.5 py-0.5 rounded border ${
-                                    isFlagged
-                                      ? 'bg-red-50 text-suka-danger border-red-200'
-                                      : 'bg-emerald-50 text-suka-success border-emerald-200'
-                                  }`}
-                                >
-                                  {toleransi.lewatKarenaSurplus
-                                    ? 'Surplus (Batas 0%)'
-                                    : isFlagged
-                                      ? 'Melebihi Toleransi'
-                                      : 'Dalam Batas'}
-                                </span>
-                              )}
-                            </div>
-                          )}
-
-                          {/* Analisa Penyebab Selisih (Khusus HQ) */}
-                          {canViewHqAnalysis && it.qty_fisik !== null && Math.abs(it.selisih) > 0.01 && (
-                            <div className="pt-1.5 border-t border-suka-border/35 space-y-1">
-                              <div className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-suka-brown">
-                                <SearchCheck className="size-3 text-suka-orange shrink-0" />
-                                <span>Penyebab Selisih (HQ)</span>
-                              </div>
-                              {hqLoading && hqCauses.length === 0 ? (
-                                <p className="text-[11px] text-suka-text-muted italic animate-pulse">
-                                  Menganalisa jejak transaksi...
-                                </p>
-                              ) : hqCauses.length > 0 ? (
-                                <div className="space-y-1">
-                                  {hqCauses.slice(0, 2).map((k, kIdx) => (
-                                    <div
-                                      key={`${k.kategori}-${kIdx}`}
-                                      className={`rounded-lg px-2 py-1 border text-[11px] leading-snug ${
-                                        k.tingkat === 'tinggi'
-                                          ? 'bg-red-50/75 border-red-200 text-suka-brown'
-                                          : k.tingkat === 'sedang'
-                                            ? 'bg-amber-50/80 border-amber-200 text-[#7c3f00]'
-                                            : 'bg-slate-50 border-slate-200 text-slate-700'
-                                      }`}
-                                    >
-                                      <div className="flex items-center gap-1 flex-wrap">
-                                        <span
-                                          className={`px-1 py-0.5 rounded text-[9px] font-extrabold uppercase ${
-                                            k.tingkat === 'tinggi'
-                                              ? 'bg-suka-danger text-white'
-                                              : k.tingkat === 'sedang'
-                                                ? 'bg-amber-600 text-white'
-                                                : 'bg-slate-500 text-white'
-                                          }`}
-                                        >
-                                          {k.tingkat}
-                                        </span>
-                                        <span className="font-bold">{k.judul}</span>
-                                      </div>
-                                      <p className="mt-0.5 text-[11px] opacity-90">{k.ringkas}</p>
-                                    </div>
-                                  ))}
-                                  {hqCauses.length > 2 && (
-                                    <p className="text-[10px] text-suka-text-muted italic">
-                                      +{hqCauses.length - 2} analisa lainnya di Export PDF HQ
-                                    </p>
-                                  )}
-                                </div>
-                              ) : null}
-                            </div>
-                          )}
+                          {hqSjList.length > 0 && <SuratJalanDistribusiChips list={hqSjList} compact />}
                         </div>
                       )
                     })}
@@ -1105,29 +939,21 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
           )}
         </div>
       ) : (
-        <div className="space-y-3">
-          <div className="bg-amber-50/70 border border-amber-200 rounded-xl px-3.5 py-2 text-xs text-amber-900">
-            💡 Bahan di bawah ini <strong>tidak diisi angkanya</strong> saat opname disimpan, sehingga stok sistem tetap aman tanpa penyesuaian.
+        <div className="bg-white border border-suka-border/50 rounded-xl overflow-hidden shadow-2xs">
+          <div className="px-4 py-2.5 bg-suka-surface-warm/70 border-b border-suka-border/40 text-xs text-suka-text-muted">
+            Bahan di bawah ini tidak diisi saat opname sehingga stok sistem tidak diubah.
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
-            {filteredSkipped.map((b) => (
-              <div
-                key={b.id}
-                className="p-3 rounded-xl border border-gray-200 bg-gray-50/70 flex justify-between items-center gap-2 shadow-2xs"
-              >
-                <div className="min-w-0 space-y-0.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wide text-gray-500 bg-gray-200/70 px-1.5 py-0.5 rounded">
-                    {b.kategori || 'Bahan'}
-                  </span>
-                  <h4 className="font-bold text-gray-700 text-xs uppercase truncate">{b.nama}</h4>
-                  <p className="text-[11px] text-gray-400">Satuan: {b.satuan}</p>
-                </div>
-                <span className="text-[10px] font-bold text-gray-500 bg-white border border-gray-300/70 px-2 py-0.5 rounded-md shrink-0">
-                  Dilewati
-                </span>
-              </div>
-            ))}
-          </div>
+          <table className="w-full text-left border-collapse text-xs">
+            <tbody className="divide-y divide-suka-border/30">
+              {filteredSkipped.map((b) => (
+                <tr key={b.id}>
+                  <td className="py-2.5 px-4 font-semibold text-suka-text">{b.nama}</td>
+                  <td className="py-2.5 px-4 text-suka-text-muted">{b.kategori || 'Bahan'}</td>
+                  <td className="py-2.5 px-4 text-right text-suka-text-muted">{b.satuan}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>
@@ -1136,23 +962,11 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
 
 const TIPE_META = {
   bulk: {
-    judul: 'Bulk Material',
-    sub: 'Ditimbang / diukur',
-    toleransi: `Susut POS (Ayam & Sapi ${SUSUT_POS_AYAM_SAPI_PERSEN}%, Kentang ${SUSUT_POS_KENTANG_PERSEN}%, Saos ${SUSUT_POS_SAOS_PERSEN}%) · Bulk lain ±${THRESHOLD_BULK_PERSEN}%`,
-    icon: '⚖️',
-    header: 'bg-suka-surface-tint border-suka-orange/40 border-l-[#f29744]',
-    iconBg: 'bg-suka-orange/20',
-    title: 'text-suka-amber-deep',
-    countChip: 'bg-suka-orange/20 text-suka-amber-deep',
+    judul: 'Bulk Material (Timbang / Ukur)',
+    toleransi: `Susut POS ${SUSUT_POS_AYAM_SAPI_PERSEN}% / ${SUSUT_POS_KENTANG_PERSEN}% / ${SUSUT_POS_SAOS_PERSEN}% · Bulk lain ±${THRESHOLD_BULK_PERSEN}%`,
   },
   count: {
-    judul: 'Count Material',
-    sub: 'Dihitung per satuan',
+    judul: 'Count Material (Hitung Satuan)',
     toleransi: '0%',
-    icon: '🔢',
-    header: 'bg-[#eef2ff] border-[#6366f1]/30 border-l-[#6366f1]',
-    iconBg: 'bg-[#6366f1]/15',
-    title: 'text-[#3730a3]',
-    countChip: 'bg-[#6366f1]/15 text-[#3730a3]',
   },
 } as const

@@ -358,7 +358,7 @@ export async function fetchMutasiBulananHqAction(params: {
 
     if (selisihBahanArr.length > 0) {
       const buktiEndIso = addHoursIso(endIso, 6)
-      const buktiSjPoStartIso = minusDaysIso(endIso, 7)
+      const buktiSjPoStartIso = minusDaysIso(endIso, 14)
 
       const [wasteRes, sjRes, poRes, returRes] = await Promise.all([
         serviceClient
@@ -373,7 +373,7 @@ export async function fetchMutasiBulananHqAction(params: {
           .select(
             'id, document_number, status, created_at, outlets(name), surat_jalan_item(bahan_baku_id, qty_dikirim, qty_terima)',
           )
-          .or(`status.in.(draft,pending,dikirim,in_transit,menunggu_verifikasi),created_at.gte.${buktiSjPoStartIso}`)
+          .gte('created_at', buktiSjPoStartIso)
           .lte('created_at', buktiEndIso)
           .limit(400),
         serviceClient
@@ -381,7 +381,7 @@ export async function fetchMutasiBulananHqAction(params: {
           .select(
             'id, nomor_po, supplier_nama, status, tanggal_po, created_at, updated_at, purchase_order_item(bahan_baku_id, qty_pesan, qty_terima)',
           )
-          .or(`status.in.(draft,dikirim_ke_supplier,sebagian_diterima),created_at.gte.${buktiSjPoStartIso}`)
+          .gte('created_at', buktiSjPoStartIso)
           .lte('created_at', buktiEndIso)
           .limit(300),
         serviceClient
@@ -390,6 +390,7 @@ export async function fetchMutasiBulananHqAction(params: {
             'id, nomor_retur, status, created_at, outlets:outlet_id(name), items:retur_stok_item(bahan_baku_id, qty_klaim)',
           )
           .in('status', ['diajukan', 'disetujui_manager', 'dalam_pengiriman'])
+          .gte('created_at', buktiSjPoStartIso)
           .lte('created_at', buktiEndIso)
           .limit(200),
       ])

@@ -37,11 +37,25 @@ describe('exportOpnameHqPdf helpers', () => {
     )
   })
 
-  it('formatAnalisaDetailPdf menyertakan tingkat keyakinan, uraian detail, dan bukti', () => {
-    const out = formatAnalisaDetailPdf(SAMPLE_KEMUNGKINAN)
+  it('formatAnalisaDetailPdf menyertakan tingkat keyakinan, uraian detail, dokumen tanpa duplikasi, dan menyaring RENDAH', () => {
+    const withLow: KemungkinanSelisihHq[] = [
+      ...SAMPLE_KEMUNGKINAN,
+      {
+        kategori: 'SUSUT_TIDAK_TERCATAT',
+        skor: 30,
+        tingkat: 'rendah',
+        judul: 'Susut Tidak Tercatat',
+        ringkas: 'Noise rendah',
+        detail: 'Seharusnya tidak muncul jika ada TINGGI/SEDANG.',
+        bukti: [],
+      },
+    ]
+    const out = formatAnalisaDetailPdf(withLow)
     expect(out).toContain('1. [TINGGI] Surat Jalan Keluar Belum Selesai')
-    expect(out).toContain('Bukti: SJ-2026-001 -> BNR (dikirim, kirim 5 kg)')
+    expect(out).toContain('Dokumen: SJ-2026-001 -> BNR (dikirim, kirim 5 kg)')
     expect(out).toContain('2. [SEDANG] Salah Hitung Kemasan Utuh')
+    expect(out).not.toContain('[RENDAH]')
+    expect(out).toContain('\n\n')
   })
 
   it('membangun nama file PDF satuan dan rekap secara konsisten', () => {

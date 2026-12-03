@@ -193,7 +193,48 @@ describe('analisaSelisihOpnameHq', () => {
     })
 
     expect(res['ayam'][0].kategori).toBe('PO_TERBUKA')
-    expect(res['ayam'][0].detail).toContain('PO-2026-009')
+    expect(res['ayam'][0].bukti[0]).toContain('PO-2026-009')
+  })
+
+  it('tidak memunculkan PO terbuka atau Retur pending untuk selisih MINUS (arah tidak relevan)', () => {
+    const res = analisaSelisihOpnameHq({
+      items: [
+        {
+          bahan_baku_id: 'ayam',
+          qty_system: 50000,
+          qty_fisik: 40000,
+          selisih: -10000,
+          flagged: true,
+        },
+      ],
+      bahanMap: BAHAN_MAP,
+      purchaseOrders: [
+        {
+          id: 'po-old',
+          nomor_po: 'PO-2026-009',
+          supplier_nama: 'PT Ayam Jaya',
+          status: 'dikirim_ke_supplier',
+          tanggal_po: '2026-12-01',
+          bahan_baku_id: 'ayam',
+          qty_pesan_kecil: 10000,
+          qty_terima_kecil: 0,
+        },
+      ],
+      returPending: [
+        {
+          id: 'ret-1',
+          nomor_retur: 'RET-2026-001',
+          outlet_asal: 'BNR',
+          status: 'dalam_pengiriman',
+          created_at: '2026-12-01T01:00:00Z',
+          bahan_baku_id: 'ayam',
+          qty_klaim_kecil: 2000,
+        },
+      ],
+    })
+
+    expect(res['ayam'].some((k) => k.kategori === 'PO_TERBUKA')).toBe(false)
+    expect(res['ayam'].some((k) => k.kategori === 'RETUR_PENDING')).toBe(false)
   })
 
   it('mendeteksi SJ pending, Retur pending, dan Adjustment manual', () => {

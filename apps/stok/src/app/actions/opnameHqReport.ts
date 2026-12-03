@@ -294,6 +294,7 @@ async function buildHqSessionReports(
   }
 
   const globalQueryStart = minusDaysIso(globalMinStart, 2)
+  const globalFreshDocStart = minusDaysIso(globalMinStart, 14)
   const globalQueryEnd = addHoursIso(latestCutoff, 8)
 
   // Kumpulkan semua bahan_baku_id yang berselisih agar query transaksi lebih ramping
@@ -373,7 +374,7 @@ async function buildHqSessionReports(
         .select(
           'id, nomor_po, supplier_nama, status, tanggal_po, created_at, updated_at, purchase_order_item(bahan_baku_id, qty_pesan, qty_terima)',
         )
-        .or(`status.in.(draft,dikirim_ke_supplier,sebagian_diterima),created_at.gte.${globalQueryStart}`)
+        .gte('created_at', globalFreshDocStart)
         .lte('created_at', globalQueryEnd)
         .limit(300),
       supabase
@@ -382,6 +383,7 @@ async function buildHqSessionReports(
           'id, nomor_retur, status, created_at, outlets:outlet_id(name), items:retur_stok_item(bahan_baku_id, qty_klaim)',
         )
         .in('status', ['diajukan', 'disetujui_manager', 'dalam_pengiriman'])
+        .gte('created_at', globalFreshDocStart)
         .lte('created_at', globalQueryEnd)
         .limit(200),
       supabase
@@ -550,7 +552,8 @@ async function buildHqSessionReports(
       }
     }
 
-    // PO relevan untuk sesi ini
+    // PO relevan untuk sesi ini (maksimal 14 hari sebelum cutoff agar PO basi berbulan lalu tidak ikut)
+    const poFreshMinMs = cutoffMs - 14 * 86400 * 1000
     const poBukti: PoBuktiHq[] = []
     for (const po of poRows) {
       if (po.items.length === 0) continue
@@ -560,7 +563,7 @@ async function buildHqSessionReports(
         po.status.toLowerCase(),
       )
       const inRange = (poMs > startMs - 48 * 3600 * 1000 && poMs <= afterWindowMs) || (updMs > startMs && updMs <= afterWindowMs)
-      if (!inRange && !(isTerbuka && poMs <= afterWindowMs)) continue
+      if (!inRange && !(isTerbuka && poMs >= poFreshMinMs && poMs <= afterWindowMs)) continue
 
       for (const it of po.items) {
         const f = bahanMap[it.bahan_baku_id]?.faktor_tampilan || 1
@@ -578,12 +581,12 @@ async function buildHqSessionReports(
       }
     }
 
-    // Retur outlet belum diterima sebelum cutoff
+    // Retur outlet belum diterima dalam 14 hari terakhir sebelum cutoff
     const returBukti: ReturBuktiHq[] = []
     for (const r of returRows) {
       if (r.items.length === 0) continue
       const rMs = Date.parse(r.created_at)
-      if (rMs > afterWindowMs) continue
+      if (rMs < poFreshMinMs || rMs > afterWindowMs) continue
       for (const it of r.items) {
         const f = bahanMap[it.bahan_baku_id]?.faktor_tampilan || 1
         returBukti.push({

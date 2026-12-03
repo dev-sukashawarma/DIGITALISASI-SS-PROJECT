@@ -96,16 +96,33 @@ export function formatRingkasIndikasiPdf(kemungkinan: KemungkinanSelisihHq[]): s
   return `${top.judul}${extra}`
 }
 
-/** Format blok analisa detail lengkap (judul, tingkat keyakinan, penjelasan, bukti dokumen) untuk PDF. */
-export function formatAnalisaDetailPdf(kemungkinan: KemungkinanSelisihHq[]): string {
+/**
+ * Format blok analisa detail untuk PDF secara rapi & bebas duplikasi:
+ * - Tampilkan maksimal 3 kemungkinan terkuat (urut skor).
+ * - Sembunyikan sinyal [RENDAH] bila sudah ada sinyal [TINGGI]/[SEDANG].
+ * - Pisahkan antar poin dengan baris kosong agar nyaman dibaca.
+ * - Baris "Dokumen:" hanya dicetak bila memang ada bukti dokumen spesifik.
+ */
+export function formatAnalisaDetailPdf(kemungkinan: KemungkinanSelisihHq[], maxItems = 3): string {
   if (!kemungkinan || kemungkinan.length === 0) return '-'
-  return kemungkinan
-    .map((k, idx) => {
-      const level = k.tingkat.toUpperCase()
-      const buktiLine = k.bukti && k.bukti.length > 0 ? `\n   Bukti: ${k.bukti.join(' | ')}` : ''
-      return `${idx + 1}. [${level}] ${k.judul}\n   ${k.detail}${buktiLine}`
-    })
-    .join('\n')
+  const adaKuat = kemungkinan.some((k) => k.tingkat === 'tinggi' || k.tingkat === 'sedang')
+  const relevan = adaKuat ? kemungkinan.filter((k) => k.tingkat !== 'rendah') : kemungkinan
+  const tampil = relevan.slice(0, maxItems)
+
+  const blok = tampil.map((k, idx) => {
+    const level = k.tingkat.toUpperCase()
+    const lines = [`${idx + 1}. [${level}] ${k.judul}`, `   ${k.detail}`]
+    if (k.bukti && k.bukti.length > 0) {
+      lines.push(`   Dokumen: ${k.bukti.join('  |  ')}`)
+    }
+    return lines.join('\n')
+  })
+
+  if (relevan.length > maxItems) {
+    blok.push(`(+${relevan.length - maxItems} indikasi tambahan lainnya)`)
+  }
+
+  return blok.join('\n\n')
 }
 
 export function buildFilenameDetailPdf(session: Pick<OpnameHqSessionReport, 'tanggal' | 'id'>): string {
@@ -517,11 +534,12 @@ export async function exportOpnameHqDetailToPdf(session: OpnameHqSessionReport):
       body: detailBody,
       startY: lastY + 13,
       margin: { left: margin, right: margin },
+      rowPageBreak: 'avoid',
       styles: {
-        fontSize: 7,
-        cellPadding: 2,
+        fontSize: 7.2,
+        cellPadding: 2.4,
         lineColor: [226, 232, 240],
-        lineWidth: 0.2,
+        lineWidth: 0.25,
         textColor: [30, 41, 59],
         overflow: 'linebreak',
         valign: 'top',
@@ -536,7 +554,7 @@ export async function exportOpnameHqDetailToPdf(session: OpnameHqSessionReport):
         0: { halign: 'center', cellWidth: 9 },
         1: { fontStyle: 'bold', cellWidth: 42 },
         2: { halign: 'left', cellWidth: 44 },
-        3: { halign: 'right', fontStyle: 'bold', cellWidth: 26 },
+        3: { halign: 'right', fontStyle: 'bold', cellWidth: 28 },
         4: { halign: 'left' },
       },
       alternateRowStyles: {
@@ -780,11 +798,12 @@ export async function exportOpnameHqRekapToPdf(rekap: OpnameHqRekapReport): Prom
         body: sessionBody,
         startY: sectionY,
         margin: { left: margin, right: margin },
+        rowPageBreak: 'avoid',
         styles: {
-          fontSize: 6.8,
-          cellPadding: 1.8,
+          fontSize: 7,
+          cellPadding: 2.3,
           lineColor: [226, 232, 240],
-          lineWidth: 0.2,
+          lineWidth: 0.25,
           textColor: [30, 41, 59],
           overflow: 'linebreak',
           valign: 'top',
@@ -797,12 +816,12 @@ export async function exportOpnameHqRekapToPdf(rekap: OpnameHqRekapReport): Prom
         },
         columnStyles: {
           0: { halign: 'center', cellWidth: 8 },
-          1: { fontStyle: 'bold', cellWidth: 36 },
-          2: { halign: 'right', cellWidth: 21 },
-          3: { halign: 'right', cellWidth: 21 },
-          4: { halign: 'right', cellWidth: 22 },
+          1: { fontStyle: 'bold', cellWidth: 35 },
+          2: { halign: 'right', cellWidth: 20 },
+          3: { halign: 'right', cellWidth: 20 },
+          4: { halign: 'right', fontStyle: 'bold', cellWidth: 22 },
           5: { halign: 'center', cellWidth: 16 },
-          6: { halign: 'right', fontStyle: 'bold', cellWidth: 24 },
+          6: { halign: 'right', fontStyle: 'bold', cellWidth: 27 },
           7: { halign: 'left' },
         },
         alternateRowStyles: {

@@ -2,17 +2,9 @@ import Link from 'next/link'
 import { cookies } from 'next/headers'
 import { createSupabaseServerClient } from '@suka/auth'
 import { Smartphone, Store, ShoppingCart } from 'lucide-react'
-import { bacaJumlah } from '@/lib/appRetail/jumlahKueri'
+import { awalHariWibIso, muatRingkasanAppRetail } from '@/lib/appRetail/muatData'
 
 export const dynamic = 'force-dynamic'
-
-/** Awal hari ini dalam WIB, dikembalikan sebagai ISO UTC untuk dibandingkan dengan created_at. */
-function awalHariWib(): string {
-  const sekarang = new Date()
-  const wib = new Date(sekarang.getTime() + 7 * 60 * 60 * 1000)
-  wib.setUTCHours(0, 0, 0, 0)
-  return new Date(wib.getTime() - 7 * 60 * 60 * 1000).toISOString()
-}
 
 export default async function AppRetailPage() {
   const cookieStore = await cookies()
@@ -21,21 +13,13 @@ export default async function AppRetailPage() {
     setAll: () => {},
   })
 
-  const [menuRes, outletRes, orderRes] = await Promise.all([
-    supabase.from('menu_items').select('id', { count: 'exact', head: true }).eq('tampil_di_app', true),
-    // Definisi "melayani aplikasi" harus sama dengan GET /api/v1/outlets:
-    // app_enabled DAN bukan marketplace. Tanpa .neq, kartu ini menghitung
-    // outlet virtual yang tidak pernah dilihat pelanggan.
-    supabase.from('outlets').select('id', { count: 'exact', head: true })
-      .eq('app_enabled', true).neq('type', 'marketplace'),
-    supabase.from('orders').select('id', { count: 'exact', head: true })
-      .eq('source', 'app').gte('created_at', awalHariWib()),
-  ])
+  // Kueri dipindah ke lib/appRetail/muatData.ts (dipakai juga alat Hermes app_retail_ringkasan).
+  const r = await muatRingkasanAppRetail(supabase, { dariIso: awalHariWibIso() })
 
   const kartu = [
-    { label: 'Menu tayang di aplikasi', nilai: bacaJumlah(menuRes), ikon: Smartphone, href: '/dashboard/app-retail/menu' },
-    { label: 'Outlet melayani aplikasi', nilai: bacaJumlah(outletRes), ikon: Store, href: '/dashboard/app-retail/outlet' },
-    { label: 'Pesanan aplikasi hari ini', nilai: bacaJumlah(orderRes), ikon: ShoppingCart, href: null },
+    { label: 'Menu tayang di aplikasi', nilai: r.menuTayang, ikon: Smartphone, href: '/dashboard/app-retail/menu' },
+    { label: 'Outlet melayani aplikasi', nilai: r.outletMelayani, ikon: Store, href: '/dashboard/app-retail/outlet' },
+    { label: 'Pesanan aplikasi hari ini', nilai: r.pesanan, ikon: ShoppingCart, href: null },
   ]
 
   return (

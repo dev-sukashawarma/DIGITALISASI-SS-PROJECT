@@ -13,6 +13,10 @@ import { buatKonteksStok } from './stokSumber'
 import { buatKonteksSistem } from './sistemSumber'
 import { buatKonteksReview } from './reviewSumber'
 import { buatKonteksMitra } from './mitraSumber'
+import { buatKonteksFinance2 } from './finance2Sumber'
+import { buatKonteksPersediaan } from './persediaanSumber'
+import { buatKonteksHppTarget } from './hppTargetSumber'
+import { buatKonteksAppRetail } from './appRetailSumber'
 
 export async function konteksHermes(svc: any, sekarang: Date): Promise<KonteksHermes> {
   // Cakupan 'all' = sama dengan role berakses penuh (owner/admin) di layar Rangkuman Penjualan,
@@ -167,5 +171,9 @@ export async function konteksHermes(svc: any, sekarang: Date): Promise<KonteksHe
     sistem: buatKonteksSistem(svc, sekarang),
     review: buatKonteksReview(svc, sekarang),
     mitra: buatKonteksMitra(svc, hariIni),
+    finance2: buatKonteksFinance2(svc, sekarang),
+    persediaan: buatKonteksPersediaan(svc, hariIni),
+    hppTarget: buatKonteksHppTarget(svc, hariIni),
+    appRetail: buatKonteksAppRetail(svc, sekarang),
   }
 }

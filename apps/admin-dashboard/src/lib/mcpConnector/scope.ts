@@ -14,6 +14,7 @@ export const MCP_SCOPES = [
   'sistem',
   'review',
   'mitra',
+  'app_retail',
   'marcom',
   'hr_rinci',
 ] as const
@@ -29,6 +30,7 @@ export const MCP_DEFAULT_SCOPES: readonly McpScope[] = [
   'sistem',
   'review',
   'mitra',
+  'app_retail',
   'marcom',
 ]
 
@@ -81,6 +83,11 @@ export const INFO_SCOPE_MCP: readonly InfoScopeMcp[] = [
     id: 'mitra',
     label: 'Mitra',
     deskripsi: 'Laba rugi outlet mitra, bagi hasil, management fee, serta pengembalian modal (ROI/BEP).',
+  },
+  {
+    id: 'app_retail',
+    label: 'App Retail',
+    deskripsi: 'Aplikasi pelanggan: pesanan & antrean refund, status outlet & menu habis, serta pemakaian voucher (tanpa data pelanggan).',
   },
   {
     id: 'marcom',

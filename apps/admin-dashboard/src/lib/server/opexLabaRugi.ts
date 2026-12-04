@@ -21,6 +21,7 @@ import { barisPayrollDariHr, gantiPayrollDenganHr } from '@/lib/opexDariHr'
 import { terapkanClosingOpex } from '@/lib/closing/terapkanClosingOpex'
 import { hitungRingkasanPayrollHr } from '@/lib/server/ringkasanPayrollHr'
 import { getProrataAuxiliaryDataAction } from '@/app/actions/prorataAuxiliary'
+import { ambilDataProrata } from '@/lib/server/dataProrata'
 import { isLemburExpense } from '@/lib/expenseCategories'
 import { isTestOutlet } from '@/lib/outletFilters'
 import { jakartaDate } from '@/lib/ownerDashboardCache'
@@ -89,7 +90,7 @@ export function jumlahkanOpexLabaRugi(rows: ExpenseRow[], semuaOutlet: boolean):
   return { outlet, pusat, total: outlet + pusat }
 }
 
-async function getRawOpexRangeBundle(from: string, to: string): Promise<RawOpexRangeBundle> {
+async function getRawOpexRangeBundle(from: string, to: string, tanpaSesi = false): Promise<RawOpexRangeBundle> {
   const key = `${from}|${to}`
   const now = Date.now()
   const hit = opexRangeRawMemo.get(key)
@@ -104,7 +105,9 @@ async function getRawOpexRangeBundle(from: string, to: string): Promise<RawOpexR
 
   const promise = Promise.all([
     ambilPengeluaranMentah(createServiceClient(), { from, to, outletId: 'all', source: 'all' }),
-    getProrataAuxiliaryDataAction({ from, to }),
+    // tanpaSesi: pemanggil tanpa sesi login yang sudah diautentikasi sendiri (alat MCP Hermes);
+    // data sama, hanya pemeriksaan peran Server Action yang dilewati.
+    tanpaSesi ? ambilDataProrata(createServiceClient(), { from, to }) : getProrataAuxiliaryDataAction({ from, to }),
     // HR gagal → angka mesin prorata tetap dipakai, sama seperti di Laba Rugi.
     hitungRingkasanPayrollHr({ from, to, outletId: 'ALL_OUTLETS' }).catch(err => {
       console.error('[opex-laba-rugi] ringkasan payroll HR gagal:', err)
@@ -124,10 +127,11 @@ async function getRawOpexRangeBundle(from: string, to: string): Promise<RawOpexR
 export async function susunBarisOpexLabaRugi(
   filter: { from: string; to: string; outletId: string },
   outlets: { id: string; name: string; type?: string; is_active?: boolean }[],
+  opts?: { tanpaSesi?: boolean },
 ): Promise<{ rows: ExpenseRow[]; semuaOutlet: boolean }> {
   const semuaOutlet = !filter.outletId || filter.outletId === 'all'
   const f = { from: filter.from, to: filter.to, outletId: semuaOutlet ? 'all' : filter.outletId, source: 'all' as const }
-  const { mentahAll, aux, hr } = await getRawOpexRangeBundle(f.from, f.to)
+  const { mentahAll, aux, hr } = await getRawOpexRangeBundle(f.from, f.to, opts?.tanpaSesi === true)
 
   const filteredExpenses = semuaOutlet
     ? mentahAll.expenses
@@ -178,7 +182,7 @@ export async function susunBarisOpexLabaRugi(
 export async function hitungOpexLabaRugi(
   filter: { from: string; to: string; outletId: string },
   outlets: { id: string; name: string; type?: string; is_active?: boolean }[],
-  opts?: { skipRoleCheck?: boolean },
+  opts?: { skipRoleCheck?: boolean; tanpaSesi?: boolean },
 ): Promise<OpexLabaRugi> {
   // Memuat pengeluaran & gaji semua outlet lewat service client.
   if (!opts?.skipRoleCheck) {
@@ -197,7 +201,7 @@ export async function hitungOpexLabaRugi(
     return cachedResult.value
   }
 
-  const { rows } = await susunBarisOpexLabaRugi(filter, outlets)
+  const { rows } = await susunBarisOpexLabaRugi(filter, outlets, { tanpaSesi: opts?.tanpaSesi })
   const computed = jumlahkanOpexLabaRugi(rows, semuaOutlet)
   const today = jakartaDate(new Date())
   const ttl = f.to >= today ? OPEX_LIVE_TTL_MS : OPEX_PAST_TTL_MS

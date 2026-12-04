@@ -7,6 +7,10 @@ import { stokPalsu } from './stok/fixture'
 import { sistemPalsu } from './sistem/fixture'
 import { reviewPalsu } from './review/fixture'
 import { mitraPalsu } from './mitra/fixture'
+import { finance2Palsu } from './finance2/fixture'
+import { persediaanPalsu } from './persediaan/fixture'
+import { hppTargetPalsu } from './hppTarget/fixture'
+import { appRetailPalsu } from './appRetail/fixture'
 import type { KonteksPenjualan, OutletInfo } from '@/lib/sukaBot/alat/penjualan'
 
 const outlets: OutletInfo[] = [
@@ -40,7 +44,7 @@ const penjualan: KonteksPenjualan = {
     ],
   }),
 }
-const ctx: KonteksHermes = { penjualan, absensi: absensiPalsu, hrRinci: hrRinciPalsu, finance: financePalsu, stok: stokPalsu, sistem: sistemPalsu, review: reviewPalsu, mitra: mitraPalsu, sekarang: penjualan.sekarang }
+const ctx: KonteksHermes = { penjualan, absensi: absensiPalsu, hrRinci: hrRinciPalsu, finance: financePalsu, stok: stokPalsu, sistem: sistemPalsu, review: reviewPalsu, mitra: mitraPalsu, finance2: finance2Palsu, persediaan: persediaanPalsu, hppTarget: hppTargetPalsu, appRetail: appRetailPalsu, sekarang: penjualan.sekarang }
 
 // §6 spec: pola larangan data per app ada di ./pengecualian (satu sumber, juga dipakai alat baru).
 

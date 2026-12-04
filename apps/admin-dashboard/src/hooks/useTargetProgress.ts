@@ -3,16 +3,10 @@ import { useEffect } from 'react'
 import { createSupabaseBrowserClient } from '@suka/auth'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { isTargetProgressOutletVisible } from '@/lib/targetProgressFilter'
 import { createThrottledRefresher } from '@/lib/realtimeThrottle'
+import { ambilProgressTarget, type TargetProgressRow } from '@/lib/target/papanTarget'
 
-export interface TargetProgressRow {
-  outlet_id: string
-  outlet_name: string
-  target_amount: number
-  omzet_today: number
-  date_value?: string
-}
+export type { TargetProgressRow }
 
 /**
  * Progress target harian semua outlet (untuk dashboard owner).
@@ -24,26 +18,8 @@ export function useTargetProgress(from?: string, to?: string) {
 
   const { data: rows = [], isLoading: loading, refetch } = useQuery<TargetProgressRow[]>({
     queryKey: ['target_progress_global', from, to],
-    queryFn: async () => {
-      let query;
-      if (from && to) {
-        query = supabase.rpc('get_daily_target_progress_range', { p_start_date: from, p_end_date: to })
-      } else {
-        query = supabase.from('daily_target_progress_scoped').select('*')
-      }
-
-      const { data } = await query.order('outlet_name')
-        
-      return (data ?? [])
-        .filter((r: any) => isTargetProgressOutletVisible(r))
-        .map((r: any) => ({
-          outlet_id: r.outlet_id,
-          outlet_name: r.outlet_name,
-          target_amount: Number(r.target_amount) || 0,
-          omzet_today: Number(r.omzet_today) || 0,
-          date_value: r.date_value || new Date().toISOString().split('T')[0]
-        }))
-    },
+    // Pemuatan dipindah ke lib/target/papanTarget.ts (dipakai juga alat Hermes target_harian).
+    queryFn: () => ambilProgressTarget(supabase, from, to),
     staleTime: 15000,
     // Cadangan bila realtime putus; pemicu utama tetap event `orders`.
     refetchInterval: 120_000,

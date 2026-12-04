@@ -8,7 +8,7 @@ import { createSupabaseBrowserClient } from '@suka/auth'
 import { useRole } from '@/components/layout/RoleContext'
 import { OutletCombobox } from '@/components/OutletCombobox'
 import { useOutlets } from '@/hooks/useOutlets'
-import { outletTampilDiPeriode } from '@/lib/outletTutup'
+import { susunPapanTarget } from '@/lib/target/papanTarget'
 import type { PeriodFilterValue, SalesSummaryRow } from '@/lib/types'
 
 import { User } from '@/lib/types'
@@ -111,61 +111,24 @@ export function DailyTargetBoard({ filter, kpiRows }: DailyTargetBoardProps = {}
   );
   const isToday = !isMoreThanOneDay && (!filter?.from || filter.from === todayJakarta);
 
-  // Target harian sempat terus dibuat untuk outlet yang sudah tutup (Rp 5 jt,
-  // capaian 0%). Outlet yang tutup sebelum bulan periode ini disaring keluar.
+  // Penyaringan outlet tutup + penggabungan omzet Kartu 1 dipindah ke
+  // lib/target/papanTarget.ts (dipakai juga alat Hermes target_harian).
   const { data: daftarOutlet = [] } = useOutlets()
-  const rowsTampil = useMemo(() => {
-    const periodeMulai = filter?.from ?? todayJakarta
-    const statusById = new Map(daftarOutlet.map((o) => [o.id, o]))
-    return rows.filter((r) => {
-      const o = statusById.get(r.outlet_id)
-      return !o || outletTampilDiPeriode(o, periodeMulai)
-    })
-  }, [rows, daftarOutlet, filter?.from, todayJakarta])
+  const { rowsTampil, withTarget, achieved } = useMemo(
+    () =>
+      susunPapanTarget({
+        rows,
+        daftarOutlet,
+        periodeMulai: filter?.from ?? todayJakarta,
+        outletIdFilter: filter?.outletId,
+        adaFilter: Boolean(filter),
+        isMoreThanOneDay,
+        localOutletFilter,
+        kpiRows,
+      }),
+    [rows, daftarOutlet, filter, kpiRows, isMoreThanOneDay, localOutletFilter, todayJakarta]
+  )
 
-  const withTarget = useMemo(() => {
-    let baseRows = rowsTampil;
-    
-    if (filter && filter.outletId !== 'all') {
-      baseRows = baseRows.filter(r => r.outlet_id === filter.outletId);
-    } else if (isMoreThanOneDay && localOutletFilter !== 'all') {
-      baseRows = baseRows.filter(r => r.outlet_id === localOutletFilter);
-    }
-
-    const mergedRows = baseRows.map(r => {
-      let currentOmzet = r.omzet_today;
-      if (!isMoreThanOneDay && kpiRows) {
-        const outletKpiRows = kpiRows.filter(k => k.outlet_id === r.outlet_id);
-        if (outletKpiRows.length > 0) {
-          // Basis Omzet Kotor — konsisten dengan historical_daily_targets, multi-day RPC, dan Kartu 1
-          currentOmzet = outletKpiRows.reduce(
-            (sum, k) => sum + (Number(k.omzet) || 0) + (Number(k.total_deductions) || 0),
-            0
-          );
-        } else if (filter) {
-          currentOmzet = 0;
-        }
-      }
-      return {
-        ...r,
-        omzet_today: currentOmzet
-      };
-    });
-
-    return mergedRows
-      .filter((r) => r.target_amount > 0)
-      .map((r) => ({ ...r, pct: r.target_amount > 0 ? (r.omzet_today / r.target_amount) * 100 : 0 }))
-      .sort((a, b) => {
-        if (isMoreThanOneDay && a.date_value && b.date_value) {
-          const dateDiff = new Date(b.date_value).getTime() - new Date(a.date_value).getTime();
-          if (dateDiff !== 0) return dateDiff;
-        }
-        return b.pct - a.pct;
-      });
-  }, [rowsTampil, filter, kpiRows, isMoreThanOneDay, localOutletFilter])
-
-  const achieved = withTarget.filter((r) => r.pct >= 100).length
-  
   const displayedItems = showAll ? withTarget : withTarget.slice(0, previewCount)
   const hasMore = withTarget.length > previewCount
 

@@ -11,6 +11,7 @@ import type { Outlet, MenuOutletPrice } from '@/pos-types'
 import { CATEGORY_GROUPS, OTHER_CATEGORY_GROUP, type CategoryGroupMeta, getSizeRank } from './categoryHelper'
 import { hariIniWib, batasAwalBerlaku } from '@/lib/hpp/batasBerlakuHpp'
 import { revalidateOwnerDashboardCache } from '@/app/actions/ownerDashboard'
+import { barisKanalHpp } from '@/lib/hpp/layarHpp'
 
 // Kunci channel_hpp yang mewakili SS Online — ditulis/direset bersamaan (sama seperti sebelumnya).
 const KUNCI_SS_ONLINE = [
@@ -629,130 +630,8 @@ export default function HppDashboardView({ items, channels }: HppDashboardViewPr
             </thead>
             <tbody className="divide-y divide-gray-100">
               {filteredItems.map((row, idx) => {
-                const isRegulerItem = row.name.toLowerCase().includes('reguler')
-                
-                const hasSsOnlineHpp = row.channelHpp && typeof row.channelHpp === 'object' && (
-                  (row.channelHpp.ss_online !== undefined && row.channelHpp.ss_online !== null && Number(row.channelHpp.ss_online) > 0) ||
-                  (row.channelHpp.tiktok_shop !== undefined && row.channelHpp.tiktok_shop !== null && Number(row.channelHpp.tiktok_shop) > 0) ||
-                  (row.channelHpp.shopee_shop !== undefined && row.channelHpp.shopee_shop !== null && Number(row.channelHpp.shopee_shop) > 0)
-                )
-
-                const isSsOnlineChannel = row.availableOnlineChannels && Array.isArray(row.availableOnlineChannels) &&
-                  row.availableOnlineChannels.some(c => ['ss_online', 'ss-online', 'tiktok_shop', 'shopee_shop'].includes(c.toLowerCase()))
-
-                const isSsOnlineAvailable = hasSsOnlineHpp || isSsOnlineChannel || isRegulerItem
-
-                const isOfflineAvailable = !isRegulerItem && row.isAvailable !== false && (
-                  row.isAvailableOnline === false ||
-                  row.availableOnlineChannels === null ||
-                  row.availableOnlineChannels === undefined ||
-                  !Array.isArray(row.availableOnlineChannels) ||
-                  row.availableOnlineChannels.includes('pos_kasir')
-                )
-
-                const foodAppSlugs = ['gofood', 'grabfood', 'shopeefood']
-                const isFoodAppsAvailable = !isRegulerItem && row.isAvailableOnline !== false && (
-                  row.availableOnlineChannels === null ||
-                  row.availableOnlineChannels === undefined ||
-                  !Array.isArray(row.availableOnlineChannels) ||
-                  row.availableOnlineChannels.some(c => foodAppSlugs.includes(c.toLowerCase().replace(/\s+/g, '')))
-                )
-
-                const isTikTokGoAvailable = !isRegulerItem && row.isAvailableOnline !== false && (
-                  row.availableOnlineChannels && Array.isArray(row.availableOnlineChannels) &&
-                  row.availableOnlineChannels.some(c => ['tiktokgo', 'tiktok_go', 'tiktok'].includes(c.toLowerCase().replace(/\s+/g, '')))
-                )
-
-                const offlineHpp = row.hppOverride !== null ? row.hppOverride : row.hpp
-
-                interface FormattedChannelRow {
-                  channelKey: string
-                  label: string
-                  price: number
-                  hppPusat: number | null
-                  bomHpp: number | null
-                  hppOverride: number | null
-                  isSsOnline: boolean
-                  labelColor: string
-                }
-
-                const channelRows: FormattedChannelRow[] = []
-
-                if (isOfflineAvailable) {
-                  channelRows.push({
-                    channelKey: 'offline',
-                    label: 'OFFLINE',
-                    price: row.price,
-                    hppPusat: offlineHpp,
-                    bomHpp: row.hpp,
-                    hppOverride: row.hppOverride,
-                    isSsOnline: false,
-                    labelColor: 'text-gray-500'
-                  })
-                }
-
-                if (isFoodAppsAvailable) {
-                  let foodAppPrice: number | undefined = undefined
-                  for (const slug of foodAppSlugs) {
-                    if (row.channelPrices[slug] && Number(row.channelPrices[slug]) > 0) {
-                      foodAppPrice = Number(row.channelPrices[slug])
-                      break
-                    }
-                  }
-                  channelRows.push({
-                    channelKey: 'foodapps',
-                    label: 'FOODAPPS',
-                    price: foodAppPrice ?? (row.channelPrices.all_food_apps || row.channelPrices.foodapps || row.price),
-                    hppPusat: offlineHpp,
-                    bomHpp: row.hpp,
-                    hppOverride: row.hppOverride,
-                    isSsOnline: false,
-                    labelColor: 'text-green-600'
-                  })
-                }
-
-                if (isTikTokGoAvailable) {
-                  const ttPrice = row.channelPrices.tiktokgo || row.channelPrices.tiktok_go
-                  const ttHpp = row.channelHpp?.tiktok_go || offlineHpp
-                  channelRows.push({
-                    channelKey: 'tiktok_go',
-                    label: 'TIKTOK GO',
-                    price: (ttPrice !== undefined && ttPrice !== null && Number(ttPrice) > 0) ? Number(ttPrice) : row.price,
-                    hppPusat: ttHpp,
-                    bomHpp: row.hpp,
-                    hppOverride: row.channelHpp?.tiktok_go || row.hppOverride,
-                    isSsOnline: false,
-                    labelColor: 'text-purple-600'
-                  })
-                }
-
-                if (showArchivedSsOnline && isSsOnlineAvailable) {
-                  const ssPrice = row.channelPrices.ss_online || row.channelPrices.tiktok_shop || row.channelPrices.shopee_shop || row.price
-                  const ssHpp = row.channelHpp?.ss_online ?? row.channelHpp?.tiktok_shop ?? row.channelHpp?.shopee_shop ?? (isRegulerItem ? null : offlineHpp)
-                  channelRows.push({
-                    channelKey: 'ss_online',
-                    label: 'SS ONLINE (ARSIP)',
-                    price: (ssPrice !== undefined && ssPrice !== null && Number(ssPrice) > 0) ? Number(ssPrice) : row.price,
-                    hppPusat: ssHpp,
-                    bomHpp: row.hpp,
-                    hppOverride: row.channelHpp?.ss_online ?? null,
-                    isSsOnline: true,
-                    labelColor: 'text-rose-600'
-                  })
-                }
-
-                if (channelRows.length === 0) {
-                  channelRows.push({
-                    channelKey: 'offline',
-                    label: 'OFFLINE',
-                    price: row.price,
-                    hppPusat: offlineHpp,
-                    bomHpp: row.hpp,
-                    hppOverride: row.hppOverride,
-                    isSsOnline: false,
-                    labelColor: 'text-gray-500'
-                  })
-                }
+                // Baris per kanal dipindah ke lib/hpp/layarHpp.ts (dipakai juga alat Hermes hpp_menu).
+                const channelRows = barisKanalHpp(row, showArchivedSsOnline)
 
                 const rowClasses = "flex items-center h-8 border-b border-gray-100 last:border-0";
 

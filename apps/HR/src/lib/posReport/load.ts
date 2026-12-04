@@ -16,6 +16,7 @@ import { unstable_cache } from 'next/cache'
 import { TEST_OUTLET_ID } from '@/lib/outletFiltersPenjualan'
 import {
   DAY_FETCH_CONCURRENCY,
+  addDaysStr,
   eachDateInclusive,
   jakartaRangeIso,
   codeFingerprint,
@@ -32,15 +33,16 @@ const PAGE_SIZE = 1000
 // Sama dengan jeda minimum refresh realtime (20 dtk): berapa pun tab yang
 // terbuka, data hari ini diambil dari database paling banyak 3x per menit.
 const TODAY_MEMO_TTL_MS = 20_000
-// Hari lampau hampir tak pernah berubah; kalau berubah, cache tanggal itu
-// dibuang lewat tag (realtime order lampau, tombol Segarkan Data, impor SS
-// Online). HPP tidak ikut disimpan — dihitung saat laporan diminta — jadi
-// perubahan HPP tidak menunggu cache ini kedaluwarsa.
+// Hari lampau >7 hari hampir tak pernah berubah (TTL 24 jam).
+// Hari 1–7 hari terakhir sering mendapat injeksi audit / koreksi food-apps langsung di DB,
+// sehingga memakai TTL 5 menit di disk & RAM agar cepat sinkron tanpa klik Segarkan manual.
 const PAST_DAY_TTL_S = 86_400
+const RECENT_PAST_WINDOW_DAYS = 7
+const RECENT_PAST_DAY_TTL_S = 300
 const todayMemo = new Map<string, { at: number; promise: Promise<any> }>()
 const MAX_DECODED_PAST_ORDERS = 300_000
 let decodedPastOrdersTotal = 0
-const decodedPastDayMemo = new Map<string, { pos: any[]; ecommerce: any[]; fetchedAt: string; count: number }>()
+const decodedPastDayMemo = new Map<string, { pos: any[]; ecommerce: any[]; fetchedAt: string; count: number; cachedAt: number }>()
 
 const orderTsMemo = new WeakMap<object, number>()
 function getOrderTs(o: any): number {
@@ -161,14 +163,22 @@ export async function loadPosReportOrders(
   const { past, includesToday } = splitRangeByToday(from, to, today)
   const pastDates = past ? eachDateInclusive(past.from, past.to) : []
 
+  const recentCutoff = addDaysStr(today, -RECENT_PAST_WINDOW_DAYS)
+
   const fetchDay = async (date: string) => {
     const gen = String(dayGeneration(date))
+    const isRecentPast = date >= recentCutoff
+    const ttlSeconds = isRecentPast ? RECENT_PAST_DAY_TTL_S : PAST_DAY_TTL_S
     const memoKey = `${scopeKey}|${date}|${gen}`
     const memoHit = decodedPastDayMemo.get(memoKey)
-    if (memoHit) {
+    if (memoHit && Date.now() - memoHit.cachedAt < ttlSeconds * 1000) {
       decodedPastDayMemo.delete(memoKey)
       decodedPastDayMemo.set(memoKey, memoHit)
       return memoHit
+    }
+    if (memoHit) {
+      decodedPastDayMemo.delete(memoKey)
+      decodedPastOrdersTotal = Math.max(0, decodedPastOrdersTotal - memoHit.count)
     }
 
     const { fromIso, toIso } = jakartaRangeIso(date, date)
@@ -179,7 +189,7 @@ export async function loadPosReportOrders(
         // dayGeneration: naik tiap cache tanggal ini dibuang, tersimpan di disk →
         // pembuangan tetap berlaku sesudah restart/redeploy.
         ['pos-report-day-v2', DAY_CACHE_FINGERPRINT, scopeKey, date, gen],
-        { revalidate: PAST_DAY_TTL_S, tags: ['pos-report', posReportDayTag(date)] }
+        { revalidate: ttlSeconds, tags: ['pos-report', posReportDayTag(date)] }
       )()
     } catch (err: any) {
       if (String(err?.message || '').includes('incrementalCache')) {
@@ -197,6 +207,7 @@ export async function loadPosReportOrders(
       ecommerce: decodedEcommerce,
       fetchedAt: encoded.fetchedAt,
       count,
+      cachedAt: Date.now(),
     }
 
     while (decodedPastOrdersTotal + count > MAX_DECODED_PAST_ORDERS && decodedPastDayMemo.size > 0) {

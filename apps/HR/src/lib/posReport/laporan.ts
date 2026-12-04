@@ -39,7 +39,13 @@ import {
 } from '@/lib/posReport/biayaXendit'
 
 /** Cakupan outlet pemanggil. 'all' = akses penuh (owner/admin/... atau kunci Hermes). */
-export type CakupanLaporan = { supabase: any; scopeKey: string; allowedOutletIds: 'all' | string[] }
+export type CakupanLaporan = {
+  supabase: any
+  scopeKey: string
+  allowedOutletIds: 'all' | string[]
+  /** Diisi true HANYA oleh konteks server terverifikasi (Hermes / MCP service-role, tanpa auth.uid()). */
+  bolehBacaXendit?: boolean
+}
 
 export type PosReportRequest = {
   from: string
@@ -342,7 +348,11 @@ async function terapkanBiayaXendit(
   let bayar: BiayaPembayaran[] | null = null
   let cakupan = CAKUPAN_XENDIT_KOSONG
   try {
-    bayar = await muatBiayaPembayaran(scope.supabase, [...new Set(website.map((o) => o.external_order_id as string))])
+    bayar = await muatBiayaPembayaran(
+      scope.supabase,
+      [...new Set(website.map((o) => o.external_order_id as string))],
+      { skipRpcCheck: scope.bolehBacaXendit === true },
+    )
     if (bayar !== null) cakupan = await muatCakupanXendit(scope.supabase, req.from, req.to)
   } catch (e) {
     console.error('Gagal memuat biaya Xendit:', e)

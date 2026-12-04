@@ -6,6 +6,7 @@ import { financePalsu } from './finance/fixture'
 import { stokPalsu } from './stok/fixture'
 import { sistemPalsu } from './sistem/fixture'
 import { reviewPalsu } from './review/fixture'
+import { mitraPalsu } from './mitra/fixture'
 import type { KonteksPenjualan, OutletInfo } from '@/lib/sukaBot/alat/penjualan'
 
 const outlets: OutletInfo[] = [
@@ -39,7 +40,7 @@ const penjualan: KonteksPenjualan = {
     ],
   }),
 }
-const ctx: KonteksHermes = { penjualan, absensi: absensiPalsu, hrRinci: hrRinciPalsu, finance: financePalsu, stok: stokPalsu, sistem: sistemPalsu, review: reviewPalsu, sekarang: penjualan.sekarang }
+const ctx: KonteksHermes = { penjualan, absensi: absensiPalsu, hrRinci: hrRinciPalsu, finance: financePalsu, stok: stokPalsu, sistem: sistemPalsu, review: reviewPalsu, mitra: mitraPalsu, sekarang: penjualan.sekarang }
 
 // §6 spec: pola larangan data per app ada di ./pengecualian (satu sumber, juga dipakai alat baru).
 
@@ -261,6 +262,47 @@ describe('registry alat Hermes', () => {
       expect(k).not.toHaveProperty('bagi_hasil_ke_pusat')
       expect(String(k.arti_laba_akhir)).toContain('Laba Perusahaan')
     }
+  })
+  it('mitra_roi_bep: angka kartu ROI/BEP, outlet tanpa investasi ditandai', async () => {
+    const r = await cari('mitra_roi_bep').jalankan({})
+    expect(r.ok).toBe(true)
+    if (r.ok) {
+      expect(r.data.jumlah_outlet).toBe(2)
+      expect(r.data.jumlah_sudah_bep).toBe(1)
+      expect(r.data.per_outlet).toEqual([
+        expect.objectContaining({ outlet: 'MITRA CIBINONG', status_outlet: 'aktif', modal_investasi: 125_000_000, total_kembali: 135_000_000, persen_kembali: 108, sudah_bep: true }),
+        { outlet: 'MITRA CONDET', status_outlet: 'persiapan', data_investasi: false },
+      ])
+      expect((r.data.per_outlet as any[])[0]).not.toHaveProperty('per_bulan')
+    }
+    const satu = await cari('mitra_roi_bep').jalankan({ outlet: 'cibinong' })
+    expect(satu.ok && (satu.data.per_outlet as any[])[0].per_bulan).toHaveLength(2)
+  })
+  it('mitra_laba_rugi = laba_rugi cakupan mitra', async () => {
+    const a = await cariDes('mitra_laba_rugi').jalankan({ periode: 'rentang', dari: '2026-11-01', sampai: '2026-11-30' })
+    const b = await cariDes('laba_rugi').jalankan({ periode: 'rentang', dari: '2026-11-01', sampai: '2026-11-30', cakupan: 'mitra' })
+    expect(a.ok && b.ok).toBe(true)
+    if (a.ok && b.ok) {
+      expect(a.data.ringkasan).toEqual(b.data.ringkasan)
+      expect(a.data.per_outlet).toEqual(b.data.per_outlet)
+    }
+    const g = await cari('mitra_laba_rugi').jalankan({ periode: 'bulan_lalu', outlet: 'empang' })
+    expect(g.ok).toBe(false)
+  })
+  it('periode September 2026 cakupan mitra memberi catatan closing resmi', async () => {
+    for (const [nama, arg] of [
+      ['mitra_laba_rugi', {}],
+      ['laba_rugi', { cakupan: 'mitra' }],
+      ['mitra_management_fee', {}],
+    ] as const) {
+      const r = await cariDes(nama).jalankan({ periode: 'rentang', dari: '2026-09-01', sampai: '2026-09-30', ...arg })
+      expect(r.ok).toBe(true)
+      expect(JSON.stringify(r)).toContain('mitra_roi_bep')
+    }
+    const internal = await cariDes('laba_rugi').jalankan({ periode: 'rentang', dari: '2026-09-01', sampai: '2026-09-30', cakupan: 'internal' })
+    expect(JSON.stringify(internal)).not.toContain('mitra_roi_bep')
+    const nov = await cariDes('mitra_laba_rugi').jalankan({ periode: 'rentang', dari: '2026-11-01', sampai: '2026-11-30' })
+    expect(JSON.stringify(nov)).not.toContain('mitra_roi_bep')
   })
   it('penjualan_void mengembalikan data pembatalan transaksi POS', async () => {
     const r = await cari('penjualan_void').jalankan({ hari: 1, limit: 10 })

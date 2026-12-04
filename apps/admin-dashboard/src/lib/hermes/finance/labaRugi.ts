@@ -9,6 +9,14 @@ const persen = (n: number) => Math.round((Number(n) || 0) * 10) / 10
 
 export type CakupanAlat = 'global' | 'internal' | 'mitra'
 
+/** Rentang menyentuh September 2026 = bulan closing resmi outlet mitra (Dashboard Mitra/Kemitraan). */
+export function menyentuhClosingMitraSeptember(dari: string, sampai: string): boolean {
+  return dari <= '2026-09-30' && sampai >= '2026-09-01'
+}
+
+export const CATATAN_SEPTEMBER_MITRA =
+  'September 2026 untuk outlet mitra: angka ini = layar Laba Rugi (data sistem). Bagi hasil dan fee resmi September mengikuti closing di Dashboard Kemitraan; pakai alat mitra_roi_bep (per_bulan) untuk angka resmi tersebut.'
+
 export function susunKeluaranLabaRugi(
   h: HasilLabaRugi,
   o: {
@@ -31,6 +39,9 @@ export function susunKeluaranLabaRugi(
   if (o.cakupan !== 'mitra' && h.hasilClosingOpex.catatan) catatan.push(h.hasilClosingOpex.catatan)
   if (h.adaAntarKantong && o.cakupan === 'global') {
     catatan.push('Global memuat transaksi antar-kantong (fee manajemen & margin pasokan bahan mitra), jadi Global tidak sama dengan Internal + Mitra.')
+  }
+  if (o.cakupan !== 'internal' && menyentuhClosingMitraSeptember(o.periode.dari, o.periode.sampai)) {
+    catatan.push(CATATAN_SEPTEMBER_MITRA)
   }
   for (const p of o.peringatan ?? []) catatan.push(`PERINGATAN: ${p}`)
 

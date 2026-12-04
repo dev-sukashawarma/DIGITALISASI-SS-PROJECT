@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { resolvePeriode, type KodePeriode } from '@/lib/sukaBot/periode'
 import { hitungLabaRugi } from '@/lib/labaRugi/hitung'
+import { CATATAN_SEPTEMBER_MITRA, menyentuhClosingMitraSeptember } from '../finance/labaRugi'
 import type { DefinisiAlat, KonteksHermes } from '../registry'
 
 // Komponen P&L yang belum tersedia di alat lain: waste per rentang tanggal & management fee mitra.
@@ -75,7 +76,11 @@ export const ALAT_PNL: DefinisiAlat[] = [
         periode: r.p.label,
         total_management_fee: Math.round(h.managementFeeExpense),
         per_outlet,
-        ...(h.closingMitra ? { catatan: 'Angka mengikuti laporan closing bulan ini (sama dengan layar Laba Rugi Mitra).' } : {}),
+        ...(h.closingMitra
+          ? { catatan: 'Angka mengikuti laporan closing bulan ini (sama dengan layar Laba Rugi Mitra).' }
+          : menyentuhClosingMitraSeptember(r.p.dari, r.p.sampai)
+          ? { catatan: CATATAN_SEPTEMBER_MITRA }
+          : {}),
         ...(peringatan.length ? { peringatan } : {}),
       }
     },

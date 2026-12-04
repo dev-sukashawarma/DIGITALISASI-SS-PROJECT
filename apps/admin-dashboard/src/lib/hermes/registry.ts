@@ -7,6 +7,7 @@ import type { KonteksFinance } from './finance/tipe'
 import type { KonteksStokHermes } from './stok/tipe'
 import type { KonteksSistemHermes } from './sistem/tipe'
 import type { KonteksReview } from './review/tipe'
+import type { KonteksMitra } from './mitra/tipe'
 import { ALAT_PENJUALAN } from './alat/penjualan'
 import { ALAT_ABSENSI } from './alat/absensi'
 import { ALAT_HR_RINCI } from './alat/hrRinci'
@@ -15,6 +16,7 @@ import { ALAT_STOK } from './alat/stok'
 import { ALAT_SISTEM } from './alat/sistem'
 import { ALAT_REVIEW } from './alat/review'
 import { ALAT_PNL } from './alat/pnl'
+import { ALAT_MITRA } from './alat/mitra'
 
 export interface KonteksHermes {
   penjualan: KonteksPenjualan
@@ -24,6 +26,7 @@ export interface KonteksHermes {
   stok: KonteksStokHermes
   sistem: KonteksSistemHermes
   review: KonteksReview
+  mitra: KonteksMitra
   sekarang: Date
 }
 
@@ -50,6 +53,7 @@ export const ALAT_HERMES: DefinisiAlat[] = [
   ...ALAT_SISTEM,
   ...ALAT_REVIEW,
   ...ALAT_PNL,
+  ...ALAT_MITRA,
 ]
 
 export function skemaJson(s: z.ZodType): Record<string, unknown> {

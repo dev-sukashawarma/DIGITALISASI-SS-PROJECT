@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { usePathname } from 'next/navigation'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider, createSupabaseBrowserClient } from '@suka/auth'
 import type { OutletStaffProfile } from '@suka/auth'
@@ -18,6 +19,7 @@ export function Providers({
   children: React.ReactNode
   initialStaff?: OutletStaffProfile | null
 }) {
+  const pathname = usePathname()
   const [supabase] = useState(() => createSupabaseBrowserClient())
   const [queryClient] = useState(
     () =>
@@ -32,6 +34,12 @@ export function Providers({
         },
       })
   )
+
+  // Halaman OAuth consent (/oauth/authorize) mengelola login & verifikasi role sendiri
+  // agar klien ChatGPT/Claude tidak terlempar ke Portal saat belum ada sesi SSO.
+  if (pathname?.startsWith('/oauth/')) {
+    return <>{children}</>
+  }
 
   return (
     <QueryClientProvider client={queryClient}>

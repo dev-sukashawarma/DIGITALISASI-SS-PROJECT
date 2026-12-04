@@ -72,9 +72,12 @@ export function formatTriUnitSaldo(
       }
       
       const parts = []
-      if (whole !== 0 || remainder === 0) parts.push(`${whole} ${satuanBesar}`)
-      if (remainder !== 0) parts.push(`${Math.abs(remainder)} ${satuanTengah}`)
-      return (qty < 0 ? "-" : "") + parts.join(joiner)
+      const absWhole = Math.abs(whole)
+      const absRem = Math.abs(remainder)
+      if (absWhole !== 0 || absRem === 0) parts.push(`${absWhole} ${satuanBesar}`)
+      if (absRem !== 0) parts.push(`${absRem} ${satuanTengah}`)
+      const isZero = absWhole === 0 && absRem === 0
+      return (qty < 0 && !isZero ? '-' : '') + parts.join(joiner)
     }
     return `${round2(qty)} ${satuanBesar}`
   }
@@ -117,6 +120,11 @@ export function formatTriUnitSaldo(
   return formatCompositeSaldo(qty, satuanBesar, satuanKecil, faktorTampilan, multiline)
 }
 
+/**
+ * Format qty pergerakan (delta) langsung dalam satuan kecil, karena angkanya
+ * biasanya kecil (hasil BOM automation) dan lebih masuk akal drpd pecahan
+ * satuan besar (mis. "-0.03 kompan" -> "-480 ml").
+ */
 export function formatCompositeDelta(
   qty: number,
   satuan: string,
@@ -130,6 +138,15 @@ export function formatCompositeDelta(
   return `${converted > 0 ? '+' : ''}${converted} ${satuanKecil}`
 }
 
+/**
+ * Pasangan gram-scale dari formatCompositeDelta -- dipakai bila ledger_stok.qty
+ * SUDAH dalam satuan kecil (gram-scale, lihat saldo_is_gram()). Berbeda dari
+ * formatCompositeDelta yang MENGALIKAN qty (diasumsikan besar-scale) dengan
+ * faktorTampilan, di sini qty sudah smallest-unit -- tinggal dibulatkan &
+ * dilabeli, TANPA perkalian lagi (mengalikan lagi = bug "5296940 Gram" yang
+ * ditemukan di LedgerList 2026-08-04: delta gram-scale 5296.94 dikira
+ * besar-scale lalu dikali faktor 1000 lagi jadi 5296940).
+ */
 export function formatCompositeDeltaFromGram(
   qty: number,
   satuan: string,
@@ -140,6 +157,7 @@ export function formatCompositeDeltaFromGram(
   return `${rounded > 0 ? '+' : ''}${rounded} ${unit}`
 }
 
+/** Pemilih: pakai qty apa adanya (gram-scale) kalau saldo_is_gram, kalau tidak pakai formatCompositeDelta lama (besar-scale, dikali faktor). */
 export function formatCompositeDeltaAdaptive(
   qty: number,
   saldoIsGram: boolean,
@@ -152,6 +170,12 @@ export function formatCompositeDeltaAdaptive(
     : formatCompositeDelta(qty, satuan, satuanKecil, faktorTampilan)
 }
 
+/**
+ * Gabung input 2-field opname (kontainer utuh + sisa dalam satuan kecil)
+ * jadi satu qty_fisik desimal dalam satuan besar.
+ *
+ * Asumsi: faktorTampilan > 0 (dijamin `CHECK (faktor_tampilan > 0)` di DB).
+ */
 export function combineOpnameInput(
   containers: number,
   remainder: number,
@@ -196,16 +220,52 @@ export function convertToBaseUnit(qtyDistribusi: number, b: { satuan: string; sa
   return qtyDistribusi / factor;
 }
 
+/**
+ * stok_balance.saldo gram-scale (saldo_is_gram=true) ke satuan besar --
+ * dipakai untuk membandingkan saldo mentah terhadap qty_diminta/qty_disetujui
+ * (permintaan_bahan_item SELALU dalam satuan besar, skala berbeda dari
+ * saldo gram). faktor_tampilan = jumlah satuan_kecil dalam 1 satuan_besar
+ * (lihat formatTriUnitSaldoFromGram). Tanpa satuan_kecil, gram DAN besar
+ * adalah satuan yang sama -- tak perlu konversi.
+ */
 export function convertGramToBesar(qtyGram: number, b: { satuan_kecil?: string | null; faktor_tampilan?: number | null }): number {
   if (b.satuan_kecil && b.faktor_tampilan) return qtyGram / b.faktor_tampilan
   return qtyGram
 }
 
+/**
+ * Kebalikan convertGramToBesar -- qty besar-scale (mis. input "350 Pack" di
+ * ManualEntryForm, selalu besar-scale apa pun unit yang dipilih user) ke
+ * gram-scale (satuan_kecil), supaya bisa dijumlahkan dengan existingSaldo
+ * yang gram-scale tanpa mencampur skala. Tanpa ini, "+350 Pack" ditulis
+ * mentah sebagai delta 350 ke baris yang satuan_kecil-nya Lembar -- tersimpan
+ * sebagai +350 Lembar (17.5 Pack), bukan +350 Pack (7000 Lembar).
+ */
 export function convertBesarToGram(qtyBesar: number, b: { satuan_kecil?: string | null; faktor_tampilan?: number | null }): number {
   if (b.satuan_kecil && b.faktor_tampilan) return qtyBesar * b.faktor_tampilan
   return qtyBesar
 }
 
+/**
+ * Root cause (2026-08-02/03): stok_balance.saldo tidak punya penanda satuan
+ * per baris. formatCompositeSaldo/formatTriUnitSaldo DI ATAS mengasumsikan
+ * qty sudah dalam satuan besar (Math.trunc(qty) = satuan besar) -- itu benar
+ * untuk baris yang belum pernah diopname dengan form dinamis (masih legacy),
+ * tapi SALAH untuk baris yang sudah "meloncat" ke gram (opname_selisih form
+ * baru menulis total dalam satuan kecil). Contoh nyata: SAPI 8.553,755 gram
+ * yang oleh formatTriUnitSaldo dibaca sebagai "8.553 Blok" (17 ton, mustahil).
+ *
+ * Dua fungsi di bawah ini adalah pasangan "gram-scale" dari fungsi di atas:
+ * mendekomposisi qty yang SUDAH dipastikan dalam satuan kecil (gram/ml/dst),
+ * membagi dari bawah ke atas -- pola yang sama dengan `formatSystemQty` lokal
+ * di OpnameForm.tsx, diekspor di sini agar bisa dipakai ulang lintas
+ * komponen alih-alih disalin-tempel (lihat SPVTable.tsx/CrewList.tsx sebelum
+ * migrasi ini, keduanya menduplikasi algoritma besar-scale yang sama).
+ *
+ * `saldo_is_gram` (computed column dari migration
+ * 20300105000003_saldo_is_gram_and_last_opname_date.sql) adalah penentu mana
+ * yang dipakai -- lihat formatTriUnitSaldoAdaptive/formatCompositeSaldoAdaptive.
+ */
 export function formatCompositeSaldoFromGram(
   totalKecil: number,
   satuan: string,
@@ -217,12 +277,17 @@ export function formatCompositeSaldoFromGram(
     return `${round2(totalKecil)} ${satuan}`
   }
 
-  const sign = totalKecil < 0 ? '-' : ''
   const remaining = Math.abs(totalKecil)
 
-  const besar = Math.trunc(remaining / faktorTampilan)
-  const kecil = round2(remaining - besar * faktorTampilan)
+  let besar = Math.trunc(remaining / faktorTampilan)
+  let kecil = round2(remaining - besar * faktorTampilan)
+  if (kecil >= faktorTampilan) {
+    besar += Math.trunc(kecil / faktorTampilan)
+    kecil = round2(kecil % faktorTampilan)
+  }
 
+  const isZero = besar === 0 && kecil === 0
+  const sign = totalKecil < 0 && !isZero ? '-' : ''
   const separator = sign === '-' ? ' - ' : ' + '
   const joiner = multiline ? `\n${separator.trimStart()}` : separator
   const parts: string[] = []
@@ -247,17 +312,26 @@ export function formatTriUnitSaldoFromGram(
     return formatCompositeSaldoFromGram(totalKecil, satuanBesar, null, null, multiline)
   }
 
-  const sign = totalKecil < 0 ? '-' : ''
   const remaining = Math.abs(totalKecil)
 
   const kecilPerBesar = faktorTampilan
   const kecilPerTengah = faktorTampilan / faktorTengah
 
-  const besar = Math.trunc(remaining / kecilPerBesar)
+  let besar = Math.trunc(remaining / kecilPerBesar)
   const sisaSetelahBesar = remaining - besar * kecilPerBesar
-  const tengah = Math.trunc(sisaSetelahBesar / kecilPerTengah)
-  const kecil = round2(sisaSetelahBesar - tengah * kecilPerTengah)
+  let tengah = Math.trunc(sisaSetelahBesar / kecilPerTengah)
+  let kecil = round2(sisaSetelahBesar - tengah * kecilPerTengah)
+  if (kecil >= kecilPerTengah) {
+    tengah += Math.trunc(kecil / kecilPerTengah)
+    kecil = round2(kecil % kecilPerTengah)
+  }
+  if (tengah >= faktorTengah) {
+    besar += Math.trunc(tengah / faktorTengah)
+    tengah = tengah % faktorTengah
+  }
 
+  const isZero = besar === 0 && tengah === 0 && kecil === 0
+  const sign = totalKecil < 0 && !isZero ? '-' : ''
   const separator = sign === '-' ? ' - ' : ' + '
   const joiner = multiline ? `\n${separator.trimStart()}` : separator
   const parts: string[] = []
@@ -267,6 +341,7 @@ export function formatTriUnitSaldoFromGram(
   return sign + parts.join(joiner)
 }
 
+/** Pemilih: pakai dekomposisi gram-scale kalau saldo_is_gram, kalau tidak pakai besar-scale (perilaku lama, tak berubah). */
 export function formatCompositeSaldoAdaptive(
   qty: number,
   saldoIsGram: boolean,
@@ -286,6 +361,13 @@ export interface TriUnitBreakdown {
   small: number
 }
 
+/**
+ * Versi ANGKA MENTAH (bukan string) dari formatTriUnitSaldoAdaptive, dipakai
+ * layar yang menaruh besar/tengah/kecil di kolom terpisah (SPVTable.tsx,
+ * CrewList.tsx) alih-alih satu baris teks gabungan. Sebelum migrasi ini,
+ * kedua file itu menyalin-tempel algoritma besar-scale yang sama 3-4 kali --
+ * fungsi ini adalah satu sumber kebenarannya.
+ */
 export function decomposeTriUnitRaw(
   qty: number,
   saldoIsGram: boolean,
@@ -305,22 +387,36 @@ export function decomposeTriUnitRaw(
     if (satuanTengah && faktorTengah && satuanKecil && faktorTampilan) {
       const kecilPerBesar = faktorTampilan
       const kecilPerTengah = faktorTampilan / faktorTengah
-      const besar = Math.trunc(remaining / kecilPerBesar)
+      let besar = Math.trunc(remaining / kecilPerBesar)
       const sisa = remaining - besar * kecilPerBesar
-      const tengahVal = Math.trunc(sisa / kecilPerTengah)
-      const kecilVal = Math.round((sisa - tengahVal * kecilPerTengah) * 100) / 100
-      large = besar * sign
+      let tengahVal = Math.trunc(sisa / kecilPerTengah)
+      let kecilVal = Math.round((sisa - tengahVal * kecilPerTengah) * 100) / 100
+      if (kecilVal >= kecilPerTengah) {
+        tengahVal += Math.trunc(kecilVal / kecilPerTengah)
+        kecilVal = round2(kecilVal % kecilPerTengah)
+      }
+      if (tengahVal >= faktorTengah) {
+        besar += Math.trunc(tengahVal / faktorTengah)
+        tengahVal = tengahVal % faktorTengah
+      }
+      large = besar === 0 ? 0 : besar * sign
       medium = tengahVal
       small = kecilVal
     } else if (satuanKecil && faktorTampilan) {
-      const besar = Math.trunc(remaining / faktorTampilan)
-      const kecilVal = Math.round((remaining - besar * faktorTampilan) * 100) / 100
-      large = besar * sign
+      let besar = Math.trunc(remaining / faktorTampilan)
+      let kecilVal = Math.round((remaining - besar * faktorTampilan) * 100) / 100
+      if (kecilVal >= faktorTampilan) {
+        besar += Math.trunc(kecilVal / faktorTampilan)
+        kecilVal = round2(kecilVal % faktorTampilan)
+      }
+      large = besar === 0 ? 0 : besar * sign
       small = kecilVal
     }
     return { large, medium, small }
   }
 
+  // saldo_is_gram=false: perilaku LAMA, tidak diubah -- qty diasumsikan
+  // satuan besar (benar untuk baris yang belum pernah diopname form baru).
   if (satuanTengah && faktorTengah) {
     let whole = Math.trunc(qty)
     let remainderBesar = qty - whole

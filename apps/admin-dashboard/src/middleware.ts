@@ -22,6 +22,20 @@ export function middleware(request: NextRequest) {
     return NextResponse.next()
   }
 
+  // MCP Connector OAuth 2.1 (ChatGPT / Claude): metadata discovery, endpoint OAuth,
+  // layar consent (/oauth/authorize memeriksa sesi & role owner/admin/developer sendiri),
+  // dan endpoint Streamable HTTP (/api/mcp memeriksa Bearer token OAuth sendiri).
+  const p = request.nextUrl.pathname
+  if (
+    p === '/api/mcp' ||
+    p.startsWith('/api/mcp/') ||
+    p.startsWith('/api/oauth/') ||
+    p.startsWith('/oauth/') ||
+    p.startsWith('/.well-known/')
+  ) {
+    return NextResponse.next()
+  }
+
   // Skip enforceAppAccess untuk localhost development
   if (request.nextUrl.hostname === 'localhost') {
     return undefined

@@ -4025,6 +4025,16 @@ Pemicu: admin finance mencoba menjadikan kas kecil "lalamove sayur" Mitra Karawa
 - 🔴 **Celah ditutup:** Server Action `getOwnerDashboardDataFast` dulu menerima `callerScopeOverride` dari pemanggil — dari browser, siapa pun yang login (mis. mitra) bisa meminta cakupan `'all'` dan membaca Ringkasan Bisnis semua outlet (minimal hari lampau yang ter-cache di kunci `all`). Kini cakupan selalu `resolveCallerScope()`; halaman & alat MCP memanggil `muatDataRingkasanBisnis` langsung. **Server Action tidak boleh menerima cakupan/outlet yang boleh dibaca sebagai argumen.**
 - Terbuka: ekspor CSV/PDF Laba Rugi (`lib/export/profitExportFetcher.ts`) masih salinan rumus terpisah tanpa closing Oktober — belum dipindah ke `hitung.ts`. Tes paritas `compositeUnit` admin vs Stok gagal sejak `695819a8b` (sesi lain), bukan dari pekerjaan ini.
 
+## Session 2026-12-04 (lanjutan): Penjaga saldo, batal→waste, finalize_opname, pesanan dipulihkan audit (DB + 4 app)
+
+**Status:** semua di `main` (`76181f17a`, `18ec1ca3f`, `e50ce9f63`, `571fe8dc8`); DB live & terstempel.
+
+- **`ledger_stamp_saldo`** (`20261204170000`): patch darurat `20300256960000` (toleransi residu desimal 0,0001 untuk SJ Condet) disalin dari versi Agustus sehingga diam-diam mencabut pengecualian `waste`/`retur_ke_pusat`/`retur_ke_vendor` dan pesan galat sadar skala. Versi baru = versi 14 Sep + toleransi. Berkas 2030 dipindah keluar dari repo (tak terstempel). **Siapa pun yang menulis ulang fungsi ini: salin dari `20261204170000`, bukan dari berkas 2030.**
+- **Batal pesanan → waste BOM** (`20261204180000`–`182000`, semula bertimestamp 2030 dan sudah diterapkan; berkas diganti nama, versi 2030 lama tetap tercatat): pembatalan yang disetujui / batal paksa dengan "sudah dimasak" → pemakaian dibalik lalu dipotong ulang sebagai waste APPROVED (stok terpotong 1×). Belum: cek `is_bom_enabled`/external order di `create_waste_from_order_bom`, substitusi waterfall, jalur API web tidak atomik, `processVoidOrder` manager & admin hanya cek login + token (tanpa peran/outlet).
+- **`finalize_opname` pakai `accessible_outlet_ids()`** (`20261204183000`, keputusan owner: apa adanya): leader/korlap outlet binaan & BKO kini bisa finalisasi dari Android; **peran pusat (kitchen, SPV, RM, admin, owner, developer) juga bisa finalisasi opname outlet mana pun** — disadari, bertentangan dengan catatan keamanan 13 Agu.
+- **Perlu Dibeli** (finance): dihitung di server + banner. Terbuka: cutoff opname memakai `updated_at`, bukan `finalized_at` (kena 3 opname).
+- **7 pesanan "pembatalan disetujui tapi status selesai" (Okt–Nov, Rp 459.420) BUKAN bug**: dipulihkan sengaja oleh audit karena salah void (catatan "Audit …: Dipulihkan dari salah void / settled in GoBiz"). Omzet benar; `cancellation_requests` tetap `approved` tapi tak dibaca laporan mana pun. Efek samping: pemulihan yang mengisi `external_order_id` membuat BOM tak memotong ulang (guard Pawoon) — sudah terserap opname (±Rp 125 rb). Jatiwaringin #22 menyisakan waste Rp 26.520 yang sebenarnya penjualan; **owner memutuskan dibiarkan**. Usulan ke depan: tombol "Pulihkan pesanan" yang memotong stok ulang, membatalkan waste, dan menutup pengajuan.
+
 ---
 
 **Last updated:** 2026-11-30  

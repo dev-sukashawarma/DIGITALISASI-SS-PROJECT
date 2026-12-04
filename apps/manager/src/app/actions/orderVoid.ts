@@ -91,7 +91,7 @@ export async function searchCompletedOrders(
 
   let q = supabaseAdmin
     .from('orders')
-    .select('id, order_number, customer_name, total_amount, created_at')
+    .select('id, order_number, customer_name, total_amount, created_at, channel, sales_source, source, order_items(menu_item_name, quantity, subtotal)')
     .eq('outlet_id', outletId)
     .eq('status', 'completed')
     .order('created_at', { ascending: false })
@@ -123,7 +123,41 @@ export async function searchCompletedOrders(
   return { success: true, data: data || [] }
 }
 
-export async function forceCancelCompletedOrder(orderId: string, outletId: string, note: string) {
+export async function previewCompletedOrderBomWaste(orderId: string, outletId: string) {
+  const auth = await requireStaffWithOutletAccess(outletId)
+  if ('error' in auth) return { success: false, error: auth.error, data: null }
+  const { supabaseAdmin } = auth
+
+  const { data: order } = await supabaseAdmin
+    .from('orders')
+    .select('id, outlet_id')
+    .eq('id', orderId)
+    .single()
+
+  if (!order || order.outlet_id !== outletId) {
+    return { success: false, error: 'Order tidak ditemukan pada outlet ini', data: null }
+  }
+
+  const { data, error } = await supabaseAdmin.rpc('preview_order_bom_waste', {
+    p_order_id: orderId,
+  })
+  if (error) return { success: false, error: error.message, data: null }
+  // Jangan kirim rincian bahan/gramasi ke client Manager (rahasia resep).
+  return {
+    success: true,
+    data: {
+      total_nilai: Number(data?.total_nilai) || 0,
+      unmapped_menus: Array.isArray(data?.unmapped_menus) ? data.unmapped_menus : [],
+    },
+  }
+}
+
+export async function forceCancelCompletedOrder(
+  orderId: string,
+  outletId: string,
+  note: string,
+  opts?: { isAlreadyMade?: boolean; wastePhotoUrl?: string | null }
+) {
   const trimmedNote = note.trim()
   if (!trimmedNote) return { success: false, error: 'Catatan pembatalan wajib diisi' }
 
@@ -143,15 +177,38 @@ export async function forceCancelCompletedOrder(orderId: string, outletId: strin
     return { success: false, error: 'Hanya order berstatus selesai yang bisa dibatalkan lewat menu ini' }
   }
 
+  const isAlreadyMade = Boolean(opts?.isAlreadyMade)
+  const madeTag = isAlreadyMade ? ' [Sudah Dimasak · Waste]' : ''
+
   const { error: updateErr } = await supabaseAdmin
     .from('orders')
     .update({
       status: 'cancelled',
       cancellation_status: 'approved',
-      cancellation_reason: `Dibatalkan paksa oleh ${staff.name} (${staff.role}): ${trimmedNote}`,
+      cancellation_reason: `Dibatalkan paksa oleh ${staff.name} (${staff.role})${madeTag}: ${trimmedNote}`,
+      void_at: new Date().toISOString(),
+      voided_by: staff.id,
     })
     .eq('id', orderId)
 
   if (updateErr) return { success: false, error: updateErr.message }
-  return { success: true }
+
+  // Jika makanan sudah selesai dimasak: trigger trg_process_bom_stok di atas telah
+  // membalik pemakaian penjualan (+qty adjustment); sekarang potong ulang sebagai
+  // waste BOM APPROVED (-qty waste) -> stok bersih tetap terpotong 1x & biaya masuk Waste.
+  let wasteResult: any = null
+  if (isAlreadyMade) {
+    const { data: wData, error: wErr } = await supabaseAdmin.rpc('create_waste_from_order_bom', {
+      p_order_id: orderId,
+      p_reported_by: staff.id,
+      p_approved_by: staff.id,
+      p_photo_url: opts?.wastePhotoUrl || null,
+      p_notes: trimmedNote,
+      p_source: 'force_cancel',
+    })
+    if (wErr) return { success: false, error: 'Order dibatalkan, tetapi gagal mencatat waste BOM: ' + wErr.message }
+    wasteResult = wData
+  }
+
+  return { success: true, isAlreadyMade, wasteResult }
 }

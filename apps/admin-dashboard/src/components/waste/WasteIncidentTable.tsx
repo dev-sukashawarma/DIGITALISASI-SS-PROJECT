@@ -21,6 +21,23 @@ interface WasteIncidentTableProps {
   onSelect: (row: WasteIncidentRow) => void
   showOutletColumn: boolean
   loading: boolean
+  channelFilter?: string
+  onChannelFilterChange?: (channel: string) => void
+}
+
+const CHANNEL_BADGE_MAP: Record<string, { label: string; cls: string }> = {
+  gofood: { label: 'GoFood', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  grabfood: { label: 'GrabFood', cls: 'bg-green-50 text-green-700 border-green-200' },
+  shopeefood: { label: 'ShopeeFood', cls: 'bg-orange-50 text-orange-700 border-orange-200' },
+  tiktok: { label: 'TikTok', cls: 'bg-slate-100 text-slate-800 border-slate-300' },
+  tiktokgo: { label: 'TikTok Go', cls: 'bg-slate-100 text-slate-800 border-slate-300' },
+  online: { label: 'Online', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+  pos: { label: 'POS', cls: 'bg-suka-cream text-suka-brown border-suka-brown/15' },
+}
+
+function getChannelBadge(ch?: string | null) {
+  const key = (ch || 'pos').toLowerCase()
+  return CHANNEL_BADGE_MAP[key] ?? { label: ch || 'POS', cls: 'bg-suka-cream text-suka-brown border-suka-brown/15' }
 }
 
 const fmtTanggal = (iso: string) => {
@@ -46,6 +63,8 @@ export function WasteIncidentTable({
   onSelect,
   showOutletColumn,
   loading,
+  channelFilter = 'all',
+  onChannelFilterChange,
 }: WasteIncidentTableProps) {
   const [search, setSearch] = useState('')
   const [filterType, setFilterType] = useState<'all' | 'with_photo' | 'claimable'>('all')
@@ -73,7 +92,11 @@ export function WasteIncidentTable({
           r.outlet_name.toLowerCase().includes(q) ||
           r.reason.toLowerCase().includes(q) ||
           (r.reporter_name && r.reporter_name.toLowerCase().includes(q)) ||
-          (r.approver_name && r.approver_name.toLowerCase().includes(q))
+          (r.approver_name && r.approver_name.toLowerCase().includes(q)) ||
+          (r.order_number != null && String(r.order_number).includes(q)) ||
+          (r.sales_channel && r.sales_channel.toLowerCase().includes(q)) ||
+          (r.batch_notes && r.batch_notes.toLowerCase().includes(q)) ||
+          r.menu_items_snapshot.some((m) => m.menu_item_name.toLowerCase().includes(q))
       )
     }
 
@@ -136,6 +159,26 @@ export function WasteIncidentTable({
                 Ada Foto
               </button>
             </div>
+
+            {/* Server-side Channel / Sumber filter */}
+            {onChannelFilterChange && (
+              <select
+                value={channelFilter}
+                onChange={(e) => onChannelFilterChange(e.target.value)}
+                aria-label="Filter sumber atau channel waste"
+                className="px-3 py-1.5 text-xs font-bold bg-suka-cream/60 text-suka-brown border border-suka-brown/15 rounded-xl focus:outline-none focus:border-suka-orange cursor-pointer"
+              >
+                <option value="all">Semua Sumber</option>
+                <option value="order_cancel">Pesanan Batal (Auto-BOM)</option>
+                <option value="foodapps">FoodApps (Go/Grab/Shopee/TikTok)</option>
+                <option value="gofood">GoFood</option>
+                <option value="grabfood">GrabFood</option>
+                <option value="shopeefood">ShopeeFood</option>
+                <option value="tiktok">TikTok</option>
+                <option value="pos">POS (Pesanan Batal)</option>
+                <option value="manual">Input Bahan Manual</option>
+              </select>
+            )}
 
             {/* Search */}
             <div className="relative w-full sm:w-56">
@@ -244,12 +287,41 @@ export function WasteIncidentTable({
                       )}
 
                       <td className="py-3 px-4 sm:px-5 font-bold text-suka-ink group-hover:text-suka-brown transition-colors">
-                        {r.bahan_nama}
+                        {r.is_batch ? (
+                          <div>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span>Pesanan #{r.order_number ?? '-'}</span>
+                              {r.sales_channel && (() => {
+                                const ch = getChannelBadge(r.sales_channel)
+                                return (
+                                  <span className={`px-1.5 py-0.5 rounded-md border text-[10px] font-black uppercase ${ch.cls}`}>
+                                    {ch.label}
+                                  </span>
+                                )
+                              })()}
+                            </div>
+                            {r.menu_items_snapshot.length > 0 && (
+                              <p className="text-[11px] font-medium text-suka-gray-400 truncate max-w-[230px] mt-0.5">
+                                {r.menu_items_snapshot.map((m) => `${m.quantity}x ${m.menu_item_name}`).join(', ')}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          r.bahan_nama
+                        )}
                       </td>
 
                       <td className="py-3 px-4 sm:px-5 text-right whitespace-nowrap text-xs text-suka-gray-600 tabular-nums">
-                        {r.qty_kecil.toLocaleString('id-ID', { maximumFractionDigits: 2 })}{' '}
-                        <span className="text-[10px] text-suka-gray-400 font-medium">{r.satuan_kecil}</span>
+                        {r.is_batch ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-suka-cream text-suka-brown font-bold text-[11px]">
+                            {r.batch_items.length || r.qty} bahan
+                          </span>
+                        ) : (
+                          <>
+                            {r.qty_kecil.toLocaleString('id-ID', { maximumFractionDigits: 2 })}{' '}
+                            <span className="text-[10px] text-suka-gray-400 font-medium">{r.satuan_kecil}</span>
+                          </>
+                        )}
                       </td>
 
                       <td className="py-3 px-4 sm:px-5">

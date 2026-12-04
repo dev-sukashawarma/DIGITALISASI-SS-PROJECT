@@ -14,7 +14,7 @@ const CANCELLATION_APPROVER_ROLES = ['leader', 'area_manager', 'regional_manager
 export async function POST(req: Request) {
   const supabase = getSupabase()
   try {
-    const { token, action } = await req.json() // action: 'approve' | 'reject'
+    const { token, action, override_already_made } = await req.json() // action: 'approve' | 'reject'
 
     if (!token || !action) {
       return NextResponse.json({ error: 'Missing token or action' }, { status: 400 })
@@ -58,40 +58,58 @@ export async function POST(req: Request) {
     }
 
     const newStatus = action === 'approve' ? 'approved' : 'rejected'
+    const finalAlreadyMade =
+      action === 'approve'
+        ? (typeof override_already_made === 'boolean'
+            ? override_already_made
+            : Boolean(request.is_already_made))
+        : Boolean(request.is_already_made)
 
     // 4. Update request status
     const { error: updateReqErr } = await supabase
       .from('cancellation_requests')
-      .update({ status: newStatus, updated_at: new Date().toISOString() })
+      .update({
+        status: newStatus,
+        is_already_made: finalAlreadyMade,
+        updated_at: new Date().toISOString(),
+      })
       .eq('id', request.id)
 
     if (updateReqErr) throw updateReqErr
 
-    // 5. Update order cancellation_status
-    // Jika approved, kasir akan mengecek ordernya dan melihat status approved.
-    // Tapi wait, status order.status sudah 'cancelled' oleh kasir sebelumnya? 
-    // Di logic baru, kasir akan set order.status tetap 'pending' tapi cancellation_status 'pending_approval' ?
-    // Atau kasir sudah set ke 'cancelled' tapi butuh diapprove?
-    // Lebih aman: Kasir membatalkan secara UI (cancelled) tapi real statusnya di database cancellation_status = 'pending_approval'.
-    // Kalau approve -> order tetap cancelled, cancellation_status = 'approved'.
-    // Kalau reject -> order dikembalikan ke pending atau dibatalkan?
-    // Tergantung requirement. Jika "pembatalan harus disetujui", maka kasir tidak bisa mengubah status ke cancelled sampai disetujui.
-    // Tapi requirement awal: kasir minta batal -> link dikirim ke WA -> kasir nunggu / atau order digantung?
-    
     const { error: updateOrderErr } = await supabase
       .from('orders')
       .update({
         cancellation_status: newStatus,
-        // Kalau ditolak, order harus kembali ke status SEBELUM pembatalan
-        // diajukan — bisa 'pending' ATAU 'preparing', bukan selalu 'pending'.
-        // Fallback 'pending' hanya untuk baris lama sebelum kolom ini ada.
-        status: newStatus === 'approved' ? 'cancelled' : (request.previous_order_status ?? 'pending')
+        status: newStatus === 'approved' ? 'cancelled' : (request.previous_order_status ?? 'pending'),
+        ...(newStatus === 'approved'
+          ? { void_at: new Date().toISOString(), voided_by: approval.staff.id }
+          : {}),
       })
       .eq('id', request.order_id)
 
     if (updateOrderErr) throw updateOrderErr
 
-    return NextResponse.json({ success: true, newStatus })
+    let wasteResult: any = null
+    if (newStatus === 'approved' && finalAlreadyMade) {
+      const { data: wData, error: wErr } = await supabase.rpc('create_waste_from_order_bom', {
+        p_order_id: request.order_id,
+        p_reported_by: request.requested_by || approval.staff.id,
+        p_approved_by: approval.staff.id,
+        p_photo_url: request.waste_photo_url || null,
+        p_notes: request.reason || null,
+        p_source: 'order_cancel',
+      })
+      if (wErr) throw wErr
+      wasteResult = wData
+    }
+
+    return NextResponse.json({
+      success: true,
+      newStatus,
+      isAlreadyMade: finalAlreadyMade,
+      wasteResult,
+    })
   } catch (error: any) {
     console.error('Cancellation Action Error:', error)
     return NextResponse.json({ error: error.message }, { status: 500 })

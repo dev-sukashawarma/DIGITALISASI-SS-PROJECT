@@ -12,10 +12,21 @@ function getSupabase() {
 export async function POST(req: Request) {
   const supabase = getSupabase()
   try {
-    const { order_id, reason } = await req.json()
+    const { order_id, reason, is_already_made, waste_photo_url } = await req.json()
+    const isAlreadyMade = Boolean(is_already_made)
+    const wastePhotoUrl = typeof waste_photo_url === 'string' && waste_photo_url.trim()
+      ? waste_photo_url.trim()
+      : null
 
     if (!order_id || !reason) {
       return NextResponse.json({ error: 'Missing order_id or reason' }, { status: 400 })
+    }
+
+    if (isAlreadyMade && !wastePhotoUrl) {
+      return NextResponse.json(
+        { error: 'Foto bukti wajib diunggah untuk pesanan yang sudah selesai dimasak.' },
+        { status: 400 }
+      )
     }
 
     // Insert di bawah pakai service-role client -> trigger DB
@@ -62,7 +73,9 @@ export async function POST(req: Request) {
         // diajukan cancel dari status 'pending' MAUPUN 'preparing', jangan
         // hardcode balik ke 'pending' (lihat action/route.ts).
         previous_order_status: order.status,
-        requested_by: staff.id
+        requested_by: staff.id,
+        is_already_made: isAlreadyMade,
+        waste_photo_url: isAlreadyMade ? wastePhotoUrl : null,
       })
       .select('token')
       .single()
@@ -72,10 +85,13 @@ export async function POST(req: Request) {
     }
 
     // 4b. Update nama crew & alasan di orders agar tampil di histori
+    const madeTag = isAlreadyMade ? ' [Sudah Dimasak · Waste]' : ''
     await supabase
       .from('orders')
       .update({ 
-        cancellation_reason: reason ? `${reason} [Diajukan oleh: ${staffName}]` : `[Diajukan oleh: ${staffName}]`
+        cancellation_reason: reason
+          ? `${reason}${madeTag} [Diajukan oleh: ${staffName}]`
+          : `${madeTag ? `${madeTag.trim()} ` : ''}[Diajukan oleh: ${staffName}]`
       })
       .eq('id', order_id)
 

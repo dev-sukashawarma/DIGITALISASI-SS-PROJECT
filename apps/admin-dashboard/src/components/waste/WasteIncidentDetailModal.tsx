@@ -49,6 +49,17 @@ export function WasteIncidentDetailModal({ isOpen, onClose, row }: WasteIncident
 
   const adaLedger = row.ledger_row_count > 0
   const isClaimable = isClaimableReason(row.reason)
+  const channelLabel = (() => {
+    const s = (row.sales_channel || '').toLowerCase()
+    if (s === 'gofood') return 'GoFood'
+    if (s === 'grabfood') return 'GrabFood'
+    if (s === 'shopeefood') return 'ShopeeFood'
+    if (s === 'tiktok') return 'TikTok'
+    if (s === 'tiktokgo') return 'TikTok Go'
+    if (s === 'online') return 'Online'
+    if (s === 'pos') return 'POS'
+    return row.sales_channel || null
+  })()
 
   return (
     <div
@@ -66,7 +77,14 @@ export function WasteIncidentDetailModal({ isOpen, onClose, row }: WasteIncident
         <div className="px-6 py-4 border-b border-suka-gray-100 flex items-start justify-between gap-4 sticky top-0 bg-white/95 backdrop-blur-md z-10">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="font-extrabold text-suka-brown text-lg tracking-tight">{row.bahan_nama}</h3>
+              <h3 className="font-extrabold text-suka-brown text-lg tracking-tight">
+                {row.is_batch ? `Pesanan #${row.order_number ?? '-'}` : row.bahan_nama}
+              </h3>
+              {row.is_batch && channelLabel && (
+                <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase bg-pink-50 text-pink-700 border border-pink-200/80">
+                  {channelLabel}
+                </span>
+              )}
               <span
                 className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                   isClaimable
@@ -79,6 +97,16 @@ export function WasteIncidentDetailModal({ isOpen, onClose, row }: WasteIncident
             </div>
             <p className="text-xs text-suka-gray-500 font-semibold mt-1">
               Outlet: <strong>{row.outlet_name.replace('SUKA SHAWARMA ', '')}</strong>
+              {row.is_batch && (
+                <>
+                  {' '}· Sumber:{' '}
+                  <strong>
+                    {row.batch_source === 'force_cancel'
+                      ? 'Force-Cancel Order Selesai (Manager)'
+                      : 'Void Order POS → Approval AM'}
+                  </strong>
+                </>
+              )}
             </p>
           </div>
           <button
@@ -128,35 +156,117 @@ export function WasteIncidentDetailModal({ isOpen, onClose, row }: WasteIncident
             )}
           </div>
 
-          {/* Angka & Biaya */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[
-              {
-                label: 'Qty Satuan Besar',
-                value: `${row.qty.toLocaleString('id-ID', { maximumFractionDigits: 4 })} ${row.satuan_besar}`,
-              },
-              {
-                label: 'Qty Satuan Kecil',
-                value: `${row.qty_kecil.toLocaleString('id-ID', { maximumFractionDigits: 2 })} ${row.satuan_kecil}`,
-              },
-              {
-                label: 'HPP / Satuan Kecil',
-                value: rupiah(row.hpp_kecil),
-              },
-              {
-                label: 'Nilai Kerugian',
-                value: rupiah(row.nilai),
-                strong: true,
-              },
-            ].map((f) => (
-              <div key={f.label} className="p-3.5 rounded-2xl bg-suka-cream/50 border border-suka-brown/5">
-                <p className="text-[10px] font-bold text-suka-gray-500 uppercase tracking-wider">{f.label}</p>
-                <p className={`mt-1.5 text-sm font-extrabold tabular-nums ${f.strong ? 'text-rose-700 text-base' : 'text-suka-ink'}`}>
-                  {f.value}
-                </p>
+          {/* Angka & Biaya — Batch Pesanan Batal vs Bahan Mandiri */}
+          {row.is_batch ? (
+            <div className="space-y-4">
+              {row.batch_notes && (
+                <div className="p-3.5 rounded-2xl bg-suka-cream/40 border border-suka-brown/10">
+                  <p className="text-[10px] font-bold text-suka-gray-500 uppercase tracking-wider">
+                    Catatan Pembatalan
+                  </p>
+                  <p className="text-xs font-semibold text-suka-ink mt-1">&ldquo;{row.batch_notes}&rdquo;</p>
+                </div>
+              )}
+
+              {row.menu_items_snapshot.length > 0 && (
+                <div className="p-4 rounded-2xl bg-white border border-suka-gray-200/80 space-y-2">
+                  <p className="text-[11px] font-bold text-suka-gray-500 uppercase tracking-wider">
+                    Menu Pesanan yang Dibatalkan
+                  </p>
+                  <div className="divide-y divide-suka-gray-100 text-xs">
+                    {row.menu_items_snapshot.map((m, i) => (
+                      <div key={i} className="py-1.5 flex items-center justify-between gap-2">
+                        <span className="font-bold text-suka-ink">
+                          {m.quantity}x {m.menu_item_name}
+                        </span>
+                        {typeof m.subtotal === 'number' && m.subtotal > 0 && (
+                          <span className="text-suka-gray-500 tabular-nums">{rupiah(m.subtotal)}</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {row.unmapped_menus.length > 0 && (
+                <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex items-start gap-2.5 text-xs text-amber-900">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold">Menu tanpa resep aktif saat dibatalkan</p>
+                    <p className="mt-0.5">{row.unmapped_menus.join(', ')}</p>
+                  </div>
+                </div>
+              )}
+
+              <div className="rounded-2xl border border-suka-gray-200/80 overflow-hidden">
+                <div className="px-4 py-3 bg-suka-cream/40 border-b border-suka-gray-100 flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-suka-brown uppercase tracking-wider">
+                    Rincian Bahan Baku BOM ({row.batch_items.length} bahan)
+                  </span>
+                  <span className="text-sm font-extrabold text-rose-700 tabular-nums">
+                    Total {rupiah(row.nilai)}
+                  </span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="bg-suka-cream/20 text-left text-suka-gray-500 font-bold border-b border-suka-gray-100">
+                        <th className="py-2 px-4">Bahan Baku</th>
+                        <th className="py-2 px-4 text-right">Qty Kecil</th>
+                        <th className="py-2 px-4 text-right">HPP / Satuan</th>
+                        <th className="py-2 px-4 text-right">Nilai</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-suka-gray-100 font-medium">
+                      {row.batch_items.map((bi) => (
+                        <tr key={bi.id}>
+                          <td className="py-2 px-4 font-bold text-suka-ink">{bi.bahan_nama}</td>
+                          <td className="py-2 px-4 text-right tabular-nums text-suka-gray-600">
+                            {bi.qty_kecil.toLocaleString('id-ID', { maximumFractionDigits: 2 })} {bi.satuan_kecil}
+                          </td>
+                          <td className="py-2 px-4 text-right tabular-nums text-suka-gray-500">
+                            {rupiah(bi.hpp_kecil)}
+                          </td>
+                          <td className="py-2 px-4 text-right tabular-nums font-extrabold text-rose-700">
+                            {rupiah(bi.nilai)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            ))}
-          </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {[
+                {
+                  label: 'Qty Satuan Besar',
+                  value: `${row.qty.toLocaleString('id-ID', { maximumFractionDigits: 4 })} ${row.satuan_besar}`,
+                },
+                {
+                  label: 'Qty Satuan Kecil',
+                  value: `${row.qty_kecil.toLocaleString('id-ID', { maximumFractionDigits: 2 })} ${row.satuan_kecil}`,
+                },
+                {
+                  label: 'HPP / Satuan Kecil',
+                  value: rupiah(row.hpp_kecil),
+                },
+                {
+                  label: 'Nilai Kerugian',
+                  value: rupiah(row.nilai),
+                  strong: true,
+                },
+              ].map((f) => (
+                <div key={f.label} className="p-3.5 rounded-2xl bg-suka-cream/50 border border-suka-brown/5">
+                  <p className="text-[10px] font-bold text-suka-gray-500 uppercase tracking-wider">{f.label}</p>
+                  <p className={`mt-1.5 text-sm font-extrabold tabular-nums ${f.strong ? 'text-rose-700 text-base' : 'text-suka-ink'}`}>
+                    {f.value}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* Jejak Waktu & Approval */}
           <div className="p-4 rounded-2xl bg-white border border-suka-gray-200/80 space-y-3">

@@ -75,6 +75,16 @@ export type PendingWasteItem = {
   created_at: string
 }
 
+export type WasteHistoryBatchIngredient = {
+  id: string
+  bahan_nama: string
+  satuan: string
+  satuan_kecil: string
+  qty: number
+  qty_kecil: number
+  nilai_waste: number
+}
+
 export type WasteHistoryItem = {
   id: string
   outlet_id: string
@@ -96,6 +106,14 @@ export type WasteHistoryItem = {
   approver_name: string | null
   created_at: string
   updated_at: string
+  is_batch?: boolean
+  batch_id?: string | null
+  order_number?: number | null
+  sales_channel?: string | null
+  batch_notes?: string | null
+  menu_items_snapshot?: { menu_item_name: string; quantity: number; subtotal?: number }[]
+  unmapped_menus?: string[]
+  batch_items?: WasteHistoryBatchIngredient[]
 }
 
 export type WasteSummaryData = {
@@ -365,54 +383,16 @@ export async function getWasteHistory(params: {
     const limit = Math.max(1, Math.min(100, params.limit || 20))
     const offset = (page - 1) * limit
 
-    let query = supabaseAdmin
-      .from('stok_waste_reports')
-      .select(
-        `
-        id,
-        outlet_id,
-        bahan_baku_id,
-        qty,
-        reason,
-        photo_url,
-        status,
-        rejection_reason,
-        created_at,
-        updated_at,
-        outlets!inner (
-          id,
-          name,
-          type
-        ),
-        bahan_baku!inner (
-          id,
-          nama,
-          satuan,
-          satuan_kecil,
-          faktor_konversi,
-          faktor_tengah,
-          faktor_tampilan
-        ),
-        reporter:outlet_staff!reported_by (
-          id,
-          name
-        ),
-        approver:outlet_staff!approved_by (
-          id,
-          name
-        )
-      `,
-        { count: 'exact' }
-      )
-      .neq('outlet_id', TEST_OUTLET_ID)
-      .gte('created_at', `${params.from}T00:00:00+07:00`)
-      .lte('created_at', `${params.to}T23:59:59.999+07:00`)
+    let scopeFilter: (q: any) => any = (q) => q
 
     // Status filter
     if (params.status && params.status !== 'all') {
-      query = query.eq('status', params.status)
+      const st = params.status
+      const prev = scopeFilter
+      scopeFilter = (q) => prev(q).eq('status', st)
     } else {
-      query = query.in('status', ['APPROVED', 'REJECTED'])
+      const prev = scopeFilter
+      scopeFilter = (q) => prev(q).in('status', ['APPROVED', 'REJECTED'])
     }
 
     // Outlet filter
@@ -420,25 +400,82 @@ export async function getWasteHistory(params: {
       if (params.outletId === TEST_OUTLET_ID || (!isAllOutlets && !accessibleOutletIds.includes(params.outletId))) {
         return { success: true, data: [], totalCount: 0, page, totalPages: 0 }
       }
-      query = query.eq('outlet_id', params.outletId)
+      const oid = params.outletId
+      const prev = scopeFilter
+      scopeFilter = (q) => prev(q).eq('outlet_id', oid)
     } else if (!isAllOutlets) {
       if (accessibleOutletIds.length === 0) {
         return { success: true, data: [], totalCount: 0, page, totalPages: 0 }
       }
-      query = query.in('outlet_id', accessibleOutletIds)
+      const prev = scopeFilter
+      scopeFilter = (q) => prev(q).in('outlet_id', accessibleOutletIds)
     }
 
-    query = query.order('created_at', { ascending: false }).range(offset, offset + limit - 1)
+    const buildHistoryQuery = () =>
+      scopeFilter(
+        supabaseAdmin
+          .from('stok_waste_reports')
+          .select(
+            `
+            id,
+            batch_id,
+            ref_order_id,
+            outlet_id,
+            bahan_baku_id,
+            qty,
+            reason,
+            photo_url,
+            status,
+            rejection_reason,
+            created_at,
+            updated_at,
+            outlets!inner (
+              id,
+              name,
+              type
+            ),
+            bahan_baku!inner (
+              id,
+              nama,
+              satuan,
+              satuan_kecil,
+              faktor_konversi,
+              faktor_tengah,
+              faktor_tampilan
+            ),
+            reporter:outlet_staff!reported_by (
+              id,
+              name
+            ),
+            approver:outlet_staff!approved_by (
+              id,
+              name
+            ),
+            batch:stok_waste_batches (
+              id,
+              order_number,
+              sales_channel,
+              source,
+              notes,
+              photo_url,
+              menu_items_snapshot,
+              unmapped_menus
+            )
+          `
+          )
+          .neq('outlet_id', TEST_OUTLET_ID)
+          .gte('created_at', `${params.from}T00:00:00+07:00`)
+          .lte('created_at', `${params.to}T23:59:59.999+07:00`)
+      )
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
 
-    const { data: rawReports, count, error: reqErr } = await query
-    if (reqErr) throw reqErr
+    const rawRes = await fetchAllRows<any>(buildHistoryQuery)
+    if (rawRes.error) throw new Error(rawRes.error)
 
-    const validReports = (rawReports || []).filter((r: any) => !isTestOutlet(r.outlets))
-    const totalCount = count || 0
-    const totalPages = Math.ceil(totalCount / limit) || 1
-
+    const validReports = (rawRes.data || []).filter((r: any) => !isTestOutlet(r.outlets))
     if (validReports.length === 0) {
-      return { success: true, data: [], totalCount: 0, page, totalPages }
+      return { success: true, data: [], totalCount: 0, page, totalPages: 1 }
     }
 
     // Fetch prices & kemasan_qty for bahan_baku
@@ -456,34 +493,97 @@ export async function getWasteHistory(params: {
       })
     }
 
-    const formattedData: WasteHistoryItem[] = validReports.map((r: any) => {
+    // Kelompokkan baris yang punya batch_id agar 1 order batal = 1 baris riwayat
+    const grouped: WasteHistoryItem[] = []
+    const batchMap = new Map<string, WasteHistoryItem>()
+
+    for (const r of validReports) {
       const calc = computeCanonicalWasteRow(r.qty, r.bahan_baku, priceMap.get(r.bahan_baku_id))
-
-      return {
-        id: r.id,
-        outlet_id: r.outlet_id,
-        outlet_name: r.outlets?.name || 'Unknown Outlet',
-        bahan_baku_id: r.bahan_baku_id,
-        bahan_nama: r.bahan_baku?.nama || 'Bahan Tidak Diketahui',
-        satuan: calc.satuan,
-        satuan_kecil: calc.satuan_kecil,
-        qty: calc.qty,
-        qty_kecil: calc.qty_kecil,
-        harga_beli: calc.harga_beli,
-        hpp_kecil: calc.hpp_kecil,
-        nilai_waste: calc.nilai_waste,
-        reason: r.reason,
-        photo_url: r.photo_url,
-        status: r.status,
-        rejection_reason: r.rejection_reason,
-        reporter_name: r.reporter?.name || 'Kru Outlet',
-        approver_name: r.approver?.name || null,
-        created_at: r.created_at,
-        updated_at: r.updated_at,
+      if (r.batch_id) {
+        const existing = batchMap.get(r.batch_id)
+        const ingredient: WasteHistoryBatchIngredient = {
+          id: r.id,
+          bahan_nama: r.bahan_baku?.nama || 'Bahan Tidak Diketahui',
+          satuan: calc.satuan,
+          satuan_kecil: calc.satuan_kecil,
+          qty: calc.qty,
+          qty_kecil: calc.qty_kecil,
+          nilai_waste: calc.nilai_waste,
+        }
+        if (existing) {
+          existing.nilai_waste += calc.nilai_waste
+          existing.batch_items!.push(ingredient)
+          existing.qty = existing.batch_items!.length
+          existing.qty_kecil = existing.batch_items!.length
+          existing.bahan_nama = `Pesanan #${existing.order_number ?? '-'} (${existing.batch_items!.length} bahan)`
+        } else {
+          const b = r.batch || {}
+          const orderNum = b.order_number ?? null
+          const item: WasteHistoryItem = {
+            id: r.batch_id,
+            outlet_id: r.outlet_id,
+            outlet_name: r.outlets?.name || 'Unknown Outlet',
+            bahan_baku_id: r.bahan_baku_id,
+            bahan_nama: `Pesanan #${orderNum ?? '-'} (1 bahan)`,
+            satuan: 'bahan',
+            satuan_kecil: 'bahan',
+            qty: 1,
+            qty_kecil: 1,
+            harga_beli: 0,
+            hpp_kecil: 0,
+            nilai_waste: calc.nilai_waste,
+            reason: r.reason,
+            photo_url: b.photo_url || r.photo_url || null,
+            status: r.status,
+            rejection_reason: r.rejection_reason,
+            reporter_name: r.reporter?.name || 'Kru Outlet',
+            approver_name: r.approver?.name || null,
+            created_at: r.created_at,
+            updated_at: r.updated_at,
+            is_batch: true,
+            batch_id: r.batch_id,
+            order_number: orderNum,
+            sales_channel: b.sales_channel || null,
+            batch_notes: b.notes || null,
+            menu_items_snapshot: Array.isArray(b.menu_items_snapshot) ? b.menu_items_snapshot : [],
+            unmapped_menus: Array.isArray(b.unmapped_menus) ? b.unmapped_menus : [],
+            batch_items: [ingredient],
+          }
+          batchMap.set(r.batch_id, item)
+          grouped.push(item)
+        }
+      } else {
+        grouped.push({
+          id: r.id,
+          outlet_id: r.outlet_id,
+          outlet_name: r.outlets?.name || 'Unknown Outlet',
+          bahan_baku_id: r.bahan_baku_id,
+          bahan_nama: r.bahan_baku?.nama || 'Bahan Tidak Diketahui',
+          satuan: calc.satuan,
+          satuan_kecil: calc.satuan_kecil,
+          qty: calc.qty,
+          qty_kecil: calc.qty_kecil,
+          harga_beli: calc.harga_beli,
+          hpp_kecil: calc.hpp_kecil,
+          nilai_waste: calc.nilai_waste,
+          reason: r.reason,
+          photo_url: r.photo_url,
+          status: r.status,
+          rejection_reason: r.rejection_reason,
+          reporter_name: r.reporter?.name || 'Kru Outlet',
+          approver_name: r.approver?.name || null,
+          created_at: r.created_at,
+          updated_at: r.updated_at,
+          is_batch: false,
+        })
       }
-    })
+    }
 
-    return { success: true, data: formattedData, totalCount, page, totalPages }
+    const totalCount = grouped.length
+    const totalPages = Math.ceil(totalCount / limit) || 1
+    const pageItems = grouped.slice(offset, offset + limit)
+
+    return { success: true, data: pageItems, totalCount, page, totalPages }
   } catch (err: any) {
     console.error('getWasteHistory error:', err)
     return { success: false, data: [], totalCount: 0, page: 1, totalPages: 1, error: err.message }
@@ -526,6 +626,7 @@ export async function getWasteSummary(params: {
           .from('stok_waste_reports')
           .select(`
             id,
+            batch_id,
             outlet_id,
             bahan_baku_id,
             qty,
@@ -581,7 +682,12 @@ export async function getWasteSummary(params: {
     if (appErr) throw appErr
 
     const approvedItems = (approvedList || []).filter((r: any) => !isTestOutlet(r.outlets))
-    const totalIncidents = approvedItems.length
+    // 1 batch pesanan dibatalkan = 1 insiden (identik dengan get_waste_summary_v2)
+    const incidentKeys = new Set<string>()
+    for (const item of approvedItems as any[]) {
+      incidentKeys.add(item.batch_id ? `b:${item.batch_id}` : `r:${item.id}`)
+    }
+    const totalIncidents = incidentKeys.size
 
     if (totalIncidents === 0) {
       return {

@@ -49,12 +49,17 @@ export async function getVoidOrders() {
         status,
         created_at,
         token,
+        is_already_made,
+        waste_photo_url,
         orders (
           order_number,
           customer_name,
           total_amount,
           status,
           outlet_id,
+          channel,
+          sales_source,
+          source,
           outlets (
             id,
             name,
@@ -100,6 +105,29 @@ export async function getVoidOrders() {
        return { success: false, data: [], error: 'Akses ditolak' }
     }
 
+    // Muat ringkasan estimasi kerugian (Rp) & menu tanpa resep (TANPA gramasi bahan baku)
+    // untuk semua pengajuan void agar AM bisa menandai "Sudah selesai dimasak" secara 2-arah
+    // termasuk untuk void dari POS Tablet Native.
+    const bomPreviewMap = new Map<string, { total_nilai: number; unmapped_menus: string[] }>()
+    const orderIdsToPreview = Array.from(
+      new Set(filteredRequests.map((r: any) => r.order_id).filter(Boolean))
+    )
+    if (orderIdsToPreview.length > 0) {
+      await Promise.all(
+        orderIdsToPreview.map(async (orderId: string) => {
+          const { data: previewData } = await supabaseAdmin.rpc('preview_order_bom_waste', {
+            p_order_id: orderId,
+          })
+          if (previewData) {
+            bomPreviewMap.set(orderId, {
+              total_nilai: Number(previewData.total_nilai) || 0,
+              unmapped_menus: Array.isArray(previewData.unmapped_menus) ? previewData.unmapped_menus : [],
+            })
+          }
+        })
+      )
+    }
+
     const formattedData = filteredRequests.map((r: any) => ({
       id: r.id,
       order_id: r.order_id,
@@ -107,9 +135,16 @@ export async function getVoidOrders() {
       status: r.status,
       created_at: r.created_at,
       token: r.token,
+      is_already_made: Boolean(r.is_already_made),
+      waste_photo_url: r.waste_photo_url || null,
+      bom_preview: bomPreviewMap.get(r.order_id) || null,
       order_number: r.orders?.order_number,
       customer_name: r.orders?.customer_name,
       total_amount: r.orders?.total_amount,
+      sales_source:
+        r.orders?.channel ||
+        r.orders?.sales_source ||
+        (r.orders?.source === 'online' ? 'online' : 'pos'),
       outlet_name: r.orders?.outlets?.name || 'Unknown Outlet',
       requester_name: r.outlet_staff?.name || 'Unknown Staff',
       order_items: r.orders?.order_items || []
@@ -122,7 +157,11 @@ export async function getVoidOrders() {
   }
 }
 
-export async function processVoidOrder(tokenId: string, action: 'approve' | 'reject') {
+export async function processVoidOrder(
+  tokenId: string,
+  action: 'approve' | 'reject',
+  overrideAlreadyMade?: boolean
+) {
   try {
     const headersList = await headers()
     const staff = parseStaffHeader(headersList.get(STAFF_HEADER))
@@ -158,11 +197,21 @@ export async function processVoidOrder(tokenId: string, action: 'approve' | 'rej
     }
 
     const newStatus = action === 'approve' ? 'approved' : 'rejected'
+    const finalAlreadyMade =
+      action === 'approve'
+        ? (typeof overrideAlreadyMade === 'boolean'
+            ? overrideAlreadyMade
+            : Boolean(request.is_already_made))
+        : Boolean(request.is_already_made)
 
     // Update request
     const { error: updateReqErr } = await supabaseAdmin
       .from('cancellation_requests')
-      .update({ status: newStatus, updated_at: new Date().toISOString() })
+      .update({
+        status: newStatus,
+        is_already_made: finalAlreadyMade,
+        updated_at: new Date().toISOString(),
+      })
       .eq('id', request.id)
 
     if (updateReqErr) throw updateReqErr
@@ -182,9 +231,15 @@ export async function processVoidOrder(tokenId: string, action: 'approve' | 'rej
     }
 
     if (newStatus === 'approved') {
+      const overrideNote =
+        Boolean(request.is_already_made) && !finalAlreadyMade
+          ? ' [Diubah AM: Belum dimasak]'
+          : ''
       updatePayload.cancellation_reason = currentReason
-        ? `${currentReason} (Disetujui AM: ${staff.name})`
-        : `Disetujui AM: ${staff.name}`
+        ? `${currentReason}${overrideNote} (Disetujui AM: ${staff.name})`
+        : `Disetujui AM: ${staff.name}${overrideNote}`
+      updatePayload.void_at = new Date().toISOString()
+      updatePayload.voided_by = staff.id
     }
 
     // Update order
@@ -195,7 +250,22 @@ export async function processVoidOrder(tokenId: string, action: 'approve' | 'rej
 
     if (updateOrderErr) throw updateOrderErr
 
-    return { success: true, newStatus }
+    // Jika disetujui & makanan sudah selesai dimasak -> otomatis potong stok BOM sebagai waste
+    let wasteResult: any = null
+    if (newStatus === 'approved' && finalAlreadyMade) {
+      const { data: wData, error: wErr } = await supabaseAdmin.rpc('create_waste_from_order_bom', {
+        p_order_id: request.order_id,
+        p_reported_by: request.requested_by || staff.id,
+        p_approved_by: staff.id,
+        p_photo_url: request.waste_photo_url || null,
+        p_notes: request.reason || null,
+        p_source: 'order_cancel',
+      })
+      if (wErr) throw wErr
+      wasteResult = wData
+    }
+
+    return { success: true, newStatus, isAlreadyMade: finalAlreadyMade, wasteResult }
   } catch (err: any) {
     console.error('Process void order error:', err)
     return { success: false, error: err.message }

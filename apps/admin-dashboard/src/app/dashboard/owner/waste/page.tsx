@@ -38,13 +38,14 @@ export default function WastePage() {
   const { filter, setFilter, lockedOutletId } = useScopedFilter()
 
   const [page, setPage] = useState(1)
+  const [channelFilter, setChannelFilter] = useState<string>('all')
   const [selected, setSelected] = useState<WasteIncidentRow | null>(null)
 
   const prev = useMemo(() => previousRange({ from: filter.from, to: filter.to }), [filter.from, filter.to])
 
   const summary = useWasteSummary(filter)
   const summaryPrev = useWasteSummary(filter, { rangeOverride: prev })
-  const incidents = useWasteIncidents(filter, page)
+  const incidents = useWasteIncidents(filter, page, channelFilter)
   const budgetLoss = useBudgetLoss(filter)
   const sales = useSalesDaily(filter, outlets)
 
@@ -52,7 +53,7 @@ export default function WastePage() {
   // yang sudah tidak ada pada hasil baru.
   useEffect(() => {
     setPage(1)
-  }, [filter.from, filter.to, filter.outletId])
+  }, [filter.from, filter.to, filter.outletId, channelFilter])
 
   // summaryPrev & sales ikut digate: kalau tidak, tile sempat menampilkan
   // "N/A" palsu (delta & % omzet) sebelum datanya datang.
@@ -187,6 +188,8 @@ export default function WastePage() {
             onSelect={setSelected}
             showOutletColumn={showOutletColumn}
             loading={incidents.loading}
+            channelFilter={channelFilter}
+            onChannelFilterChange={setChannelFilter}
           />
         </>
       )}

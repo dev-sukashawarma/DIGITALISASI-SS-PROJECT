@@ -32,7 +32,7 @@ export async function GET(req: Request) {
     // 1. Dapatkan request pembatalan berdasarkan token
     const { data: request, error: reqErr } = await supabase
       .from('cancellation_requests')
-      .select('*, orders(outlet_id, order_number, customer_name, total_amount)')
+      .select('*, orders(outlet_id, order_number, customer_name, total_amount, channel, sales_source, source)')
       .eq('token', token)
       .single()
 
@@ -64,6 +64,19 @@ export async function GET(req: Request) {
       }
     }
 
+    let bomSummary: { total_nilai: number; unmapped_menus: string[] } | null = null
+    if (request.is_already_made && request.order_id) {
+      const { data: previewData } = await supabase.rpc('preview_order_bom_waste', {
+        p_order_id: request.order_id,
+      })
+      if (previewData) {
+        bomSummary = {
+          total_nilai: Number(previewData.total_nilai) || 0,
+          unmapped_menus: Array.isArray(previewData.unmapped_menus) ? previewData.unmapped_menus : [],
+        }
+      }
+    }
+
     return NextResponse.json({
       role,
       order: {
@@ -71,7 +84,14 @@ export async function GET(req: Request) {
         customerName: orderData?.customer_name,
         orderNumber: orderData?.order_number,
         totalAmount: orderData?.total_amount,
-        reason: request.reason
+        salesSource:
+          orderData?.channel ||
+          orderData?.sales_source ||
+          (orderData?.source === 'online' ? 'online' : 'pos'),
+        reason: request.reason,
+        isAlreadyMade: Boolean(request.is_already_made),
+        wastePhotoUrl: request.waste_photo_url || null,
+        bomSummary,
       }
     })
   } catch (error: any) {

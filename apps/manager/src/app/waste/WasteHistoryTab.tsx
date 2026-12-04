@@ -78,11 +78,23 @@ export default function WasteHistoryTab({
   onDateRangeChange,
 }: WasteHistoryTabProps) {
   const [selectedPhoto, setSelectedPhoto] = useState<{ url: string; title: string } | null>(null)
+  const [selectedBatch, setSelectedBatch] = useState<WasteHistoryItem | null>(null)
   const [selectedRejection, setSelectedRejection] = useState<{
     bahan: string
     reason: string
     outlet: string
   } | null>(null)
+
+  const formatChannel = (ch?: string | null) => {
+    const s = (ch || 'pos').toLowerCase()
+    if (s === 'gofood') return 'GoFood'
+    if (s === 'grabfood') return 'GrabFood'
+    if (s === 'shopeefood') return 'ShopeeFood'
+    if (s === 'tiktok') return 'TikTok'
+    if (s === 'tiktokgo') return 'TikTok Go'
+    if (s === 'online') return 'Online'
+    return 'POS'
+  }
 
   // Preset ranges (WIB Asia/Jakarta)
   const setPreset = (type: 'today' | '7d' | '30d') => {
@@ -262,14 +274,50 @@ export default function WasteHistoryTab({
                       {item.outlet_name}
                     </td>
                     <td className="px-4 py-3 font-black text-suka-brown">
-                      {item.bahan_nama}
+                      {item.is_batch ? (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedBatch(item)}
+                          className="text-left group cursor-pointer"
+                        >
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="group-hover:text-suka-orange transition-colors">
+                              {item.bahan_nama}
+                            </span>
+                            {item.sales_channel && (
+                              <span className="px-1.5 py-0.5 rounded bg-pink-50 text-pink-700 border border-pink-200 text-[10px] font-black uppercase">
+                                {formatChannel(item.sales_channel)}
+                              </span>
+                            )}
+                          </div>
+                          {item.menu_items_snapshot && item.menu_items_snapshot.length > 0 && (
+                            <p className="text-[10px] font-semibold text-suka-gray-400 truncate max-w-[210px] mt-0.5">
+                              {item.menu_items_snapshot.map((m) => `${m.quantity}x ${m.menu_item_name}`).join(', ')}
+                            </p>
+                          )}
+                        </button>
+                      ) : (
+                        item.bahan_nama
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right font-black text-suka-brown whitespace-nowrap">
-                      <div>{item.qty.toLocaleString('id-ID', { maximumFractionDigits: 4 })} {item.satuan}</div>
-                      {item.satuan_kecil && item.satuan_kecil.toLowerCase() !== item.satuan.toLowerCase() && (
-                        <div className="text-[10px] font-semibold text-suka-gray-400">
-                          ({item.qty_kecil.toLocaleString('id-ID', { maximumFractionDigits: 2 })} {item.satuan_kecil})
-                        </div>
+                      {item.is_batch ? (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedBatch(item)}
+                          className="text-[11px] font-bold text-suka-orange hover:underline cursor-pointer"
+                        >
+                          Lihat detail
+                        </button>
+                      ) : (
+                        <>
+                          <div>{item.qty.toLocaleString('id-ID', { maximumFractionDigits: 4 })} {item.satuan}</div>
+                          {item.satuan_kecil && item.satuan_kecil.toLowerCase() !== item.satuan.toLowerCase() && (
+                            <div className="text-[10px] font-semibold text-suka-gray-400">
+                              ({item.qty_kecil.toLocaleString('id-ID', { maximumFractionDigits: 2 })} {item.satuan_kecil})
+                            </div>
+                          )}
+                        </>
                       )}
                     </td>
                     <td className="px-4 py-3 text-right font-black text-red-600 whitespace-nowrap">
@@ -383,6 +431,93 @@ export default function WasteHistoryTab({
                 alt="Bukti fisik waste"
                 className="max-h-[70vh] w-auto object-contain rounded-xl"
               />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Detail Batch Pesanan Dibatalkan */}
+      {selectedBatch && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in"
+          onClick={() => setSelectedBatch(null)}
+        >
+          <div
+            className="relative max-w-lg w-full bg-white rounded-3xl overflow-hidden shadow-2xl border border-suka-brown/10 max-h-[88vh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5 border-b border-suka-brown/10 flex items-start justify-between gap-3 bg-suka-cream/40">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h4 className="text-base font-black text-suka-brown">
+                    Pesanan #{selectedBatch.order_number ?? '-'}
+                  </h4>
+                  {selectedBatch.sales_channel && (
+                    <span className="px-2 py-0.5 rounded-full bg-pink-50 text-pink-700 border border-pink-200 text-[10px] font-black uppercase">
+                      {formatChannel(selectedBatch.sales_channel)}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-suka-gray-500 font-semibold mt-0.5">
+                  {selectedBatch.outlet_name} &middot; {formatWIB(selectedBatch.created_at)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedBatch(null)}
+                className="w-8 h-8 rounded-full bg-white border border-suka-brown/10 flex items-center justify-center text-suka-brown hover:bg-suka-gray-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 overflow-y-auto text-xs">
+              {selectedBatch.batch_notes && (
+                <div className="p-3 rounded-xl bg-suka-gray-50 border border-suka-brown/10">
+                  <p className="text-[10px] font-black uppercase text-suka-gray-400">Alasan Pembatalan</p>
+                  <p className="font-semibold text-suka-brown mt-0.5">&ldquo;{selectedBatch.batch_notes}&rdquo;</p>
+                </div>
+              )}
+
+              {selectedBatch.menu_items_snapshot && selectedBatch.menu_items_snapshot.length > 0 && (
+                <div>
+                  <p className="text-[10px] font-black uppercase text-suka-gray-400 mb-1.5">Menu Pesanan</p>
+                  <div className="bg-suka-cream/40 rounded-xl border border-suka-brown/10 divide-y divide-suka-brown/5">
+                    {selectedBatch.menu_items_snapshot.map((m, idx) => (
+                      <div key={idx} className="px-3 py-2 flex justify-between font-bold text-suka-brown">
+                        <span>{m.quantity}x {m.menu_item_name}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {selectedBatch.unmapped_menus && selectedBatch.unmapped_menus.length > 0 && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-semibold">
+                  Menu tanpa resep aktif saat dibatalkan: <b>{selectedBatch.unmapped_menus.join(', ')}</b>
+                </div>
+              )}
+
+              <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200 flex items-center justify-between">
+                <span className="text-[11px] font-black uppercase text-rose-900">
+                  Total Kerugian Waste (Otomatis Resep)
+                </span>
+                <span className="text-sm font-black text-red-600 tabular-nums">
+                  {formatRupiah(selectedBatch.nilai_waste)}
+                </span>
+              </div>
+
+              {selectedBatch.photo_url && (
+                <div>
+                  <p className="text-[10px] font-black uppercase text-suka-gray-400 mb-1.5">Foto Bukti</p>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={selectedBatch.photo_url}
+                    alt="Foto bukti waste pesanan batal"
+                    className="w-full max-h-64 object-contain rounded-xl border border-suka-brown/10 bg-suka-gray-50"
+                  />
+                </div>
+              )}
             </div>
           </div>
         </div>

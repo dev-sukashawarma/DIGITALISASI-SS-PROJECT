@@ -6,6 +6,11 @@ import { getPendingWasteCount } from '../app/actions/waste'
 import { getPendingReturRequests, type ReturApprovalItem } from '../app/actions/retur'
 import { createSupabaseBrowserClient } from '@suka/auth'
 
+export type VoidBomPreview = {
+  unmapped_menus: string[]
+  total_nilai: number
+}
+
 export type VoidRequest = {
   id: string
   order_id: string
@@ -13,9 +18,13 @@ export type VoidRequest = {
   status: string
   created_at: string
   token: string
+  is_already_made?: boolean
+  waste_photo_url?: string | null
+  bom_preview?: VoidBomPreview | null
   order_number: string
   customer_name: string
   total_amount: number
+  sales_source?: string
   outlet_name: string
   requester_name: string
   order_items?: {

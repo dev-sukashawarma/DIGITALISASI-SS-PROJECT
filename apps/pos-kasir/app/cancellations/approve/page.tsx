@@ -14,6 +14,7 @@ function ApproveContent() {
   const [detailsLoading, setDetailsLoading] = useState(true)
   const [orderDetails, setOrderDetails] = useState<any>(null)
   const [userRole, setUserRole] = useState<string | null>(null)
+  const [overrideNotMade, setOverrideNotMade] = useState(false)
 
   useEffect(() => {
     if (!token) {
@@ -48,7 +49,13 @@ function ApproveContent() {
       const res = await fetch('/api/cancellations/action', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, action })
+        body: JSON.stringify({
+          token,
+          action,
+          ...(action === 'approve' && orderDetails?.isAlreadyMade
+            ? { override_already_made: !overrideNotMade }
+            : {}),
+        })
       })
       const data = await res.json()
 
@@ -60,7 +67,9 @@ function ApproveContent() {
       setResult({ 
         success: true, 
         message: action === 'approve' 
-          ? 'Pembatalan pesanan berhasil disetujui.' 
+          ? (data.isAlreadyMade
+              ? 'Pembatalan disetujui & bahan baku BOM otomatis dicatat sebagai waste.'
+              : 'Pembatalan pesanan berhasil disetujui.')
           : 'Pembatalan pesanan berhasil ditolak.',
         newStatus: data.newStatus
       })
@@ -138,6 +147,45 @@ function ApproveContent() {
                   <span className="text-xs text-gray-500 font-semibold uppercase">Total Belanja</span>
                   <p className="text-lg font-bold text-gray-900">Rp {orderDetails.totalAmount?.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })}</p>
                 </div>
+
+                {orderDetails.isAlreadyMade && (
+                  <div className="mt-3 pt-3 border-t border-rose-200 space-y-2.5">
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800">
+                      Sudah Selesai Dimasak · Auto-BOM Waste
+                    </span>
+                    {orderDetails.wastePhotoUrl && (
+                      <div className="rounded-lg overflow-hidden border border-gray-200 bg-white p-1">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={orderDetails.wastePhotoUrl}
+                          alt="Foto bukti makanan jadi"
+                          className="w-full max-h-48 object-contain rounded"
+                        />
+                      </div>
+                    )}
+                    {orderDetails.bomSummary && (
+                      <div className="text-xs bg-white p-2.5 rounded-lg border border-rose-200 space-y-1">
+                        <p className="font-bold text-rose-900">
+                          Estimasi Kerugian Waste: Rp {Math.round(Number(orderDetails.bomSummary.total_nilai || 0)).toLocaleString('id-ID')}
+                        </p>
+                        {Array.isArray(orderDetails.bomSummary.unmapped_menus) && orderDetails.bomSummary.unmapped_menus.length > 0 && (
+                          <p className="text-amber-700 font-semibold">
+                            Menu belum punya resep: {orderDetails.bomSummary.unmapped_menus.join(', ')}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    <label className="flex items-start gap-2 text-xs font-semibold text-gray-700 cursor-pointer bg-white p-2.5 rounded-lg border border-gray-200">
+                      <input
+                        type="checkbox"
+                        checked={overrideNotMade}
+                        onChange={(e) => setOverrideNotMade(e.target.checked)}
+                        className="mt-0.5 rounded border-gray-300"
+                      />
+                      <span>Ubah menjadi &ldquo;Belum dimasak&rdquo; (tetap batal, tapi JANGAN catat sebagai waste)</span>
+                    </label>
+                  </div>
+                )}
               </div>
             )}
             {!orderDetails && (

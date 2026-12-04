@@ -138,6 +138,7 @@ export async function processVoidOrder(tokenId: string, action: 'approve' | 'rej
     }
 
     const newStatus = action === 'approve' ? 'approved' : 'rejected'
+    const finalAlreadyMade = Boolean(request.is_already_made)
 
     // Update request
     const { error: updateReqErr } = await serviceClient
@@ -153,11 +154,23 @@ export async function processVoidOrder(tokenId: string, action: 'approve' | 'rej
       .update({
         cancellation_status: newStatus,
         status: newStatus === 'approved' ? 'cancelled' : (request.previous_order_status ?? 'pending'),
-        ...(newStatus === 'approved' ? { void_at: new Date().toISOString() } : {})
+        ...(newStatus === 'approved' ? { void_at: new Date().toISOString(), voided_by: userId } : {})
       })
       .eq('id', request.order_id)
 
     if (updateOrderErr) throw updateOrderErr
+
+    if (newStatus === 'approved' && finalAlreadyMade) {
+      const { error: wErr } = await serviceClient.rpc('create_waste_from_order_bom', {
+        p_order_id: request.order_id,
+        p_reported_by: request.requested_by || userId,
+        p_approved_by: userId,
+        p_photo_url: request.waste_photo_url || null,
+        p_notes: request.reason || null,
+        p_source: 'order_cancel',
+      })
+      if (wErr) throw wErr
+    }
 
     return { success: true, newStatus }
   } catch (err: any) {

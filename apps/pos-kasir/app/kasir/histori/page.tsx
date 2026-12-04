@@ -21,6 +21,7 @@ import { useDialogStore } from '@/lib/dialogStore'
 import { fetchWithTimeout } from '@/lib/offline-utils'
 import CustomDatePicker from '@/components/CustomDatePicker'
 import CustomSelect from '@/components/CustomSelect'
+import CancelOrderModal, { type CancelModalOrder, type CancelOrderSubmitPayload } from '@/components/kasir/CancelOrderModal'
 
 import BonusTab from './BonusTab'
 
@@ -163,6 +164,8 @@ export default function AdminOrdersPage() {
   const [channelFilter, setChannelFilter] = useState<string>('all')
   const [expandedId, setExpand] = useState<string | null>(null)
   const [previewImage, setPreviewImage] = useState<string | null>(null)
+  const [cancelTargetOrder, setCancelTargetOrder] = useState<CancelModalOrder | null>(null)
+  const { showAlert } = useDialogStore()
   const { outletId, outletName } = useMyOutlet()
   const queryClient = useQueryClient()
   const [visibleCount, setVisibleCount] = useState(20)
@@ -183,6 +186,46 @@ export default function AdminOrdersPage() {
     const supabase = createClient()
     await supabase.from('orders').update({ status, updated_at: new Date().toISOString() }).eq('id', id)
     queryClient.invalidateQueries({ queryKey: ['histori', outletId] })
+  }
+
+  async function handleSubmitCancelOrder(order: CancelModalOrder, payload: CancelOrderSubmitPayload) {
+    const supabase = createClient()
+    const madeTag = payload.isAlreadyMade ? ' [Sudah Dimasak · Waste]' : ''
+    const { error: updErr } = await supabase
+      .from('orders')
+      .update({
+        cancellation_reason: `${payload.reason}${madeTag}`,
+        cancellation_status: 'pending_approval',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', order.id)
+
+    if (updErr) {
+      throw new Error('Gagal memperbarui status pembatalan pesanan: ' + updErr.message)
+    }
+
+    const res = await fetch('/api/cancellations/request', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        order_id: order.id,
+        reason: payload.reason,
+        is_already_made: payload.isAlreadyMade,
+        waste_photo_url: payload.wastePhotoUrl,
+      }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      throw new Error(data.error || 'Gagal mengajukan pembatalan')
+    }
+
+    setCancelTargetOrder(null)
+    queryClient.invalidateQueries({ queryKey: ['histori', outletId] })
+    showAlert(
+      payload.isAlreadyMade
+        ? 'Permintaan pembatalan + waste berhasil dikirim ke Area Manager.'
+        : 'Permintaan pembatalan berhasil dikirim ke Area Manager.'
+    )
   }
 
   const filteredOrders = orders.filter((order) => {
@@ -655,7 +698,17 @@ export default function AdminOrdersPage() {
                           {STATUS_NEXT_LABEL[order.status as OrderStatus]}
                         </button>
                       )}
-
+                      {order.status === 'completed' &&
+                        (order as any).cancellation_status !== 'pending_approval' && (
+                          <button
+                            type="button"
+                            onClick={() => setCancelTargetOrder(order as any)}
+                            className="inline-flex items-center gap-1.5 py-2 px-4 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-bold text-sm transition-colors"
+                          >
+                            <XCircle className="w-4 h-4" />
+                            Ajukan Batal
+                          </button>
+                        )}
                     </div>
                   </div>
                 )}
@@ -677,6 +730,14 @@ export default function AdminOrdersPage() {
       )}
         </>
       )}
+
+      {/* Modal Ajukan Pembatalan Order Selesai (Belum dimasak vs Sudah selesai dimasak) */}
+      <CancelOrderModal
+        order={cancelTargetOrder}
+        outletId={outletId || ''}
+        onClose={() => setCancelTargetOrder(null)}
+        onSubmit={handleSubmitCancelOrder}
+      />
 
       {/* Image Preview Modal */}
       {previewImage && (

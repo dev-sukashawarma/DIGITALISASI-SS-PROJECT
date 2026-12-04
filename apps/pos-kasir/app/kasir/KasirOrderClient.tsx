@@ -32,6 +32,7 @@ import { useBrand } from '@/components/BrandContext'
 import { cleanItemName } from '@/lib/order-item-name'
 import { usePrinterStore } from '@/lib/printerStore'
 import NeedsAttentionPanel from '@/components/kasir/NeedsAttentionPanel'
+import CancelOrderModal, { type CancelModalOrder, type CancelOrderSubmitPayload } from '@/components/kasir/CancelOrderModal'
 
 const DING_SOUND = '/sound-pesanan.mp3'
 
@@ -633,6 +634,7 @@ export default function KasirOrderClient({
   const [visiblePendingCount, setVisiblePendingCount] = useState(20)
   const [visiblePreparingCount, setVisiblePreparingCount] = useState(20)
   const [visibleTerjadwalCount, setVisibleTerjadwalCount] = useState(20)
+  const [cancelTargetOrder, setCancelTargetOrder] = useState<ParsedOrder | null>(null)
 
   const [isMounted, setIsMounted] = useState(false)
   useEffect(() => {
@@ -1175,54 +1177,55 @@ export default function KasirOrderClient({
     await handleReprintReceipt(order, 'customer')
   }
 
-  // Cancel order
-  async function cancelOrder(order: ParsedOrder) {
+  // Cancel order -> buka modal pembatalan (pilihan Belum dimasak vs Sudah selesai dimasak + bukti foto)
+  function cancelOrder(order: ParsedOrder) {
     if (order.status !== 'pending' && order.status !== 'preparing') {
       showAlert('Hanya pesanan aktif yang dapat dibatalkan.')
       return
     }
+    setCancelTargetOrder(order)
+  }
 
-    const confirmed = await showConfirm('Batalkan pesanan ini secara permanen?')
-    if (!confirmed) return
-
-    const voidReason = await showPrompt('Alasan pembatalan (wajib):')
-    if (!voidReason?.trim()) {
-      showAlert('Alasan pembatalan wajib diisi!')
-      return
-    }
-
+  async function handleSubmitCancelOrder(order: CancelModalOrder, payload: CancelOrderSubmitPayload) {
     postToNative({ type: 'haptic', style: 'warning' })
-    
+
+    const madeTag = payload.isAlreadyMade ? ' [Sudah Dimasak · Waste]' : ''
     // 1. Set cancellation_status ke pending_approval
     const success = await applyStatusChange(order.id, {
-      cancellation_reason: voidReason,
-      cancellation_status: 'pending_approval'
+      cancellation_reason: `${payload.reason}${madeTag}`,
+      cancellation_status: 'pending_approval',
     })
 
-    if (!success) return
+    if (!success) {
+      throw new Error('Gagal memperbarui status pembatalan pesanan.')
+    }
 
     queryClient.invalidateQueries({ queryKey: ['orders', outletId] })
 
-    // 2. Request ke backend untuk pembatalan (sekarang tanpa WA, langsung ke dashboard AM)
-    try {
-      const res = await fetch('/api/cancellations/request', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ order_id: order.id, reason: voidReason })
-      })
-      const data = await res.json()
-      
-      if (!res.ok) {
-        showToast({ type: 'error', message: 'Gagal mengajukan pembatalan: ' + (data.error || 'Unknown error') })
-        return
-      }
+    // 2. Request ke backend untuk pembatalan (langsung ke dashboard AM)
+    const res = await fetch('/api/cancellations/request', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        order_id: order.id,
+        reason: payload.reason,
+        is_already_made: payload.isAlreadyMade,
+        waste_photo_url: payload.wastePhotoUrl,
+      }),
+    })
+    const data = await res.json()
 
-      // 3. Tampilkan pesan sukses
-      showToast({ type: 'success', message: 'Permintaan pembatalan berhasil dikirim ke Area Manager.' })
-    } catch (err) {
-      console.error('Request cancellation error:', err)
-      showToast({ type: 'error', message: 'Koneksi terputus. Gagal meminta persetujuan pembatalan ke Area Manager.' })
+    if (!res.ok) {
+      throw new Error(data.error || 'Gagal mengajukan pembatalan')
     }
+
+    setCancelTargetOrder(null)
+    showToast({
+      type: 'success',
+      message: payload.isAlreadyMade
+        ? 'Permintaan pembatalan + waste berhasil dikirim ke Area Manager.'
+        : 'Permintaan pembatalan berhasil dikirim ke Area Manager.',
+    })
   }
 
   // Auto cancel orders pending > 5 hours
@@ -2161,6 +2164,14 @@ export default function KasirOrderClient({
           </div>
         </div>
       )}
+
+      {/* Modal Pembatalan Order (Belum dimasak vs Sudah selesai dimasak -> Auto-BOM Waste) */}
+      <CancelOrderModal
+        order={cancelTargetOrder}
+        outletId={outletId || ''}
+        onClose={() => setCancelTargetOrder(null)}
+        onSubmit={handleSubmitCancelOrder}
+      />
 
       {/* Toast */}
       {toast && (

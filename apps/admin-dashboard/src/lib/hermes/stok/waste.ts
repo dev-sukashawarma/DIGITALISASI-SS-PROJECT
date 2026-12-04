@@ -6,8 +6,10 @@ import type { HasilWasteHermes } from './tipe'
 //  - tanggal = tanggal WIB laporan dibuat (bukan N×24 jam ke belakang)
 //  - outlet = semua kecuali type 'test' dan status 'pending' (Persiapan) — Gudang Pusat IKUT
 //  - nilai = qty (satuan besar) × bahan_baku_harga.harga_beli (per satuan besar)
-// RPC-nya tak bisa dipanggil bot: ia memakai accessible_outlet_ids() yang kosong tanpa login.
-// Aturan di atas disalin apa adanya; laporan yang belum diputuskan dilaporkan terpisah.
+// get_waste_periode hanya memberi total per outlet (tanpa rincian bahan), dan rinciannya
+// (get_waste_summary_v2) mewajibkan login owner/admin — jadi rincian dihitung di sini dengan
+// aturan yang disalin apa adanya. Totalnya dicek sama dengan get_waste_periode
+// (__paritas__/waste.paritas.test.ts). Laporan yang belum diputuskan dilaporkan terpisah.
 
 export interface OutletWaste {
   id: string

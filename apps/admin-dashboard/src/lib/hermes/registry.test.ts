@@ -154,7 +154,17 @@ describe('registry alat Hermes', () => {
       expect(r.data.status).toBe('ok')
       expect(r.data.total_laporan).toBe(15)
       expect(Array.isArray(r.data.top_bahan)).toBe(true)
+      // 30 hari kalender WIB termasuk hari ini (fixture hariIni 2026-10-07)
+      expect(r.data.periode).toEqual({ dari: '2026-09-08', sampai: '2026-10-07' })
+      expect(r.data.rentang_hari).toBe(30)
     }
+  })
+  it('stok_waste menerima periode dari/sampai dan menolak rentang setengah', async () => {
+    const r = await cari('stok_waste').jalankan({ dari: '2026-09-01', sampai: '2026-09-30' })
+    expect(r.ok && r.data.periode).toEqual({ dari: '2026-09-01', sampai: '2026-09-30' })
+    expect(r.ok && r.data.rentang_hari).toBe(30)
+    const g = await cari('stok_waste').jalankan({ dari: '2026-09-01' })
+    expect(g.ok).toBe(false)
   })
   it('penjualan_void mengembalikan data pembatalan transaksi POS', async () => {
     const r = await cari('penjualan_void').jalankan({ hari: 1, limit: 10 })

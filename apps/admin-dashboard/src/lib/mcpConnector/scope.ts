@@ -2,7 +2,9 @@ import type { Domain } from '@/lib/hermes/domain'
 
 /**
  * Scope domain untuk MCP Connector (ChatGPT / Claude).
- * Mencakup 7 domain aktif di admin-dashboard + 'marcom' (bridge ke apps/marcom).
+ * Mencakup domain aktif di admin-dashboard + 'marcom' (bridge ke apps/marcom).
+ * Nilai di sini WAJIB juga ada di CHECK mcp_oauth_code/mcp_oauth_session
+ * (migration 20261204160000).
  */
 export const MCP_SCOPES = [
   'penjualan',
@@ -11,6 +13,7 @@ export const MCP_SCOPES = [
   'finance',
   'sistem',
   'review',
+  'mitra',
   'marcom',
   'hr_rinci',
 ] as const
@@ -25,6 +28,7 @@ export const MCP_DEFAULT_SCOPES: readonly McpScope[] = [
   'finance',
   'sistem',
   'review',
+  'mitra',
   'marcom',
 ]
 
@@ -72,6 +76,11 @@ export const INFO_SCOPE_MCP: readonly InfoScopeMcp[] = [
     id: 'review',
     label: 'Google Reviews',
     deskripsi: 'Rating outlet, ringkasan ulasan pelanggan, dan tren sentimen.',
+  },
+  {
+    id: 'mitra',
+    label: 'Mitra',
+    deskripsi: 'Laba rugi outlet mitra, bagi hasil, management fee, serta pengembalian modal (ROI/BEP).',
   },
   {
     id: 'marcom',

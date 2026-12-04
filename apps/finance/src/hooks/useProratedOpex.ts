@@ -8,7 +8,8 @@ import {
   calculateProratedExpenses,
   type ProratedExpenseResult,
 } from '@/lib/opexProrata'
-import { getProrataAuxiliaryDataAction, type ProrataAuxiliaryData } from '@/app/actions/prorataAuxiliary'
+import { getProrataAuxiliaryDataAction } from '@/app/actions/prorataAuxiliary'
+import type { ProrataAuxiliaryData } from '@/lib/server/dataProrata'
 import { susunBarisGajiKantor, gabungGajiKantor } from '@/lib/gajiKantorPusat'
 import { getJakartaCurrentMonthInfo } from '@/lib/opexProrata'
 

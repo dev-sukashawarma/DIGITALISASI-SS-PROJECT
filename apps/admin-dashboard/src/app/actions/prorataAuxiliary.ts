@@ -19,5 +19,8 @@ export async function getProrataAuxiliaryDataAction({
   to: string
 }): Promise<ProrataAuxiliaryData> {
   await requireRole(PERAN_KEUANGAN)
-  return ambilDataProrata(createServiceClient(), { from, to })
+  // Pola `const supabase = …` dipertahankan: tes paritas finance menukar baris ini
+  // dengan getServiceSupabase() (apps/finance/src/lib/profit.parity.test.ts).
+  const supabase = createServiceClient()
+  return ambilDataProrata(supabase, { from, to })
 }

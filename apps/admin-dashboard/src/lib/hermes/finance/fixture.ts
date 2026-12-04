@@ -35,4 +35,14 @@ export const financePalsu: KonteksFinance = {
       transfers: [{ bulan: '2026-08-01', nominal: 10_000_000 }],
     },
   ],
+  ringkasanGajiOutlet: async () => ({
+    status: 'partial',
+    total_gaji: 9_000_000,
+    slip_draft: 1,
+    slip_final: 2,
+    per_outlet: [
+      { outlet: 'SUKA SHAWARMA EMPANG', jumlah_karyawan: 2, total_gaji: 6_000_000, gaji_crew: 5_000_000, alokasi_manajer: 1_000_000, status: 'finalized', slip_draft: 0, slip_final: 2 },
+      { outlet: 'MITRA CIBINONG', jumlah_karyawan: 1, total_gaji: 3_000_000, gaji_crew: 3_000_000, alokasi_manajer: 0, status: 'draft', slip_draft: 1, slip_final: 0 },
+    ],
+  }),
 }

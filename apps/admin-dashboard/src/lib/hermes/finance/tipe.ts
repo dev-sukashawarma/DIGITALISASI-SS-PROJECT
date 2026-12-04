@@ -26,6 +26,26 @@ export interface InvestasiMitra {
   transfers: { bulan: string; nominal: number }[]
 }
 
+/** Total gaji per outlet (agregat, tanpa data per orang). Sumber = ringkasan payroll HR. */
+export interface GajiOutletRingkas {
+  outlet: string
+  jumlah_karyawan: number
+  total_gaji: number
+  gaji_crew: number
+  alokasi_manajer: number
+  status: 'draft' | 'finalized' | 'partial' | 'empty'
+  slip_draft: number
+  slip_final: number
+}
+
+export interface RingkasanGajiOutlet {
+  status: 'draft' | 'finalized' | 'partial' | 'empty'
+  total_gaji: number
+  slip_draft: number
+  slip_final: number
+  per_outlet: GajiOutletRingkas[]
+}
+
 export interface KonteksFinance {
   hariIni: string
   outlets(): Promise<OutletNama[]>
@@ -34,4 +54,5 @@ export interface KonteksFinance {
   setoran(dari: string, sampai: string): Promise<SetoranBaris[]>
   shift(dari: string, sampai: string): Promise<ShiftBaris[]>
   investasiMitra(): Promise<InvestasiMitra[]>
+  ringkasanGajiOutlet(dari: string, sampai: string): Promise<RingkasanGajiOutlet>
 }

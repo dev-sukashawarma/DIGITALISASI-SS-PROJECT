@@ -83,4 +83,30 @@ export const ALAT_PNL: DefinisiAlat[] = [
       return { status: 'ok', periode: r.p.label, total_management_fee: hasil.total, per_outlet: hasil.per_outlet }
     },
   },
+  {
+    nama: 'gaji_per_outlet',
+    domain: 'finance',
+    deskripsi:
+      'Total gaji per outlet untuk satu periode (agregat, tanpa nama/rincian per orang): jumlah karyawan, total gaji, gaji crew, alokasi gaji manajer, dan status slip (draft/final). Angka = ringkasan payroll HR yang dipakai Laba Rugi. Selama masih ada slip draft, angka bisa berubah.',
+    sumber: 'Ringkasan Payroll HR (Laba Rugi)',
+    skema: z.object(zPeriode).strict(),
+    contoh: { periode: 'bulan_lalu' },
+    jalankan: async (ctx: KonteksHermes, a) => {
+      const r = periode(ctx.finance.hariIni, a)
+      if (!r.ok) return { status: 'galat', pesan: r.pesan }
+      const hasil = await ctx.finance.ringkasanGajiOutlet(r.p.dari, r.p.sampai)
+      return {
+        status: 'ok',
+        periode: r.p.label,
+        status_payroll: hasil.status,
+        total_gaji: hasil.total_gaji,
+        slip_draft: hasil.slip_draft,
+        slip_final: hasil.slip_final,
+        per_outlet: hasil.per_outlet,
+        ...(hasil.slip_draft > 0
+          ? { catatan: `Masih ada ${hasil.slip_draft} slip gaji berstatus draft; total bisa berubah setelah payroll final.` }
+          : {}),
+      }
+    },
+  },
 ]

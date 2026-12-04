@@ -4004,6 +4004,18 @@ Pemicu: admin finance mencoba menjadikan kas kecil "lalamove sayur" Mitra Karawa
 - ⚠️ Gotcha: `vitest.setup.ts` app stok memasang URL Supabase palsu; harness menimpanya dari `.env.local`. `stok_balance.saldo_is_gram` adalah fungsi per baris (`saldo_is_gram(sb)`), bisa di-select/difilter lewat PostgREST.
 - 📝 Next: buktikan "terkunci" — ≥1 hari kemudian / setelah PO vendor lain: `JURNAL_PARITAS=banding-penuh JURNAL_PARITAS_DIR=pasca-fifo` harus identik. Minor tertunda tercatat di ledger review. Tahap 2 (agregasi di DB) hanya bila semua outlet sebulan masih lambat.
 
+## Session 2026-12-04: MCP connector — rumus Laba Rugi satu sumber + alat `laba_rugi`, `stok_waste` = dashboard (apps/admin-dashboard)
+
+**Status:** Kode di branch `feat/hermes-waste-sama-dashboard`, belum merge/push. Nol migration. Deploy admin-dashboard otomatis saat merge ke `main`; berlaku untuk bot Hermes **dan** connector Claude/ChatGPT (`/api/mcp` memakai registry yang sama).
+
+- **`stok_waste` dulu tak sama dengan halaman Waste**: Gudang Pusat terlewat, jendela N×24 jam (bukan tanggal WIB), laporan belum disetujui ikut. November: bot Rp 8.322.811 vs dashboard Rp 8.994.811. Kini aturan `get_waste_periode` (APPROVED, tanggal WIB, semua outlet kecuali tes & Persiapan); belum disetujui dipisah di `menunggu_persetujuan`. Paritas: `lib/hermes/__paritas__/waste.paritas.test.ts` (`HERMES_PARITAS=1`).
+- ⚠️ **`accessible_outlet_ids()` & `has_all_outlets_access()` MENGAKUI service_role** (semua outlet) — RPC/view ber-scope (`get_waste_periode`, `sales_daily_scoped`) bisa dipanggil bot. Yang menolak service role hanya yang memakai `is_owner_or_admin()` (mis. `get_waste_summary_v2`).
+- **Rumus Laba Rugi dipindah apa adanya dari `ProfitView.tsx` ke `lib/labaRugi/hitung.ts`** (`hitungLabaRugi`, `siapkanCakupanLabaRugi`). Layar & alat MCP `laba_rugi` (domain finance) memanggil fungsi yang sama. **Mengubah rumus Laba Rugi = ubah `hitung.ts`, bukan layarnya.** Pemuat server: `lib/labaRugi/muatServer.ts` — tiap kueri memakai fungsi yang juga dipanggil hook layar (dipisah dari hook: `lib/sales/ambilPenjualanHarian.ts`, `lib/waste/ambilWastePeriode.ts`, `lib/pendapatanLain.ts`, `lib/server/dataProrata.ts` ← isi lama `getProrataAuxiliaryDataAction`).
+- **Paritas**: `lib/labaRugi/__paritas__/layar.paritas.test.tsx` merender layar LAMA (dari git) & BARU dengan data produksi yang sama, membandingkan semua props modal + ekspor, dan ringkasan alat. 11/11 identik (Agu–Des 2026, Global/Internal/Mitra, 5 kasus satu outlet). Cara jalan ada di kepala berkas.
+- **Bonus crew sesekali timeout** (`get_monthly_crew_bonus`, 57014) → laba bulan itu tampil terlalu tinggi tanpa peringatan (Agustus ±Rp 983 rb), di layar juga. Kini dicoba ulang 2× dan, bila tetap gagal, `ProrataAuxiliaryData.peringatan` terisi; alat `laba_rugi` menampilkannya di `catatan`.
+- Gerbang `pengecualian.ts` melarang kata gaji/payroll di domain finance → alat `laba_rugi` hanya memberi total OPEX (bulanan/lembur/kas kecil/joint), tanpa rincian per kategori.
+- Terbuka: ekspor CSV/PDF Laba Rugi (`lib/export/profitExportFetcher.ts`) masih salinan rumus terpisah tanpa closing Oktober — belum dipindah ke `hitung.ts`. Tes paritas `compositeUnit` admin vs Stok gagal sejak `695819a8b` (sesi lain), bukan dari pekerjaan ini.
+
 ---
 
 **Last updated:** 2026-11-30  

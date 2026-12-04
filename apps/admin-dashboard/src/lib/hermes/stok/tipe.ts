@@ -38,12 +38,17 @@ export interface WasteOutletRingkas {
   outlet: string
   frekuensi: number
   total_qty: number
+  estimasi_kerugian: number
 }
 
 export interface HasilWasteHermes {
   rentang_hari: number
+  periode: { dari: string; sampai: string }
+  /** Laporan APPROVED saja — sama dengan halaman Waste & Laba Rugi. */
   total_laporan: number
   total_estimasi_kerugian: number
+  /** Laporan yang belum diputuskan: TIDAK masuk total di atas. */
+  menunggu_persetujuan: { laporan: number; estimasi_kerugian: number }
   top_bahan: WasteItemRingkas[]
   top_outlet: WasteOutletRingkas[]
 }
@@ -71,7 +76,7 @@ export interface KonteksStokHermes {
   suratJalan: (opts: { status?: string; limit?: number }) => Promise<SuratJalanRingkas[]>
   opname: (opts: { outlet?: string; hari: number; limit: number }) => Promise<AktivitasStokRingkas[]>
   permintaanBahan: (opts: { outlet?: string; hari: number; limit: number }) => Promise<AktivitasStokRingkas[]>
-  waste: (opts: { outlet?: string; bahan?: string; hari: number; limit: number }) => Promise<HasilWasteHermes>
+  waste: (opts: { outlet?: string; bahan?: string; dari: string; sampai: string; limit: number }) => Promise<Omit<HasilWasteHermes, 'rentang_hari'>>
   /** Waste APPROVED per outlet untuk rentang tanggal WIB. Rumus = RPC get_waste_periode (P&L). */
   wastePeriode: (opts: { dari: string; sampai: string }) => Promise<HasilWastePeriode>
 }

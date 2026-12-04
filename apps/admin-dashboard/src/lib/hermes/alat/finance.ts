@@ -3,6 +3,8 @@ import { resolvePeriode, type KodePeriode } from '@/lib/sukaBot/periode'
 import type { DefinisiAlat, KonteksHermes } from '../registry'
 import { pilihOutlet } from '../absensi/outlet'
 import { hitungUtang, ringkasPengeluaran, ringkasSelisihKasir, ringkasSetoran } from '../finance/hitung'
+import { hitungLabaRugi } from '@/lib/labaRugi/hitung'
+import { susunKeluaranLabaRugi, type CakupanAlat } from '../finance/labaRugi'
 
 // Domain finance (spec 2026-10-08 Finance 1). Angka = layar sumber; tanpa keterangan bebas,
 // nota/bukti, atau nomor rekening (dijaga gerbang pengecualian.ts).
@@ -101,6 +103,55 @@ export const ALAT_FINANCE: DefinisiAlat[] = [
       if (!per.ok) return galat(per.pesan)
       const [shifts, outlets] = await Promise.all([ctx.finance.shift(per.p.dari, per.p.sampai), ctx.finance.outlets()])
       return { status: 'ok', periode: per.keluaran, ...ringkasSelisihKasir(shifts, outlets, ctx.finance.hariIni) }
+    },
+  },
+  {
+    nama: 'laba_rugi',
+    domain: 'finance',
+    deskripsi:
+      'Laba rugi satu periode — angka SAMA PERSIS dengan layar Laba Rugi admin (rumus yang sama dipakai bersama): omzet kotor, potongan & komisi platform, HPP, laba kotor, OPEX outlet (bulanan/lembur/kas kecil), waste, fee manajemen & margin pasokan bahan mitra, bagi hasil mitra BEP, OPEX Head Office, pendapatan lain-lain, laba bersih/laba perusahaan, plus rincian per outlet. Cakupan: global (semua), internal (outlet milik pusat), mitra. Bulan closing (Sep & Okt 2026) otomatis memakai angka laporan closing seperti layarnya.',
+    sumber: 'Laba Rugi (admin)',
+    catatanMeta: 'Rumus = lib/labaRugi/hitung.ts, satu sumber dengan layar Laba Rugi. Isi "outlet" untuk satu outlet (cakupan otomatis internal/mitra).',
+    skema: z
+      .object({
+        ...zPeriode,
+        cakupan: z.enum(['global', 'internal', 'mitra']).optional().describe('Default global (semua outlet + Head Office).'),
+        outlet: OUTLET.optional(),
+        jumlah_outlet: z.number().int().min(1).max(60).optional().describe('Batas baris rincian per outlet (default 40).'),
+      })
+      .strict(),
+    contoh: { periode: 'bulan_lalu' },
+    jalankan: async (ctx, a: { periode: KodePeriode; dari?: string; sampai?: string; cakupan?: CakupanAlat; outlet?: string; jumlah_outlet?: number }) => {
+      const per = periode(ctx, a)
+      if (!per.ok) return galat(per.pesan)
+      let cakupan: CakupanAlat = a.cakupan ?? 'global'
+      let outletId = 'all'
+      let outletNama: string | null = null
+      if (a.outlet) {
+        const pilih = pilihOutlet(await ctx.finance.outlets(), a.outlet)
+        if (!pilih.ok) return galat(pilih.pesan)
+        if (pilih.outlets.length !== 1) return galat('Sebutkan satu outlet saja.')
+        const o = pilih.outlets[0]
+        outletId = o.id
+        outletNama = o.name
+        // Layar Laba Rugi Global tak punya filter outlet; satu outlet dibaca di tab Internal/Mitra.
+        if (cakupan === 'global') cakupan = o.type === 'mitra' ? 'mitra' : 'internal'
+      }
+      const scope = cakupan === 'global' ? 'all' : cakupan
+      const filter = { from: per.p.dari, to: per.p.sampai, outletId }
+      const input = await ctx.finance.labaRugi({ scope, filter })
+      const h = hitungLabaRugi(input)
+      return {
+        status: 'ok',
+        ...susunKeluaranLabaRugi(h, {
+          cakupan,
+          outlet: outletNama,
+          periode: per.keluaran,
+          hariIni: ctx.finance.hariIni,
+          peringatan: input.auxData?.peringatan,
+          batasOutlet: a.jumlah_outlet,
+        }),
+      }
     },
   },
 ]

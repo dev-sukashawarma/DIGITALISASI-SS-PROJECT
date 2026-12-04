@@ -9,6 +9,7 @@ import type { OutletInfo } from '@/lib/sukaBot/alat/penjualan'
 import { hitungRingkasanPayrollHr } from '@/lib/server/ringkasanPayrollHr'
 import type { InvestasiMitra, KonteksFinance, RingkasanGajiOutlet, OutletNama, PoBaris, SetoranBaris, ShiftBaris } from '../finance/tipe'
 import { semuaHalaman } from './absensiSumber'
+import { muatInputLabaRugiServer } from '@/lib/labaRugi/muatServer'
 
 export function buatKonteksFinance(svc: SupabaseClient, sekarang: Date, outletsSemua: OutletInfo[]): KonteksFinance {
   const hariIni = jakartaDate(sekarang)
@@ -20,6 +21,10 @@ export function buatKonteksFinance(svc: SupabaseClient, sekarang: Date, outletsS
   return {
     hariIni,
     outlets: async () => outlets,
+
+    // Laba Rugi: data mentah dimuat dengan fungsi yang sama dengan hook layar; rumusnya
+    // (lib/labaRugi/hitung.ts) dijalankan oleh alat laba_rugi.
+    labaRugi: (p) => muatInputLabaRugiServer(svc, p),
 
     // Dashboard Pembelian: RPC get_purchase_orders (SECURITY DEFINER), seluruh riwayat (dipaginasi).
     purchaseOrders: () =>

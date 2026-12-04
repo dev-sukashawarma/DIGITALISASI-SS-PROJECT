@@ -20,6 +20,28 @@ export const financePalsu: KonteksFinance = {
   setoran: async () => [
     { outletId: 'o2', nominal: 430_000, tanggalJual: '2026-10-01', occurredAt: '2026-10-07T03:00:00Z', jenis: 'Setoran Bank' },
   ],
+  // Bahan Laba Rugi sintetis (satu outlet internal, Agustus 2026 — bukan bulan closing). Angka sengaja bulat:
+  // omzet kotor 1.050.000, potongan 50.000, HPP 400.000, kas kecil 100.000, waste 10.000.
+  labaRugi: async ({ scope, filter }) => ({
+    scope,
+    filter,
+    rawOutlets: [
+      { id: 'o1', name: 'SUKA SHAWARMA EMPANG', type: 'internal', is_active: true, status: 'active' },
+      { id: 'o2', name: 'MITRA CIBINONG', type: 'mitra', is_active: true, status: 'active' },
+    ],
+    mitraInvestments: {},
+    salesRows: [
+      { outlet_id: 'o1', outlet_name: '', sales_source: 'pos', sales_date: '2026-08-10', omzet: 1_000_000, total_deductions: 50_000, jumlah_order_completed: 20, jumlah_order_all: 20, platform_fee: 0 } as any,
+    ],
+    expenseRows: [
+      { id: 'e9', outlet_id: 'o1', outlet_name: 'SUKA SHAWARMA EMPANG', category: 'bahan_baku' as any, scope: 'outlet', amount: 100_000, description: 'beli bawang', expense_date: '2026-08-12', period_month: '2026-08-01', source: 'petty_cash' },
+    ],
+    hppRows: [{ outlet_id: 'o1', hpp: 400_000 } as any],
+    wasteRows: [{ outlet_id: 'o1', nilai_waste: 10_000 }],
+    auxData: undefined,
+    hrPayroll: undefined,
+    pendapatanLain: 0,
+  }),
   shift: async () => [
     { outletId: 'o1', mulai: '2026-10-06T02:00:00Z', status: 'closed', seharusnya: 1_500_000, fisik: 1_480_000, selisih: -20_000, kasir: 'Andi' },
     { outletId: 'o2', mulai: '2026-10-05T02:00:00Z', status: 'open', seharusnya: 0, fisik: 0, selisih: 0, kasir: 'Budi' },

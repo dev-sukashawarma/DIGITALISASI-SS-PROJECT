@@ -1,10 +1,11 @@
 import { outletTerhitung, type OutletInfo } from '@/lib/sukaBot/alat/penjualan'
 import { cariSatu, normalisasiOutlet } from '@/lib/sukaBot/pencarian'
-import { jakartaDate } from '@/lib/ownerDashboardCache'
+import { addDaysStr, jakartaDate } from '@/lib/ownerDashboardCache'
 import { fetchAllPages } from '@/lib/fetchAllPages'
 import type { BahanInfo, BarisStok } from '@/lib/sukaBot/alat/stok'
-import type { AktivitasStokRingkas, KonteksStokHermes, SuratJalanRingkas, HasilWasteHermes, HasilWastePeriode } from '../stok/tipe'
+import type { AktivitasStokRingkas, KonteksStokHermes, SuratJalanRingkas, HasilWastePeriode } from '../stok/tipe'
 import { hitungWastePeriode } from '../stok/wastePeriode'
+import { outletWasteTerhitung, ringkasWaste, type OutletWaste } from '../stok/waste'
 
 export function buatKonteksStok(svc: any, rawOutlets: OutletInfo[], hariIni: string): KonteksStokHermes {
   const outlets = outletTerhitung(rawOutlets)
@@ -113,122 +114,55 @@ export function buatKonteksStok(svc: any, rawOutlets: OutletInfo[], hariIni: str
     },
     opname: (opts) => ambilAktivitas('opname', opts),
     permintaanBahan: (opts) => ambilAktivitas('permintaan_bahan', opts),
-    waste: async (opts): Promise<HasilWasteHermes> => {
-      const outletIds = opts.outlet ? cariOutletIds(opts.outlet) : outlets.map((o) => o.id)
-      const sejak = new Date(Date.now() - opts.hari * 24 * 60 * 60 * 1000).toISOString()
+    waste: async (opts) => {
+      // Aturan = get_waste_periode (lihat ../stok/waste.ts). Daftar outlet sengaja dibaca ulang
+      // dengan kolom status: Gudang Pusat ikut dihitung, outlet tes & Persiapan tidak.
+      const { data: rawSemua, error: errOutlet } = await svc.from('outlets').select('id, name, type, status').order('name')
+      if (errOutlet) throw new Error(`outlets: ${errOutlet.message}`)
+      const daftar = outletWasteTerhitung((rawSemua ?? []) as OutletWaste[])
+      let ids = daftar.map((o) => o.id)
+      if (opts.outlet) {
+        const h = cariSatu(opts.outlet, daftar, (o) => o.name, normalisasiOutlet)
+        if (h.status === 'ambigu') throw new Error(`Outlet "${opts.outlet}" ambigu. Kandidat: ${h.kandidat.map((o) => o.name).join(', ')}`)
+        if (h.status !== 'cocok') throw new Error(`Outlet "${opts.outlet}" tidak ditemukan.`)
+        ids = [h.item.id]
+      }
+      const namaOutlet = new Map(daftar.map((o) => [o.id, o.name]))
 
-      const [rawPrices, rows] = await Promise.all([
+      const [rawHarga, rows] = await Promise.all([
         fetchAllPages<any>(() =>
-          svc
-            .from('bahan_baku_harga')
-            .select('bahan_baku_id, harga_beli, harga_updated_at')
-            .order('harga_updated_at', { ascending: false })
-            .order('bahan_baku_id', { ascending: true }),
+          svc.from('bahan_baku_harga').select('bahan_baku_id, harga_beli').order('bahan_baku_id', { ascending: true }),
         ),
-        outletIds.length === 0
+        ids.length === 0
           ? Promise.resolve([])
           : fetchAllPages<any>(() =>
               svc
                 .from('stok_waste_reports')
-                .select(`
-                  id,
-                  qty,
-                  reason,
-                  status,
-                  created_at,
-                  outlet_id,
-                  bahan_baku_id,
-                  outlets (name),
-                  bahan_baku (nama, satuan)
-                `)
-                .in('outlet_id', outletIds)
+                .select('id, qty, reason, status, outlet_id, bahan_baku_id, bahan_baku!inner(nama, satuan)')
+                .in('outlet_id', ids)
                 .neq('status', 'REJECTED')
-                .gte('created_at', sejak)
-                .order('created_at', { ascending: false })
-                .order('id', { ascending: false }),
+                .gte('created_at', `${opts.dari}T00:00:00+07:00`)
+                .lt('created_at', `${addDaysStr(opts.sampai, 1)}T00:00:00+07:00`)
+                .order('created_at', { ascending: true })
+                .order('id', { ascending: true }),
             ),
       ])
 
-      const priceMap = new Map<string, number>()
-      for (const p of rawPrices) {
-        if (!priceMap.has(p.bahan_baku_id)) {
-          priceMap.set(p.bahan_baku_id, Number(p.harga_beli) || 0)
-        }
-      }
-      const filterBahan = opts.bahan ? opts.bahan.trim().toLowerCase() : null
+      const harga = new Map<string, number>()
+      for (const p of rawHarga) if (!harga.has(p.bahan_baku_id)) harga.set(p.bahan_baku_id, Number(p.harga_beli) || 0)
 
-      let totalEstKerugianExact = 0
-      const bahanMap: Record<string, { nama: string; satuan: string; totalQty: number; frekuensi: number; reasons: Record<string, number>; estKerugianExact: number }> = {}
-      const outletMap: Record<string, { nama: string; frekuensi: number; totalQty: number; estKerugianExact: number }> = {}
-
-      let hitungLaporan = 0
-
-      for (const r of rows) {
-        if (String(r.status || 'APPROVED').toUpperCase() === 'REJECTED') continue
-        const bNama = r.bahan_baku?.nama || 'Bahan Baku'
-        if (filterBahan && !bNama.toLowerCase().includes(filterBahan)) {
-          continue
-        }
-
-        hitungLaporan++
-        const sat = r.bahan_baku?.satuan || 'unit'
-        const qty = Number(r.qty) || 0
-        const hBeli = priceMap.get(r.bahan_baku_id) || 0
-        const exactLoss = qty * hBeli
-        totalEstKerugianExact += exactLoss
-
-        if (!bahanMap[bNama]) {
-          bahanMap[bNama] = { nama: bNama, satuan: sat, totalQty: 0, frekuensi: 0, reasons: {}, estKerugianExact: 0 }
-        }
-        bahanMap[bNama].totalQty += qty
-        bahanMap[bNama].frekuensi += 1
-        bahanMap[bNama].estKerugianExact += exactLoss
-
-        const rClean = (r.reason || 'Lainnya').replace(/alasan/gi, 'ket').trim()
-        bahanMap[bNama].reasons[rClean] = (bahanMap[bNama].reasons[rClean] || 0) + 1
-
-        const outNama = r.outlets?.name || '(outlet tidak dikenal)'
-        if (!outletMap[outNama]) {
-          outletMap[outNama] = { nama: outNama, frekuensi: 0, totalQty: 0, estKerugianExact: 0 }
-        }
-        outletMap[outNama].frekuensi += 1
-        outletMap[outNama].totalQty += qty
-        outletMap[outNama].estKerugianExact += exactLoss
-      }
-
-      const topBahan = Object.values(bahanMap)
-        .sort((a, b) => b.estKerugianExact - a.estKerugianExact || b.totalQty - a.totalQty)
-        .slice(0, opts.limit)
-        .map((b) => {
-          const sortedReasons = Object.entries(b.reasons).sort((x, y) => y[1] - x[1])
-          const nonGeneric = sortedReasons.filter(([k]) => !/^(lainnya|-)$/i.test(k.trim()))
-          const topReason = (nonGeneric[0] || sortedReasons[0])?.[0] || '-'
-          return {
-            bahan: b.nama,
-            satuan: b.satuan,
-            total_qty: Math.round(b.totalQty * 100) / 100,
-            frekuensi: b.frekuensi,
-            estimasi_kerugian: Math.round(b.estKerugianExact),
-            faktor_dominan: topReason,
-          }
-        })
-
-      const topOutlet = Object.values(outletMap)
-        .sort((a, b) => b.estKerugianExact - a.estKerugianExact || b.frekuensi - a.frekuensi)
-        .slice(0, opts.limit)
-        .map((o) => ({
-          outlet: o.nama,
-          frekuensi: o.frekuensi,
-          total_qty: Math.round(o.totalQty * 10) / 10,
-        }))
-
-      return {
-        rentang_hari: opts.hari,
-        total_laporan: hitungLaporan,
-        total_estimasi_kerugian: Math.round(totalEstKerugianExact),
-        top_bahan: topBahan,
-        top_outlet: topOutlet,
-      }
+      return ringkasWaste(
+        rows.map((r: any) => ({
+          status: r.status ?? '',
+          outlet: namaOutlet.get(r.outlet_id) ?? '(outlet tidak dikenal)',
+          bahan: r.bahan_baku?.nama ?? 'Bahan Baku',
+          satuan: r.bahan_baku?.satuan ?? 'unit',
+          qty: Number(r.qty) || 0,
+          hargaBeli: harga.get(r.bahan_baku_id) ?? 0,
+          alasan: r.reason ?? null,
+        })),
+        { limit: opts.limit, bahan: opts.bahan, dari: opts.dari, sampai: opts.sampai },
+      )
     },
     wastePeriode: async ({ dari, sampai }): Promise<HasilWastePeriode> => {
       // Sama dengan RPC get_waste_periode yang dipakai Laba Rugi: status APPROVED,

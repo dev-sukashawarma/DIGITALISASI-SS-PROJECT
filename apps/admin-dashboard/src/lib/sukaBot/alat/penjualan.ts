@@ -7,6 +7,8 @@ export interface RingkasanLaporan {
   omzetKotor: number
   omzetBersih: number
   potongan?: number
+  diskonPromo?: number
+  komisiPlatform?: number
   totalHpp?: number
   labaKotor?: number
   totalPorsi?: number
@@ -68,10 +70,22 @@ const catatanBanding = (ctx: KonteksPenjualan, p: Periode) =>
 
 type Cakupan = { ok: true; ids: string[]; label: string } | { ok: false; hasil: Record<string, unknown> }
 
-function pilihCakupan(ctx: KonteksPenjualan, outlet?: string): Cakupan {
+function pilihCakupan(ctx: KonteksPenjualan, outlet?: string, termasukSsOnline?: boolean): Cakupan {
   const daftar = outletTerhitung(ctx.outlets)
   // ids memuat outlet nonaktif juga (periode lampau), tapi label menghitung yang aktif saja.
-  if (!outlet) return { ok: true, ids: daftar.map((o) => o.id), label: `Semua outlet (${daftar.filter((o) => o.is_active).length} outlet aktif, tanpa SS Online)` }
+  if (!outlet) {
+    if (termasukSsOnline) {
+      return {
+        ok: true,
+        ids: [...daftar.map((o) => o.id), 'ss-online'],
+        label: `Semua outlet (${daftar.filter((o) => o.is_active).length} outlet aktif + SS Online)`,
+      }
+    }
+    return { ok: true, ids: daftar.map((o) => o.id), label: `Semua outlet (${daftar.filter((o) => o.is_active).length} outlet aktif, tanpa SS Online)` }
+  }
+  if (/^ss[\s_-]*online$/i.test(outlet.trim())) {
+    return { ok: true, ids: ['ss-online'], label: 'SS Online (E-Commerce)' }
+  }
   const h = cariSatu(outlet, daftar, (o) => o.name, normalisasiOutlet)
   if (h.status === 'cocok') return { ok: true, ids: [h.item.id], label: h.item.name }
   if (h.status === 'ambigu') return { ok: false, hasil: { status: 'ambigu', pesan: `Ada beberapa outlet yang cocok dengan "${outlet}". Tanyakan ke Bos yang mana.`, kandidat: h.kandidat.map((o) => o.name) } }
@@ -86,6 +100,8 @@ function ringkas(p: Periode, l: RingkasanLaporan) {
     omzet_kotor_angka: Math.round(l.omzetKotor),
     omzet_bersih: rupiah(l.omzetBersih),
     ...(l.potongan !== undefined ? { potongan: rupiah(l.potongan) } : {}),
+    ...(l.diskonPromo !== undefined ? { diskon_promo: rupiah(l.diskonPromo) } : {}),
+    ...(l.komisiPlatform !== undefined ? { komisi_platform: rupiah(l.komisiPlatform) } : {}),
     ...(l.totalHpp !== undefined ? { hpp: rupiah(l.totalHpp) } : {}),
     ...(l.labaKotor !== undefined ? { laba_kotor: rupiah(l.labaKotor) } : {}),
     total_porsi: totalPorsi,
@@ -93,9 +109,9 @@ function ringkas(p: Periode, l: RingkasanLaporan) {
   }
 }
 
-export async function alatOmzet(ctx: KonteksPenjualan, a: ArgPeriode & { outlet?: string; kanal?: KodeKanal }) {
+export async function alatOmzet(ctx: KonteksPenjualan, a: ArgPeriode & { outlet?: string; kanal?: KodeKanal; termasuk_ss_online?: boolean }) {
   const p = periodeDari(ctx, a)
-  const c = pilihCakupan(ctx, a.outlet)
+  const c = pilihCakupan(ctx, a.outlet, a.termasuk_ss_online)
   if (!c.ok) return c.hasil
   const kanal = KANAL[a.kanal ?? 'semua']
   const l = await ctx.ambilLaporan({ dari: p.dari, sampai: p.sampai, outletIds: c.ids, kanal: kanal.channels })

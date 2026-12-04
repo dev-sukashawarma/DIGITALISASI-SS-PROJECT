@@ -24,8 +24,19 @@ export const ALAT_PENJUALAN: DefinisiAlat[] = [
   {
     nama: 'penjualan_ringkasan',
     domain: 'penjualan',
-    deskripsi: 'Omzet kotor, omzet bersih, dan jumlah transaksi untuk satu periode, semua outlet atau satu outlet. Angka = Rangkuman Penjualan.',
-    skema: z.object({ ...zPeriode, outlet: OUTLET.optional(), kanal: KANAL.optional() }).strict(),
+    deskripsi:
+      'Omzet kotor, potongan/admin fee (diskon promo + komisi platform), omzet bersih, HPP, laba kotor (real Gross Profit = Laporan & Analitik Detail), dan jumlah transaksi untuk satu periode. Set termasuk_ss_online=true untuk menyertakan SS Online seperti filter "Semua Cabang" di Dashboard.',
+    skema: z
+      .object({
+        ...zPeriode,
+        outlet: OUTLET.optional(),
+        kanal: KANAL.optional(),
+        termasuk_ss_online: z
+          .boolean()
+          .optional()
+          .describe('Jika true, ikutkan SS Online (ecommerce_sales) agar cocok dengan filter "Semua Cabang" di Dashboard.'),
+      })
+      .strict(),
     contoh: { periode: 'kemarin' },
     jalankan: (ctx, a) => alatOmzet(ctx.penjualan, a),
   },

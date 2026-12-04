@@ -14,12 +14,32 @@ export function buatAmbilLaporan(panggil: (req: PosReportRequest) => Promise<any
       from: dari, to: sampai, outlets: outletIds, channels: kanal,
       paymentMethod: 'all', search: '', page: 1, pageSize: 1, isPawoonVisible: true,
     })
+    const totalDeductions = Number(r.analytics.totalDeductions) || 0
+    const totalCommission = Number(r.analytics.totalCommission) || 0
+    const totalAdminFee =
+      r.analytics.totalAdminFee !== undefined
+        ? Number(r.analytics.totalAdminFee) || 0
+        : totalDeductions + totalCommission
+    const netDisbursement =
+      r.analytics.netDisbursement !== undefined
+        ? Number(r.analytics.netDisbursement) || 0
+        : Number(r.analytics.netRevenue) || 0
+    const realGrossProfit =
+      r.analytics.realGrossProfit !== undefined
+        ? Number(r.analytics.realGrossProfit) || 0
+        : Number(r.analytics.grossProfit) || 0
+
     return {
       omzetKotor: Number(r.analytics.grossRevenue) || 0,
-      omzetBersih: Number(r.analytics.netRevenue) || 0,
-      potongan: Number(r.analytics.totalDeductions) || 0,
+      // Disamakan dengan Dashboard Laporan & Analitik Detail (ReportsView.tsx):
+      // Potongan/Admin Fee = totalAdminFee (Diskon Promo + Komisi Platform + Biaya Xendit),
+      // Laba Kotor = realGrossProfit (netDisbursement - HPP).
+      omzetBersih: netDisbursement,
+      potongan: totalAdminFee,
+      diskonPromo: totalDeductions,
+      komisiPlatform: totalCommission,
       totalHpp: Number(r.analytics.totalHPP) || 0,
-      labaKotor: Number(r.analytics.grossProfit) || 0,
+      labaKotor: realGrossProfit,
       totalPorsi: Number(r.analytics.totalItemsSold) || 0,
       transaksi: Number(r.analytics.totalOrders) || 0,
       menu: (r.analytics.bestSellers ?? []).map((b: any) => ({ nama: String(b.name), qty: Number(b.qty) || 0, omzet: Number(b.revenue) || 0 })),

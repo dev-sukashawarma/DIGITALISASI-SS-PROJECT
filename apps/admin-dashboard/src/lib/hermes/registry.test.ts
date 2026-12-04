@@ -293,6 +293,17 @@ describe('registry alat Hermes', () => {
     const g = await cari('mitra_laba_rugi').jalankan({ periode: 'bulan_lalu', outlet: 'empang' })
     expect(g.ok).toBe(false)
   })
+  it('meta.kelengkapan: catatan kosong ([]) = lengkap, catatan berisi = sebagian', async () => {
+    const nov = await cariDes('mitra_laba_rugi').jalankan({ periode: 'rentang', dari: '2026-11-01', sampai: '2026-11-30' })
+    expect(nov.ok).toBe(true)
+    if (nov.ok) {
+      expect(nov.data.catatan).toEqual([])
+      expect((nov.data.meta as any).kelengkapan).toBe('lengkap')
+    }
+    const okt = await cariDes('mitra_management_fee').jalankan({ periode: 'rentang', dari: '2026-10-01', sampai: '2026-10-31' })
+    expect(okt.ok && String(okt.data.catatan)).toContain('closing')
+    expect(okt.ok && (okt.data.meta as any).kelengkapan).toBe('sebagian')
+  })
   it('periode September 2026 cakupan mitra memberi catatan closing resmi', async () => {
     for (const [nama, arg] of [
       ['mitra_laba_rugi', {}],

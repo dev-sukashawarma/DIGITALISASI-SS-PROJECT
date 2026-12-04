@@ -137,6 +137,10 @@ function formatIsuZod(i: any): string {
   return `${path} ${String(i?.message || 'tidak valid')}`
 }
 
+function adaCatatan(c: unknown): boolean {
+  return Array.isArray(c) ? c.length > 0 : Boolean(c)
+}
+
 function bungkus(def: DefinisiAlat, ambilKonteks: () => Promise<KonteksHermes>): AlatMcp {
   const skemaInput = skemaJson(def.skema)
   return {
@@ -162,7 +166,8 @@ function bungkus(def: DefinisiAlat, ambilKonteks: () => Promise<KonteksHermes>):
               sumber: def.sumber ?? 'Rangkuman Penjualan',
               dihitung_pada: ctx.sekarang.toISOString(),
               // `catatan` diisi alat SUKA Bot bila periode masih berjalan (hari ini/minggu ini).
-              kelengkapan: hasil.catatan ? 'sebagian' : 'lengkap',
+              // Daftar kosong ([]) = tidak ada catatan; `[]` truthy di JS, jadi cek panjangnya.
+              kelengkapan: adaCatatan(hasil.catatan) ? 'sebagian' : 'lengkap',
               ...(def.catatanMeta ? { catatan: def.catatanMeta } : {}),
             },
           },

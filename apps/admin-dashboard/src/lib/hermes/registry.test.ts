@@ -238,6 +238,30 @@ describe('registry alat Hermes', () => {
     const g = await cari('laba_rugi').jalankan({ periode: 'bulan_lalu', outlet: 'tidak-ada' })
     expect(g.ok).toBe(false)
   })
+  it('laba_rugi cakupan mitra: tanpa Laba Perusahaan/OPEX Head Office, label sesuai', async () => {
+    const r = await cariDes('laba_rugi').jalankan({ periode: 'rentang', dari: '2026-11-01', sampai: '2026-11-30', cakupan: 'mitra' })
+    expect(r.ok).toBe(true)
+    if (r.ok) {
+      const k = r.data.ringkasan as Record<string, unknown>
+      expect(k).not.toHaveProperty('laba_perusahaan')
+      expect(k).not.toHaveProperty('opex_head_office')
+      expect(k).not.toHaveProperty('fee_manajemen_diterima_pusat')
+      expect(k.fee_manajemen_dibayar_mitra).toBe(30_000)
+      expect(String(k.arti_laba_akhir)).toContain('outlet mitra')
+      expect(String(k.arti_laba_akhir)).not.toContain('Laba Perusahaan')
+      expect(k.laba_akhir).toBe(k.laba_bersih_outlet)
+    }
+  })
+  it('laba_rugi cakupan internal tidak memuat pos sisi mitra', async () => {
+    const r = await cari('laba_rugi').jalankan({ periode: 'rentang', dari: '2026-08-01', sampai: '2026-08-31', cakupan: 'internal' })
+    expect(r.ok).toBe(true)
+    if (r.ok) {
+      const k = r.data.ringkasan as Record<string, unknown>
+      expect(k).not.toHaveProperty('fee_manajemen_dibayar_mitra')
+      expect(k).not.toHaveProperty('bagi_hasil_ke_pusat')
+      expect(String(k.arti_laba_akhir)).toContain('Laba Perusahaan')
+    }
+  })
   it('penjualan_void mengembalikan data pembatalan transaksi POS', async () => {
     const r = await cari('penjualan_void').jalankan({ hari: 1, limit: 10 })
     expect(r.ok).toBe(true)

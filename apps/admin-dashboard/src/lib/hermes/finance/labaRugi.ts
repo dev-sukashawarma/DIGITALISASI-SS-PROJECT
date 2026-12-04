@@ -34,13 +34,18 @@ export function susunKeluaranLabaRugi(
   }
   for (const p of o.peringatan ?? []) catatan.push(`PERINGATAN: ${p}`)
 
+  // Pos antar-kantong hanya ditampilkan pada cakupan yang memang memuatnya:
+  // internal = sisi pusat (penerima), mitra = sisi outlet mitra (pembayar), global = keduanya.
+  const sisiPusat = o.cakupan !== 'mitra'
+  const sisiMitra = o.cakupan !== 'internal'
   const ringkasan: Record<string, unknown> = {
     omzet_kotor: rp(h.actualGrossSales),
     potongan_dan_komisi_platform: rp(h.totalDeductions),
     penjualan_bersih: rp(h.actualGrossSales - h.totalDeductions),
-    fee_manajemen_diterima_pusat: rp(h.managementFeeReceived),
-    margin_pasokan_bahan_mitra: rp(h.mitraHppMarginReceived),
-    fee_manajemen_dibayar_mitra: rp(h.managementFeeExpense),
+    ...(sisiPusat
+      ? { fee_manajemen_diterima_pusat: rp(h.managementFeeReceived), margin_pasokan_bahan_mitra: rp(h.mitraHppMarginReceived) }
+      : {}),
+    ...(sisiMitra ? { fee_manajemen_dibayar_mitra: rp(h.managementFeeExpense) } : {}),
     pendapatan_bersih: rp(h.netRevenue),
     hpp: rp(h.totalHpp),
     laba_kotor: rp(h.labaKotor),
@@ -53,7 +58,7 @@ export function susunKeluaranLabaRugi(
       joint_expense: rp(h.totalJointExpense),
     },
     waste: rp(h.totalWaste),
-    bagi_hasil_ke_pusat: rp(h.bepProfitShareExpense),
+    ...(sisiMitra ? { bagi_hasil_ke_pusat: rp(h.bepProfitShareExpense) } : {}),
     laba_bersih_outlet: rp(h.labaBersih),
   }
   if (h.includeCentral) {
@@ -64,11 +69,16 @@ export function susunKeluaranLabaRugi(
     }
   }
   if (h.tampilPendapatanLain) ringkasan.pendapatan_lain_lain = rp(h.pendapatanLain)
-  if (h.isAllOutlets) ringkasan.laba_perusahaan = rp(h.labaPerusahaan)
+  // Laba Perusahaan hanya bermakna bila OPEX Head Office ikut (Global/Internal semua outlet).
+  if (h.includeCentral) ringkasan.laba_perusahaan = rp(h.labaPerusahaan)
   ringkasan.laba_akhir = rp(h.displayLaba)
-  ringkasan.arti_laba_akhir = h.isAllOutlets
-    ? 'Laba Perusahaan (laba outlet − OPEX Head Office + pendapatan lain-lain)'
-    : 'Laba Bersih outlet terpilih (setelah bagi hasil bila mitra sudah BEP)'
+  ringkasan.arti_laba_akhir = h.includeCentral
+    ? 'Laba Perusahaan (laba bersih outlet − OPEX Head Office bersih + pendapatan lain-lain)'
+    : h.isAllOutlets
+    ? 'Laba bersih gabungan semua outlet mitra, setelah fee manajemen dan bagi hasil ke pusat (outlet yang sudah BEP). Tanpa OPEX Head Office.'
+    : o.cakupan === 'internal'
+    ? 'Laba bersih outlet terpilih (tanpa OPEX Head Office)'
+    : 'Laba bersih outlet mitra terpilih, setelah fee manajemen dan bagi hasil ke pusat bila sudah BEP (tanpa OPEX Head Office)'
   ringkasan.margin_akhir_persen = persen(h.displayMargin)
 
   const batas = o.batasOutlet ?? 40

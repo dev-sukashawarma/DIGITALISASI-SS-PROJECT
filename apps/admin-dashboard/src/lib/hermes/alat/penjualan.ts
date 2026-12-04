@@ -25,7 +25,7 @@ export const ALAT_PENJUALAN: DefinisiAlat[] = [
     nama: 'penjualan_ringkasan',
     domain: 'penjualan',
     deskripsi:
-      'Omzet kotor, potongan/admin fee (diskon promo + komisi platform), omzet bersih, HPP, laba kotor (real Gross Profit = Laporan & Analitik Detail), dan jumlah transaksi untuk satu periode. Set termasuk_ss_online=true untuk menyertakan SS Online seperti filter "Semua Cabang" di Dashboard.',
+      'Omzet kotor, potongan/admin fee (diskon promo + komisi platform), omzet bersih, HPP, laba kotor (real Gross Profit = Laporan & Analitik Detail), dan jumlah transaksi untuk satu periode. Default menyertakan SS Online agar 100% sama dengan filter "Semua Cabang" di Dashboard.',
     skema: z
       .object({
         ...zPeriode,
@@ -34,21 +34,30 @@ export const ALAT_PENJUALAN: DefinisiAlat[] = [
         termasuk_ss_online: z
           .boolean()
           .optional()
-          .describe('Jika true, ikutkan SS Online (ecommerce_sales) agar cocok dengan filter "Semua Cabang" di Dashboard.'),
+          .describe('Default true (sama dengan "Semua Cabang" di Dashboard). Set false jika ingin mengecualikan SS Online.'),
       })
       .strict(),
     contoh: { periode: 'kemarin' },
-    jalankan: (ctx, a) => alatOmzet(ctx.penjualan, a),
+    jalankan: (ctx, a) => alatOmzet(ctx.penjualan, { ...a, termasuk_ss_online: a.termasuk_ss_online ?? true }),
   },
   {
     nama: 'penjualan_bandingkan',
     domain: 'penjualan',
     deskripsi: 'Bandingkan omzet satu periode dengan periode pembanding (default: periode sebelumnya yang setara). Hasil dalam rupiah, tanpa persen.',
     skema: z
-      .object({ ...zPeriode, pembanding: z.object(zPeriode).strict().optional(), outlet: OUTLET.optional(), kanal: KANAL.optional() })
+      .object({
+        ...zPeriode,
+        pembanding: z.object(zPeriode).strict().optional(),
+        outlet: OUTLET.optional(),
+        kanal: KANAL.optional(),
+        termasuk_ss_online: z
+          .boolean()
+          .optional()
+          .describe('Default true (sama dengan "Semua Cabang" di Dashboard). Set false untuk mengecualikan SS Online.'),
+      })
       .strict(),
     contoh: { periode: 'minggu_lalu' },
-    jalankan: (ctx, a) => alatBandingkan(ctx.penjualan, a),
+    jalankan: (ctx, a) => alatBandingkan(ctx.penjualan, { ...a, termasuk_ss_online: a.termasuk_ss_online ?? true }),
   },
   {
     nama: 'penjualan_menu_terlaris',

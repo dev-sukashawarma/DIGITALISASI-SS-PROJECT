@@ -118,10 +118,10 @@ export async function alatOmzet(ctx: KonteksPenjualan, a: ArgPeriode & { outlet?
   return { status: 'ok', ...ringkas(p, l), cakupan: c.label, kanal: kanal.label, catatan: catatanBerjalan(ctx, p), sumber: SUMBER }
 }
 
-export async function alatBandingkan(ctx: KonteksPenjualan, a: ArgPeriode & { pembanding?: ArgPeriode; outlet?: string; kanal?: KodeKanal }) {
+export async function alatBandingkan(ctx: KonteksPenjualan, a: ArgPeriode & { pembanding?: ArgPeriode; outlet?: string; kanal?: KodeKanal; termasuk_ss_online?: boolean }) {
   const p = periodeDari(ctx, a)
   const q = a.pembanding ? periodeDari(ctx, a.pembanding) : periodePembanding(a.periode, p)
-  const c = pilihCakupan(ctx, a.outlet)
+  const c = pilihCakupan(ctx, a.outlet, a.termasuk_ss_online)
   if (!c.ok) return c.hasil
   const kanal = KANAL[a.kanal ?? 'semua']
   const [lp, lq] = await Promise.all([

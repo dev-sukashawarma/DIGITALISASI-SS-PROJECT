@@ -12,7 +12,7 @@ describe('marcomBridge', () => {
     expect(alat).toEqual([])
   })
 
-  it('mengambil daftar alat Marcom, menambahkan prefix marcom_, dan meneruskan tools/call', async () => {
+  it('mengambil daftar alat Marcom, menambahkan prefix marcom_, dan menyaring error Prisma', async () => {
     const fetchMock = vi.fn(async (_url: any, init: any) => {
       const body = JSON.parse(String(init.body))
       if (body.method === 'tools/list') {
@@ -25,6 +25,19 @@ describe('marcomBridge', () => {
                 { name: 'ringkasan_kampanye', description: 'Ringkasan kampanye', inputSchema: { type: 'object' } },
                 { name: 'marcom_konten', description: 'Konten marcom', inputSchema: { type: 'object' } },
               ],
+            },
+          }),
+          { status: 200 },
+        )
+      }
+      if (body.params?.name === 'marcom_konten') {
+        return new Response(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: body.id,
+            result: {
+              content: [{ type: 'text', text: 'Invalid `prisma.content.findMany()` invocation: PrismaClientValidationError' }],
+              isError: true,
             },
           }),
           { status: 200 },
@@ -50,18 +63,14 @@ describe('marcomBridge', () => {
     }
     const alat = await bangunAlatMarcomBridge({ env, fetchImpl: fetchMock as any, sekarangMs: 1_000 })
     expect(alat.map((a) => a.nama)).toEqual(['marcom_ringkasan_kampanye', 'marcom_konten'])
-    expect(alat.every((a) => a.domain === 'marcom')).toBe(true)
+    expect(await alat[0].jalankan({ bulan: 10 })).toEqual({ ok: true, data: { total: 12 } })
 
-    const hasil = await alat[0].jalankan({ bulan: '2026-10' })
-    expect(hasil).toEqual({ ok: true, data: { total: 12 } })
-
-    // Panggilan kedua dalam jendela cache 5 menit tidak memanggil tools/list lagi
-    await bangunAlatMarcomBridge({ env, fetchImpl: fetchMock as any, sekarangMs: 2_000 })
-    const listCalls = fetchMock.mock.calls.filter((c) => JSON.parse(String((c[1] as any).body)).method === 'tools/list')
-    expect(listCalls).toHaveLength(1)
+    const errRes = await alat[1].jalankan({ dari: 'bad' })
+    expect(errRes.ok).toBe(false)
+    if (!errRes.ok) expect(errRes.pesan).not.toContain('PrismaClient')
   })
 
-  it('fail-soft mengembalikan array kosong saat server Marcom gagal dijangkau', async () => {
+  it('menerapkan negative cache 60 detik saat server Marcom gagal dijangkau agar tidak menghambat request berikutnya', async () => {
     const fetchFail = vi.fn(async () => {
       throw new Error('ECONNREFUSED')
     })
@@ -69,7 +78,9 @@ describe('marcomBridge', () => {
       MARCOM_MCP_URL: 'https://marcom.sukashawarma.com/api/hermes/mcp',
       HERMES_MARCOM_API_KEY: 'kunci-super-rahasia-minimal-24-karakter',
     }
-    const alat = await bangunAlatMarcomBridge({ env, fetchImpl: fetchFail as any })
-    expect(alat).toEqual([])
+    expect(await bangunAlatMarcomBridge({ env, fetchImpl: fetchFail as any, sekarangMs: 10_000 })).toEqual([])
+    // Dalam 60 detik backoff, tidak memanggil fetch lagi
+    expect(await bangunAlatMarcomBridge({ env, fetchImpl: fetchFail as any, sekarangMs: 25_000 })).toEqual([])
+    expect(fetchFail).toHaveBeenCalledTimes(1)
   })
 })

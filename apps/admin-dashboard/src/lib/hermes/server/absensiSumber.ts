@@ -1,6 +1,7 @@
 // Loader data bot HRD — HANYA dipanggil route /api/hermes/mcp setelah autentikasi kunci.
 // Setiap query meniru layar sumbernya; rumus dari @suka/hr-rumus (satu sumber).
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { addDaysStr } from '@/lib/ownerDashboardCache'
 import { computeBoard, isTestOrDevStaff, outletRumah, petaPengecualian, tanggalWib, tempatkanStaf, terburuk, type BoardConfig, type BoardRecord, type NilaiCeklist, type StafPenempatan } from '@suka/hr-rumus'
 import { outletTerhitungAbsensi } from '../absensi/outlet'
 import type { CeklistOutlet, CutiBaris, KasbonOutlet, KonteksAbsensi, OutletAbsensi, PapanOutlet, RekapStafBaris, StafOutlet } from '../absensi/tipe'
@@ -88,7 +89,7 @@ export function buatKonteksAbsensi(svc: SupabaseClient, sekarang: Date): Konteks
           .from('attendance')
           .select('id, outlet_id, outlet_staff_id, type, status, ts_server, telat_menit, is_manual_button, shift_jam_masuk, shift_jam_keluar')
           .gte('ts_server', `${tanggal}T00:00:00+07:00`)
-          .lte('ts_server', `${tanggal}T23:59:59+07:00`)
+          .lt('ts_server', `${addDaysStr(tanggal, 1)}T00:00:00+07:00`)
           .order('ts_server')
           .order('id'),
       ),
@@ -161,15 +162,16 @@ export function buatKonteksAbsensi(svc: SupabaseClient, sekarang: Date): Konteks
     return new Set(data.filter((s) => isTestOrDevStaff(s)).map((s) => s.id))
   }
 
-  async function cuti(): Promise<CutiBaris[]> {
+  async function cuti(tanggal?: string): Promise<CutiBaris[]> {
     const tujuhHariLalu = tanggalWib(new Date(sekarang.getTime() - 7 * 86_400_000))
+    const batasBawah = tanggal && tanggal < tujuhHariLalu ? tanggal : tujuhHariLalu
     const [kecuali, data] = await Promise.all([
       stafDikecualikan(),
       semuaHalaman<any>(() =>
         svc
           .from('leave_requests')
           .select('id, staff_id, leave_type, start_date, end_date, days, status, outlet_staff!leave_requests_staff_id_fkey!inner(name, outlet_id)')
-          .or(`status.eq.pending,end_date.gte.${tujuhHariLalu}`)
+          .or(`status.eq.pending,end_date.gte.${batasBawah}`)
           .in('status', ['pending', 'approved'])
           .order('start_date')
           .order('id'),

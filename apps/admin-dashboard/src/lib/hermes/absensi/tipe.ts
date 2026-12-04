@@ -22,7 +22,7 @@ export interface KonteksAbsensi {
   papan(tanggal: string): Promise<PapanOutlet[]>
   stafPerOutlet(): Promise<Map<string, StafOutlet[]>>
   rekapStaf(dari: string, sampai: string): Promise<RekapStafBaris[]>
-  cuti(): Promise<CutiBaris[]>
+  cuti(tanggal?: string): Promise<CutiBaris[]>
   kasbon(): Promise<KasbonOutlet[]>
   ceklist(tanggal: string): Promise<CeklistOutlet[]>
 }

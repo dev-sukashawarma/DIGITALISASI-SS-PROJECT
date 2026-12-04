@@ -15,6 +15,7 @@ export interface SesiMcpRow {
   access_expires_at: string
   refresh_expires_at: string
   revoked: boolean
+  expired?: boolean
   revoked_at: string | null
   last_used_at: string | null
   last_ip: string | null
@@ -38,7 +39,8 @@ interface Props {
   mcpUrl: string
   marcomBridgeAktif: boolean
   marcomBridgeUrl: string | null
-  sesi: SesiMcpRow[]
+  sesiAktif: SesiMcpRow[]
+  sesiRiwayat: SesiMcpRow[]
   logs: LogMcpRow[]
 }
 
@@ -59,7 +61,8 @@ export default function McpConnectorPanel({
   mcpUrl,
   marcomBridgeAktif,
   marcomBridgeUrl,
-  sesi,
+  sesiAktif,
+  sesiRiwayat,
   logs,
 }: Props) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
@@ -67,8 +70,7 @@ export default function McpConnectorPanel({
   const [isPending, startTransition] = useTransition()
 
   const claudeCodeCmd = `claude mcp add --transport http suka-shawarma ${mcpUrl}`
-  const sesiAktif = sesi.filter((s) => !s.revoked)
-  const sesiDicabut = sesi.filter((s) => s.revoked)
+  const sesiDicabut = sesiRiwayat
 
   async function salin(key: string, teks: string) {
     try {
@@ -303,7 +305,7 @@ export default function McpConnectorPanel({
         {sesiDicabut.length > 0 && (
           <details className="mt-4">
             <summary className="cursor-pointer text-xs font-medium text-slate-500 hover:text-slate-700">
-              Riwayat koneksi yang sudah dicabut ({sesiDicabut.length})
+              Riwayat koneksi dicabut / kedaluwarsa ({sesiDicabut.length})
             </summary>
             <div className="mt-2 overflow-x-auto">
               <table className="w-full text-left text-xs text-slate-500">
@@ -313,7 +315,9 @@ export default function McpConnectorPanel({
                       <td className="py-2 pr-3 font-medium">{s.client_name}</td>
                       <td className="py-2 pr-3">{s.user_name} ({s.user_role})</td>
                       <td className="py-2 pr-3">{s.scope.join(', ')}</td>
-                      <td className="py-2 text-right">Dicabut {formatWaktu(s.revoked_at)}</td>
+                      <td className="py-2 text-right">
+                        {s.revoked ? `Dicabut ${formatWaktu(s.revoked_at)}` : `Kedaluwarsa ${formatWaktu(s.refresh_expires_at)}`}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

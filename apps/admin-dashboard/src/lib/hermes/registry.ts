@@ -51,20 +51,82 @@ export const ALAT_HERMES: DefinisiAlat[] = [
 ]
 
 export function skemaJson(s: z.ZodType): Record<string, unknown> {
-  const { $schema: _abaikan, ...sisa } = z.toJSONSchema(s) as Record<string, unknown>
+  const toJson = (
+    z as unknown as {
+      toJSONSchema?: (schema: z.ZodType, opts?: { io?: 'input' | 'output' }) => Record<string, unknown>
+    }
+  ).toJSONSchema
+  if (typeof toJson !== 'function') {
+    return { type: 'object', properties: {} }
+  }
+  const { $schema: _abaikan, ...sisa } = toJson(s, { io: 'input' })
   return sisa
 }
 
+/**
+ * Normalisasi argumen ringan agar panggilan dari ChatGPT/Claude (strict mode / alias)
+ * lebih tahan banting:
+ * - Buang nilai `null`, `undefined`, atau string kosong `""` pada field opsional.
+ * - Peta alias `periode: "custom"` -> `"rentang"`.
+ * - Bila alat punya field `periode` dan pemanggil mengirim `dari`/`sampai` tanpa `periode`,
+ *   otomatis isi `periode: "rentang"`.
+ */
+export function normalisasiArgumenAlat(
+  args: unknown,
+  skemaInput: Record<string, unknown>,
+): unknown {
+  if (!args || typeof args !== 'object' || Array.isArray(args)) return args
+  const props =
+    skemaInput && typeof skemaInput.properties === 'object' && skemaInput.properties
+      ? (skemaInput.properties as Record<string, unknown>)
+      : {}
+  const required = new Set<string>(Array.isArray(skemaInput?.required) ? (skemaInput.required as string[]) : [])
+
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(args as Record<string, unknown>)) {
+    if (v === undefined || v === null) continue
+    if (v === '' && !required.has(k)) continue
+    out[k] = v
+  }
+
+  if ('periode' in props) {
+    if (out.periode === 'custom') {
+      out.periode = 'rentang'
+    } else if (out.periode === undefined && (typeof out.dari === 'string' || typeof out.sampai === 'string')) {
+      out.periode = 'rentang'
+    }
+  }
+
+  return out
+}
+
+function formatIsuZod(i: any): string {
+  const path = Array.isArray(i?.path) && i.path.length > 0 ? i.path.join('.') : '(akar)'
+  if (i?.code === 'unrecognized_keys' && Array.isArray(i.keys) && i.keys.length > 0) {
+    return `${path} kunci tidak dikenal: ${i.keys.join(', ')}`
+  }
+  const opsi = Array.isArray(i?.values) ? i.values : Array.isArray(i?.options) ? i.options : null
+  if (opsi && opsi.length > 0) {
+    return `${path} harus salah satu dari [${opsi.join(', ')}]`
+  }
+  if (i?.code === 'invalid_type' && i?.expected) {
+    return `${path} harus bertipe ${String(i.expected)}`
+  }
+  return `${path} ${String(i?.message || 'tidak valid')}`
+}
+
 function bungkus(def: DefinisiAlat, ambilKonteks: () => Promise<KonteksHermes>): AlatMcp {
+  const skemaInput = skemaJson(def.skema)
   return {
     nama: def.nama,
     domain: def.domain,
     deskripsi: def.deskripsi,
-    skemaInput: skemaJson(def.skema),
+    skemaInput,
     async jalankan(args: unknown): Promise<HasilAlat> {
-      const p = def.skema.safeParse(args ?? {})
+      const normalized = normalisasiArgumenAlat(args ?? {}, skemaInput)
+      const p = def.skema.safeParse(normalized)
       if (!p.success) {
-        return { ok: false, pesan: `Argumen tidak valid: ${p.error.issues.map((i) => `${i.path.join('.') || '(akar)'} ${i.message}`).join('; ')}` }
+        return { ok: false, pesan: `Argumen tidak valid: ${p.error.issues.map(formatIsuZod).join('; ')}` }
       }
       try {
         const ctx = await ambilKonteks()

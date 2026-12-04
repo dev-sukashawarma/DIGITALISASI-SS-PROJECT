@@ -2,7 +2,7 @@
 // autentikasi kunci lolos. Sumber = layar yang sama dengan manusia (spec Finance 1 §4).
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { isTestOutlet } from '@/lib/outletFilters'
-import { jakartaDate } from '@/lib/ownerDashboardCache'
+import { addDaysStr, jakartaDate } from '@/lib/ownerDashboardCache'
 import { ambilPengeluaranMentah } from '@/lib/pengeluaran/ambilPengeluaran'
 import { susunBarisPengeluaran } from '@/lib/pengeluaran/susunBaris'
 import type { OutletInfo } from '@/lib/sukaBot/alat/penjualan'
@@ -20,12 +20,13 @@ export function buatKonteksFinance(svc: SupabaseClient, sekarang: Date, outletsS
     hariIni,
     outlets: async () => outlets,
 
-    // Dashboard Pembelian: RPC get_purchase_orders (SECURITY DEFINER), seluruh riwayat.
+    // Dashboard Pembelian: RPC get_purchase_orders (SECURITY DEFINER), seluruh riwayat (dipaginasi).
     purchaseOrders: () =>
       (po ??= (async () => {
-        const { data, error } = await svc.rpc('get_purchase_orders', { p_from: '2000-01-01', p_to: hariIni, p_status: null })
-        if (error) throw new Error(`purchase order: ${error.message}`)
-        return ((data ?? []) as any[]).map((r) => ({
+        const rows = await semuaHalaman<any>(() =>
+          svc.rpc('get_purchase_orders', { p_from: '2000-01-01', p_to: hariIni, p_status: null }),
+        )
+        return rows.map((r) => ({
           nomorPo: r.nomor_po,
           supplier: r.supplier_nama ?? 'Tanpa supplier',
           tanggalPo: String(r.tanggal_po ?? '').slice(0, 10),
@@ -47,7 +48,7 @@ export function buatKonteksFinance(svc: SupabaseClient, sekarang: Date, outletsS
     // jual fallback = tanggal catat − 1; penyaringan akhir di ringkasSetoran.
     setoran: async (dari, sampai) => {
       const fromIso = `${dari}T00:00:00+07:00`
-      const toIso = `${sampai}T23:59:59.999+07:00`
+      const toIso = `${addDaysStr(sampai, 1)}T23:59:59.999+07:00`
       const rows = await semuaHalaman<any>(() =>
         svc
           .from('cash_transaction')
@@ -55,7 +56,8 @@ export function buatKonteksFinance(svc: SupabaseClient, sekarang: Date, outletsS
           .eq('source_type', 'cash_deposit')
           .in('status', ['reconciled', 'paid', 'approved'])
           .or(`and(occurred_at.gte.${fromIso},occurred_at.lte.${toIso}),and(sales_date.gte.${dari},sales_date.lte.${sampai})`)
-          .order('occurred_at', { ascending: false }),
+          .order('occurred_at', { ascending: false })
+          .order('id', { ascending: true }),
       )
       return rows.map((r): SetoranBaris => ({
         outletId: r.outlet_id,

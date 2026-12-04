@@ -60,7 +60,11 @@ export const ALAT_REVIEW: DefinisiAlat[] = [
           return { status: 'galat', pesan: `Cabang "${a.outlet}" tidak ditemukan.` }
         }
       }
-      const reviews = await ctx.review.reviews({ outletId, limit: 50 })
+      const reviews = await ctx.review.reviews({
+        outletId,
+        hanyaNegatif: true,
+        limit: Math.max(a.limit ?? 10, 50),
+      })
       return {
         status: 'ok',
         ...saringReviewNegatif(reviews, { limit: a.limit, hanyaUrgensiTinggi: a.hanya_urgensi_tinggi }),
@@ -94,7 +98,10 @@ export const ALAT_REVIEW: DefinisiAlat[] = [
           return { status: 'galat', pesan: `Cabang "${a.outlet}" tidak ditemukan.` }
         }
       }
-      const reviews = await ctx.review.reviews({ outletId, limit: 100 })
+      const sinceIso = a.rentang_hari
+        ? new Date(ctx.sekarang.getTime() - a.rentang_hari * 24 * 60 * 60 * 1000).toISOString()
+        : undefined
+      const reviews = await ctx.review.reviews({ outletId, sinceIso, limit: 1000 })
       return {
         status: 'ok',
         cabang: namaCabang,

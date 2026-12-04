@@ -5,7 +5,7 @@ export interface OutletRatingBaris {
   kota: string | null
   ratingRataRata: number
   totalUlasan: number
-  statusOperasional: 'good' | 'watch' | 'attention' | 'critical'
+  statusOperasional: 'good' | 'watch' | 'attention' | 'critical' | 'no_reviews'
   isActive: boolean
 }
 
@@ -42,6 +42,8 @@ export interface FilterReview {
   minRating?: number
   maxRating?: number
   sentimen?: 'positive' | 'neutral' | 'negative'
+  hanyaNegatif?: boolean
+  sinceIso?: string
   limit?: number
 }
 

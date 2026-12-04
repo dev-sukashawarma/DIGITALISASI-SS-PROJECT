@@ -31,24 +31,10 @@ export async function hitungEndorsement(
 ): Promise<HasilEndorsement> {
   const semuaEndorsement = await konteks.daftarEndorsement()
 
-  // 1. Hitung ringkasan dari semua endorsement sebelum filter spesifik
-  const ringkasan: RingkasanEndorsement = {
-    total: semuaEndorsement.length,
-    visit_pending: semuaEndorsement.filter((e) => e.visit_status === 'PENDING').length,
-    draft_pending: semuaEndorsement.filter(
-      (e) => e.draft_status === 'PENDING' || e.draft_status === 'REVISION'
-    ).length,
-    belum_posting: semuaEndorsement.filter((e) => e.post_status !== 'POSTED').length,
-    belum_bayar: semuaEndorsement.filter(
-      (e) => e.payment_status === 'UNPAID' || e.payment_status === 'DOWN_PAYMENT'
-    ).length,
-    total_biaya: semuaEndorsement.reduce((total, e) => total + (e.rate_card || 0), 0),
-  }
-
-  // 2. Filter daftar endorsement berdasarkan parameter
+  // 1. Filter daftar endorsement terlebih dahulu agar ringkasan sesuai filter outlet/status/KOL
   let daftar = semuaEndorsement.filter((e) => {
     if (params.status) {
-      const statusUpper = params.status.toUpperCase()
+      const statusUpper = String(params.status).toUpperCase()
       if (statusUpper === 'PENDING_VISIT' && e.visit_status !== 'PENDING') return false
       if (statusUpper === 'PENDING_DRAFT' && e.draft_status !== 'PENDING') return false
       if (statusUpper === 'DRAFT_REVISION' && e.draft_status !== 'REVISION') return false
@@ -59,21 +45,34 @@ export async function hitungEndorsement(
     }
 
     if (params.outlet) {
-      const outletKecil = params.outlet.toLowerCase()
+      const outletKecil = String(params.outlet).toLowerCase()
       if (!e.outlet_nama.toLowerCase().includes(outletKecil)) return false
     }
 
     if (params.kol_nama) {
-      const kolKecil = params.kol_nama.toLowerCase()
+      const kolKecil = String(params.kol_nama).toLowerCase()
       if (!e.kol_nama.toLowerCase().includes(kolKecil)) return false
     }
 
     return true
   })
 
-  if (params.limit && params.limit > 0) {
-    daftar = daftar.slice(0, params.limit)
+  // 2. Hitung ringkasan dari hasil yang sudah tersaring (sebelum pemotongan limit)
+  const ringkasan: RingkasanEndorsement = {
+    total: daftar.length,
+    visit_pending: daftar.filter((e) => e.visit_status === 'PENDING').length,
+    draft_pending: daftar.filter(
+      (e) => e.draft_status === 'PENDING' || e.draft_status === 'REVISION'
+    ).length,
+    belum_posting: daftar.filter((e) => e.post_status !== 'POSTED').length,
+    belum_bayar: daftar.filter(
+      (e) => e.payment_status === 'UNPAID' || e.payment_status === 'DOWN_PAYMENT'
+    ).length,
+    total_biaya: daftar.reduce((total, e) => total + (e.rate_card || 0), 0),
   }
+
+  const batas = params.limit && Number(params.limit) > 0 ? Math.min(Math.floor(Number(params.limit)), 100) : 20
+  daftar = daftar.slice(0, batas)
 
   // 3. Sanitasi output (hanya kembalikan field yang aman tanpa info rekening/kontak rahasia)
   const daftarSanitasi: EndorsementData[] = daftar.map((e) => ({

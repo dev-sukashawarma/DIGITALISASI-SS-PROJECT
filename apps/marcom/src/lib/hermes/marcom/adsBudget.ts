@@ -41,8 +41,17 @@ export async function hitungAdsBudget(
   konteks: KonteksMarcom,
   params: ParameterAdsBudget = {}
 ): Promise<HasilAdsBudget> {
-  const bulan = params.bulan ?? konteks.sekarang.getMonth() + 1
-  const tahun = params.tahun ?? konteks.sekarang.getFullYear()
+  const [thnWib, blnWib] = konteks.hariIni.split('-').map(Number)
+  const bulanNum = params.bulan !== undefined ? Number(params.bulan) : blnWib
+  const tahunNum = params.tahun !== undefined ? Number(params.tahun) : thnWib
+  if (!Number.isInteger(bulanNum) || bulanNum < 1 || bulanNum > 12) {
+    throw new Error('Parameter bulan harus bilangan bulat 1-12')
+  }
+  if (!Number.isInteger(tahunNum) || tahunNum < 2020 || tahunNum > 2100) {
+    throw new Error('Parameter tahun tidak valid')
+  }
+  const bulan = bulanNum
+  const tahun = tahunNum
 
   const semuaBudget = await konteks.daftarBudget(bulan, tahun)
   const semuaAds = await konteks.daftarAds()

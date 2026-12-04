@@ -1,4 +1,12 @@
+import { jakartaDate } from '@/lib/ownerDashboardCache'
 import type { AlertReviewBaris, OutletRatingBaris, ReviewBaris } from './tipe'
+
+function tanggalReviewWib(raw: string | null | undefined): string {
+  if (!raw) return '-'
+  const t = Date.parse(raw)
+  if (Number.isNaN(t)) return String(raw).slice(0, 10)
+  return jakartaDate(t)
+}
 
 export type UrutanRanking = 'tertinggi' | 'terendah' | 'ulasan_terbanyak'
 
@@ -86,7 +94,7 @@ export function saringReviewNegatif(
   }
 
   // Urutkan dari yang terbaru
-  filtered.sort((a, b) => new Date(b.googleCreatedAt).getTime() - new Date(a.googleCreatedAt).getTime())
+  filtered.sort((a, b) => (Date.parse(b.googleCreatedAt || '') || 0) - (Date.parse(a.googleCreatedAt || '') || 0))
 
   const totalDitemukan = filtered.length
   const limit = Math.min(Math.max(opsi?.limit ?? 10, 1), 50)
@@ -100,7 +108,7 @@ export function saringReviewNegatif(
     ringkasan_ai: r.ringkasanAi ?? '-',
     urgensi: r.urgensi ?? 'low',
     kategori: r.kategori,
-    tanggal: r.googleCreatedAt.slice(0, 10),
+    tanggal: tanggalReviewWib(r.googleCreatedAt),
   }))
 
   return {

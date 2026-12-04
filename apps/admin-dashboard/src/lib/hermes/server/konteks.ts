@@ -1,7 +1,10 @@
-// Hanya untuk route /api/hermes/* SETELAH autentikasi kunci lolos.
+// Hanya untuk route /api/hermes/* dan /api/mcp SETELAH autentikasi lolos.
 import { laporanPosUntukScope, type CakupanLaporan } from '@/lib/posReport/laporan'
 import { buatAmbilLaporan, ambilOutlets } from '@/lib/sukaBot/server/sumberData'
-import { jakartaDate } from '@/lib/ownerDashboardCache'
+import { outletTerhitung } from '@/lib/sukaBot/alat/penjualan'
+import { cariSatu, normalisasiOutlet } from '@/lib/sukaBot/pencarian'
+import { addDaysStr, jakartaDate } from '@/lib/ownerDashboardCache'
+import { fetchAllPages } from '@/lib/fetchAllPages'
 import type { KonteksHermes } from '../registry'
 import { buatKonteksAbsensi } from './absensiSumber'
 import { buatKonteksHrRinci } from './hrRinciSumber'
@@ -24,34 +27,47 @@ export async function konteksHermes(svc: any, sekarang: Date): Promise<KonteksHe
       sekarang,
       ambilLaporan: buatAmbilLaporan((req) => laporanPosUntukScope(req, cakupan)),
       auditVoid: async (opts) => {
-        const rentangHari = opts.hari ?? 1
-        const sejak = new Date(sekarang.getTime() - rentangHari * 24 * 60 * 60 * 1000).toISOString()
-        let q = svc
-          .from('orders')
-          .select('id, total_amount, created_at, outlet_id, outlets(name)')
-          .gte('created_at', sejak)
-          .eq('status', 'cancelled')
-          .order('created_at', { ascending: false })
-          .limit(opts.limit ?? 20)
+        const rentangHari = Math.max(1, Math.min(30, opts.hari ?? 1))
+        const tanggalMulai = addDaysStr(hariIni, -(rentangHari - 1))
+        const sejak = `${tanggalMulai}T00:00:00+07:00`
+        const daftarTerhitung = outletTerhitung(outlets)
 
+        let targetIds = daftarTerhitung.map((o) => o.id)
         if (opts.outlet) {
-          const target = opts.outlet.trim().toLowerCase()
-          const cocok = outlets.find(
-            (o) => o.name.toLowerCase() === target || o.slug?.toLowerCase() === target
-          )
-          if (cocok) {
-            q = q.eq('outlet_id', cocok.id)
+          const h = cariSatu(opts.outlet, daftarTerhitung, (o) => o.name, normalisasiOutlet)
+          if (h.status === 'cocok') {
+            targetIds = [h.item.id]
+          } else if (h.status === 'ambigu') {
+            throw new Error(
+              `Outlet "${opts.outlet}" ambigu. Kandidat: ${h.kandidat.map((o) => o.name).join(', ')}`,
+            )
+          } else {
+            throw new Error(`Outlet "${opts.outlet}" tidak ditemukan di daftar outlet operasional.`)
           }
         }
 
-        const { data, error } = await q
-        if (error) throw new Error(`orders void: ${error.message}`)
+        const rows =
+          targetIds.length === 0
+            ? []
+            : await fetchAllPages<any>(() =>
+                svc
+                  .from('orders')
+                  .select('id, total_amount, created_at, outlet_id, outlets(name)')
+                  .in('outlet_id', targetIds)
+                  .gte('created_at', sejak)
+                  .eq('status', 'cancelled')
+                  .order('created_at', { ascending: false })
+                  .order('id', { ascending: false }),
+              )
 
-        const rows = (data ?? []) as any[]
         let totalNilai = 0
-        const daftarVoid = rows.map((v) => {
+        for (const v of rows) {
+          totalNilai += Number(v.total_amount) || 0
+        }
+
+        const limit = Math.max(1, Math.min(50, opts.limit ?? 20))
+        const daftarVoid = rows.slice(0, limit).map((v) => {
           const amt = Number(v.total_amount) || 0
-          totalNilai += amt
           const waktuWib = v.created_at
             ? new Date(v.created_at).toLocaleTimeString('id-ID', {
                 timeZone: 'Asia/Jakarta',
@@ -77,14 +93,33 @@ export async function konteksHermes(svc: any, sekarang: Date): Promise<KonteksHe
       statusBuka: async (opts) => {
         const tgl = opts.tanggal ?? hariIni
         const startToday = `${tgl}T00:00:00+07:00`
-        const endToday = `${tgl}T23:59:59+07:00`
+        const startTomorrow = `${addDaysStr(tgl, 1)}T00:00:00+07:00`
 
-        const { data, error } = await svc
-          .from('shifts')
-          .select('id, outlet_id, status, start_time, end_time, outlets(name, type, is_active)')
-          .gte('start_time', startToday)
-          .lt('start_time', endToday)
-          .order('start_time', { ascending: true })
+        const opOutlets = outlets.filter((o) => {
+          const n = o.name.toLowerCase()
+          return (
+            (o.type === 'internal' || o.type === 'mitra') &&
+            o.is_active &&
+            !n.includes('pusat') &&
+            !n.includes('gudang') &&
+            !n.includes('office') &&
+            !n.includes('online') &&
+            !n.includes('tes') &&
+            !n.includes('test')
+          )
+        })
+        const opIds = opOutlets.map((o) => o.id)
+
+        const { data, error } =
+          opIds.length === 0
+            ? { data: [], error: null }
+            : await svc
+                .from('shifts')
+                .select('id, outlet_id, status, start_time, end_time, outlets(name, type, is_active)')
+                .in('outlet_id', opIds)
+                .gte('start_time', startToday)
+                .lt('start_time', startTomorrow)
+                .order('start_time', { ascending: true })
 
         if (error) throw new Error(`shifts: ${error.message}`)
 
@@ -103,20 +138,6 @@ export async function konteksHermes(svc: any, sekarang: Date): Promise<KonteksHe
             openedMap.set(s.outlet_id, { outlet: outName, jamBuka: startWib })
           }
         }
-
-        const opOutlets = outlets.filter((o) => {
-          const n = o.name.toLowerCase()
-          return (
-            (o.type === 'internal' || o.type === 'mitra') &&
-            o.is_active &&
-            !n.includes('pusat') &&
-            !n.includes('gudang') &&
-            !n.includes('office') &&
-            !n.includes('online') &&
-            !n.includes('tes') &&
-            !n.includes('test')
-          )
-        })
 
         const daftarSudahBuka = Array.from(openedMap.values()).map((b) => ({
           outlet: b.outlet,

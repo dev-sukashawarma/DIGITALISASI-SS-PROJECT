@@ -1,8 +1,58 @@
 // @ts-nocheck
 import { NextResponse, type NextRequest } from 'next/server'
-import { enforceAppAccess } from '@suka/auth'
+import {
+  createSupabaseServerClient,
+  enforceAppAccess,
+  hasActiveSessionCookieWrite,
+  resolveUserId,
+  type CapturedCookieItem,
+} from '@suka/auth'
 
-export function middleware(request: NextRequest) {
+async function refreshOAuthSessionCookies(request: NextRequest): Promise<NextResponse> {
+  const response = NextResponse.next()
+  // Anti-clickjacking wajib di halaman consent OAuth 2.1.
+  response.headers.set('X-Frame-Options', 'DENY')
+  response.headers.set('Content-Security-Policy', "frame-ancestors 'none'")
+  response.headers.set('Cache-Control', 'no-store')
+
+  if (request.method !== 'GET') return response
+  const allCookies = request.cookies.getAll()
+  if (!allCookies.some((c) => c.name.startsWith('sb-'))) return response
+
+  // Refresh cookie SSO Supabase secara aman di middleware (tanpa redirect ke Portal)
+  // agar RSC /oauth/authorize tidak merotasi refresh token tanpa bisa menulis Set-Cookie.
+  const capturedCookies: CapturedCookieItem[] = []
+  const supabase = createSupabaseServerClient({
+    getAll: () => allCookies,
+    setAll: (cookiesToSet) => {
+      if (!hasActiveSessionCookieWrite(cookiesToSet)) return
+      cookiesToSet.forEach(({ name, value, options }) => {
+        capturedCookies.push({ name, value, options })
+        response.cookies.set(name, value, options as Parameters<typeof response.cookies.set>[2])
+      })
+    },
+  })
+
+  try {
+    await resolveUserId(supabase, process.env.SUPABASE_JWT_SECRET, {
+      cookies: allCookies,
+      isPrefetch: false,
+      getCapturedCookies: () => capturedCookies,
+      replayCookies: (replayed) => {
+        if (!hasActiveSessionCookieWrite(replayed)) return
+        replayed.forEach(({ name, value, options }) => {
+          response.cookies.set(name, value, options as Parameters<typeof response.cookies.set>[2])
+        })
+      },
+    })
+  } catch {
+    // Tetap tampilkan halaman /oauth/authorize (fallback form login inline).
+  }
+
+  return response
+}
+
+export async function middleware(request: NextRequest) {
   // Rute publik → langsung lolos tanpa cek auth
   if (request.nextUrl.pathname.startsWith('/public/')) {
     return NextResponse.next()
@@ -22,15 +72,17 @@ export function middleware(request: NextRequest) {
     return NextResponse.next()
   }
 
-  // MCP Connector OAuth 2.1 (ChatGPT / Claude): metadata discovery, endpoint OAuth,
-  // layar consent (/oauth/authorize memeriksa sesi & role owner/admin/developer sendiri),
-  // dan endpoint Streamable HTTP (/api/mcp memeriksa Bearer token OAuth sendiri).
+  // MCP Connector OAuth 2.1 (ChatGPT / Claude):
+  // - /oauth/* mendapat header anti-clickjacking + refresh cookie SSO aman tanpa redirect Portal.
+  // - /api/mcp, /api/oauth/*, /.well-known/* memeriksa token/OAuth sendiri.
   const p = request.nextUrl.pathname
+  if (p.startsWith('/oauth/')) {
+    return refreshOAuthSessionCookies(request)
+  }
   if (
     p === '/api/mcp' ||
     p.startsWith('/api/mcp/') ||
     p.startsWith('/api/oauth/') ||
-    p.startsWith('/oauth/') ||
     p.startsWith('/.well-known/')
   ) {
     return NextResponse.next()

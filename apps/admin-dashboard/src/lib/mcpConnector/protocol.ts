@@ -1,5 +1,8 @@
-import { VERSI_PROTOKOL, type AlatMcp, type HasilAlat, type JawabanRpc } from '@/lib/hermes/mcp'
-import type { McpScope } from './scope'
+import { type AlatMcp, type HasilAlat, type JawabanRpc } from '@/lib/hermes/mcp'
+import { adalahScopeMcp, type McpScope } from './scope'
+
+/** Versi protokol MCP yang didukung connector (terbaru dulu). */
+export const VERSI_PROTOKOL_CONNECTOR = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'] as const
 
 export interface AlatConnector {
   nama: string
@@ -33,38 +36,75 @@ const READ_ONLY_ANNOTATIONS = {
   openWorldHint: false,
 } as const
 
+// Pola PII untuk redaksi runtime pada kolom teks bebas non-hr_rinci (nomor HP, NIK 16 digit, email).
+const RE_PHONE_ID = /(\+62|62|0)8\d{8,12}\b/g
+const RE_NIK_16 = /\b\d{16}\b/g
+const RE_EMAIL = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g
+
+function redaksiTeksPii(teks: string): string {
+  return teks
+    .replace(RE_EMAIL, '[email-disensor]')
+    .replace(RE_NIK_16, '[nik-disensor]')
+    .replace(RE_PHONE_ID, '[telp-disensor]')
+}
+
+/** Menyensor PII (no HP, NIK 16 digit, email) di nilai string bebas hasil alat secara rekursif. */
+export function redaksiOutputPii<T>(val: T): T {
+  if (typeof val === 'string') return redaksiTeksPii(val) as unknown as T
+  if (Array.isArray(val)) return val.map((item) => redaksiOutputPii(item)) as unknown as T
+  if (val && typeof val === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+      out[k] = redaksiOutputPii(v)
+    }
+    return out as T
+  }
+  return val
+}
+
 const galat = (id: JawabanRpc['id'], code: number, message: string): JawabanRpc => ({
   jsonrpc: '2.0',
   id,
   error: { code, message },
 })
 
-/** Konversi AlatMcp internal Hermes menjadi AlatConnector yang mendukung scope Marcom. */
+/** Konversi AlatMcp internal Hermes menjadi AlatConnector (hanya domain yang terdaftar di MCP_SCOPES). */
 export function adaptasiAlatHermes(daftar: AlatMcp[]): AlatConnector[] {
-  return daftar.map((a) => ({
-    nama: a.nama,
-    domain: a.domain as McpScope,
-    deskripsi: a.deskripsi,
-    skemaInput: a.skemaInput,
-    jalankan: a.jalankan,
-  }))
+  const hasil: AlatConnector[] = []
+  for (const a of daftar) {
+    if (!adalahScopeMcp(a.domain)) continue
+    hasil.push({
+      nama: a.nama,
+      domain: a.domain,
+      deskripsi: a.deskripsi,
+      skemaInput: a.skemaInput,
+      jalankan: a.jalankan,
+    })
+  }
+  return hasil
 }
 
 /**
  * Handler MCP Streamable HTTP (JSON-RPC 2.0) untuk ChatGPT & Claude Connectors.
- * - Menyertakan `annotations` read-only agar ChatGPT/Claude mengenal seluruh alat sebagai aman (baca saja).
+ * - Mendukung protokol hingga `2025-11-25` + annotations `readOnlyHint: true`.
  * - Menyaring alat secara ketat berdasarkan scope OAuth user yang aktif.
- * - Tidak pernah membocorkan keberadaan alat di luar scope.
+ * - Menyensor PII pada keluaran teks bebas dan memastikan `structuredContent` selalu objek (bukan array).
  */
 export async function tanganiPesanConnector(
   pesan: unknown,
   k: KonteksConnectorMcp,
 ): Promise<{ jawaban: JawabanRpc | null; log?: LogPanggilanConnector }> {
   if (Array.isArray(pesan)) {
-    return { jawaban: galat(null, -32600, 'Batch tidak didukung') }
+    return {
+      jawaban: galat(null, -32600, 'Batch tidak didukung'),
+      log: { method: 'batch', alat: null, status: 'ditolak', alasan: 'Batch JSON-RPC tidak didukung' },
+    }
   }
   if (!pesan || typeof pesan !== 'object') {
-    return { jawaban: galat(null, -32600, 'Invalid Request') }
+    return {
+      jawaban: galat(null, -32600, 'Invalid Request'),
+      log: { method: 'invalid', alat: null, status: 'ditolak', alasan: 'Payload bukan objek JSON-RPC' },
+    }
   }
 
   const p = pesan as { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: any }
@@ -72,10 +112,14 @@ export async function tanganiPesanConnector(
   const id = typeof p.id === 'string' || typeof p.id === 'number' ? p.id : null
 
   if (p.jsonrpc !== '2.0' || typeof p.method !== 'string') {
-    return { jawaban: galat(id, -32600, 'Invalid Request') }
+    return {
+      jawaban: galat(id, -32600, 'Invalid Request'),
+      log: { method: 'invalid', alat: null, status: 'ditolak', alasan: 'jsonrpc atau method tidak valid' },
+    }
   }
-  // Notifikasi JSON-RPC (mis. notifications/initialized) tanpa id -> HTTP 202 tanpa body.
-  if (!adaId) {
+
+  // Notifikasi JSON-RPC: tanpa `id`, ATAU `id: null` untuk method `notifications/*` -> HTTP 202 tanpa body.
+  if (!adaId || (p.id === null && p.method.startsWith('notifications/'))) {
     return { jawaban: null }
   }
 
@@ -84,7 +128,9 @@ export async function tanganiPesanConnector(
   switch (p.method) {
     case 'initialize': {
       const diminta = p.params?.protocolVersion
-      const versi = (VERSI_PROTOKOL as readonly string[]).includes(diminta) ? diminta : VERSI_PROTOKOL[0]
+      const versi = (VERSI_PROTOKOL_CONNECTOR as readonly string[]).includes(diminta)
+        ? diminta
+        : VERSI_PROTOKOL_CONNECTOR[0]
       return {
         jawaban: {
           jsonrpc: '2.0',
@@ -97,7 +143,7 @@ export async function tanganiPesanConnector(
             serverInfo: {
               name: 'suka-shawarma-mcp',
               title: 'Suka Shawarma Operational MCP',
-              version: '1.0.0',
+              version: '1.1.0',
             },
             instructions: INSTRUKSI_CONNECTOR,
           },
@@ -173,13 +219,19 @@ export async function tanganiPesanConnector(
         }
       }
 
+      const rawObj: Record<string, unknown> =
+        hasil.data && typeof hasil.data === 'object' && !Array.isArray(hasil.data)
+          ? hasil.data
+          : { hasil: hasil.data }
+      const aman = redaksiOutputPii(rawObj)
+
       return {
         jawaban: {
           jsonrpc: '2.0',
           id,
           result: {
-            content: [{ type: 'text', text: JSON.stringify(hasil.data) }],
-            structuredContent: hasil.data,
+            content: [{ type: 'text', text: JSON.stringify(aman) }],
+            structuredContent: aman,
             isError: false,
           },
         },
@@ -188,6 +240,9 @@ export async function tanganiPesanConnector(
     }
 
     default:
-      return { jawaban: galat(id, -32601, `Method tidak dikenal: ${p.method}`) }
+      return {
+        jawaban: galat(id, -32601, `Method tidak dikenal: ${p.method}`),
+        log: { method: p.method, alat: null, status: 'ditolak', alasan: `Method tidak dikenal: ${p.method}` },
+      }
   }
 }

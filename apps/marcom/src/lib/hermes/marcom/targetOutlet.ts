@@ -9,8 +9,14 @@ export interface ParameterTargetOutlet {
 
 export async function hitungTargetOutlet(konteks: KonteksMarcom, params: ParameterTargetOutlet = {}) {
   const [thn, bln] = konteks.hariIni.split('-').map(Number)
-  const bulan = params.bulan || bln
-  const tahun = params.tahun || thn
+  const bulan = params.bulan !== undefined ? Number(params.bulan) : bln
+  const tahun = params.tahun !== undefined ? Number(params.tahun) : thn
+  if (!Number.isInteger(bulan) || bulan < 1 || bulan > 12) {
+    throw new Error('Parameter bulan harus bilangan bulat 1-12')
+  }
+  if (!Number.isInteger(tahun) || tahun < 2020 || tahun > 2100) {
+    throw new Error('Parameter tahun tidak valid')
+  }
   const daftar = (await konteks.daftarTargetOutlet(bulan, tahun)).filter((t) => cocok(t.outlet_nama, params.outlet))
   return {
     ringkasan: {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { ShieldCheck, Lock, AlertTriangle, LogOut, CheckCircle2 } from 'lucide-react'
 import { createSupabaseBrowserClient, normalizeLoginIdentifier } from '@suka/auth'
@@ -39,10 +39,23 @@ export default function OAuthAuthorizeClient({
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [loginLoading, setLoginLoading] = useState(false)
+  const [signOutLoading, setSignOutLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   const [selectedScopes, setSelectedScopes] = useState<Set<McpScope>>(() => new Set(defaultScopes))
   const [submitting, setSubmitting] = useState<'approve' | 'deny' | null>(null)
+
+  const activeUserKey = authState.kind === 'authorized' ? `${authState.userId}:${authState.role}` : authState.kind
+  useEffect(() => {
+    setSelectedScopes(new Set(defaultScopes))
+    setErrorMsg(null)
+  }, [activeUserKey])
+
+  const visibleScopes =
+    authState.kind === 'authorized'
+      ? INFO_SCOPE_MCP.filter((s) => !s.sensitif || authState.canHrRinci)
+      : []
+  const visibleSelectedCount = visibleScopes.filter((s) => selectedScopes.has(s.id)).length
 
   async function handleLogin(e: FormEvent) {
     e.preventDefault()
@@ -56,6 +69,7 @@ export default function OAuthAuthorizeClient({
         setErrorMsg('Username/email atau password salah. Pastikan memakai akun Owner/Admin Suka Shawarma.')
         return
       }
+      setPassword('')
       router.refresh()
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal masuk ke akun Suka Shawarma.')
@@ -66,9 +80,19 @@ export default function OAuthAuthorizeClient({
 
   async function handleSignOut() {
     setErrorMsg(null)
-    const supabase = createSupabaseBrowserClient()
-    await supabase.auth.signOut()
-    router.refresh()
+    setSignOutLoading(true)
+    try {
+      const supabase = createSupabaseBrowserClient()
+      await supabase.auth.signOut()
+      setIdentifier('')
+      setPassword('')
+      setSelectedScopes(new Set(defaultScopes))
+      router.refresh()
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal keluar dari akun saat ini.')
+    } finally {
+      setSignOutLoading(false)
+    }
   }
 
   function toggleScope(id: McpScope) {
@@ -82,7 +106,8 @@ export default function OAuthAuthorizeClient({
 
   async function submitDecision(decision: 'approve' | 'deny') {
     setErrorMsg(null)
-    if (decision === 'approve' && selectedScopes.size === 0) {
+    const allowedVisible = visibleScopes.filter((s) => selectedScopes.has(s.id)).map((s) => s.id)
+    if (decision === 'approve' && allowedVisible.length === 0) {
       setErrorMsg('Pilih minimal satu domain data untuk dibagikan.')
       return
     }
@@ -94,12 +119,17 @@ export default function OAuthAuthorizeClient({
         body: JSON.stringify({
           decision,
           ...oauthParams,
-          scopes: Array.from(selectedScopes),
+          scopes: allowedVisible,
         }),
       })
-      const json = await res.json()
+      let json: any = null
+      try {
+        json = await res.json()
+      } catch {
+        json = null
+      }
       if (!res.ok || !json?.ok || !json?.redirectTo) {
-        setErrorMsg(json?.pesan || 'Gagal memproses otorisasi.')
+        setErrorMsg(json?.pesan || `Gagal memproses otorisasi (HTTP ${res.status}).`)
         setSubmitting(null)
         return
       }
@@ -202,11 +232,12 @@ export default function OAuthAuthorizeClient({
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                disabled={signOutLoading}
                 onClick={handleSignOut}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
               >
                 <LogOut size={16} />
-                Ganti Akun
+                {signOutLoading ? 'Keluar...' : 'Ganti Akun'}
               </button>
               <button
                 type="button"
@@ -231,11 +262,12 @@ export default function OAuthAuthorizeClient({
               </div>
               <button
                 type="button"
+                disabled={signOutLoading}
                 onClick={handleSignOut}
-                className="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-slate-800"
+                className="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-slate-800 disabled:opacity-50"
               >
                 <LogOut size={13} />
-                Ganti
+                {signOutLoading ? 'Keluar...' : 'Ganti'}
               </button>
             </div>
 
@@ -249,7 +281,7 @@ export default function OAuthAuthorizeClient({
             <div>
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Pilih Domain Data ({selectedScopes.size} dipilih)
+                  Pilih Domain Data ({visibleSelectedCount} dipilih)
                 </span>
                 <button
                   type="button"
@@ -267,7 +299,7 @@ export default function OAuthAuthorizeClient({
               </div>
 
               <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
-                {INFO_SCOPE_MCP.filter((s) => !s.sensitif || authState.canHrRinci).map((scope) => {
+                {visibleScopes.map((scope) => {
                   const checked = selectedScopes.has(scope.id)
                   return (
                     <label
@@ -312,7 +344,7 @@ export default function OAuthAuthorizeClient({
               <button
                 type="button"
                 onClick={() => submitDecision('approve')}
-                disabled={submitting !== null || selectedScopes.size === 0}
+                disabled={submitting !== null || visibleSelectedCount === 0}
                 className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
               >
                 <CheckCircle2 size={16} />

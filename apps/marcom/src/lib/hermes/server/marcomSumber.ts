@@ -443,6 +443,8 @@ export function buatKonteksMarcomPrisma(
           .is('deleted_at', null),
       ])
       if (menuRes.error) throw new Error(`Gagal membaca menu POS: ${menuRes.error.message}`)
+      if (katRes.error) throw new Error(`Gagal membaca kategori POS: ${katRes.error.message}`)
+      if (outletRes.error) throw new Error(`Gagal membaca outlet POS: ${outletRes.error.message}`)
       const kategori = new Map((katRes.data || []).map((c: any) => [c.id, c.name as string]))
       const outletAktif = (outletRes.data || []).filter((o: any) => o.type !== 'test')
       const namaOutlet = new Map(outletAktif.map((o: any) => [o.id, o.name as string]))
@@ -459,6 +461,7 @@ export function buatKonteksMarcomPrisma(
             'outlet_id',
             outletAktif.map((o: any) => o.id)
           )
+        if (promoRes.error) throw new Error(`Gagal membaca promo POS: ${promoRes.error.message}`)
         promo = (promoRes.data || []).map((p: any) => ({
           cakupan: p.scope,
           menu_nama: p.menu_item_id ? namaMenu.get(p.menu_item_id) || null : null,

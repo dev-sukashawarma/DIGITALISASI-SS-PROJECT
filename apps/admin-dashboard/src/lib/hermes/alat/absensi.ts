@@ -93,6 +93,7 @@ async function rekap(ctx: KonteksHermes, a: { dari?: string; sampai?: string; ou
   const sampai = a.sampai ?? ctx.absensi.hariIni
   const dari = a.dari ?? `${sampai.slice(0, 8)}01`
   if (dari > sampai) return galat('Tanggal "dari" setelah "sampai".')
+  if (selisihHari(dari, sampai) > 61) return galat('Rentang maksimal 62 hari.')
   const d = await rekapDasar(ctx, dari, sampai, a.outlet, a.hanya_kru_outlet)
   if ('galat' in d) return galat(d.galat!)
   const outlet = d.outlets.map((o) => {
@@ -131,7 +132,7 @@ const LABEL_CUTI: Record<string, string> = {
 
 async function cutiIzin(ctx: KonteksHermes, a: { tanggal?: string }) {
   const tanggal = a.tanggal ?? ctx.absensi.hariIni
-  const [daftar, outlets] = await Promise.all([ctx.absensi.cuti(), ctx.absensi.outlets()])
+  const [daftar, outlets] = await Promise.all([ctx.absensi.cuti(tanggal), ctx.absensi.outlets()])
   const nama = new Map(outlets.map((o) => [o.id, o.name]))
   const bentuk = (c: (typeof daftar)[number]) => ({
     id: c.id,
@@ -189,7 +190,8 @@ async function ceklistKepatuhan(ctx: KonteksHermes, a: { tanggal?: string }) {
 
 async function laporanAbsensiHarian(ctx: KonteksHermes, a: { tanggal?: string }) {
   const tanggal = a.tanggal ?? ctx.absensi.hariIni
-  const res = await hariIni(ctx, { tanggal })
+  // Gunakan hanya_kru_outlet: true agar angka ringkasan total konsisten dengan daftar telat/cuti kru outlet.
+  const res = await hariIni(ctx, { tanggal, hanya_kru_outlet: true })
   if ('status' in res && res.status === 'galat') return res
 
   const dataHariIni = res as any

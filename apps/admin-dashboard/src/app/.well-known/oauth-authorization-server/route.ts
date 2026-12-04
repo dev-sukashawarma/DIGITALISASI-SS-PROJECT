@@ -6,7 +6,8 @@ export const dynamic = 'force-dynamic'
 
 export function GET(req: NextRequest) {
   const origin = originPublik(req.headers, req.url)
-  const cors = headerCors(req.headers.get('origin'))
+  // staticWildcard ('*'): aman di-cache oleh CDN tanpa meracuni header CORS lintas klien (ChatGPT vs Claude).
+  const cors = headerCors(null, { staticWildcard: true })
   return NextResponse.json(
     {
       issuer: origin,
@@ -25,15 +26,15 @@ export function GET(req: NextRequest) {
     {
       headers: {
         ...cors,
-        'Cache-Control': 'public, max-age=300',
+        'Cache-Control': 'public, max-age=60',
       },
     },
   )
 }
 
-export function OPTIONS(req: NextRequest) {
+export function OPTIONS() {
   return new NextResponse(null, {
     status: 204,
-    headers: headerCors(req.headers.get('origin')),
+    headers: headerCors(null, { staticWildcard: true }),
   })
 }

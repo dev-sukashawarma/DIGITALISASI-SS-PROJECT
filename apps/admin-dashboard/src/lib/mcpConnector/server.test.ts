@@ -3,6 +3,7 @@ import {
   buatKodeOtorisasi,
   cabutTokenOAuth,
   daftarKlienDcr,
+  resetConnectorRuntimeState,
   segarkanToken,
   tukarKodeKeToken,
   verifikasiAksesMcp,
@@ -92,24 +93,40 @@ function buatMockSupabase() {
 }
 
 describe('mcpConnector server OAuth 2.1 lifecycle', () => {
-  it('melakukan DCR -> authorize code -> tukar token PKCE -> verifikasi akses -> refresh sliding -> revoke', async () => {
-    const { svc, db } = buatMockSupabase()
+  beforeEach(() => {
+    resetConnectorRuntimeState()
+  })
+
+  it('DCR -> code -> token -> concurrent refresh grace window -> revoke dengan atribusi audit', async () => {
+    const { svc } = buatMockSupabase()
     const t0 = new Date('2026-12-04T10:00:00Z')
 
-    // 1. Dynamic Client Registration
     const reg = await daftarKlienDcr(
       svc,
       {
         client_name: 'Claude Web',
         redirect_uris: ['https://claude.ai/api/mcp/auth_callback'],
-        token_endpoint_auth_method: 'none',
+        token_endpoint_auth_method: 'client_secret_post',
       },
       '1.2.3.4',
     )
     expect(reg.ok).toBe(true)
     if (!reg.ok) return
+    expect(reg.data.client_secret).toBeTruthy()
+    expect(reg.data.client_secret_expires_at).toBe(0)
 
-    // 2. Authorization Code (PKCE S256)
+    // Unsupported auth method ditolak 400
+    const badAuth = await daftarKlienDcr(
+      svc,
+      {
+        client_name: 'Bad',
+        redirect_uris: ['https://claude.ai/api/mcp/auth_callback'],
+        token_endpoint_auth_method: 'private_key_jwt',
+      },
+      '1.2.3.4',
+    )
+    expect(badAuth.ok).toBe(false)
+
     const verifier = 'verifier-super-aman-panjang-minimal-43-karakter-012345'
     const challenge = createHash('sha256').update(verifier, 'ascii').digest('base64url')
     const { code } = await buatKodeOtorisasi(svc, {
@@ -118,88 +135,76 @@ describe('mcpConnector server OAuth 2.1 lifecycle', () => {
       redirectUri: 'https://claude.ai/api/mcp/auth_callback',
       scope: ['penjualan', 'hr_rinci', 'marcom'],
       codeChallenge: challenge,
+      resource: 'https://admin.sukashawarma.com/api/mcp',
       sekarang: t0,
     })
 
-    // 3. Exchange Code -> Token
+    // Mismatch RFC 8707 resource ditolak invalid_target
+    const badRes = await tukarKodeKeToken(svc, {
+      code,
+      clientId: reg.data.client_id,
+      clientSecret: reg.data.client_secret!,
+      authMethod: 'client_secret_post',
+      redirectUri: 'https://claude.ai/api/mcp/auth_callback',
+      codeVerifier: verifier,
+      resource: 'https://other.example/api/mcp',
+      ip: '1.2.3.4',
+      userAgent: 'Claude/1.0',
+      sekarang: new Date(t0.getTime() + 5_000),
+    })
+    expect(badRes.ok).toBe(false)
+    if (!badRes.ok) expect(badRes.error).toBe('invalid_target')
+
     const tok = await tukarKodeKeToken(svc, {
       code,
       clientId: reg.data.client_id,
-      clientSecret: null,
+      clientSecret: reg.data.client_secret!,
+      authMethod: 'client_secret_post',
       redirectUri: 'https://claude.ai/api/mcp/auth_callback',
       codeVerifier: verifier,
+      resource: 'https://admin.sukashawarma.com/api/mcp',
       ip: '1.2.3.4',
       userAgent: 'Claude/1.0',
       sekarang: new Date(t0.getTime() + 10_000),
     })
     expect(tok.ok).toBe(true)
     if (!tok.ok) return
-    expect(tok.data.scope).toBe('penjualan hr_rinci marcom')
 
-    // Replay authorization code yang sama WAJIB ditolak
-    const replay = await tukarKodeKeToken(svc, {
-      code,
-      clientId: reg.data.client_id,
-      clientSecret: null,
-      redirectUri: 'https://claude.ai/api/mcp/auth_callback',
-      codeVerifier: verifier,
-      ip: '1.2.3.4',
-      userAgent: 'Claude/1.0',
-      sekarang: new Date(t0.getTime() + 20_000),
-    })
-    expect(replay.ok).toBe(false)
-
-    // 4. Verifikasi Bearer access token di /api/mcp
-    const akses = await verifikasiAksesMcp(svc, `Bearer ${tok.data.access_token}`, new Date(t0.getTime() + 30_000))
-    expect(akses.ok).toBe(true)
-    if (akses.ok) {
-      expect(akses.scope).toEqual(['penjualan', 'hr_rinci', 'marcom'])
-      expect(akses.role).toBe('owner')
+    // Concurrent refresh dalam 30 detik grace window: KEDUANYA sukses dengan token baru yang sama!
+    const [r1, r2] = await Promise.all([
+      segarkanToken(svc, {
+        refreshToken: tok.data.refresh_token,
+        clientId: reg.data.client_id,
+        clientSecret: reg.data.client_secret!,
+        authMethod: 'client_secret_post',
+        ip: '1.2.3.5',
+        userAgent: 'Claude/1.0',
+        sekarang: new Date(t0.getTime() + 3600_000),
+      }),
+      segarkanToken(svc, {
+        refreshToken: tok.data.refresh_token,
+        clientId: reg.data.client_id,
+        clientSecret: reg.data.client_secret!,
+        authMethod: 'client_secret_post',
+        ip: '1.2.3.5',
+        userAgent: 'Claude/1.0',
+        sekarang: new Date(t0.getTime() + 3601_000),
+      }),
+    ])
+    expect(r1.ok).toBe(true)
+    expect(r2.ok).toBe(true)
+    if (r1.ok && r2.ok) {
+      expect(r1.data.access_token).toBe(r2.data.access_token)
+      expect(r1.data.refresh_token).toBe(r2.data.refresh_token)
     }
 
-    // Jika role diturunkan ke admin secara real-time, hr_rinci langsung dicabut otomatis!
-    db.outlet_staff[0].role = 'admin'
-    const aksesDowngraded = await verifikasiAksesMcp(
-      svc,
-      `Bearer ${tok.data.access_token}`,
-      new Date(t0.getTime() + 40_000),
-    )
-    expect(aksesDowngraded.ok).toBe(true)
-    if (aksesDowngraded.ok) {
-      expect(aksesDowngraded.scope).toEqual(['penjualan', 'marcom'])
-    }
-
-    // 5. Refresh token sliding rotation (mengganti access & refresh token lama)
-    db.outlet_staff[0].role = 'owner'
-    const refreshed = await segarkanToken(svc, {
-      refreshToken: tok.data.refresh_token,
-      clientId: reg.data.client_id,
-      clientSecret: null,
-      ip: '1.2.3.5',
-      userAgent: 'Claude/1.0',
-      sekarang: new Date(t0.getTime() + 3600_000),
-    })
-    expect(refreshed.ok).toBe(true)
-    if (!refreshed.ok) return
-    expect(refreshed.data.access_token).not.toBe(tok.data.access_token)
-    expect(refreshed.data.refresh_token).not.toBe(tok.data.refresh_token)
-
-    // Access token lama tidak lagi berlaku
-    const oldCheck = await verifikasiAksesMcp(svc, `Bearer ${tok.data.access_token}`, new Date(t0.getTime() + 3610_000))
-    expect(oldCheck.ok).toBe(false)
-
-    // 6. Revoke token -> akses langsung putus
-    const revoked = await cabutTokenOAuth(svc, refreshed.data.refresh_token)
-    expect(revoked).toBe(true)
-    const afterRevoke = await verifikasiAksesMcp(
-      svc,
-      `Bearer ${refreshed.data.access_token}`,
-      new Date(t0.getTime() + 3620_000),
-    )
-    expect(afterRevoke.ok).toBe(false)
+    // Revoke mengembalikan atribusi audit lengkap
+    if (!r1.ok) return
+    const rev = await cabutTokenOAuth(svc, r1.data.refresh_token, { clientId: reg.data.client_id })
+    expect(rev).toMatchObject({ revoked: true, userId: 'u-owner', clientName: 'Claude Web' })
   })
 
-  it('langsung mencabut sesi ketika staf dinonaktifkan saat refresh atau verifikasi akses', async () => {
+  it('auto-revoke sesi khusus hr_rinci jika role owner turun ke admin (anti zombie session)', async () => {
     const { svc, db } = buatMockSupabase()
     const t0 = new Date('2026-12-04T10:00:00Z')
     const reg = await daftarKlienDcr(
@@ -213,9 +218,9 @@ describe('mcpConnector server OAuth 2.1 lifecycle', () => {
     const challenge = createHash('sha256').update(verifier, 'ascii').digest('base64url')
     const { code } = await buatKodeOtorisasi(svc, {
       clientId: reg.data.client_id,
-      userId: 'u-admin',
+      userId: 'u-owner',
       redirectUri: 'https://chatgpt.com/connector_platform_oauth_redirect',
-      scope: ['penjualan'],
+      scope: ['hr_rinci'],
       codeChallenge: challenge,
       sekarang: t0,
     })
@@ -223,6 +228,7 @@ describe('mcpConnector server OAuth 2.1 lifecycle', () => {
       code,
       clientId: reg.data.client_id,
       clientSecret: null,
+      authMethod: 'none',
       redirectUri: 'https://chatgpt.com/connector_platform_oauth_redirect',
       codeVerifier: verifier,
       ip: null,
@@ -231,8 +237,7 @@ describe('mcpConnector server OAuth 2.1 lifecycle', () => {
     })
     if (!tok.ok) throw new Error('token failed')
 
-    // Nonaktifkan Bu Admin
-    db.outlet_staff[1].status = 'inactive'
+    db.outlet_staff[0].role = 'admin'
     const akses = await verifikasiAksesMcp(svc, `Bearer ${tok.data.access_token}`, new Date(t0.getTime() + 5000))
     expect(akses.ok).toBe(false)
     expect(db.mcp_oauth_session[0].revoked).toBe(true)

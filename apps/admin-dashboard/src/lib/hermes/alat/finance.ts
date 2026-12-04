@@ -53,13 +53,23 @@ export const ALAT_FINANCE: DefinisiAlat[] = [
       const per = periode(ctx, a)
       if (!per.ok) return galat(per.pesan)
       let ids: Set<string> | undefined
+      let hanyaPusat = false
       if (a.outlet) {
-        const pilih = pilihOutlet(await ctx.finance.outlets(), a.outlet)
-        if (!pilih.ok) return galat(pilih.pesan)
-        ids = new Set(pilih.outlets.map((o) => o.id))
+        if (/^(kantor\s*pusat|pusat|hq|head\s*office|global)$/i.test(a.outlet.trim())) {
+          hanyaPusat = true
+        } else {
+          const pilih = pilihOutlet(await ctx.finance.outlets(), a.outlet)
+          if (!pilih.ok) return galat(pilih.pesan)
+          if (pilih.outlets.every((o) => o.type === 'office' || /kantor\s*pusat|hq/i.test(o.name))) {
+            hanyaPusat = true
+          } else {
+            ids = new Set(pilih.outlets.map((o) => o.id))
+          }
+        }
       }
       const rows = await ctx.finance.pengeluaran(per.p.dari, per.p.sampai)
-      return { status: 'ok', periode: per.keluaran, ...ringkasPengeluaran(rows, ids) }
+      const tersaring = hanyaPusat ? rows.filter((r) => r.scope === 'pusat') : rows
+      return { status: 'ok', periode: per.keluaran, ...ringkasPengeluaran(tersaring, ids) }
     },
   },
   {

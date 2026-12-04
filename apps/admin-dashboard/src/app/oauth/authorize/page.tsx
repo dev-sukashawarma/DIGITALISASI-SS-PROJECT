@@ -1,6 +1,12 @@
+import { cookies, headers } from 'next/headers'
 import { getVerifiedUserId } from '@suka/auth'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
-import { ambilKlienOAuth, ambilStafAktifConnector } from '@/lib/mcpConnector/server'
+import { cocokRedirectUri, originPublik } from '@/lib/mcpConnector/crypto'
+import {
+  ambilKlienOAuth,
+  ambilStafAktifConnector,
+  validasiResourceTarget,
+} from '@/lib/mcpConnector/server'
 import { konfigurasiMarcomBridge } from '@/lib/mcpConnector/marcomBridge'
 import { bolehHrRinci, MCP_DEFAULT_SCOPES, uraiScopeString, type McpScope } from '@/lib/mcpConnector/scope'
 import OAuthAuthorizeClient from './OAuthAuthorizeClient'
@@ -24,12 +30,17 @@ export default async function HalamanOAuthAuthorize({
   const state = ambilSatu(sp.state)
   const codeChallenge = ambilSatu(sp.code_challenge)
   const codeChallengeMethod = ambilSatu(sp.code_challenge_method)
-  const resource = ambilSatu(sp.resource)
+  const rawResource = ambilSatu(sp.resource)
   const rawScope = ambilSatu(sp.scope)
+
+  const hdrs = await headers()
+  const origin = originPublik(hdrs, 'https://admin.sukashawarma.com')
 
   let errorPesan: string | null = null
   let clientName = ''
   let redirectHost = ''
+  let canonicalRedirectUri = redirectUri
+  let validatedResource = ''
 
   if (responseType !== 'code') {
     errorPesan = 'Parameter response_type wajib bernilai "code".'
@@ -39,21 +50,32 @@ export default async function HalamanOAuthAuthorize({
     errorPesan = 'Parameter PKCE (code_challenge & code_challenge_method=S256) tidak valid.'
   }
 
+  if (!errorPesan) {
+    const resCheck = validasiResourceTarget(rawResource, origin)
+    if (!resCheck.ok) {
+      errorPesan = resCheck.alasan
+    } else {
+      validatedResource = resCheck.resource ?? ''
+    }
+  }
+
   let svc: any = null
   if (!errorPesan) {
     try {
       svc = createServiceClient()
       const klien = await ambilKlienOAuth(svc, clientId)
+      const uriMatch = klien ? cocokRedirectUri(klien.redirect_uris, redirectUri) : { ok: false as const }
       if (!klien) {
         errorPesan = 'Klien OAuth tidak terdaftar atau client_id tidak valid.'
-      } else if (!klien.redirect_uris.includes(redirectUri)) {
+      } else if (!uriMatch.ok) {
         errorPesan = 'redirect_uri tidak cocok dengan daftar URI yang didaftarkan klien.'
       } else {
         clientName = klien.client_name
+        canonicalRedirectUri = uriMatch.canonicalUri
         try {
-          redirectHost = new URL(redirectUri).host
+          redirectHost = new URL(canonicalRedirectUri).host
         } catch {
-          redirectHost = redirectUri
+          redirectHost = canonicalRedirectUri
         }
       }
     } catch (e) {
@@ -76,8 +98,9 @@ export default async function HalamanOAuthAuthorize({
   }
 
   // Periksa sesi login Suka Shawarma yang sedang aktif (cookie SSO .sukashawarma.com)
+  const cookieStore = await cookies()
   const supabase = await createClient()
-  const userId = await getVerifiedUserId(supabase)
+  const userId = await getVerifiedUserId(supabase, cookieStore.getAll())
 
   let authState:
     | { kind: 'unauthenticated' }
@@ -87,26 +110,30 @@ export default async function HalamanOAuthAuthorize({
   }
 
   if (userId && svc) {
-    const staf = await ambilStafAktifConnector(svc, userId)
-    if (staf) {
-      authState = {
-        kind: 'authorized',
-        userId: staf.id,
-        name: staf.name,
-        role: staf.role,
-        canHrRinci: bolehHrRinci(staf.role),
+    try {
+      const staf = await ambilStafAktifConnector(svc, userId)
+      if (staf) {
+        authState = {
+          kind: 'authorized',
+          userId: staf.id,
+          name: staf.name,
+          role: staf.role,
+          canHrRinci: bolehHrRinci(staf.role),
+        }
+      } else {
+        const { data: rawStaff } = await svc
+          .from('outlet_staff')
+          .select('name, username, role, status')
+          .eq('id', userId)
+          .maybeSingle()
+        authState = {
+          kind: 'forbidden',
+          name: String(rawStaff?.name || rawStaff?.username || 'Akun Saat Ini'),
+          role: String(rawStaff?.role || 'tidak diketahui') + (rawStaff?.status !== 'active' ? ' (nonaktif)' : ''),
+        }
       }
-    } else {
-      const { data: rawStaff } = await svc
-        .from('outlet_staff')
-        .select('name, username, role, status')
-        .eq('id', userId)
-        .maybeSingle()
-      authState = {
-        kind: 'forbidden',
-        name: String(rawStaff?.name || rawStaff?.username || 'Akun Saat Ini'),
-        role: String(rawStaff?.role || 'tidak diketahui') + (rawStaff?.status !== 'active' ? ' (nonaktif)' : ''),
-      }
+    } catch (e) {
+      console.error('[mcp-connector] gagal membaca staf di /oauth/authorize:', e)
     }
   }
 
@@ -123,11 +150,11 @@ export default async function HalamanOAuthAuthorize({
       defaultScopes={defaultScopes}
       oauthParams={{
         client_id: clientId,
-        redirect_uri: redirectUri,
+        redirect_uri: canonicalRedirectUri,
         state,
         code_challenge: codeChallenge,
         code_challenge_method: codeChallengeMethod,
-        resource,
+        resource: validatedResource,
       }}
     />
   )

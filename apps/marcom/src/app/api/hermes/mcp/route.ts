@@ -134,11 +134,15 @@ export async function POST(req: NextRequest) {
         })
       } catch (err: any) {
         console.error(`[hermes-marcom] error menjalankan alat ${nama}:`, err)
+        const rawMsg = String(err?.message || String(err))
+        const safeMsg = /PrismaClient|Invalid `prisma\./i.test(rawMsg)
+          ? 'Parameter tidak valid (periksa format tanggal/angka yang dikirim)'
+          : rawMsg
         return NextResponse.json({
           jsonrpc: '2.0',
           id,
           result: {
-            content: [{ type: 'text', text: `Data tidak tersedia: ${err?.message || String(err)}` }],
+            content: [{ type: 'text', text: `Data tidak tersedia: ${safeMsg}` }],
             isError: true,
           },
         })

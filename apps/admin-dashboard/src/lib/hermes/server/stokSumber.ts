@@ -1,4 +1,7 @@
 import { outletTerhitung, type OutletInfo } from '@/lib/sukaBot/alat/penjualan'
+import { cariSatu, normalisasiOutlet } from '@/lib/sukaBot/pencarian'
+import { jakartaDate } from '@/lib/ownerDashboardCache'
+import { fetchAllPages } from '@/lib/fetchAllPages'
 import type { BahanInfo, BarisStok } from '@/lib/sukaBot/alat/stok'
 import type { AktivitasStokRingkas, KonteksStokHermes, SuratJalanRingkas, HasilWasteHermes } from '../stok/tipe'
 
@@ -6,10 +9,12 @@ export function buatKonteksStok(svc: any, rawOutlets: OutletInfo[], hariIni: str
   const outlets = outletTerhitung(rawOutlets)
   const cariOutletIds = (nama?: string) => {
     if (!nama) return outlets.map((o) => o.id)
-    const target = nama.trim().toLocaleLowerCase('id-ID')
-    const cocok = outlets.filter((o) => o.name.toLocaleLowerCase('id-ID') === target || o.slug?.toLocaleLowerCase('id-ID') === target)
-    if (cocok.length !== 1) throw new Error(`Outlet "${nama}" tidak ditemukan atau tidak unik.`)
-    return cocok.map((o) => o.id)
+    const h = cariSatu(nama, outlets, (o) => o.name, normalisasiOutlet)
+    if (h.status === 'cocok') return [h.item.id]
+    if (h.status === 'ambigu') {
+      throw new Error(`Outlet "${nama}" ambigu. Kandidat: ${h.kandidat.map((o) => o.name).join(', ')}`)
+    }
+    throw new Error(`Outlet "${nama}" tidak ditemukan.`)
   }
 
   const ambilAktivitas = async (
@@ -35,7 +40,7 @@ export function buatKonteksStok(svc: any, rawOutlets: OutletInfo[], hariIni: str
     const namaOutlet = new Map(outlets.map((o) => [o.id, o.name]))
     return (data ?? []).map((r: any) => ({
       outlet: namaOutlet.get(r.outlet_id) ?? '(outlet tidak dikenal)',
-      tanggal: r.tanggal ?? r.created_at?.slice(0, 10) ?? '',
+      tanggal: r.tanggal ?? (r.created_at ? jakartaDate(r.created_at) : ''),
       status: r.status ?? 'tidak diketahui',
       ...(tabel === 'opname' && r.tipe ? { tipe: r.tipe } : {}),
     }))
@@ -43,7 +48,8 @@ export function buatKonteksStok(svc: any, rawOutlets: OutletInfo[], hariIni: str
 
   return {
     hariIni,
-    outlets,
+    // Kirim rawOutlets agar lokasiStok() di alatStokBahan tetap menemukan GUDANG_PUSAT_ID (type: 'office').
+    outlets: rawOutlets,
     daftarBahan: async (): Promise<BahanInfo[]> => {
       const { data, error } = await svc
         .from('bahan_baku')
@@ -63,6 +69,7 @@ export function buatKonteksStok(svc: any, rawOutlets: OutletInfo[], hariIni: str
       return (data ?? []).filter((r: any) => (seen.has(r.outlet_id) ? false : (seen.add(r.outlet_id), true)))
     },
     suratJalan: async (opts): Promise<SuratJalanRingkas[]> => {
+      const validIds = outlets.map((o) => o.id)
       let q = svc
         .from('surat_jalan')
         .select(`
@@ -80,6 +87,7 @@ export function buatKonteksStok(svc: any, rawOutlets: OutletInfo[], hariIni: str
             bahan_baku (nama, satuan)
           )
         `)
+        .in('outlet_id', validIds)
         .order('created_at', { ascending: false })
         .limit(opts.limit ?? 10)
       if (opts.status && opts.status !== 'semua') {
@@ -91,7 +99,7 @@ export function buatKonteksStok(svc: any, rawOutlets: OutletInfo[], hariIni: str
         id: sj.id,
         outlet: sj.outlets?.name ?? '(outlet tidak dikenal)',
         status: sj.status,
-        tanggal: sj.created_at ? sj.created_at.slice(0, 10) : null,
+        tanggal: sj.created_at ? jakartaDate(sj.created_at) : null,
         item: (sj.surat_jalan_item ?? []).map((it: any) => ({
           bahan: it.bahan_baku?.nama ?? 'Bahan',
           satuan: it.bahan_baku?.satuan ?? 'pcs',
@@ -108,45 +116,44 @@ export function buatKonteksStok(svc: any, rawOutlets: OutletInfo[], hariIni: str
       const outletIds = opts.outlet ? cariOutletIds(opts.outlet) : outlets.map((o) => o.id)
       const sejak = new Date(Date.now() - opts.hari * 24 * 60 * 60 * 1000).toISOString()
 
-      const { data: rawPrices } = await svc
-        .from('bahan_baku_harga')
-        .select('bahan_baku_id, harga_beli, harga_updated_at')
-        .order('harga_updated_at', { ascending: false })
-        .limit(250)
+      const [rawPrices, rows] = await Promise.all([
+        fetchAllPages<any>(() =>
+          svc
+            .from('bahan_baku_harga')
+            .select('bahan_baku_id, harga_beli, harga_updated_at')
+            .order('harga_updated_at', { ascending: false })
+            .order('bahan_baku_id', { ascending: true }),
+        ),
+        outletIds.length === 0
+          ? Promise.resolve([])
+          : fetchAllPages<any>(() =>
+              svc
+                .from('stok_waste_reports')
+                .select(`
+                  id,
+                  qty,
+                  reason,
+                  status,
+                  created_at,
+                  outlet_id,
+                  bahan_baku_id,
+                  outlets (name),
+                  bahan_baku (nama, satuan)
+                `)
+                .in('outlet_id', outletIds)
+                .neq('status', 'REJECTED')
+                .gte('created_at', sejak)
+                .order('created_at', { ascending: false })
+                .order('id', { ascending: false }),
+            ),
+      ])
 
       const priceMap = new Map<string, number>()
-      for (const p of (rawPrices ?? []) as any[]) {
+      for (const p of rawPrices) {
         if (!priceMap.has(p.bahan_baku_id)) {
           priceMap.set(p.bahan_baku_id, Number(p.harga_beli) || 0)
         }
       }
-
-      let q = svc
-        .from('stok_waste_reports')
-        .select(`
-          id,
-          qty,
-          reason,
-          status,
-          created_at,
-          outlet_id,
-          bahan_baku_id,
-          outlets (name),
-          bahan_baku (nama, satuan)
-        `)
-        .neq('status', 'REJECTED')
-        .gte('created_at', sejak)
-        .order('created_at', { ascending: false })
-        .limit(2500)
-
-      if (outletIds.length > 0) {
-        q = q.in('outlet_id', outletIds)
-      }
-
-      const { data, error } = await q
-      if (error) throw new Error(`stok_waste_reports: ${error.message}`)
-
-      const rows = (data ?? []) as any[]
       const filterBahan = opts.bahan ? opts.bahan.trim().toLowerCase() : null
 
       let totalEstKerugianExact = 0

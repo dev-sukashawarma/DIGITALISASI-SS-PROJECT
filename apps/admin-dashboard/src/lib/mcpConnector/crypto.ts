@@ -13,6 +13,8 @@ const OFFICIAL_HTTPS_HOSTS = new Set([
 ])
 
 const PKCE_VERIFIER_RE = /^[A-Za-z0-9._~-]{43,128}$/
+const SAFE_PUBLIC_HOST_RE = /^[a-z0-9.-]+(?::\d{1,5})?$/i
+const DEFAULT_PUBLIC_ORIGIN = 'https://admin.sukashawarma.com'
 
 export function sha256Hex(raw: string): string {
   return createHash('sha256').update(raw, 'utf8').digest('hex')
@@ -84,6 +86,11 @@ export function extraAllowedHostsDariEnv(envVal: string | undefined = process.en
     .filter(Boolean)
 }
 
+export function adalahLoopbackHost(hostname: string): boolean {
+  const h = hostname.toLowerCase()
+  return h === 'localhost' || h === '127.0.0.1' || h === '[::1]'
+}
+
 /**
  * Validasi ketat redirect_uri untuk Dynamic Client Registration (RFC 7591).
  * Hanya mengizinkan callback resmi ChatGPT, Claude, loopback lokal (Claude Code/Desktop),
@@ -103,7 +110,7 @@ export function validasiRedirectUri(
   if (u.username || u.password) return { ok: false, alasan: 'redirect_uri tidak boleh mengandung kredensial' }
 
   const host = u.hostname.toLowerCase()
-  const isLoopback = host === 'localhost' || host === '127.0.0.1' || host === '[::1]'
+  const isLoopback = adalahLoopbackHost(host)
 
   if (u.protocol === 'http:') {
     if (!isLoopback) {
@@ -139,38 +146,168 @@ export function validasiRedirectUri(
   return { ok: true, uri: u.toString(), host }
 }
 
-/** Menentukan public origin kanonik server (untuk metadata OAuth & WWW-Authenticate). */
+/**
+ * Mencocokkan `requestedUri` dengan `registeredUris` secara konsisten:
+ * 1. Exact match setelah normalisasi URL (menangani `http://127.0.0.1:54321` vs `http://127.0.0.1:54321/`).
+ * 2. RFC 8252 §7.3 loopback dynamic port matching untuk native CLI (Claude Code / mcp-remote):
+ *    protocol + loopback hostname + pathname + search harus persis sama, port boleh berubah.
+ */
+export function cocokRedirectUri(
+  registeredUris: readonly string[],
+  requestedUri: string,
+): { ok: true; canonicalUri: string } | { ok: false } {
+  let reqUrl: URL
+  try {
+    reqUrl = new URL(requestedUri)
+  } catch {
+    return { ok: false }
+  }
+  if (reqUrl.hash || reqUrl.username || reqUrl.password) return { ok: false }
+  const reqNorm = reqUrl.toString()
+
+  for (const reg of registeredUris) {
+    let regUrl: URL
+    try {
+      regUrl = new URL(reg)
+    } catch {
+      continue
+    }
+    if (regUrl.toString() === reqNorm) {
+      return { ok: true, canonicalUri: reqNorm }
+    }
+    // RFC 8252 §7.3: izinkan perubahan port ephemeral khusus loopback (localhost / 127.0.0.1 / [::1])
+    if (
+      regUrl.protocol === reqUrl.protocol &&
+      regUrl.hostname.toLowerCase() === reqUrl.hostname.toLowerCase() &&
+      adalahLoopbackHost(regUrl.hostname) &&
+      regUrl.pathname === reqUrl.pathname &&
+      regUrl.search === reqUrl.search
+    ) {
+      return { ok: true, canonicalUri: reqNorm }
+    }
+  }
+
+  return { ok: false }
+}
+
+function adalahHostPublikDipercaya(hostWithPort: string): boolean {
+  if (!SAFE_PUBLIC_HOST_RE.test(hostWithPort)) return false
+  const hostname = hostWithPort.split(':')[0].toLowerCase()
+  return (
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname === 'sukashawarma.com' ||
+    hostname.endsWith('.sukashawarma.com') ||
+    hostname === 'sukashawarma.tech' ||
+    hostname.endsWith('.sukashawarma.tech')
+  )
+}
+
+/**
+ * Menentukan public origin kanonik server secara aman (anti Host-header / X-Forwarded-Host poisoning).
+ * - Prioritas 1: env `MCP_PUBLIC_ORIGIN`.
+ * - Prioritas 2: hop TERAKHIR `x-forwarded-host` atau `host`, HANYA bila masuk allowlist domain Suka Shawarma / localhost.
+ * - Fallback: `fallbackUrl` bila dipercaya, atau `https://admin.sukashawarma.com`.
+ */
 export function originPublik(
   headers: { get(name: string): string | null },
   fallbackUrl: string,
   envOrigin: string | undefined = process.env.MCP_PUBLIC_ORIGIN,
 ): string {
   const envClean = envOrigin?.trim().replace(/\/+$/, '')
-  if (envClean) return envClean
-
-  const fwdHost = headers.get('x-forwarded-host')?.split(',')[0]?.trim()
-  const host = fwdHost || headers.get('host')?.trim()
-  if (host) {
-    const fwdProto = headers.get('x-forwarded-proto')?.split(',')[0]?.trim()
-    const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1')
-    const proto = fwdProto || (isLocal ? 'http' : 'https')
-    return `${proto}://${host}`
+  if (envClean) {
+    try {
+      return new URL(envClean).origin
+    } catch {
+      // Abaikan env rusak, lanjut ke validasi host
+    }
   }
 
-  return new URL(fallbackUrl).origin
+  const xfhRaw = headers.get('x-forwarded-host')
+  const xfhLast = xfhRaw
+    ? xfhRaw
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .at(-1)
+    : null
+  const hostHeader = headers.get('host')?.trim() || null
+  const kandidatHost = xfhLast && adalahHostPublikDipercaya(xfhLast) ? xfhLast : hostHeader && adalahHostPublikDipercaya(hostHeader) ? hostHeader : null
+
+  if (kandidatHost) {
+    const isLocal = kandidatHost.startsWith('localhost') || kandidatHost.startsWith('127.0.0.1')
+    const xfpRaw = headers.get('x-forwarded-proto')
+    const xfpLast = xfpRaw
+      ? xfpRaw
+          .split(',')
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean)
+          .at(-1)
+      : null
+    const proto = isLocal ? (xfpLast === 'https' ? 'https' : 'http') : 'https'
+    return `${proto}://${kandidatHost}`
+  }
+
+  try {
+    const u = new URL(fallbackUrl)
+    if (adalahHostPublikDipercaya(u.host)) return u.origin
+  } catch {
+    // ignore
+  }
+  return DEFAULT_PUBLIC_ORIGIN
+}
+
+/** Validasi same-origin CSRF untuk POST interaktif (`/api/oauth/authorize`). */
+export function verifikasiSameOrigin(
+  headers: { get(name: string): string | null },
+  expectedOrigin: string,
+): boolean {
+  const secFetchSite = headers.get('sec-fetch-site')?.trim().toLowerCase()
+  if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
+    return false
+  }
+  const reqOrigin = headers.get('origin')?.trim()
+  if (reqOrigin) {
+    return reqOrigin.replace(/\/+$/, '') === expectedOrigin.replace(/\/+$/, '')
+  }
+  const referer = headers.get('referer')?.trim()
+  if (referer) {
+    try {
+      return new URL(referer).origin === expectedOrigin.replace(/\/+$/, '')
+    } catch {
+      return false
+    }
+  }
+  return false
+}
+
+function sanitasiParamHeader(v: string): string {
+  return v.replace(/["\\\r\n]/g, '')
 }
 
 export function headerWwwAuthenticate(origin: string, error?: string, description?: string): string {
+  const safeOrigin = sanitasiParamHeader(origin.replace(/\/+$/, ''))
   const parts = [
     'Bearer realm="suka-shawarma-mcp"',
-    `resource_metadata="${origin}/.well-known/oauth-protected-resource/api/mcp"`,
+    `resource_metadata="${safeOrigin}/.well-known/oauth-protected-resource/api/mcp"`,
   ]
-  if (error) parts.push(`error="${error.replace(/"/g, '')}"`)
-  if (description) parts.push(`error_description="${description.replace(/"/g, '')}"`)
+  if (error) parts.push(`error="${sanitasiParamHeader(error)}"`)
+  if (description) parts.push(`error_description="${sanitasiParamHeader(description)}"`)
   return parts.join(', ')
 }
 
-export function headerCors(reqOrigin?: string | null): Record<string, string> {
+export function headerCors(
+  reqOrigin?: string | null,
+  options?: { staticWildcard?: boolean },
+): Record<string, string> {
+  if (options?.staticWildcard) {
+    return {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Authorization, Content-Type, Accept, Mcp-Session-Id, MCP-Protocol-Version',
+      'Access-Control-Expose-Headers': 'WWW-Authenticate, Mcp-Session-Id',
+    }
+  }
   return {
     'Access-Control-Allow-Origin': reqOrigin || '*',
     'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',

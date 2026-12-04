@@ -66,13 +66,15 @@ export function buatKonteksReview(svc: SupabaseClient, sekarang: Date): KonteksR
                 ratingRataRata,
                 totalUlasan,
                 statusOperasional:
-                  ratingRataRata >= 4.5
-                    ? 'good'
-                    : ratingRataRata >= 4.0
-                      ? 'watch'
-                      : ratingRataRata >= 3.5
-                        ? 'attention'
-                        : 'critical',
+                  totalUlasan === 0
+                    ? 'no_reviews'
+                    : ratingRataRata >= 4.5
+                      ? 'good'
+                      : ratingRataRata >= 4.0
+                        ? 'watch'
+                        : ratingRataRata >= 3.5
+                          ? 'attention'
+                          : 'critical',
                 isActive: Boolean(r.is_active ?? true),
               }
             })
@@ -130,7 +132,7 @@ export function buatKonteksReview(svc: SupabaseClient, sekarang: Date): KonteksR
 
     reviews: async (filter?: FilterReview): Promise<ReviewBaris[]> => {
       try {
-        const limit = Math.min(Math.max(filter?.limit ?? 50, 1), 100)
+        const limit = Math.min(Math.max(filter?.limit ?? 50, 1), 1000)
 
         // Prioritas 1: Schema PantauReview (business_locations, review_text, author_name, review_created_at)
         let q = client
@@ -139,9 +141,14 @@ export function buatKonteksReview(svc: SupabaseClient, sekarang: Date): KonteksR
           .order('review_created_at', { ascending: false })
 
         if (filter?.outletId) q = q.eq('location_id', filter.outletId)
-        if (filter?.minRating !== undefined) q = q.gte('rating', filter.minRating)
-        if (filter?.maxRating !== undefined) q = q.lte('rating', filter.maxRating)
-        if (filter?.sentimen) q = q.eq('sentiment', filter.sentimen)
+        if (filter?.hanyaNegatif) {
+          q = q.or('rating.lte.2,sentiment.eq.negative')
+        } else {
+          if (filter?.minRating !== undefined) q = q.gte('rating', filter.minRating)
+          if (filter?.maxRating !== undefined) q = q.lte('rating', filter.maxRating)
+          if (filter?.sentimen) q = q.eq('sentiment', filter.sentimen)
+        }
+        if (filter?.sinceIso) q = q.gte('review_created_at', filter.sinceIso)
         q = q.limit(limit)
 
         const { data, error } = await q
@@ -163,24 +170,37 @@ export function buatKonteksReview(svc: SupabaseClient, sekarang: Date): KonteksR
         }
 
         // Prioritas 2: Schema SukaReview lama (outlets, comment, reviewer_name, google_created_at)
-        let qFallback = client
-          .from('reviews')
-          .select('id, google_review_id, outlet_id, reviewer_name, rating, comment, sentiment, ai_summary, urgency, google_created_at, outlets(name), review_categories(category)')
-          .order('google_created_at', { ascending: false })
+        const terapkanFilterSukaReview = (builder: any, kolomTanggal: string) => {
+          let b = builder
+          if (filter?.outletId) b = b.eq('outlet_id', filter.outletId)
+          if (filter?.hanyaNegatif) {
+            b = b.or('rating.lte.2,sentiment.eq.negative')
+          } else {
+            if (filter?.minRating !== undefined) b = b.gte('rating', filter.minRating)
+            if (filter?.maxRating !== undefined) b = b.lte('rating', filter.maxRating)
+            if (filter?.sentimen) b = b.eq('sentiment', filter.sentimen)
+          }
+          if (filter?.sinceIso) b = b.gte(kolomTanggal, filter.sinceIso)
+          return b.limit(limit)
+        }
 
-        if (filter?.outletId) qFallback = qFallback.eq('outlet_id', filter.outletId)
-        if (filter?.minRating !== undefined) qFallback = qFallback.gte('rating', filter.minRating)
-        if (filter?.maxRating !== undefined) qFallback = qFallback.lte('rating', filter.maxRating)
-        if (filter?.sentimen) qFallback = qFallback.eq('sentiment', filter.sentimen)
-        qFallback = qFallback.limit(limit)
+        const qFallback = terapkanFilterSukaReview(
+          client
+            .from('reviews')
+            .select('id, google_review_id, outlet_id, reviewer_name, rating, comment, sentiment, ai_summary, urgency, google_created_at, outlets(name), review_categories(category)')
+            .order('google_created_at', { ascending: false }),
+          'google_created_at',
+        )
 
         let resFallback: any = await qFallback
         if (resFallback.error && resFallback.error.code === 'PGRST200') {
-          resFallback = await client
-            .from('reviews')
-            .select('id, rating, comment, reviewer_name, created_at, sentiment, ai_summary, urgency')
-            .order('created_at', { ascending: false })
-            .limit(limit)
+          resFallback = await terapkanFilterSukaReview(
+            client
+              .from('reviews')
+              .select('id, outlet_id, rating, comment, reviewer_name, created_at, sentiment, ai_summary, urgency')
+              .order('created_at', { ascending: false }),
+            'created_at',
+          )
         }
 
         if (resFallback.error) {

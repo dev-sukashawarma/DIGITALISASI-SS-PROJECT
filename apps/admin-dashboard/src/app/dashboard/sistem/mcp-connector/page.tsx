@@ -9,42 +9,78 @@ import McpConnectorPanel, { type LogMcpRow, type SesiMcpRow } from './McpConnect
 
 export const dynamic = 'force-dynamic'
 
+const SESSION_SELECT =
+  'id, client_id, client_name, user_id, scope, access_expires_at, refresh_expires_at, revoked, revoked_at, last_used_at, last_ip, created_at'
+
 export default async function HalamanMcpConnector() {
   await requireRole(['owner', 'admin'])
-  const svc = createServiceClient()
   const hdrs = await headers()
   const origin = originPublik(hdrs, 'https://admin.sukashawarma.com')
   const mcpUrl = `${origin}/api/mcp`
   const marcomBridge = konfigurasiMarcomBridge()
 
-  const [sesiRes, logRes, stafRes] = await Promise.all([
+  let svc: any
+  try {
+    svc = createServiceClient()
+  } catch (e) {
+    return (
+      <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
+        <div className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-700">
+          {e instanceof Error ? e.message : 'Konfigurasi server Supabase belum lengkap.'}
+        </div>
+      </div>
+    )
+  }
+
+  const nowIso = new Date().toISOString()
+
+  // Pisahkan sesi aktif vs riwayat (dicabut/kedaluwarsa) agar sesi aktif tidak pernah tertimbun limit 100.
+  const [aktifRes, riwayatRes, logRes] = await Promise.all([
     svc
       .from('mcp_oauth_session')
-      .select(
-        'id, client_id, client_name, user_id, scope, access_expires_at, refresh_expires_at, revoked, revoked_at, last_used_at, last_ip, created_at',
-      )
+      .select(SESSION_SELECT)
+      .eq('revoked', false)
+      .gt('refresh_expires_at', nowIso)
+      .order('last_used_at', { ascending: false, nullsFirst: false })
+      .limit(200),
+    svc
+      .from('mcp_oauth_session')
+      .select(SESSION_SELECT)
+      .or(`revoked.eq.true,refresh_expires_at.lte.${nowIso}`)
       .order('created_at', { ascending: false })
-      .limit(100),
+      .limit(40),
     svc
       .from('mcp_oauth_log')
       .select('id, session_id, user_id, client_name, method, alat, status, alasan, ip, durasi_ms, at')
       .order('at', { ascending: false })
       .limit(60),
-    svc
-      .from('outlet_staff')
-      .select('id, name, username, role')
-      .in('role', ['owner', 'admin', 'developer']),
   ])
 
+  const userIds = new Set<string>()
+  for (const r of aktifRes.data ?? []) if (r.user_id) userIds.add(String(r.user_id))
+  for (const r of riwayatRes.data ?? []) if (r.user_id) userIds.add(String(r.user_id))
+  for (const l of logRes.data ?? []) if (l.user_id) userIds.add(String(l.user_id))
+
   const petaStaf = new Map<string, { name: string; role: string }>()
-  for (const s of stafRes.data ?? []) {
-    petaStaf.set(String(s.id), {
-      name: String(s.name || s.username || s.id),
-      role: String(s.role || ''),
-    })
+  let stafErr: string | null = null
+  if (userIds.size > 0) {
+    const stafRes = await svc
+      .from('outlet_staff')
+      .select('id, name, username, role')
+      .in('id', Array.from(userIds))
+    if (stafRes.error) {
+      stafErr = stafRes.error.message
+    } else {
+      for (const s of stafRes.data ?? []) {
+        petaStaf.set(String(s.id), {
+          name: String(s.name || s.username || s.id),
+          role: String(s.role || ''),
+        })
+      }
+    }
   }
 
-  const sesi: SesiMcpRow[] = (sesiRes.data ?? []).map((r: any) => {
+  const mapSesi = (r: any, isExpired: boolean): SesiMcpRow => {
     const info = petaStaf.get(String(r.user_id))
     return {
       id: String(r.id),
@@ -57,12 +93,18 @@ export default async function HalamanMcpConnector() {
       access_expires_at: String(r.access_expires_at),
       refresh_expires_at: String(r.refresh_expires_at),
       revoked: Boolean(r.revoked),
+      expired: isExpired,
       revoked_at: r.revoked_at ? String(r.revoked_at) : null,
       last_used_at: r.last_used_at ? String(r.last_used_at) : null,
       last_ip: r.last_ip ? String(r.last_ip) : null,
       created_at: String(r.created_at),
     }
-  })
+  }
+
+  const sesiAktif: SesiMcpRow[] = (aktifRes.data ?? []).map((r: any) => mapSesi(r, false))
+  const sesiRiwayat: SesiMcpRow[] = (riwayatRes.data ?? []).map((r: any) =>
+    mapSesi(r, !r.revoked && String(r.refresh_expires_at) <= nowIso),
+  )
 
   const logs: LogMcpRow[] = (logRes.data ?? []).map((l: any) => {
     const info = l.user_id ? petaStaf.get(String(l.user_id)) : undefined
@@ -80,7 +122,7 @@ export default async function HalamanMcpConnector() {
     }
   })
 
-  const errMsg = sesiRes.error?.message ?? logRes.error?.message ?? null
+  const errMsg = aktifRes.error?.message ?? riwayatRes.error?.message ?? logRes.error?.message ?? stafErr
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
@@ -111,7 +153,8 @@ export default async function HalamanMcpConnector() {
           mcpUrl={mcpUrl}
           marcomBridgeAktif={Boolean(marcomBridge)}
           marcomBridgeUrl={marcomBridge?.url ?? null}
-          sesi={sesi}
+          sesiAktif={sesiAktif}
+          sesiRiwayat={sesiRiwayat}
           logs={logs}
         />
       )}

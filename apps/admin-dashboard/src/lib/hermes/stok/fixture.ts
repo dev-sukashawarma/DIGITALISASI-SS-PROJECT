@@ -42,4 +42,14 @@ export const stokPalsu: KonteksStokHermes = {
       { outlet: 'SUKA SHAWARMA EMPANG', frekuensi: 2, total_qty: 2 },
     ],
   }),
+  wastePeriode: async ({ dari, sampai }) => ({
+    dari,
+    sampai,
+    total_laporan: 3,
+    total_nilai_waste: 150000,
+    per_outlet: [
+      { outlet: 'SUKA SHAWARMA EMPANG', tipe: 'internal', laporan: 2, nilai_waste: 100000 },
+      { outlet: 'GUDANG PUSAT (HQ)', tipe: 'office', laporan: 1, nilai_waste: 50000 },
+    ],
+  }),
 }

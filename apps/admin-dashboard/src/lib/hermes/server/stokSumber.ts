@@ -3,7 +3,8 @@ import { cariSatu, normalisasiOutlet } from '@/lib/sukaBot/pencarian'
 import { jakartaDate } from '@/lib/ownerDashboardCache'
 import { fetchAllPages } from '@/lib/fetchAllPages'
 import type { BahanInfo, BarisStok } from '@/lib/sukaBot/alat/stok'
-import type { AktivitasStokRingkas, KonteksStokHermes, SuratJalanRingkas, HasilWasteHermes } from '../stok/tipe'
+import type { AktivitasStokRingkas, KonteksStokHermes, SuratJalanRingkas, HasilWasteHermes, HasilWastePeriode } from '../stok/tipe'
+import { hitungWastePeriode } from '../stok/wastePeriode'
 
 export function buatKonteksStok(svc: any, rawOutlets: OutletInfo[], hariIni: string): KonteksStokHermes {
   const outlets = outletTerhitung(rawOutlets)
@@ -229,5 +230,41 @@ export function buatKonteksStok(svc: any, rawOutlets: OutletInfo[], hariIni: str
         top_outlet: topOutlet,
       }
     },
+    wastePeriode: async ({ dari, sampai }): Promise<HasilWastePeriode> => {
+      // Sama dengan RPC get_waste_periode yang dipakai Laba Rugi: status APPROVED,
+      // tanggal created_at WIB, nilai = qty x bahan_baku_harga.harga_beli.
+      // Outlet = semua lokasi kecuali test & marketplace (gudang pusat ikut, dipisah via tipe).
+      const [lokasi, hargaRows] = await Promise.all([
+        fetchAllPages<any>(() => svc.from('outlets').select('id, name, type').order('id', { ascending: true })),
+        fetchAllPages<any>(() => svc.from('bahan_baku_harga').select('bahan_baku_id, harga_beli').order('bahan_baku_id', { ascending: true })),
+      ])
+      const lokasiTerhitung = lokasi.filter((o: any) => o.type !== 'test' && o.type !== 'marketplace')
+      const ids = lokasiTerhitung.map((o: any) => o.id)
+      const rows = ids.length === 0
+        ? []
+        : await fetchAllPages<any>(() =>
+            svc
+              .from('stok_waste_reports')
+              .select('id, outlet_id, bahan_baku_id, qty')
+              .in('outlet_id', ids)
+              .eq('status', 'APPROVED')
+              .gte('created_at', `${dari}T00:00:00+07:00`)
+              .lt('created_at', `${tambahSatuHari(sampai)}T00:00:00+07:00`)
+              .order('id', { ascending: true }),
+          )
+      return hitungWastePeriode({
+        dari,
+        sampai,
+        lokasi: lokasiTerhitung.map((o: any) => ({ id: o.id, nama: o.name, tipe: o.type ?? '' })),
+        harga: hargaRows.map((h: any) => ({ bahanId: h.bahan_baku_id, harga: Number(h.harga_beli) || 0 })),
+        laporan: rows.map((r: any) => ({ outletId: r.outlet_id, bahanId: r.bahan_baku_id, qty: Number(r.qty) || 0 })),
+      })
+    },
   }
+}
+
+function tambahSatuHari(tgl: string): string {
+  const d = new Date(`${tgl}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + 1)
+  return d.toISOString().slice(0, 10)
 }

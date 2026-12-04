@@ -24,4 +24,15 @@ export const financePalsu: KonteksFinance = {
     { outletId: 'o1', mulai: '2026-10-06T02:00:00Z', status: 'closed', seharusnya: 1_500_000, fisik: 1_480_000, selisih: -20_000, kasir: 'Andi' },
     { outletId: 'o2', mulai: '2026-10-05T02:00:00Z', status: 'open', seharusnya: 0, fisik: 0, selisih: 0, kasir: 'Budi' },
   ],
+  investasiMitra: async () => [
+    {
+      outletId: 'o2',
+      nilaiInvestasi: 150_000_000,
+      omzetHistoris: 0,
+      transferHistoris: 0,
+      managementFeeLama: 3,
+      bagiHasilLama: 100,
+      transfers: [{ bulan: '2026-08-01', nominal: 10_000_000 }],
+    },
+  ],
 }

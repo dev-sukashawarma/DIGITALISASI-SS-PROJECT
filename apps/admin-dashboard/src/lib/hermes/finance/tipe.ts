@@ -15,6 +15,17 @@ export interface PoBaris {
 export interface SetoranBaris { outletId: string | null; nominal: number; tanggalJual: string | null; occurredAt: string; jenis: string | null }
 export interface ShiftBaris { outletId: string; mulai: string; status: string; seharusnya: number; fisik: number; selisih: number; kasir: string | null }
 
+export interface InvestasiMitra {
+  outletId: string
+  nilaiInvestasi: number
+  omzetHistoris: number
+  transferHistoris: number
+  managementFeeLama: number
+  bagiHasilLama: number
+  /** Riwayat transfer bagi hasil (bulan = YYYY-MM-DD). Dipakai menentukan BEP. */
+  transfers: { bulan: string; nominal: number }[]
+}
+
 export interface KonteksFinance {
   hariIni: string
   outlets(): Promise<OutletNama[]>
@@ -22,4 +33,5 @@ export interface KonteksFinance {
   pengeluaran(dari: string, sampai: string): Promise<ExpenseRow[]>
   setoran(dari: string, sampai: string): Promise<SetoranBaris[]>
   shift(dari: string, sampai: string): Promise<ShiftBaris[]>
+  investasiMitra(): Promise<InvestasiMitra[]>
 }

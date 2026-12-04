@@ -27,7 +27,7 @@ function formatRoleName(role?: string) {
 }
 
 export const Header = () => {
-  const { outletStaff, signOut } = useAuth()
+  const { outletStaff, user, signOut } = useAuth()
   const pathname = usePathname()
   const [isLogoutOpen, setIsLogoutOpen] = useState(false)
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
@@ -52,7 +52,12 @@ export const Header = () => {
     window.location.href = portalUrl
   }
 
-  const roleLabel = outletStaff?.role ? formatRoleName(outletStaff.role) : 'Owner'
+  const displayName =
+    outletStaff?.name?.trim() ||
+    outletStaff?.username?.trim() ||
+    (user?.user_metadata?.full_name as string | undefined)?.trim() ||
+    user?.email?.split('@')[0] ||
+    'User'
 
   return (
     <header className="bg-[#FDF9F3] px-4 sm:px-8 py-4 sm:py-5 flex justify-between items-center gap-3 flex-shrink-0 print:hidden font-sans sticky top-0 z-50 border-b border-suka-brown/5">
@@ -85,8 +90,8 @@ export const Header = () => {
             <div className="w-6 h-6 rounded-full bg-suka-orange/15 border border-suka-orange/25 flex items-center justify-center text-suka-orange shrink-0">
               <User size={13} className="text-suka-orange" />
             </div>
-            <span className="text-xs font-bold text-suka-brown">
-              {roleLabel}
+            <span className="text-xs font-bold text-suka-brown max-w-[140px] sm:max-w-[200px] truncate">
+              {displayName}
             </span>
             <ChevronDown size={13} className={`text-suka-brown/40 transition-transform ${isUserMenuOpen ? 'rotate-180' : ''}`} />
           </button>

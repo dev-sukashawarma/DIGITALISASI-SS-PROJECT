@@ -166,6 +166,36 @@ describe('registry alat Hermes', () => {
     const g = await cari('stok_waste').jalankan({ dari: '2026-09-01' })
     expect(g.ok).toBe(false)
   })
+  it('laba_rugi memakai rumus layar Laba Rugi (hitungLabaRugi)', async () => {
+    const r = await cari('laba_rugi').jalankan({ periode: 'rentang', dari: '2026-08-01', sampai: '2026-08-31' })
+    expect(r.ok).toBe(true)
+    if (r.ok) {
+      expect(r.data.periode).toMatchObject({ dari: '2026-08-01', sampai: '2026-08-31' })
+      expect(r.data.cakupan).toBe('global')
+      expect(r.data.ringkasan).toMatchObject({
+        omzet_kotor: 1_050_000,
+        potongan_dan_komisi_platform: 50_000,
+        hpp: 400_000,
+        laba_kotor: 600_000,
+        opex_outlet: { total: 100_000, kas_kecil: 100_000 },
+        waste: 10_000,
+        laba_bersih_outlet: 490_000,
+        laba_perusahaan: 490_000,
+        laba_akhir: 490_000,
+      })
+      expect(r.data.per_outlet).toEqual([
+        expect.objectContaining({ outlet: 'SUKA SHAWARMA EMPANG', mitra: false, laba_bersih: 490_000 }),
+      ])
+    }
+  })
+  it('laba_rugi satu outlet otomatis pindah ke cakupan internal/mitra', async () => {
+    const r = await cari('laba_rugi').jalankan({ periode: 'rentang', dari: '2026-08-01', sampai: '2026-08-31', outlet: 'empang' })
+    expect(r.ok && r.data.cakupan).toBe('internal')
+    expect(r.ok && r.data.outlet).toBe('SUKA SHAWARMA EMPANG')
+    expect(r.ok && (r.data.ringkasan as any).laba_akhir).toBe(490_000)
+    const g = await cari('laba_rugi').jalankan({ periode: 'bulan_lalu', outlet: 'tidak-ada' })
+    expect(g.ok).toBe(false)
+  })
   it('penjualan_void mengembalikan data pembatalan transaksi POS', async () => {
     const r = await cari('penjualan_void').jalankan({ hari: 1, limit: 10 })
     expect(r.ok).toBe(true)

@@ -1,4 +1,6 @@
 import type { ExpenseRow } from '@/lib/expenseRow'
+import type { FilterLabaRugi, InputLabaRugi } from '@/lib/labaRugi/hitung'
+import type { ProfitScope } from '@/lib/outletOwnership'
 
 export interface OutletNama { id: string; name: string; type: string }
 export interface PoBaris {
@@ -22,4 +24,6 @@ export interface KonteksFinance {
   pengeluaran(dari: string, sampai: string): Promise<ExpenseRow[]>
   setoran(dari: string, sampai: string): Promise<SetoranBaris[]>
   shift(dari: string, sampai: string): Promise<ShiftBaris[]>
+  /** Bahan mentah Laba Rugi = data yang sama dengan layar (lib/labaRugi/muatServer.ts). */
+  labaRugi(p: { scope: ProfitScope; filter: FilterLabaRugi }): Promise<InputLabaRugi>
 }

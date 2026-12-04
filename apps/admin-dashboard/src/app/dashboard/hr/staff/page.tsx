@@ -17,7 +17,7 @@ export default async function StaffPage() {
   // 1. Fetch Outlets
   const { data: outlets } = await supabase
     .from('outlets')
-    .select('id, slug, name, address, lat, lng, type, is_active')
+    .select('id, slug, name, address, lat, lng, type, is_active, status')
     .order('name')
   
   if (outlets) {

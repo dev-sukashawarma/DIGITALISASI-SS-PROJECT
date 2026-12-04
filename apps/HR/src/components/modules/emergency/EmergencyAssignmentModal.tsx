@@ -229,7 +229,7 @@ export function EmergencyAssignmentModal({ isOpen, onClose, defaultDate }: Emerg
               </option>
               {availableTargetOutlets.map((o) => (
                 <option key={o.id} value={o.id}>
-                  {o.name}
+                  {o.status === 'pending' ? `${o.name} (Persiapan)` : o.name}
                 </option>
               ))}
             </select>

@@ -51,9 +51,7 @@ export default async function AksesAbsenPage() {
     admin.rpc("daftar_akses_absen"),
     admin
       .from("outlets")
-      .select("id, name, type")
-      // Sama dengan atur_akses_absen: outlet nonaktif ditolak (NULL dianggap aktif).
-      .not("is_active", "is", false)
+      .select("id, name, type, is_active, status")
       // Outlet virtual tidak ditawarkan; tipe NULL tetap ikut.
       .or("type.is.null,type.not.in.(marketplace,system)")
       .order("name"),
@@ -77,11 +75,16 @@ export default async function AksesAbsenPage() {
     penempatan: Array.isArray(r.penempatan) ? r.penempatan : [],
     akses: Array.isArray(r.akses) ? r.akses : [],
   }));
-  const outlets: OutletPilihan[] = ((outletRes.data ?? []) as any[]).map((o) => ({
-    id: o.id,
-    name: o.name ?? "",
-    type: o.type ?? null,
-  }));
+  // Sama dengan atur_akses_absen: outlet aktif & Persiapan (status = 'pending')
+  // boleh dipilih HR sebelum Go-Live; hanya outlet nonaktif (tutup) yang disembunyikan.
+  const outlets: OutletPilihan[] = ((outletRes.data ?? []) as any[])
+    .filter((o) => (o.status ? o.status !== "inactive" : o.is_active !== false))
+    .map((o) => ({
+      id: o.id,
+      name: o.name ?? "",
+      type: o.type ?? null,
+      status: o.status ?? null,
+    }));
 
   return (
     <div className="space-y-5 pb-4">

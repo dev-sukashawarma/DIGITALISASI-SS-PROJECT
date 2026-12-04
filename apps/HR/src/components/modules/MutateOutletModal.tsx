@@ -173,7 +173,7 @@ export function MutateOutletModal({
                 <option value="">— Pilih Cabang —</option>
                 {availableOutlets.map((o) => (
                   <option key={o.id} value={o.id}>
-                    {o.name}
+                    {o.status === 'pending' ? `${o.name} (Persiapan)` : o.name}
                   </option>
                 ))}
               </select>

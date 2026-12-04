@@ -22,6 +22,7 @@ import {
 import { DatePicker } from '@/components/ui/DatePicker'
 import { Pagination, clampPage } from '@/components/ui/Pagination'
 import { todayWib } from '@/lib/dateIso'
+import { bisaDitugaskan } from '@/lib/outletPenugasan'
 
 interface StaffAuditLogViewProps {
   outlets: Outlet[]
@@ -274,7 +275,7 @@ export function StaffAuditLogView({ outlets }: StaffAuditLogViewProps) {
               >
                 <option value="all">Semua Outlet Cabang</option>
                 {outlets
-                  .filter((o) => o.is_active !== false)
+                  .filter((o) => bisaDitugaskan(o))
                   .map((o) => (
                     <option key={o.id} value={o.id}>
                       {o.name}

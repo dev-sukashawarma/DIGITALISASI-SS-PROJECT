@@ -852,6 +852,11 @@ export default function UsersView({ initialUsers, initialOutlets }: UsersViewPro
                               >
                                 {isMultiOutletRole && <CheckMark checked={isSelected} />}
                                 <span className="min-w-0 flex-1 truncate">{o.name}</span>
+                                {o.status === 'pending' && (
+                                  <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                    Persiapan
+                                  </span>
+                                )}
                                 {isSelected && !isMultiOutletRole && <Check className="h-4 w-4 shrink-0 text-suka-orange" />}
                               </button>
                             )

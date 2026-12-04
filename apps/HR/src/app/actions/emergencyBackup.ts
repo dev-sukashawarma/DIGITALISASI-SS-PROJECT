@@ -12,6 +12,8 @@ import {
   validateEmergencyCrewEligibility,
   validateEmergencyAssignmentInput,
 } from '@/lib/emergencyBackupValidation'
+import { bisaDitugaskan } from '@/lib/outletPenugasan'
+import { isTestOutlet, TEST_OUTLET_ID } from '@/lib/outletFilters'
 
 function getAdminSupabase() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
@@ -199,10 +201,10 @@ export async function createEmergencyAssignment(
 
     const origin_outlet_id = staff.outlet_id!
 
-    // 2. Validasi target outlet aktif
+    // 2. Validasi target outlet bisa ditugaskan (aktif atau persiapan / pending)
     const { data: targetOutlet, error: outletErr } = await admin
       .from('outlets')
-      .select('id, name, is_active')
+      .select('id, name, is_active, status')
       .eq('id', target_outlet_id)
       .single()
 
@@ -213,7 +215,7 @@ export async function createEmergencyAssignment(
     const inputValidation = validateEmergencyAssignmentInput({
       originOutletId: origin_outlet_id,
       targetOutletId: target_outlet_id,
-      targetOutletActive: Boolean(targetOutlet.is_active),
+      targetOutletActive: bisaDitugaskan(targetOutlet),
       assignmentDate: assignment_date,
     })
     if (!inputValidation.ok) {
@@ -394,20 +396,23 @@ export async function getEligibleRegularCrews(search?: string): Promise<{
 
 export async function getEmergencyOutlets(): Promise<{
   ok: boolean
-  data?: Array<{ id: string; name: string; type: string }>
+  data?: Array<{ id: string; name: string; type: string; status?: string | null }>
   error?: string
 }> {
   try {
     const admin = getAdminSupabase()
     const { data, error } = await admin
       .from('outlets')
-      .select('id, name, type')
-      .eq('is_active', true)
+      .select('id, name, type, is_active, status')
+      .neq('id', TEST_OUTLET_ID)
       .not('type', 'in', '("marketplace","system")')
       .order('name', { ascending: true })
 
     if (error) return { ok: false, error: error.message }
-    return { ok: true, data: data || [] }
+    const eligible = (data || [])
+      .filter((o) => bisaDitugaskan(o) && !isTestOutlet(o))
+      .map((o) => ({ id: o.id, name: o.name, type: o.type, status: o.status }))
+    return { ok: true, data: eligible }
   } catch (err: any) {
     return { ok: false, error: err.message || 'Gagal memuat outlet' }
   }

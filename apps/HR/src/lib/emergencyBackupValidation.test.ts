@@ -3,6 +3,7 @@ import {
   validateEmergencyCrewEligibility,
   validateEmergencyAssignmentInput,
 } from './emergencyBackupValidation'
+import { bisaDitugaskan } from './outletPenugasan'
 
 describe('emergencyBackupValidation - validateEmergencyCrewEligibility', () => {
   it('rejects inactive staff', () => {
@@ -116,6 +117,15 @@ describe('emergencyBackupValidation - validateEmergencyAssignmentInput', () => {
     })
     expect(res.ok).toBe(false)
     expect(res.error).toContain('tidak boleh sama dengan Outlet asal')
+  })
+
+  it('allows pending (Persiapan) target outlet via bisaDitugaskan', () => {
+    const pendingOutlet = { is_active: false, status: 'pending' as const }
+    const res = validateEmergencyAssignmentInput({
+      ...defaultValid,
+      targetOutletActive: bisaDitugaskan(pendingOutlet),
+    })
+    expect(res.ok).toBe(true)
   })
 
   it('rejects inactive target outlet', () => {

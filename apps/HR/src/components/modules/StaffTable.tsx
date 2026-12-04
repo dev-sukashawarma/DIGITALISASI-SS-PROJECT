@@ -28,6 +28,7 @@ import {
   PowerOff,
 } from 'lucide-react'
 import { StatusToggle } from './StatusToggle'
+import { bisaDitugaskan } from '@/lib/outletPenugasan'
 import { getStaffActivityLogs, type StaffActivityLogRecord } from '@/app/actions/users'
 import type { StaffRow, StaffStatus, StaffSortKey, SortOrder, AccountCategory, Outlet } from '@/lib/types'
 import { ACCOUNT_CATEGORY_LABELS } from '@/lib/types'
@@ -199,7 +200,7 @@ export function StaffTable({
     const map = new Map<string, string>()
     outlets?.forEach((o) => {
       if (o.id === KANTOR_PUSAT_ID) return
-      if (o.is_active === false) return
+      if (!bisaDitugaskan(o)) return
       const upper = o.name.toUpperCase()
       if (upper.includes('KANTOR PUSAT') || upper.includes('GUDANG') || upper === 'SS BACKUP') return
       map.set(o.id, o.name)

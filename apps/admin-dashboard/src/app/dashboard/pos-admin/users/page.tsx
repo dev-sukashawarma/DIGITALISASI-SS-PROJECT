@@ -32,12 +32,16 @@ export default async function AdminUsersPage() {
     supabase
       .from('outlets')
       .select('*')
-      .eq('is_active', true)
+      .or('is_active.eq.true,status.eq.pending')
       .order('name', { ascending: true })
   ])
 
   const initialUsers: UserProfile[] = profilesRes.data || []
-  const initialOutlets: Outlet[] = outletsRes.data || []
+  // Outlet Persiapan (status = 'pending', is_active = false) tetap boleh dipilih
+  // saat mendaftarkan akun crew/leader/kiosk sebelum Go-Live.
+  const initialOutlets: Outlet[] = ((outletsRes.data || []) as Outlet[]).filter((o) =>
+    o.status ? o.status !== 'inactive' : o.is_active !== false
+  )
 
   return <UsersView initialUsers={initialUsers} initialOutlets={initialOutlets} />
 }

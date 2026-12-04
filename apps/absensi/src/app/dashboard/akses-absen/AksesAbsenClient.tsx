@@ -20,7 +20,7 @@ export type CrewAkses = {
   akses: string[];
 };
 
-export type OutletPilihan = { id: string; name: string; type: string | null };
+export type OutletPilihan = { id: string; name: string; type: string | null; status?: string | null };
 
 type Props = { crew: CrewAkses[]; outlets: OutletPilihan[] };
 
@@ -141,6 +141,9 @@ function DaftarOutlet({
                   className="h-4 w-4 shrink-0 accent-orange-600"
                 />
                 <span className={`flex-1 min-w-0 truncate text-sm font-semibold ${kunci ? "text-slate-500" : "text-slate-800"}`}>{o.name}</span>
+                {o.status === "pending" && (
+                  <span className="shrink-0 text-[10px] font-bold text-amber-800 bg-amber-100 rounded-full px-2 py-0.5">Persiapan</span>
+                )}
                 {kunci && <span className="shrink-0 text-[10px] font-bold text-slate-500 bg-slate-200/70 rounded-full px-2 py-0.5">{kunci}</span>}
               </label>
             </li>

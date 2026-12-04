@@ -417,7 +417,7 @@ export function StaffForm({
             !o.name.toLowerCase().includes('tes')
         )
         .map((o) => ({
-          label: o.name,
+          label: o.status === 'pending' ? `${o.name} (Persiapan)` : o.name,
           value: o.id,
         })),
     [outlets]

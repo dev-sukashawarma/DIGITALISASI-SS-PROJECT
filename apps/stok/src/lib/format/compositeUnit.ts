@@ -72,9 +72,12 @@ export function formatTriUnitSaldo(
       }
       
       const parts = []
-      if (whole !== 0 || remainder === 0) parts.push(`${whole} ${satuanBesar}`)
-      if (remainder !== 0) parts.push(`${Math.abs(remainder)} ${satuanTengah}`)
-      return (qty < 0 ? "-" : "") + parts.join(joiner)
+      const absWhole = Math.abs(whole)
+      const absRem = Math.abs(remainder)
+      if (absWhole !== 0 || absRem === 0) parts.push(`${absWhole} ${satuanBesar}`)
+      if (absRem !== 0) parts.push(`${absRem} ${satuanTengah}`)
+      const isZero = absWhole === 0 && absRem === 0
+      return (qty < 0 && !isZero ? '-' : '') + parts.join(joiner)
     }
     return `${round2(qty)} ${satuanBesar}`
   }
@@ -274,12 +277,17 @@ export function formatCompositeSaldoFromGram(
     return `${round2(totalKecil)} ${satuan}`
   }
 
-  const sign = totalKecil < 0 ? '-' : ''
   const remaining = Math.abs(totalKecil)
 
-  const besar = Math.trunc(remaining / faktorTampilan)
-  const kecil = round2(remaining - besar * faktorTampilan)
+  let besar = Math.trunc(remaining / faktorTampilan)
+  let kecil = round2(remaining - besar * faktorTampilan)
+  if (kecil >= faktorTampilan) {
+    besar += Math.trunc(kecil / faktorTampilan)
+    kecil = round2(kecil % faktorTampilan)
+  }
 
+  const isZero = besar === 0 && kecil === 0
+  const sign = totalKecil < 0 && !isZero ? '-' : ''
   const separator = sign === '-' ? ' - ' : ' + '
   const joiner = multiline ? `\n${separator.trimStart()}` : separator
   const parts: string[] = []
@@ -304,17 +312,26 @@ export function formatTriUnitSaldoFromGram(
     return formatCompositeSaldoFromGram(totalKecil, satuanBesar, null, null, multiline)
   }
 
-  const sign = totalKecil < 0 ? '-' : ''
   const remaining = Math.abs(totalKecil)
 
   const kecilPerBesar = faktorTampilan
   const kecilPerTengah = faktorTampilan / faktorTengah
 
-  const besar = Math.trunc(remaining / kecilPerBesar)
+  let besar = Math.trunc(remaining / kecilPerBesar)
   const sisaSetelahBesar = remaining - besar * kecilPerBesar
-  const tengah = Math.trunc(sisaSetelahBesar / kecilPerTengah)
-  const kecil = round2(sisaSetelahBesar - tengah * kecilPerTengah)
+  let tengah = Math.trunc(sisaSetelahBesar / kecilPerTengah)
+  let kecil = round2(sisaSetelahBesar - tengah * kecilPerTengah)
+  if (kecil >= kecilPerTengah) {
+    tengah += Math.trunc(kecil / kecilPerTengah)
+    kecil = round2(kecil % kecilPerTengah)
+  }
+  if (tengah >= faktorTengah) {
+    besar += Math.trunc(tengah / faktorTengah)
+    tengah = tengah % faktorTengah
+  }
 
+  const isZero = besar === 0 && tengah === 0 && kecil === 0
+  const sign = totalKecil < 0 && !isZero ? '-' : ''
   const separator = sign === '-' ? ' - ' : ' + '
   const joiner = multiline ? `\n${separator.trimStart()}` : separator
   const parts: string[] = []
@@ -370,17 +387,29 @@ export function decomposeTriUnitRaw(
     if (satuanTengah && faktorTengah && satuanKecil && faktorTampilan) {
       const kecilPerBesar = faktorTampilan
       const kecilPerTengah = faktorTampilan / faktorTengah
-      const besar = Math.trunc(remaining / kecilPerBesar)
+      let besar = Math.trunc(remaining / kecilPerBesar)
       const sisa = remaining - besar * kecilPerBesar
-      const tengahVal = Math.trunc(sisa / kecilPerTengah)
-      const kecilVal = Math.round((sisa - tengahVal * kecilPerTengah) * 100) / 100
-      large = besar * sign
+      let tengahVal = Math.trunc(sisa / kecilPerTengah)
+      let kecilVal = Math.round((sisa - tengahVal * kecilPerTengah) * 100) / 100
+      if (kecilVal >= kecilPerTengah) {
+        tengahVal += Math.trunc(kecilVal / kecilPerTengah)
+        kecilVal = round2(kecilVal % kecilPerTengah)
+      }
+      if (tengahVal >= faktorTengah) {
+        besar += Math.trunc(tengahVal / faktorTengah)
+        tengahVal = tengahVal % faktorTengah
+      }
+      large = besar === 0 ? 0 : besar * sign
       medium = tengahVal
       small = kecilVal
     } else if (satuanKecil && faktorTampilan) {
-      const besar = Math.trunc(remaining / faktorTampilan)
-      const kecilVal = Math.round((remaining - besar * faktorTampilan) * 100) / 100
-      large = besar * sign
+      let besar = Math.trunc(remaining / faktorTampilan)
+      let kecilVal = Math.round((remaining - besar * faktorTampilan) * 100) / 100
+      if (kecilVal >= faktorTampilan) {
+        besar += Math.trunc(kecilVal / faktorTampilan)
+        kecilVal = round2(kecilVal % faktorTampilan)
+      }
+      large = besar === 0 ? 0 : besar * sign
       small = kecilVal
     }
     return { large, medium, small }

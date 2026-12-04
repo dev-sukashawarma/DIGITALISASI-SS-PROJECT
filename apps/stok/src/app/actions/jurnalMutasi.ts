@@ -10,7 +10,6 @@ import {
   labelFifo,
   nilaiFifoRp,
   type FifoLayerIn,
-  type FifoWindowRow,
 } from '@/lib/stok/vendorFifo'
 import {
   hargaKecilDariNilai,
@@ -40,7 +39,7 @@ import {
   type JendelaWaktu,
 } from '@/lib/stok/jendelaRentangOpname'
 import { cariTukarBahan, isKelipatanKemasan } from '@/lib/stok/diagnosaSelisih'
-import { INFLOW_TIPE, klasifikasiMutasi } from '@/lib/stok/klasifikasiMutasi'
+import { INFLOW_TIPE, isInboundAdjustment, klasifikasiMutasi } from '@/lib/stok/klasifikasiMutasi'
 import {
   gabungPosisiOutlet,
   saldoAwalOutlet,
@@ -55,9 +54,16 @@ import {
   susunLapisanMasuk,
   tanggalWib,
   kurangiTolak,
-  type BarisMasuk,
   type HargaAcuan,
 } from '@/lib/stok/jurnal/lapisanJurnal'
+import {
+  gabungRincianVendor,
+  potongBarisMasukTolak,
+  rincianVendorPosisiFifo,
+  susunLapisanVendor,
+  type BarisMasukVendor,
+  type RincianVendorAkumulasi,
+} from '@/lib/stok/jurnal/vendorPosisiFifo'
 import { serapLapisan, type BarisLapisan } from '@/lib/stok/lapisanAwalFifo'
 import { fetchAllPagesKeyset, type Arah } from '@/lib/stok/jurnal/keyset'
 import { unstable_cache } from 'next/cache'
@@ -388,6 +394,9 @@ async function fetchPriorInflows(
   }
 
   const batasBawah = new Date(Date.parse(rentangAwal.start) - PRIOR_INFLOW_LOOKBACK_HARI * 86400000).toISOString()
+  // Jumlahkan qty semua baris ledger milik surat jalan yang sama (split per vendor)
+  // agar nilai dokumen SJ dibagi total qty SJ, bukan qty 1 baris saja.
+  const qtyGrupSjPrior = new Map<string, number>()
   // Terbaru dulu; berhenti begitu saldo awal tiap kunci tertutup. Gagal muat =
   // galat (lapisan ini menentukan nilai Rupiah), bukan lapisan terpotong diam-diam.
   try {
@@ -395,7 +404,7 @@ async function fetchPriorInflows(
       () => {
         let q = supabase
           .from('ledger_stok')
-          .select('id, outlet_id, bahan_baku_id, tipe, qty, created_at, ref_shipment_id, ref_terima_vendor_id, ref_po_id')
+          .select('id, outlet_id, bahan_baku_id, tipe, qty, catatan, created_at, ref_shipment_id, ref_terima_vendor_id, ref_po_id, ref_order_id, ref_waste_id, ref_opname_id')
           .lt('created_at', startIso)
           .gte('created_at', batasBawah)
           .gt('qty', 0)
@@ -410,10 +419,17 @@ async function fetchPriorInflows(
       {
         maksHalaman: PRIOR_INFLOW_MAX_HALAMAN,
         setelahHalaman: (rows) => {
-          const baris = rows.filter(sebelumAwal).map((r) => {
-            const n = opts.normalisasi ? opts.normalisasi(r) : r
-            return { kunci: opts.kunci(n), qty: Number(n.qty), vendor: null as string | null, asal: r }
-          })
+          const baris = rows
+            .filter((r) => sebelumAwal(r) && (r.tipe !== 'adjustment' || isInboundAdjustment(r)))
+            .map((r) => {
+              const n = opts.normalisasi ? opts.normalisasi(r) : r
+              const qtyNorm = Number(n.qty)
+              if (r.ref_shipment_id) {
+                const gk = `${r.ref_shipment_id}|${r.bahan_baku_id}|${r.tipe}|${r.outlet_id}`
+                qtyGrupSjPrior.set(gk, (qtyGrupSjPrior.get(gk) || 0) + Math.abs(qtyNorm))
+              }
+              return { kunci: opts.kunci(n), qty: qtyNorm, vendor: null as string | null, asal: r }
+            })
           return serapLapisan(sisa, baris, terpakai)
         },
       }
@@ -431,15 +447,21 @@ async function fetchPriorInflows(
   for (const [k, list] of terpakai) {
     out.set(
       k,
-      // b.qty sudah satuan kecil (dinormalisasi) -> harga per satuan kecil dari nilai dokumen.
-      list.map((b) => ({
-        qty: b.qty,
-        vendor: vendorOf(b.asal),
-        harga: hargaKecilDariNilai(nilaiOf(b.asal), b.qty),
-        created_at: b.asal.created_at,
-        outlet_id: b.asal.outlet_id,
-        bahan_baku_id: b.asal.bahan_baku_id,
-      }))
+      // b.qty sudah satuan kecil (dinormalisasi) -> harga per satuan kecil dari nilai dokumen
+      // dibagi total qty grup SJ (bukan 1 baris tunggal bila SJ dipecah per vendor).
+      list.map((b) => {
+        const totalQtySj = b.asal.ref_shipment_id
+          ? qtyGrupSjPrior.get(`${b.asal.ref_shipment_id}|${b.asal.bahan_baku_id}|${b.asal.tipe}|${b.asal.outlet_id}`) || b.qty
+          : b.qty
+        return {
+          qty: b.qty,
+          vendor: vendorOf(b.asal),
+          harga: hargaKecilDariNilai(nilaiOf(b.asal), totalQtySj),
+          created_at: b.asal.created_at,
+          outlet_id: b.asal.outlet_id,
+          bahan_baku_id: b.asal.bahan_baku_id,
+        }
+      })
     )
   }
   return out
@@ -591,10 +613,13 @@ export interface VendorMasuk {
   vendor_nama: string
   qty: number
   /**
-   * Harga rata-rata tertimbang per satuan kirim dari harga beku surat jalan vendor
-   * ini; null/absen bila tak ada harga surat jalan (tampilan memakai harga master).
+   * Harga rata-rata tertimbang per satuan kirim yang dipakai menilai baris ini
+   * (harga beku surat jalan, atau harga efektif/cadangan bila tanpa surat jalan);
+   * null/absen bila tak ada harga sama sekali (tampilan jatuh ke harga master).
    */
   harga_kirim?: number | null
+  /** true bila harga berasal dari surat jalan (tampilkan penanda "(SJ)"). */
+  dari_sj?: boolean
 }
 
 export interface ReconciliationItem {
@@ -748,6 +773,8 @@ export interface LedgerTimelineRow {
   harga_sj_besar: number | null
   /** Harga rata-rata lapisan FIFO (per satuan besar) untuk barang keluar tanpa surat jalan. */
   harga_fifo_besar: number | null
+  /** true bila harga FIFO berasal dari lapisan surat jalan; false bila harga efektif tanpa SJ. */
+  harga_fifo_dari_sj?: boolean
   debet_rp: number
   kredit_rp: number
   saldo_sesudah_qty: number
@@ -756,6 +783,7 @@ export interface LedgerTimelineRow {
   ref_order_id: string | null
   ref_opname_id: string | null
   ref_transfer_id: string | null
+  ref_waste_id: string | null
   ref_doc_number: string | null
   vendor_nama: string | null
   vendor_estimasi: string | null
@@ -913,15 +941,21 @@ export async function fetchMultiOutletOverview(): Promise<OutletOverviewItem[]> 
 
   // 2. Fetch master bahan, harga, dan item opname
   const [bahanRes, hargaRes, itemsRes] = await Promise.all([
-    supabase.from('bahan_baku').select('id, satuan, faktor_tampilan').eq('is_active', true),
-    supabase.from('bahan_baku_harga').select('bahan_baku_id, harga_beli'),
+    supabase.from('bahan_baku').select('id, satuan, faktor_tampilan, faktor_konversi').eq('is_active', true),
+    supabase.from('bahan_baku_harga').select('bahan_baku_id, harga_beli, kemasan_qty'),
     fetchAllOpnameItems(),
   ])
   wajib(bahanRes, 'master bahan baku')
   wajib(hargaRes, 'harga bahan baku')
 
   const bahanMap = new Map((bahanRes.data || []).map((b) => [b.id, b]))
-  const hargaMap = new Map((hargaRes.data || []).map((h) => [h.bahan_baku_id, h.harga_beli || 0]))
+  const hargaRowMap = new Map((hargaRes.data || []).map((h) => [h.bahan_baku_id, h]))
+  const kemasanOf = (bahanId: string) => {
+    const b = bahanMap.get(bahanId)
+    const hRow = hargaRowMap.get(bahanId)
+    const f = Number(b?.faktor_tampilan) || Number((b as any)?.faktor_konversi) || Number(hRow?.kemasan_qty) || 1
+    return f > 0 ? f : 1
+  }
 
   // Kelompokkan item per opname_id
   const opnameItemsGroup = new Map<string, any[]>()
@@ -951,9 +985,8 @@ export async function fetchMultiOutletOverview(): Promise<OutletOverviewItem[]> 
       }
     }
     for (const h of await ambilHargaEfektif(supabase, [...kunci.values()], 'harga efektif ringkasan cabang')) {
-      const b = bahanMap.get(h.bahan_baku_id)
-      const kemasan = Number(b?.faktor_tampilan) || 1
-      const master = hargaMap.get(h.bahan_baku_id) || 0
+      const kemasan = kemasanOf(h.bahan_baku_id)
+      const master = hargaRowMap.get(h.bahan_baku_id)?.harga_beli || 0
       const efektif = Number(h.harga_kecil) > 0 ? Number(h.harga_kecil) : null
       hargaSelisihOB.set(
         kunciHarga(h.outlet_id, h.bahan_baku_id, String(h.tanggal).slice(0, 10)),
@@ -982,8 +1015,7 @@ export async function fetchMultiOutletOverview(): Promise<OutletOverviewItem[]> 
       if (it.flagged) flaggedCount++
       const selisih = Number(it.selisih || 0)
       if (Math.abs(selisih) > 0.01) {
-        const b = bahanMap.get(it.bahan_baku_id)
-        const kemasanQty = Number(b?.faktor_tampilan) || 1
+        const kemasanQty = kemasanOf(it.bahan_baku_id)
         const hargaKecil =
           hargaSelisihOB.get(kunciHarga(latestOp.outlet_id, it.bahan_baku_id, tanggalWib(latestOp.created_at))) ?? 0
         totalSelisihRp += Math.round(selisih * hargaKecil)
@@ -1165,7 +1197,8 @@ export async function fetchReconciliationSnapshot(
 
   const rentang = await rentangCacheJurnal(makeServiceClient(), params)
   if (!rentang || !bolehDiCache([rentang.akhirIso])) return hitung()
-  const lingkup = aksesOutlet ? aksesOutlet.map((o) => o.id).sort().join(',') : outletId
+  // Pisahkan prefix 'ALL:' agar user ber-1 outlet tidak bertabrakan cache key antara mode ALL vs outlet tunggal.
+  const lingkup = isAll ? `ALL:${(aksesOutlet || []).map((o) => o.id).sort().join(',')}` : outletId
   return unstable_cache(hitung, kunciCacheJurnal(lingkup, params, daysGeneration(rentang.generasi), SIDIK_JARI_JURNAL(), jamCache()), {
     revalidate: 3600,
     tags: ['jurnal-rekonsiliasi'],
@@ -1193,7 +1226,12 @@ function SIDIK_JARI_JURNAL(): string {
     jumlahkanNilaiPosisi,
     hargaCadanganKecil,
     klasifikasiMutasi,
+    isInboundAdjustment,
     gabungPosisiOutlet,
+    rincianVendorPosisiFifo,
+    potongBarisMasukTolak,
+    susunLapisanVendor,
+    gabungRincianVendor,
     pemakaianPosPerBahan,
     fetchAllPagesKeyset,
     kurangiTolak,
@@ -1275,11 +1313,12 @@ async function hitungSnapshotRekonsiliasi(
   if (!isAll && params.mode === 'opname_session') {
     if (!params.opnameId) throw new Error('Parameter opnameId wajib diisi pada mode sesi opname')
 
-    // Ambil opname terpilih
+    // Ambil opname terpilih -- wajib cocok dengan outletId agar opname cabang lain tidak bisa terbaca
     const { data: curOpname, error: curErr } = await supabase
       .from('opname')
       .select('id, tanggal, tipe, status, notes, created_at, updated_at, finalized_at, approved_at, outlet_staff!opname_created_by_fkey(name)')
       .eq('id', params.opnameId)
+      .eq('outlet_id', outletId)
       .single()
 
     if (curErr || !curOpname) throw new Error('Sesi opname terpilih tidak ditemukan')
@@ -1311,10 +1350,14 @@ async function hitungSnapshotRekonsiliasi(
     )
 
     for (const item of curItems || []) {
+      const k = kunciOB(outletId, item.bahan_baku_id)
       fisikPenutupOB.set(
-        kunciOB(outletId, item.bahan_baku_id),
+        k,
         item.qty_fisik === null || item.qty_fisik === undefined ? null : Number(item.qty_fisik)
       )
+      if (item.qty_system !== null && item.qty_system !== undefined) {
+        sistemPenutupOB.set(k, Number(item.qty_system))
+      }
     }
 
     // Cari opname sebelumnya sebelum opname terpilih yang waktu tutupnya
@@ -1715,72 +1758,10 @@ async function hitungSnapshotRekonsiliasi(
   }
 
   const vendorOf = await resolveVendorNames(supabase, (ledgerRows || []) as any)
-  const vendorMasukByBahan = new Map<string, Map<string, number>>()
-  const vendorPakaiByBahan = new Map<string, Map<string, number>>()
-  // Nilai pemakaian per vendor menurut harga lapisan FIFO (harga kiriman yang stoknya
-  // terpakai); bagian tanpa harga kiriman dinilai master. Dipakai untuk label vendor
-  // pakai dan harga rata-rata pemakaian per bahan (pakai_rp & biaya resep teoritis),
-  // sama dengan yang ditampilkan timeline per baris.
-  const nilaiVendorPakai = new Map<string, Map<string, { qty: number; nilai: number; adaHargaSj: boolean }>>()
   const masterKecilOf = (bId: string) => {
     const f = faktorPenuhMap.get(bId) || 1
     const h = Number(hargaMap.get(bId)?.harga_beli || 0)
     return f > 0 ? h / f : h
-  }
-  {
-    const rowsByOutletBahan = new Map<string, { bId: string; rs: any[] }>()
-    for (const r of ledgerRows || []) {
-      const obKey = kunciOB(r.outlet_id || outletId, r.bahan_baku_id)
-      let entry = rowsByOutletBahan.get(obKey)
-      if (!entry) {
-        entry = { bId: r.bahan_baku_id, rs: [] }
-        rowsByOutletBahan.set(obKey, entry)
-      }
-      entry.rs.push(r)
-    }
-    // Lapisan saldo awal per (outlet, bahan): hanya sejumlah saldo awal pasangan itu.
-    const kebutuhanAwal = new Map<string, number>()
-    for (const [obKey, { rs }] of rowsByOutletBahan) {
-      kebutuhanAwal.set(obKey, Math.max(Number(rs[0].saldo_sebelum || 0), 0))
-    }
-    const awalPerOutlet = new Map([...jendelaOutlet].map(([oId, j]) => [oId, j.start] as [string, string]))
-    const priorByOB = await fetchPriorInflows(supabase, isAll ? targetOutletIds : outletId, awalPerOutlet, null, {
-      kebutuhan: kebutuhanAwal,
-      kunci: (row) => kunciOB(row.outlet_id || outletId, row.bahan_baku_id),
-      normalisasi: normalizeLedgerRow,
-    })
-    for (const [obKey, { bId, rs }] of rowsByOutletBahan) {
-      const masterKecil = masterKecilOf(bId)
-      const win: FifoWindowRow[] = rs.map((r) => ({
-        id: r.id,
-        qty: Number(r.qty || 0),
-        vendor: Number(r.qty) > 0 ? vendorOf(r) : null,
-        harga: Number(r.qty) > 0 ? hargaKecilWajar(hargaKecilSjRekon(r), masterKecil) : null,
-      }))
-      const attr = attributeFifo({
-        openingBalance: Number(rs[0].saldo_sebelum || 0),
-        priorInflowsNewestFirst: (priorByOB.get(obKey) || []).map((l) => ({
-          ...l,
-          harga: hargaKecilWajar(l.harga ?? null, masterKecil),
-        })),
-        windowRows: win,
-      })
-      const m = vendorPakaiByBahan.get(bId) || new Map<string, number>()
-      const nv = nilaiVendorPakai.get(bId) || new Map<string, { qty: number; nilai: number; adaHargaSj: boolean }>()
-      for (const r of rs) {
-        if (r.tipe !== 'pemakaian') continue
-        for (const part of attr.get(r.id) || []) {
-          m.set(part.vendor, (m.get(part.vendor) || 0) + part.qty)
-          const cur = nv.get(part.vendor) || { qty: 0, nilai: 0, adaHargaSj: false }
-          cur.qty += part.qty
-          cur.nilai += part.qty * (part.harga !== null ? part.harga : masterKecil)
-          cur.adaHargaSj = cur.adaHargaSj || part.harga !== null
-          nv.set(part.vendor, cur)
-        }
-      }
-      vendorPakaiByBahan.set(bId, m)
-      nilaiVendorPakai.set(bId, nv)
-    }
   }
 
   // 5b. Ambil data penjualan menu POS untuk breakdown pemakaian bahan per item
@@ -2069,24 +2050,9 @@ async function hitungSnapshotRekonsiliasi(
     mutasiLainQty: number
   }
   const movementOB = new Map<string, AggOB>()
-  // Bahan lapisan FIFO harga surat jalan (nilaiPosisiFifo): barang masuk per
-  // (outlet, bahan) urut waktu, dan penolakan drop-ship.
-  const masukBarisOB = new Map<string, BarisMasuk[]>()
-  const tolakOB = new Map<string, number>()
-  // Nilai masuk per vendor (satuan kecil x harga SJ bila ada, else master) untuk label harga vendor.
-  const nilaiVendorMasuk = new Map<string, Map<string, { qty: number; nilai: number; adaHargaSj: boolean }>>()
-  const catatNilaiVendor = (bahanId: string, vendor: string, qty: number, nilai: number, adaHargaSj: boolean) => {
-    let m = nilaiVendorMasuk.get(bahanId)
-    if (!m) {
-      m = new Map()
-      nilaiVendorMasuk.set(bahanId, m)
-    }
-    const cur = m.get(vendor) || { qty: 0, nilai: 0, adaHargaSj: false }
-    cur.qty += qty
-    cur.nilai += nilai
-    cur.adaHargaSj = cur.adaHargaSj || adaHargaSj
-    m.set(vendor, cur)
-  }
+  // Bahan lapisan FIFO harga surat jalan (nilaiPosisiFifo & rincianVendorPosisiFifo):
+  // barang masuk per (outlet, bahan) urut waktu; penolakan drop-ship dipotong kronologis saat terjadi.
+  const masukBarisOB = new Map<string, BarisMasukVendor[]>()
 
   for (const row of ledgerRows || []) {
     const oId = row.outlet_id || outletId
@@ -2104,9 +2070,6 @@ async function hitungSnapshotRekonsiliasi(
       movementOB.set(k, agg)
     }
     const rawQty = Number(row.qty || 0)
-    const f = faktorPenuhMap.get(row.bahan_baku_id) || 1
-    const hMaster = hargaMap.get(row.bahan_baku_id)?.harga_beli || 0
-    const uMaster = f > 0 ? hMaster / f : hMaster
 
     // Aturan tipe -> kolom ada di lib/stok/klasifikasiMutasi (satu sumber).
     switch (klasifikasiMutasi(row, isAll)) {
@@ -2123,47 +2086,30 @@ async function hitungSnapshotRekonsiliasi(
       case 'tolak_vendor': {
         // Koreksi / penolakan terima vendor drop-ship mengurangi masukQty yang sebelumnya tercatat
         const deductQty = Math.abs(rawQty)
-        // Qty & Rupiah memakai jumlah penolakan yang SAMA (dijepit ke masuk yang sudah tercatat).
+        // Qty & Rupiah memakai jumlah penolakan yang SAMA (dijepit ke masuk yang sudah tercatat),
+        // dipotong secara kronologis dari baris masuk yang SUDAH tiba sebelum penolakan (bukan kiriman sesudahnya).
         const tolak = kurangiTolak(agg.masukQty, deductQty)
         agg.masukQty = tolak.masuk
-        tolakOB.set(k, (tolakOB.get(k) || 0) + tolak.diterapkan)
-
-        const vNama = vendorOf(row as any) || 'Vendor tidak tercatat'
-        const vm = vendorMasukByBahan.get(row.bahan_baku_id)
-        if (vm && vm.has(vNama)) {
-          const nextV = Math.max(0, (vm.get(vNama) || 0) - deductQty)
-          if (nextV > 0) vm.set(vNama, nextV)
-          else vm.delete(vNama)
+        const listMasuk = masukBarisOB.get(k)
+        if (listMasuk && tolak.diterapkan > 0) {
+          potongBarisMasukTolak(listMasuk, tolak.diterapkan, row.ref_terima_vendor_id)
         }
-        catatNilaiVendor(row.bahan_baku_id, vNama, -deductQty, -deductQty * uMaster, false)
         break
       }
       case 'masuk': {
         const addQty = Math.abs(rawQty)
         agg.masukQty += addQty
-        {
-          const list = masukBarisOB.get(k) || []
-          list.push({
-            qty: addQty,
-            created_at: row.created_at,
-            outlet_id: oId,
-            bahan_baku_id: row.bahan_baku_id,
-            hargaSjKecil: hargaKecilSjRekon(row),
-          })
-          masukBarisOB.set(k, list)
-        }
-
-        const vNama = vendorOf(row as any) || 'Vendor tidak tercatat'
-        let vm = vendorMasukByBahan.get(row.bahan_baku_id)
-        if (!vm) {
-          vm = new Map()
-          vendorMasukByBahan.set(row.bahan_baku_id, vm)
-        }
-        vm.set(vNama, (vm.get(vNama) || 0) + addQty)
-
-        // Label harga per vendor: harga surat jalan bila wajar, selain itu master (label saja).
-        const uSj = hargaKecilWajar(hargaKecilSjRekon(row), uMaster)
-        catatNilaiVendor(row.bahan_baku_id, vNama, addQty, addQty * (uSj ?? uMaster), uSj !== null)
+        const list = masukBarisOB.get(k) || []
+        list.push({
+          qty: addQty,
+          created_at: row.created_at,
+          outlet_id: oId,
+          bahan_baku_id: row.bahan_baku_id,
+          hargaSjKecil: hargaKecilSjRekon(row),
+          vendor: vendorOf(row as any),
+          ref_terima_vendor_id: row.ref_terima_vendor_id ?? null,
+        })
+        masukBarisOB.set(k, list)
         break
       }
       case 'lain':
@@ -2309,7 +2255,7 @@ async function hitungSnapshotRekonsiliasi(
         )
       : new Map<string, FifoLayerIn[]>()
 
-  const barisAwalOB = new Map<string, BarisMasuk[]>()
+  const barisAwalOB = new Map<string, BarisMasukVendor[]>()
   for (const [k, layers] of lapisanAwalOB) {
     const [oId, bId] = k.split('|')
     const startOutlet = jendelaOutlet.get(oId)?.start ?? startIso
@@ -2321,6 +2267,7 @@ async function hitungSnapshotRekonsiliasi(
         outlet_id: oId,
         bahan_baku_id: bId,
         hargaSjKecil: l.harga ?? null,
+        vendor: l.vendor ?? null,
       }))
     )
   }
@@ -2344,25 +2291,48 @@ async function hitungSnapshotRekonsiliasi(
   }
 
   const nilaiPerBahan = new Map<string, ReturnType<typeof jumlahkanNilaiPosisi>>()
+  const vendorMasukPerBahan = new Map<string, Map<string, RincianVendorAkumulasi>>()
+  const vendorPakaiPerBahan = new Map<string, Map<string, RincianVendorAkumulasi>>()
   for (const [bId, list] of posisiPerBahan) {
+    const masukDaftar: Map<string, RincianVendorAkumulasi>[] = []
+    const pakaiDaftar: Map<string, RincianVendorAkumulasi>[] = []
     nilaiPerBahan.set(
       bId,
       jumlahkanNilaiPosisi(
         list.map(({ oId, p }) => {
           const k = kunciOB(oId, bId)
+          const barisAwal = barisAwalOB.get(k) || []
+          const barisMasuk = masukBarisOB.get(k) || []
+          const hargaCadangan = hargaEfektifOB.get(kunciHarga(oId, bId, akhirJendelaWib(oId)))?.harga ?? null
+
+          const rincianVendor = rincianVendorPosisiFifo({
+            saldoAwal: p.saldoAwal,
+            pakai: p.pakai,
+            waste: p.waste,
+            mutasiLain: p.mutasiLain,
+            lapisanAwalTerbaruDulu: susunLapisanVendor(barisAwal, hargaEfektifOB),
+            lapisanMasuk: susunLapisanVendor(barisMasuk, hargaEfektifOB),
+            tolakQty: 0,
+            hargaCadangan,
+          })
+          masukDaftar.push(rincianVendor.masuk)
+          pakaiDaftar.push(rincianVendor.pakai)
+
           return {
             nilai: nilaiPosisiFifo({
               ...p,
-              lapisanAwalTerbaruDulu: susunLapisanMasuk(barisAwalOB.get(k) || [], hargaEfektifOB),
-              lapisanMasuk: susunLapisanMasuk(masukBarisOB.get(k) || [], hargaEfektifOB),
-              tolakQty: tolakOB.get(k) || 0,
-              hargaCadangan: hargaEfektifOB.get(kunciHarga(oId, bId, akhirJendelaWib(oId)))?.harga ?? null,
+              lapisanAwalTerbaruDulu: susunLapisanMasuk(barisAwal, hargaEfektifOB),
+              lapisanMasuk: susunLapisanMasuk(barisMasuk, hargaEfektifOB),
+              tolakQty: 0,
+              hargaCadangan,
             }),
             stokSistemQty: stokSistemOutlet(p),
           }
         })
       )
     )
+    vendorMasukPerBahan.set(bId, gabungRincianVendor(masukDaftar))
+    vendorPakaiPerBahan.set(bId, gabungRincianVendor(pakaiDaftar))
   }
 
   // 6. Susun tabel rekonsiliasi item per item
@@ -2388,7 +2358,7 @@ async function hitungSnapshotRekonsiliasi(
   for (const b of bahanList) {
     const hargaRow = hargaMap.get(b.id)
     const hargaMaster = hargaRow?.harga_beli || 0
-    const kemasanQty = Number(b.faktor_tampilan) || Number(hargaRow?.kemasan_qty) || 1
+    const kemasanQty = Number(b.faktor_tampilan) || Number((b as any).faktor_konversi) || Number(hargaRow?.kemasan_qty) || 1
     const unitPriceKecil = kemasanQty > 0 ? hargaMaster / kemasanQty : hargaMaster
 
     // Posisi per outlet (5c) lalu digabung (lib/stok/rekonsiliasiOutlet).
@@ -2547,27 +2517,25 @@ async function hitungSnapshotRekonsiliasi(
       status,
       selisih_persen: selisihPersen,
       diagnostics,
-      vendor_masuk: Array.from(vendorMasukByBahan.get(b.id)?.entries() || [])
-        .map(([vendor_nama, qty]) => {
-          // Harga per satuan kirim = rata-rata per satuan kecil x (faktor penuh / faktor distribusi),
-          // skala yang sama dengan harga_master_kirim.
-          const nv = nilaiVendorMasuk.get(b.id)?.get(vendor_nama)
+      vendor_masuk: Array.from(vendorMasukPerBahan.get(b.id)?.entries() || [])
+        .map(([vendor_nama, nv]) => {
+          // Harga per satuan kirim = rata-rata per satuan kecil (hanya dari porsi berharga)
+          // x (faktor penuh / faktor distribusi), skala sama dengan harga_master_kirim.
           const fPenuh = faktorPenuhMap.get(b.id) || 1
           const fDist = getDistribusiFactor(b as any)
           const harga_kirim =
-            nv && nv.adaHargaSj && nv.qty > 0 && fDist > 0 ? (nv.nilai / nv.qty) * (fPenuh / fDist) : null
-          return { vendor_nama, qty, harga_kirim }
+            nv.adaHarga && nv.qtyBerharga > 0 && fDist > 0 ? (nv.nilai / nv.qtyBerharga) * (fPenuh / fDist) : null
+          return { vendor_nama, qty: nv.qty, harga_kirim, dari_sj: nv.dariSj }
         })
         .sort((a, c) => c.qty - a.qty),
-      vendor_pakai: Array.from(vendorPakaiByBahan.get(b.id)?.entries() || [])
-        .map(([vendor_nama, qty]) => {
-          // Skala yang sama dengan harga_master_kirim (per satuan kirim).
-          const nv = nilaiVendorPakai.get(b.id)?.get(vendor_nama)
+      vendor_pakai: Array.from(vendorPakaiPerBahan.get(b.id)?.entries() || [])
+        .map(([vendor_nama, nv]) => {
+          // Skala yang sama dengan harga_master_kirim (per satuan kirim) dan cocok dengan pakai_rp.
           const fPenuh = faktorPenuhMap.get(b.id) || 1
           const fDist = getDistribusiFactor(b as any)
           const harga_kirim =
-            nv && nv.adaHargaSj && nv.qty > 0 && fDist > 0 ? (nv.nilai / nv.qty) * (fPenuh / fDist) : null
-          return { vendor_nama, qty, harga_kirim }
+            nv.adaHarga && nv.qtyBerharga > 0 && fDist > 0 ? (nv.nilai / nv.qtyBerharga) * (fPenuh / fDist) : null
+          return { vendor_nama, qty: nv.qty, harga_kirim, dari_sj: nv.dariSj }
         })
         .sort((a, c) => c.qty - a.qty),
       menu_usages: menuUsageByBahan.get(b.id) || [],
@@ -2793,10 +2761,12 @@ export async function fetchItemTransactionLedger(
       ref_order_id,
       ref_opname_id,
       ref_transfer_id,
+      ref_waste_id,
       ref_terima_vendor_id,
       ref_po_id
     `)
       .eq('bahan_baku_id', bahanBakuId)
+      .neq('tipe', 'opname_selisih')
     const terfilter = jendelaPerOutlet
       ? q.in('outlet_id', targetOutletIds).or(filterOrJendela(jendelaPerOutlet, 'created_at'))
       : (isAll ? q.in('outlet_id', targetOutletIds) : q.eq('outlet_id', outletId))
@@ -2814,18 +2784,20 @@ export async function fetchItemTransactionLedger(
     throw new Error(`Gagal memuat timeline mutasi: ${e?.message ?? e}`)
   }
 
-  const rows = (rawRows || []).map((r: any) => {
-    const oId = r.outlet_id || outletId
-    if (!notGramOutlets.has(oId) || kemasanQty <= 1) return r
-    return {
-      ...r,
-      qty: r.qty !== null && r.qty !== undefined ? Number(r.qty) * kemasanQty : r.qty,
-      saldo_sebelum:
-        r.saldo_sebelum !== null && r.saldo_sebelum !== undefined ? Number(r.saldo_sebelum) * kemasanQty : r.saldo_sebelum,
-      saldo_sesudah:
-        r.saldo_sesudah !== null && r.saldo_sesudah !== undefined ? Number(r.saldo_sesudah) * kemasanQty : r.saldo_sesudah,
-    }
-  })
+  const rows = (rawRows || [])
+    .filter((r: any) => r.tipe !== 'opname_selisih')
+    .map((r: any) => {
+      const oId = r.outlet_id || outletId
+      if (!notGramOutlets.has(oId) || kemasanQty <= 1) return r
+      return {
+        ...r,
+        qty: r.qty !== null && r.qty !== undefined ? Number(r.qty) * kemasanQty : r.qty,
+        saldo_sebelum:
+          r.saldo_sebelum !== null && r.saldo_sebelum !== undefined ? Number(r.saldo_sebelum) * kemasanQty : r.saldo_sebelum,
+        saldo_sesudah:
+          r.saldo_sesudah !== null && r.saldo_sesudah !== undefined ? Number(r.saldo_sesudah) * kemasanQty : r.saldo_sesudah,
+      }
+    })
 
   // Kumpulkan reference IDs untuk lookup nomor dokumen
   const shipmentIds = [...new Set((rows || []).map((r) => r.ref_shipment_id).filter((v): v is string => !!v))]
@@ -2908,22 +2880,28 @@ export async function fetchItemTransactionLedger(
     (rows || []).map((r: any) => ({ id: r.id, tipe: r.tipe, qty: Number(r.qty || 0), ref_order_id: r.ref_order_id }))
   )
 
-  // Saldo awal gabungan = saldo sebelum mutasi pertama TIAP outlet (dulu hanya baris
-  // pertama satu outlet).
+  // Saldo awal & FIFO dipisahkan PER OUTLET (sama seperti hitungSnapshotRekonsiliasi)
+  // agar lapisan antar cabang tidak tercampur pada mode Semua Outlet.
   const saldoAwalPerOutlet = new Map<string, number>()
+  const rowsPerOutlet = new Map<string, any[]>()
   for (const r of rows || []) {
     const oId = r.outlet_id || outletId
     if (!saldoAwalPerOutlet.has(oId)) saldoAwalPerOutlet.set(oId, Number(r.saldo_sebelum || 0))
+    const list = rowsPerOutlet.get(oId) || []
+    list.push(r)
+    rowsPerOutlet.set(oId, list)
   }
-  let openingBalance = 0
-  for (const v of saldoAwalPerOutlet.values()) openingBalance += Math.max(v, 0)
+  const kebutuhanPerOutlet = new Map<string, number>()
+  for (const [oId, v] of saldoAwalPerOutlet) {
+    if (v > 0.0001) kebutuhanPerOutlet.set(oId, v)
+  }
 
   const awalTimeline = jendelaPerOutlet
     ? new Map([...jendelaPerOutlet].map(([oId, j]) => [oId, j.start] as [string, string]))
     : startDate
-  const priorByBahan = await fetchPriorInflows(supabase, isAll ? targetOutletIds : outletId, awalTimeline, [bahanBakuId], {
-    kebutuhan: new Map([[bahanBakuId, openingBalance]]),
-    kunci: () => bahanBakuId,
+  const priorByOutlet = await fetchPriorInflows(supabase, isAll ? targetOutletIds : outletId, awalTimeline, [bahanBakuId], {
+    kebutuhan: kebutuhanPerOutlet,
+    kunci: (r: any) => r.outlet_id || outletId,
     normalisasi: (r: any) =>
       notGramOutlets.has(r.outlet_id || outletId) && kemasanQty > 1 ? { ...r, qty: Number(r.qty) * kemasanQty } : r,
   })
@@ -2934,7 +2912,9 @@ export async function fetchItemTransactionLedger(
       kunci.set(kunciHarga(oId, bahanBakuId, tanggal), { outlet_id: oId, bahan_baku_id: bahanBakuId, tanggal })
     }
     for (const r of rows || []) tambah(r.outlet_id || outletId, r.created_at)
-    for (const l of priorByBahan.get(bahanBakuId) || []) if (l.created_at) tambah(l.outlet_id || outletId, l.created_at)
+    for (const list of priorByOutlet.values()) {
+      for (const l of list) if (l.created_at) tambah(l.outlet_id || outletId, l.created_at)
+    }
     for (const h of await ambilHargaEfektif(supabase, [...kunci.values()], 'harga efektif timeline')) {
       const efektif = Number(h.harga_kecil) > 0 ? Number(h.harga_kecil) : null
       hargaEfektifTl.set(
@@ -2944,25 +2924,42 @@ export async function fetchItemTransactionLedger(
     }
   }
 
-  const fifo = attributeFifo({
-    openingBalance,
-    // Lapisan sebelum periode: harga dokumen yang tak wajar (salah satuan) jatuh ke harga
-    // efektif tanggal kirimannya.
-    priorInflowsNewestFirst: (priorByBahan.get(bahanBakuId) || []).map((l) => {
-      const acuan = acuanKecil(l.outlet_id || outletId, l.created_at ?? startDate)
-      return { ...l, harga: hargaKecilWajar(l.harga ?? null, acuan) ?? acuan }
-    }),
-    windowRows: (rows || []).map((r: any) => ({
-      id: r.id,
-      qty: Number(r.qty || 0),
-      vendor: Number(r.qty) > 0 ? vendorOf({ ...r, bahan_baku_id: bahanBakuId }) : null,
-      // Lapisan masuk membawa harga kirimannya, supaya pemakaian sesudahnya dinilai
-      // dengan harga barang yang benar-benar terpakai (mis. TIS FOOD Rp105rb), bukan master.
-      harga: Number(r.qty) > 0 ? hargaKecilSjOf(r) : null,
-    })),
-  })
+  const fifo = new Map<string, ReturnType<typeof attributeFifo> extends Map<string, infer V> ? V : never>()
+  const sjHargaPerOutlet = new Map<string, Set<number>>()
+  for (const [oId, oRows] of rowsPerOutlet) {
+    const sjHargaSet = new Set<number>()
+    const priorLayers = (priorByOutlet.get(oId) || []).map((l) => {
+      const acuan = acuanKecil(oId, l.created_at ?? startDate)
+      const sjWajar = hargaKecilWajar(l.harga ?? null, acuan)
+      if (sjWajar !== null) sjHargaSet.add(sjWajar)
+      return { ...l, harga: sjWajar ?? acuan }
+    })
+    const windowRows = oRows
+      // Pengembalian void / koreksi internal positif bukan lapisan barang masuk baru.
+      .filter((r: any) => !(Number(r.qty || 0) > 0 && r.tipe === 'adjustment' && !isInboundAdjustment(r)))
+      .map((r: any) => {
+        const qty = Number(r.qty || 0)
+        const sjHarga = qty > 0 ? hargaKecilSjOf(r) : null
+        if (sjHarga !== null) sjHargaSet.add(sjHarga)
+        return {
+          id: r.id,
+          qty,
+          vendor: qty > 0 ? vendorOf({ ...r, bahan_baku_id: bahanBakuId }) : null,
+          // Lapisan masuk membawa harga SJ bila ada, atau harga efektif tanggal masuknya.
+          harga: qty > 0 ? (sjHarga ?? acuanKecil(oId, r.created_at)) : null,
+        }
+      })
+    sjHargaPerOutlet.set(oId, sjHargaSet)
+    const attrOutlet = attributeFifo({
+      openingBalance: saldoAwalPerOutlet.get(oId) || 0,
+      priorInflowsNewestFirst: priorLayers,
+      windowRows,
+    })
+    for (const [rowId, parts] of attrOutlet) fifo.set(rowId, parts)
+  }
 
   return (rows || []).map((r: any) => {
+    const oId = r.outlet_id || outletId
     const qty = Number(r.qty || 0)
     const isMasuk = qty > 0
     const sj = r.ref_shipment_id ? sjRingkas.get(r.ref_shipment_id) : undefined
@@ -2970,10 +2967,15 @@ export async function fetchItemTransactionLedger(
     // Vendor tercatat di surat jalan menang atas tebakan FIFO.
     const vendorSj = sj?.vendor ?? null
     // Barang keluar tanpa surat jalan (pemakaian, waste, dst): dinilai dengan harga
-    // lapisan FIFO yang dikonsumsinya; bagian tanpa harga kiriman jatuh ke master.
+    // lapisan FIFO yang dikonsumsinya; bagian tanpa harga kiriman jatuh ke harga efektif.
     const partsFifo = !isMasuk && !vendorSj && hargaSjKecil === null ? fifo.get(r.id) : undefined
     const hargaFifoKecil = partsFifo ? hargaRataFifo(partsFifo) : null
-    const acuan = acuanKecil(r.outlet_id || outletId, r.created_at)
+    const sjHargaSet = sjHargaPerOutlet.get(oId)
+    const hargaFifoDariSj =
+      partsFifo && partsFifo.length > 0 && sjHargaSet
+        ? partsFifo.some((p) => p.harga !== null && sjHargaSet.has(p.harga))
+        : false
+    const acuan = acuanKecil(oId, r.created_at)
     const nilaiRp = partsFifo && partsFifo.length > 0
       ? nilaiFifoRp(partsFifo, acuan)
       : nilaiBarisRp(qty, hargaSjKecil, acuan)
@@ -3002,6 +3004,7 @@ export async function fetchItemTransactionLedger(
       // Dinyatakan per satuan besar SEKARANG (harga kecil x kemasan saat ini) untuk label.
       harga_sj_besar: hargaSjKecil !== null ? hargaSjKecil * kemasanQty : null,
       harga_fifo_besar: hargaFifoKecil !== null ? hargaFifoKecil * kemasanQty : null,
+      harga_fifo_dari_sj: hargaFifoDariSj,
       debet_rp: debetRp,
       kredit_rp: kreditRp,
       saldo_sesudah_qty: saldoSesudah,
@@ -3010,6 +3013,7 @@ export async function fetchItemTransactionLedger(
       ref_order_id: r.ref_order_id,
       ref_opname_id: r.ref_opname_id,
       ref_transfer_id: r.ref_transfer_id,
+      ref_waste_id: r.ref_waste_id ?? null,
       ref_doc_number: docNumber,
       menu_terjual: menuTerjual.get(r.id) || null,
       vendor_estimasi: qty < 0 && !vendorSj ? labelFifo(fifo.get(r.id)) : null,
@@ -3026,16 +3030,29 @@ export async function saveOpnameAuditNote(opnameId: string, note: string): Promi
   const supabase = makeServiceClient()
 
   const formattedNote = `[Audit Manajemen ${staff.name} - ${new Date().toLocaleString('id-ID')}]: ${note}`
+  const nowIso = new Date().toISOString()
 
-  const { error } = await supabase
+  const { data: op, error } = await supabase
     .from('opname')
     .update({
       notes: formattedNote,
-      updated_at: new Date().toISOString(),
+      updated_at: nowIso,
     })
     .eq('id', opnameId)
+    .select('tanggal, created_at, updated_at, finalized_at')
+    .maybeSingle()
 
   if (error) throw new Error(`Gagal menyimpan catatan audit: ${error.message}`)
+
+  // Buang cache Jurnal untuk tanggal opname ini agar audit_note baru langsung terlihat.
+  if (op?.tanggal) {
+    const akhirIso = (op as any).finalized_at ?? (op as any).updated_at ?? op.created_at ?? nowIso
+    const generasi = new Set([
+      ...kunciGenerasiOpname(String(op.tanggal).slice(0, 10)),
+      kunciGenerasi(tanggalWib(akhirIso)),
+    ])
+    bumpDayGenerations([...generasi])
+  }
 }
 
 /**

@@ -135,4 +135,14 @@ describe('pemakaianPosPerBahan', () => {
     expect(m.get('ayam')).toBe(80)
     expect(m.get('tum') || 0).toBe(0)
   })
+
+  it('presisi mikrodetik: order 485 mikrodetik sebelum startIso tidak ikut periode baru', () => {
+    expect(
+      pemakaianPosPeriode(
+        [{ tipe: 'pemakaian', qty: -80, ref_order_id: 'o-prev', created_at: '2026-11-20T15:30:45.014100+00:00' }],
+        '2026-11-20T15:30:45.014585+00:00',
+        '2026-11-21T15:30:45.000000+00:00'
+      )
+    ).toBe(0)
+  })
 })

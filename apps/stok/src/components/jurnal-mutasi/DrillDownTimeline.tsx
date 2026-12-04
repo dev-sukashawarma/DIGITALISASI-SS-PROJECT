@@ -117,14 +117,15 @@ export function DrillDownTimeline({
         minute: '2-digit',
       })
 
+  const isAll = outletId === 'ALL'
+
   // Filter baris operasional: opname_selisih dikeluarkan karena ditampilkan di kesimpulan opname
   const operationalRows = rows.filter((r) => r.tipe !== 'opname_selisih')
 
   // Hitung running balance urut dari saldo awal.
-  // Debet/Kredit (Rp) memakai harga beku surat jalan bila ada, sedangkan nilai saldo
-  // tetap dinilai dengan harga master (kebijakan harga terakhir) -- jadi nilai saldo
-  // dihitung ulang dari qty, bukan dijumlah dari debet/kredit, agar sama dengan
-  // baris "Stok Sistem" di bawah.
+  // Debet/Kredit (Rp) memakai harga beku surat jalan / efektif (FIFO), sedangkan nilai saldo
+  // memakai harga lapisan sisa FIFO (fallback master bila kosong) agar sejalan dengan
+  // baris "Seharusnya Ada" di bawah.
   let runningQty = item.saldo_awal_qty
 
   const rowsWithBalance = operationalRows.map((r) => {
@@ -141,7 +142,9 @@ export function DrillDownTimeline({
   const totalKreditQty = operationalRows.reduce((acc, r) => (r.qty < 0 ? acc + Math.abs(r.qty) : acc), 0)
   const totalDebetRp = operationalRows.reduce((acc, r) => acc + r.debet_rp, 0)
   const totalKreditRp = operationalRows.reduce((acc, r) => acc + r.kredit_rp, 0)
-  const netMutasiQty = totalDebetQty - totalKreditQty
+  // Gunakan neto posisi snapshot agar kartu 1 + 2 = 3 konsisten dengan tabel utama
+  // (termasuk waste pasca-opname yang qty ledger-nya 0 dan void order lintas periode).
+  const netMutasiQty = isAll ? totalDebetQty - totalKreditQty : item.stok_sistem_qty - item.saldo_awal_qty
 
   // Status dan keberadaan data opname fisik
   const hasOpname = item.has_opname ?? (item.stok_fisik_qty !== null && item.stok_fisik_qty !== undefined)
@@ -180,8 +183,8 @@ export function DrillDownTimeline({
           <span>•</span>
           <span>Per Satuan Kecil: {formatRp(item.unit_price_kecil)} / {item.satuan_kecil || item.satuan}</span>
           <span>•</span>
-          <span title="Debet/Kredit memakai harga beku surat jalan bila ada; nilai saldo memakai harga master">
-            Debet/Kredit: harga SJ · Saldo: harga master
+          <span title="Debet/Kredit memakai harga surat jalan / efektif (FIFO); nilai saldo memakai harga lapisan FIFO">
+            Debet/Kredit: harga SJ/FIFO · Saldo: harga lapisan
           </span>
         </div>
       </div>
@@ -221,45 +224,47 @@ export function DrillDownTimeline({
                 </tr>
               </thead>
               <tbody className="divide-y divide-suka-brown/10 font-medium text-xs">
-                {/* 1. BARIS PALING ATAS: HASIL STOK OPNAME SEBELUM (SALDO AWAL) */}
-                <tr className="bg-amber-50/70 border-b-2 border-amber-200 hover:bg-amber-50 transition-colors">
-                  <td className="p-3 whitespace-nowrap text-amber-900 font-bold">
-                    {opnameSebelumLabel}
-                  </td>
-                  <td className="p-3 whitespace-nowrap">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
-                      <ClipboardCheck className="w-3 h-3 text-amber-700" />
-                      {period?.opname_sebelumnya ? 'Opname Sebelum' : 'Saldo Awal Sistem'}
-                    </span>
-                  </td>
-                  <td className="p-3 text-suka-brown">
-                    <span className="font-black text-suka-brown">
-                      {period?.opname_sebelumnya
-                        ? 'Hasil Stok Opname Fisik Sebelumnya (Saldo Awal Periode)'
-                        : 'Saldo Ledger Sistem Awal Periode (Tanpa Opname H-1)'}
-                    </span>
-                    {period?.opname_sebelumnya?.created_by_name && (
-                      <span className="text-xs text-suka-brown/60 block">
-                        Kru: {period.opname_sebelumnya.created_by_name}
+                {/* 1. BARIS PALING ATAS: HASIL STOK OPNAME SEBELUM (SALDO AWAL, hanya outlet tunggal) */}
+                {!isAll && (
+                  <tr className="bg-amber-50/70 border-b-2 border-amber-200 hover:bg-amber-50 transition-colors">
+                    <td className="p-3 whitespace-nowrap text-amber-900 font-bold">
+                      {opnameSebelumLabel}
+                    </td>
+                    <td className="p-3 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
+                        <ClipboardCheck className="w-3 h-3 text-amber-700" />
+                        {period?.opname_sebelumnya ? 'Opname Sebelum' : 'Saldo Awal Sistem'}
                       </span>
-                    )}
-                  </td>
-                  <td className="p-3 text-right text-suka-brown/30">-</td>
-                  <td className="p-3 text-right text-suka-brown/30">-</td>
-                  <td className="p-3 text-right text-suka-brown/30">-</td>
-                  <td className="p-3 text-right text-suka-brown/30">-</td>
-                  <td className="p-3 text-right whitespace-nowrap font-black text-suka-brown bg-amber-100/40">
-                    {formatQty(item.saldo_awal_qty)}
-                  </td>
-                  <td className="p-3 text-right whitespace-nowrap font-black text-suka-brown bg-amber-100/40">
-                    {formatRp(item.saldo_awal_rp)}
-                  </td>
-                  <td className="p-3 text-center">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-black bg-amber-100 text-amber-800 border border-amber-200">
-                      Saldo Awal
-                    </span>
-                  </td>
-                </tr>
+                    </td>
+                    <td className="p-3 text-suka-brown">
+                      <span className="font-black text-suka-brown">
+                        {period?.opname_sebelumnya
+                          ? 'Hasil Stok Opname Fisik Sebelumnya (Saldo Awal Periode)'
+                          : 'Saldo Ledger Sistem Awal Periode (Tanpa Opname H-1)'}
+                      </span>
+                      {period?.opname_sebelumnya?.created_by_name && (
+                        <span className="text-xs text-suka-brown/60 block">
+                          Kru: {period.opname_sebelumnya.created_by_name}
+                        </span>
+                      )}
+                    </td>
+                    <td className="p-3 text-right text-suka-brown/30">-</td>
+                    <td className="p-3 text-right text-suka-brown/30">-</td>
+                    <td className="p-3 text-right text-suka-brown/30">-</td>
+                    <td className="p-3 text-right text-suka-brown/30">-</td>
+                    <td className="p-3 text-right whitespace-nowrap font-black text-suka-brown bg-amber-100/40">
+                      {formatQty(item.saldo_awal_qty)}
+                    </td>
+                    <td className="p-3 text-right whitespace-nowrap font-black text-suka-brown bg-amber-100/40">
+                      {formatRp(item.saldo_awal_rp)}
+                    </td>
+                    <td className="p-3 text-center">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-black bg-amber-100 text-amber-800 border border-amber-200">
+                        Saldo Awal
+                      </span>
+                    </td>
+                  </tr>
+                )}
 
                 {/* 2. BARIS-BARIS MUTASI KRONOLOGIS */}
                 {rowsWithBalance.length === 0 && (
@@ -312,7 +317,7 @@ export function DrillDownTimeline({
                           >
                             ≈ Vendor: {row.vendor_estimasi} ·{' '}
                             {(row.harga_fifo_besar ?? row.harga_sj_besar) !== null
-                              ? `Harga SJ ${formatRp((row.harga_fifo_besar ?? row.harga_sj_besar) as number)}/${item.satuan}`
+                              ? `${row.harga_sj_besar !== null || row.harga_fifo_dari_sj !== false ? 'Harga SJ' : 'Harga efektif'} ${formatRp((row.harga_fifo_besar ?? row.harga_sj_besar) as number)}/${item.satuan}`
                               : `Master ${formatRp(item.harga_master_kirim)}/${item.satuan_kirim}`}
                           </div>
                         )}
@@ -330,7 +335,7 @@ export function DrillDownTimeline({
                         {isMasuk ? `+${formatQty(row.qty)}` : '-'}
                       </td>
                       <td className="p-3 text-right whitespace-nowrap text-red-600 font-bold">
-                        {!isMasuk ? `-${formatQty(Math.abs(row.qty))}` : '-'}
+                        {!isMasuk ? formatQty(-Math.abs(row.qty)) : '-'}
                       </td>
                       <td className="p-3 text-right whitespace-nowrap text-emerald-700 font-black">
                         {row.debet_rp > 0 ? `+${formatRp(row.debet_rp)}` : '-'}
@@ -359,9 +364,9 @@ export function DrillDownTimeline({
                           >
                             <ShoppingBag className="w-3 h-3" /> Menu POS
                           </button>
-                        ) : row.tipe === 'waste' ? (
+                        ) : row.tipe === 'waste' && row.ref_waste_id ? (
                           <button
-                            onClick={() => setProofTarget({ type: 'waste', id: row.id })}
+                            onClick={() => setProofTarget({ type: 'waste', id: row.ref_waste_id! })}
                             className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-800 border border-red-200 rounded-lg text-xs font-black transition-all flex items-center gap-1 mx-auto cursor-pointer shadow-2xs"
                           >
                             <Trash2 className="w-3 h-3" /> Foto Waste
@@ -374,6 +379,9 @@ export function DrillDownTimeline({
                   )
                 })}
 
+                {/* 3. BARIS PENUTUP A-C: HANYA UNTUK OUTLET TUNGGAL (mode ALL hanya konsolidasi mutasi) */}
+                {!isAll && (
+                  <>
                 {/* 3. BARIS PENUTUP A: TOTAL STOK SISTEM (BUKU KRONOLOGIS) */}
                 <tr className="bg-slate-50 font-bold border-t-2 border-slate-300">
                   <td className="p-3 whitespace-nowrap text-slate-500">
@@ -395,7 +403,7 @@ export function DrillDownTimeline({
                     {totalDebetQty > 0 ? `+${formatQty(totalDebetQty)}` : '-'}
                   </td>
                   <td className="p-3 text-right whitespace-nowrap text-red-600 font-bold">
-                    {totalKreditQty > 0 ? `-${formatQty(totalKreditQty)}` : '-'}
+                    {totalKreditQty > 0 ? formatQty(-totalKreditQty) : '-'}
                   </td>
                   <td className="p-3 text-right whitespace-nowrap text-emerald-700 font-bold">
                     {totalDebetRp > 0 ? `+${formatRp(totalDebetRp)}` : '-'}
@@ -530,7 +538,7 @@ export function DrillDownTimeline({
                       <span className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-black">
                         <CheckCircle2 className="w-3 h-3" />
                         {toleransi.basis === 'pos' && toleransi.batasLossQty !== null
-                          ? `Masih dalam batas susut ${toleransi.thresholdPersen}% POS${susutPersen !== null ? ` (susut ${susutPersen.toFixed(1)}% · maks -${formatQty(Math.round(toleransi.batasLossQty))})` : ''}`
+                          ? `Masih dalam batas susut ${toleransi.thresholdPersen}% POS${susutPersen !== null ? ` (susut ${susutPersen.toFixed(1)}% · maks ${formatQty(-Math.round(toleransi.batasLossQty))})` : ''}`
                           : `Masih dalam threshold aman (toleransi ${toleransi.thresholdPersen}%)`}
                       </span>
                     )}
@@ -540,7 +548,7 @@ export function DrillDownTimeline({
                         {toleransi.basis === 'pos'
                           ? toleransi.lewatKarenaSurplus
                             ? `Surplus melewati batas 0% pada bahan susut ${toleransi.thresholdPersen}% POS`
-                            : `Melewati batas susut ${toleransi.thresholdPersen}% POS${susutPersen !== null ? ` (susut ${susutPersen.toFixed(1)}% · maks -${formatQty(Math.round(toleransi.batasLossQty ?? 0))})` : ''}`
+                            : `Melewati batas susut ${toleransi.thresholdPersen}% POS${susutPersen !== null ? ` (susut ${susutPersen.toFixed(1)}% · maks ${formatQty(-Math.round(toleransi.batasLossQty ?? 0))})` : ''}`
                           : `Melewati threshold aman (toleransi ${toleransi.thresholdPersen}%)`}
                       </span>
                     )}
@@ -595,11 +603,14 @@ export function DrillDownTimeline({
                     </span>
                   </td>
                 </tr>
+                  </>
+                )}
               </tbody>
             </table>
           </div>
 
-          {/* 4. REKAPITULASI CEPAT ALUR REKONSILIASI OPNAME */}
+          {/* 4. REKAPITULASI CEPAT ALUR REKONSILIASI OPNAME (hanya outlet tunggal) */}
+          {!isAll && (
           <div className="mt-3.5 p-3.5 bg-white rounded-2xl border border-suka-brown/15 shadow-2xs">
             <div className="text-xs font-black text-suka-brown/70 uppercase tracking-wider mb-2.5 flex items-center justify-between">
               <span className="flex items-center gap-1.5">
@@ -707,6 +718,7 @@ export function DrillDownTimeline({
               </span>
             </div>
           </div>
+          )}
         </>
       )}
 

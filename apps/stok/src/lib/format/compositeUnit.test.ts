@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  formatTriUnitSaldo,
   formatTriUnitSaldoFromGram,
   formatCompositeSaldoFromGram,
   formatTriUnitSaldoAdaptive,
@@ -230,6 +231,24 @@ describe('Satuan Distribusi Bahan Baku Baru', () => {
     expect(getDistribusiFactor(bp)).toBe(6)
     // Toleransi sinonim bks
     expect(getDistribusiFactor({ ...bp, satuan_distribusi: 'bks' })).toBe(6)
+  })
+})
+
+describe('Carry-over & nilai negatif compositeUnit', () => {
+  it('formatCompositeSaldoFromGram & formatTriUnitSaldoFromGram melakukan carry-over dan tidak mencetak -0', () => {
+    expect(formatCompositeSaldoFromGram(1999.999, 'Kg', 'Gram', 1000)).toBe('2 Kg')
+    expect(formatCompositeSaldoFromGram(-0.004, 'Kg', 'Gram', 1000)).toBe('0 Kg')
+    expect(formatTriUnitSaldoFromGram(9999.999, 'Dus', 'Kg', 10, 'Gram', 10000)).toBe('1 Dus')
+    expect(formatTriUnitSaldoFromGram(-0.004, 'Dus', 'Kg', 10, 'Gram', 10000)).toBe('0 Dus')
+  })
+
+  it('formatTriUnitSaldo negatif tanpa satuanKecil tidak menggandakan tanda minus', () => {
+    expect(formatTriUnitSaldo(-2.5, 'Dus', 'Kg', 10, null, null)).toBe('-2 Dus 5 Kg')
+  })
+
+  it('decomposeTriUnitRaw (saldoIsGram=true) melakukan carry-over tanpa -0', () => {
+    expect(decomposeTriUnitRaw(9999.999, true, 'Kg', 10, 'Gram', 10000)).toEqual({ large: 1, medium: 0, small: 0 })
+    expect(Object.is(decomposeTriUnitRaw(-500, true, null, null, 'Gram', 1000).large, 0)).toBe(true)
   })
 })
 

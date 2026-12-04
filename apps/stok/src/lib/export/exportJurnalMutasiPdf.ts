@@ -85,7 +85,7 @@ export async function exportReconciliationToPdf(data: ReconciliationSnapshotResp
   doc.text(
     isAll
       ? 'Rekapitulasi Konsolidasi Semua Outlet: Masuk (Inbound), Pemakaian POS, dan Waste'
-      : 'Audit Alur Persediaan: Awal + Masuk - Pemakaian POS - Waste = Sistem vs Hasil Fisik',
+      : 'Audit Alur Persediaan: Awal + Masuk - Pemakaian POS - Waste +/- Mutasi Lain = Sistem vs Hasil Fisik',
     margin + 8,
     currentY + 16
   )
@@ -202,20 +202,28 @@ export async function exportReconciliationToPdf(data: ReconciliationSnapshotResp
       ])
     } else {
       const selisihQtyStr =
-        item.selisih_qty === 0
+        item.stok_fisik_qty === null
+          ? '-'
+          : item.selisih_qty === 0
           ? '0'
           : item.selisih_qty > 0
           ? `+${formatQty(item.selisih_qty, item)}`
-          : `-${formatQty(Math.abs(item.selisih_qty), item)}`
+          : formatQty(item.selisih_qty, item)
 
       const selisihRpStr =
-        item.selisih_rp === 0
+        item.stok_fisik_qty === null
+          ? '-'
+          : item.selisih_rp === 0
           ? 'Rp 0'
           : `${item.selisih_rp > 0 ? '+' : ''}${formatRp(item.selisih_rp)}`
 
       const thresholdPct = getThresholdPersen(item.satuan, item.satuan_kecil, item.nama)
       const isBasisPos = getAturanSusutPos(item.nama) !== null
       const thresholdLabel = `${thresholdPct}%${isBasisPos ? ' POS' : ''}${lewat(item) ? ' !' : ''}`
+      const stokSistemCell =
+        Math.abs(item.mutasi_lain_qty) > 0.01
+          ? `${formatQty(item.stok_sistem_qty, item)}\n(Lain: ${item.mutasi_lain_qty > 0 ? '+' : ''}${formatQty(item.mutasi_lain_qty, item)})`
+          : formatQty(item.stok_sistem_qty, item)
 
       tableBody.push([
         ++no,
@@ -225,7 +233,7 @@ export async function exportReconciliationToPdf(data: ReconciliationSnapshotResp
         formatQty(item.masuk_qty, item),
         formatQty(item.pakai_qty, item),
         formatQty(item.waste_qty, item),
-        formatQty(item.stok_sistem_qty, item),
+        stokSistemCell,
         item.stok_fisik_qty !== null ? formatQty(item.stok_fisik_qty, item) : '-',
         selisihQtyStr,
         thresholdLabel,
@@ -236,6 +244,11 @@ export async function exportReconciliationToPdf(data: ReconciliationSnapshotResp
 
   // Tambahkan baris total
   const totalSelisihStr = `${data.totals.total_selisih_rp > 0 ? '+' : ''}${formatRp(data.totals.total_selisih_rp)}`
+  const totalMutasiLainRp = data.totals.total_mutasi_lain_rp ?? 0
+  const totalSistemCell =
+    Math.abs(totalMutasiLainRp) >= 1
+      ? `${formatRp(data.totals.total_sistem_rp)}\n(Lain: ${totalMutasiLainRp > 0 ? '+' : '-'}${formatRp(Math.abs(totalMutasiLainRp))})`
+      : formatRp(data.totals.total_sistem_rp)
 
   autoTable(doc, {
     head: [tableHeaders],
@@ -261,7 +274,7 @@ export async function exportReconciliationToPdf(data: ReconciliationSnapshotResp
             formatRp(data.totals.total_masuk_rp),
             formatRp(data.totals.total_pakai_rp),
             formatRp(data.totals.total_waste_rp),
-            formatRp(data.totals.total_sistem_rp),
+            totalSistemCell,
             formatRp(data.totals.total_fisik_rp),
             `${data.totals.bahan_berselisih_count} Bahan`,
             `${jumlahLewat} lewat`,
@@ -406,11 +419,20 @@ export async function exportReconciliationToPdf(data: ReconciliationSnapshotResp
       ['Waste tercatat', formatRp(t.total_waste_rp), pct(t.total_waste_rp), 'Bahan terbuang'],
     ]
     if (!isAll) {
+      const adaOpname = data.items.some((i) => i.has_opname)
+      const takDihitung = data.items.filter((i) => !i.has_opname)
+      const takDihitungRp = takDihitung.reduce((acc, i) => acc + (i.stok_sistem_rp || 0), 0)
+      const sisaStokRp = adaOpname ? t.total_fisik_rp + takDihitungRp : t.total_sistem_rp
+      const sisaStokKet = !adaOpname
+        ? 'Berdasarkan stok sistem (belum ada opname)'
+        : takDihitung.length > 0
+        ? `Hitung fisik + ${takDihitung.length} bahan tak dihitung (${formatRp(takDihitungRp)} sistem)`
+        : 'Berdasarkan hitung fisik opname'
       efisiensiBody.push([
         'Sisa stok akhir (belum terpakai)',
-        formatRp(t.total_fisik_rp > 0 ? t.total_fisik_rp : t.total_sistem_rp),
-        pct(t.total_fisik_rp > 0 ? t.total_fisik_rp : t.total_sistem_rp),
-        t.total_fisik_rp > 0 ? 'Berdasarkan hitung fisik opname' : 'Berdasarkan stok sistem (belum ada opname)',
+        formatRp(sisaStokRp),
+        pct(sisaStokRp),
+        sisaStokKet,
       ])
     }
     autoTable(doc, {

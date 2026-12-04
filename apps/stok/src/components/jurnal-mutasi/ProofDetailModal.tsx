@@ -81,6 +81,13 @@ export function ProofDetailModal({ type, id, onClose }: ProofDetailModalProps) {
             </div>
           )}
 
+          {!loading && !error && !data && (
+            <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 flex items-center gap-2 font-semibold">
+              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+              <span>Dokumen bukti tidak ditemukan atau belum memiliki lampiran laporan terkait.</span>
+            </div>
+          )}
+
           {!loading && !error && data && (
             <>
               {/* DETAIL SURAT JALAN */}

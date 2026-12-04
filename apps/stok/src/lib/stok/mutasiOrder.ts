@@ -18,6 +18,8 @@
  *   dibatalkan pagi hari → Pemakaian POS hampir semua bahan jadi 0);
  *   menambahkannya ke stok sistem membuat selisih tampak lebih minus.
  */
+import { keMikrodetik } from './jendelaRentangOpname'
+
 export function isMutasiOrder(row: { tipe: string; ref_order_id?: string | null }): boolean {
   return !!row.ref_order_id && (row.tipe === 'pemakaian' || row.tipe === 'adjustment')
 }
@@ -43,10 +45,11 @@ export function pemakaianPosPerBahan(
   startIso: string,
   endIso: string
 ): Map<string, number> {
-  const start = Date.parse(startIso)
-  const end = Date.parse(endIso)
+  // Pakai presisi mikrodetik agar selaras dengan batas jendela timestamptz Postgres/PostgREST.
+  const start = keMikrodetik(startIso)
+  const end = keMikrodetik(endIso)
   const diPeriode = (iso: string) => {
-    const t = Date.parse(iso)
+    const t = keMikrodetik(iso)
     return t >= start && t <= end
   }
 
@@ -61,7 +64,7 @@ export function pemakaianPosPerBahan(
     if (isMutasiOrder(row)) {
       const id = row.ref_order_id as string
       if (row.tipe === 'pemakaian') {
-        const t = Date.parse(row.created_at)
+        const t = keMikrodetik(row.created_at)
         const cur = potonganPertama.get(id)
         if (cur === undefined || t < cur) potonganPertama.set(id, t)
       }

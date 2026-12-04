@@ -620,13 +620,15 @@ export function RekonsiliasiTable({
                             className="text-xs font-bold text-suka-brown/70 truncate"
                             title={
                               v.harga_kirim !== null && v.harga_kirim !== undefined
-                                ? `Vendor: ${v.vendor_nama} · harga rata-rata surat jalan`
+                                ? v.dari_sj !== false
+                                  ? `Vendor: ${v.vendor_nama} · harga rata-rata surat jalan`
+                                  : `Vendor: ${v.vendor_nama} · harga efektif kiriman terakhir (tanpa surat jalan)`
                                 : `Vendor: ${v.vendor_nama} · harga master (surat jalan tanpa harga)`
                             }
                           >
                             {v.vendor_nama}: {formatQty(item, v.qty)} ·{' '}
                             {v.harga_kirim !== null && v.harga_kirim !== undefined
-                              ? `@${formatRp(v.harga_kirim)}/${item.satuan_kirim} (SJ)`
+                              ? `@${formatRp(v.harga_kirim)}/${item.satuan_kirim}${v.dari_sj !== false ? ' (SJ)' : ''}`
                               : `@${formatRp(item.harga_master_kirim)}/${item.satuan_kirim}`}
                           </div>
                         ))}
@@ -635,7 +637,7 @@ export function RekonsiliasiTable({
                       {/* Pemakaian */}
                       <td className="p-3 text-right">
                         <div className="font-bold text-blue-700">
-                          {item.pakai_qty > 0 ? `-${formatQty(item, item.pakai_qty)}` : '0'}
+                          {item.pakai_qty > 0 ? formatQty(item, -item.pakai_qty) : '0'}
                         </div>
                         <div
                           className="text-xs font-semibold text-blue-700/80"
@@ -655,11 +657,15 @@ export function RekonsiliasiTable({
                           <div
                             key={v.vendor_nama}
                             className="text-xs font-bold text-suka-brown/70 truncate"
-                            title="Estimasi FIFO berdasarkan surat jalan"
+                            title={
+                              v.harga_kirim !== null && v.harga_kirim !== undefined && v.dari_sj === false
+                                ? 'Estimasi FIFO · harga efektif kiriman terakhir (tanpa surat jalan)'
+                                : 'Estimasi FIFO berdasarkan surat jalan'
+                            }
                           >
                             ≈ {v.vendor_nama}: {formatQty(item, v.qty)} ·{' '}
                             {v.harga_kirim !== null && v.harga_kirim !== undefined
-                              ? `@${formatRp(v.harga_kirim)}/${item.satuan_kirim} (SJ)`
+                              ? `@${formatRp(v.harga_kirim)}/${item.satuan_kirim}${v.dari_sj !== false ? ' (SJ)' : ''}`
                               : `@${formatRp(item.harga_master_kirim)}/${item.satuan_kirim}`}
                           </div>
                         ))}
@@ -676,7 +682,7 @@ export function RekonsiliasiTable({
                       {/* Waste */}
                       <td className="p-3 text-right">
                         <div className="font-bold text-red-600">
-                          {item.waste_qty > 0 ? `-${formatQty(item, item.waste_qty)}` : '0'}
+                          {item.waste_qty > 0 ? formatQty(item, -item.waste_qty) : '0'}
                         </div>
                         <div className="text-xs font-semibold text-red-600/80">
                           {formatRp(item.waste_rp)}
@@ -692,6 +698,21 @@ export function RekonsiliasiTable({
                             <div className="text-xs font-bold text-suka-brown/60">
                               {formatRp(item.stok_sistem_rp)}
                             </div>
+                            {(Math.abs(item.mutasi_lain_qty) > 0.01 || Math.abs(item.mutasi_lain_rp) >= 1) && (
+                              <div
+                                className="mt-0.5 text-xs font-semibold text-amber-800/80"
+                                title="Mutasi lain di luar kolom Masuk/Pakai/Waste (transfer keluar, retur, penyesuaian internal) yang sudah diperhitungkan di Seharusnya Ada"
+                              >
+                                Mutasi lain: {item.mutasi_lain_qty > 0 ? '+' : ''}
+                                {formatQty(item, item.mutasi_lain_qty)}
+                                {Math.abs(item.mutasi_lain_rp) >= 1 && (
+                                  <>
+                                    {' '}({item.mutasi_lain_rp > 0 ? '+' : '-'}
+                                    {formatRp(Math.abs(item.mutasi_lain_rp))})
+                                  </>
+                                )}
+                              </div>
+                            )}
                           </td>
 
                           {/* Fisik Opname */}
@@ -743,7 +764,7 @@ export function RekonsiliasiTable({
                                     className="mt-0.5 text-xs font-black text-emerald-700"
                                     title={
                                       toleransi.basis === 'pos' && toleransi.batasLossQty !== null
-                                        ? `Susut aktual ${susutPersen !== null ? `${susutPersen.toFixed(1)}%` : '0%'} — masih di bawah batas susut ${toleransi.thresholdPersen}% POS (maks -${formatQty(item, Math.round(toleransi.batasLossQty))})`
+                                        ? `Susut aktual ${susutPersen !== null ? `${susutPersen.toFixed(1)}%` : '0%'} — masih di bawah batas susut ${toleransi.thresholdPersen}% POS (maks ${formatQty(item, -Math.round(toleransi.batasLossQty))})`
                                         : `Selisih masih di bawah batas toleransi ${toleransi.thresholdPersen}% dari stok sistem`
                                     }
                                   >
@@ -759,7 +780,7 @@ export function RekonsiliasiTable({
                                       toleransi.basis === 'pos'
                                         ? toleransi.lewatKarenaSurplus
                                           ? `Surplus pada bahan susut ${toleransi.thresholdPersen}% POS (batas surplus 0%)`
-                                          : `Susut aktual ${susutPersen !== null ? `${susutPersen.toFixed(1)}%` : '>'} melewati batas susut ${toleransi.thresholdPersen}% POS (maks -${formatQty(item, Math.round(toleransi.batasLossQty ?? 0))})`
+                                          : `Susut aktual ${susutPersen !== null ? `${susutPersen.toFixed(1)}%` : '>'} melewati batas susut ${toleransi.thresholdPersen}% POS (maks ${formatQty(item, -Math.round(toleransi.batasLossQty ?? 0))})`
                                         : `Selisih melewati batas toleransi ${toleransi.thresholdPersen}% dari stok sistem`
                                     }
                                   >
@@ -772,7 +793,7 @@ export function RekonsiliasiTable({
                                 )}
                                 {toleransi.basis === 'pos' && toleransi.batasLossQty !== null && (
                                   <div className="text-xs font-bold text-suka-brown/50">
-                                    Batas susut: -{formatQty(item, Math.round(toleransi.batasLossQty))}
+                                    Batas susut: {formatQty(item, -Math.round(toleransi.batasLossQty))}
                                   </div>
                                 )}
                               </div>

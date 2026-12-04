@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { useSearchParams } from 'next/navigation'
 import {
   Calendar,
@@ -36,6 +36,7 @@ import {
 import { exportReconciliationToPdf } from '@/lib/export/exportJurnalMutasiPdf'
 import { RekonsiliasiTable } from './RekonsiliasiTable'
 import { cakupanJendela } from '@/lib/stok/jendelaRentangOpname'
+import { awalBulanWIB, geserTanggalKalender, tanggalHariIniWIB } from '@/lib/stok/waktuWIB'
 
 /** Batas jendela dihitung dalam WIB, jadi label juga ditampilkan dalam WIB. */
 function formatWaktuWIB(iso: string): string {
@@ -90,18 +91,15 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
   const [sessionsLoading, setSessionsLoading] = useState(false)
   const [selectedOpnameId, setSelectedOpnameId] = useState<string>(initialOpnameId || '')
 
-  // Date Range State
-  const [startDate, setStartDate] = useState(() => {
-    const d = new Date()
-    d.setDate(d.getDate() - 7)
-    return d.toISOString().slice(0, 10)
-  })
-  const [endDate, setEndDate] = useState(() => new Date().toISOString().slice(0, 10))
+  // Date Range State (selalu berdasarkan kalender WIB, bukan UTC browser)
+  const [startDate, setStartDate] = useState(() => geserTanggalKalender(tanggalHariIniWIB(), -7))
+  const [endDate, setEndDate] = useState(() => tanggalHariIniWIB())
 
   // Reconciliation Snapshot Data State
   const [data, setData] = useState<ReconciliationSnapshotResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const requestSeqRef = useRef(0)
 
   // Export Loading States
   const [pdfExporting, setPdfExporting] = useState(false)
@@ -124,6 +122,8 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
   // 2. Sinkronisasi jika user mengganti outlet di Top Navbar (OutletSwitcher)
   useEffect(() => {
     if (selectedOutletId && selectedOutletId !== currentOutletId && currentOutletId !== 'ALL') {
+      setSelectedOpnameId('')
+      setData(null)
       setCurrentOutletId(selectedOutletId)
     }
   }, [selectedOutletId, currentOutletId])
@@ -135,6 +135,8 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
       const fallbackId = (selectedOutletId && outlets.some((o) => o.id === selectedOutletId))
         ? selectedOutletId
         : outlets[0].id
+      setSelectedOpnameId('')
+      setData(null)
       setCurrentOutletId(fallbackId)
     }
   }, [outlets, currentOutletId, selectedOutletId])
@@ -185,6 +187,7 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
             setSelectedOpnameId(matched ? matched.id : res[0].id)
           } else {
             setSelectedOpnameId('')
+            setData(null)
           }
         }
       })
@@ -204,8 +207,14 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
   // segarkan = tombol Refresh: buang cache periode lampau dulu (lihat fetchReconciliationSnapshot).
   const loadReconciliationData = useCallback(async (segarkan = false) => {
     if (!currentOutletId) return
-    if (currentOutletId !== 'ALL' && mode === 'opname_session' && !selectedOpnameId) return
+    if (currentOutletId !== 'ALL' && mode === 'opname_session' && !selectedOpnameId) {
+      requestSeqRef.current += 1
+      setData(null)
+      setLoading(false)
+      return
+    }
 
+    const reqSeq = ++requestSeqRef.current
     setLoading(true)
     setError(null)
 
@@ -218,11 +227,13 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
       }
       if (segarkan) await segarkanJurnalRekonsiliasi(currentOutletId, params)
       const res = await fetchReconciliationSnapshot(currentOutletId, params)
+      if (reqSeq !== requestSeqRef.current) return
       setData(res)
     } catch (err: any) {
+      if (reqSeq !== requestSeqRef.current) return
       setError(err.message || 'Gagal memuat laporan rekonsiliasi mutasi')
     } finally {
-      setLoading(false)
+      if (reqSeq === requestSeqRef.current) setLoading(false)
     }
   }, [currentOutletId, mode, selectedOpnameId, startDate, endDate])
 
@@ -233,6 +244,12 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
   }, [currentOutletId, loadReconciliationData])
 
   const handleSelectOutlet = (id: string) => {
+    if (id !== currentOutletId) {
+      // Cegah opnameId outlet lama terkirim ke outlet baru saat perpindahan cabang.
+      requestSeqRef.current += 1
+      setSelectedOpnameId('')
+      setData(null)
+    }
     setCurrentOutletId(id)
     if (id === 'ALL') {
       setMode('date_range')
@@ -242,24 +259,19 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
   }
 
   const setPresetRange = (preset: 'today' | '7days' | '30days' | 'this_month') => {
-    const today = new Date()
-    const todayStr = today.toISOString().slice(0, 10)
+    const now = new Date()
+    const todayStr = tanggalHariIniWIB(now)
     if (preset === 'today') {
       setStartDate(todayStr)
       setEndDate(todayStr)
     } else if (preset === '7days') {
-      const d = new Date()
-      d.setDate(d.getDate() - 7)
-      setStartDate(d.toISOString().slice(0, 10))
+      setStartDate(geserTanggalKalender(todayStr, -7))
       setEndDate(todayStr)
     } else if (preset === '30days') {
-      const d = new Date()
-      d.setDate(d.getDate() - 30)
-      setStartDate(d.toISOString().slice(0, 10))
+      setStartDate(geserTanggalKalender(todayStr, -30))
       setEndDate(todayStr)
     } else if (preset === 'this_month') {
-      const firstDay = new Date(today.getFullYear(), today.getMonth(), 1)
-      setStartDate(firstDay.toISOString().slice(0, 10))
+      setStartDate(awalBulanWIB(now))
       setEndDate(todayStr)
     }
   }
@@ -870,7 +882,7 @@ export function JurnalMutasiDashboard({ initialOutletId }: JurnalMutasiDashboard
           onClose={() => setShowNotesModal(false)}
           onSaved={() => {
             setShowNotesModal(false)
-            loadReconciliationData()
+            loadReconciliationData(true)
           }}
         />
       )}

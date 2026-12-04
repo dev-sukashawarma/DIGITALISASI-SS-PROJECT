@@ -558,6 +558,10 @@ export async function finalizeOpnameClientAction(
     const { error: rpcErr } = await serviceClient.rpc('finalize_opname', { p_opname_id: opnameId })
     if (rpcErr) return { error: `Finalisasi gagal: ${rpcErr.message}` }
 
+    // Opname yang baru difinalisasi mengubah saldo awal/stok fisik Jurnal Rekonsiliasi:
+    // buang cache Jurnal di sekitar tanggal opname (sama dengan approveOpname).
+    if (opname.tanggal) bumpDayGenerations(kunciGenerasiOpname(String(opname.tanggal).slice(0, 10)))
+
     return { error: null }
   } catch (e: any) {
     return { error: e?.message ?? String(e) }

@@ -158,7 +158,7 @@ export function SignatureFlow({
       setTimeout(() => onSent(), 1000)
     } catch (err: any) {
       let message = err?.message || err?.details || 'Gagal mengirim'
-      message = message.replace(/(\d+\.\d+)/g, (match: string) => parseFloat(match).toString())
+      message = message.replace(/(\d+\.\d+)/g, (match: string) => String(Number(parseFloat(match).toFixed(4))))
       toast.error(`Gagal Mengirim: ${message}`)
     } finally {
       setSending(false)

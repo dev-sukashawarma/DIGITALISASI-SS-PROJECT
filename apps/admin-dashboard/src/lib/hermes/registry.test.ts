@@ -168,9 +168,16 @@ describe('registry alat Hermes', () => {
       expect(r.data.total_management_fee).toBe(30_000)
     }
   })
-  it('mitra_management_fee menolak periode closing Agustus–Oktober 2026', async () => {
+  it('mitra_management_fee periode closing memakai angka closing Laba Rugi Mitra', async () => {
     const r = await cariDes('mitra_management_fee').jalankan({ periode: 'rentang', dari: '2026-10-01', sampai: '2026-10-31' })
-    expect(r).toEqual({ ok: false, pesan: expect.stringContaining('closing audit') })
+    expect(r.ok).toBe(true)
+    if (r.ok) {
+      expect(String(r.data.catatan)).toContain('closing')
+      const per = r.data.per_outlet as { management_fee: number }[]
+      expect(per.length).toBeGreaterThan(0)
+      // fee closing berdesimal; pembulatan per outlet boleh selisih maks 1 rupiah per outlet
+      expect(Math.abs(Number(r.data.total_management_fee) - per.reduce((s, o) => s + o.management_fee, 0))).toBeLessThanOrEqual(per.length)
+    }
   })
   it('GERBANG §6: gaji_per_outlet hanya agregat per outlet, tanpa nama/id staf', async () => {
     const r = await cari('gaji_per_outlet').jalankan({ periode: 'bulan_lalu' })

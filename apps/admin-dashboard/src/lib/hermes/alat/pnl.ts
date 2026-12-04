@@ -1,12 +1,11 @@
 import { z } from 'zod'
 import { resolvePeriode, type KodePeriode } from '@/lib/sukaBot/periode'
-import { outletTerhitung } from '@/lib/sukaBot/alat/penjualan'
-import { mapWithConcurrency } from '@/lib/ownerDashboardCache'
+import { hitungLabaRugi } from '@/lib/labaRugi/hitung'
 import type { DefinisiAlat, KonteksHermes } from '../registry'
-import { hitungManagementFee } from '../finance/managementFee'
 
 // Komponen P&L yang belum tersedia di alat lain: waste per rentang tanggal & management fee mitra.
-// Rumus = layar Laba Rugi (RPC get_waste_periode & app/actions/mitraPnl.ts) — tidak ada rumus baru.
+// Waste = RPC get_waste_periode. Management fee = hitungLabaRugi (lib/labaRugi/hitung.ts) cakupan
+// mitra — rumus yang sama persis dengan layar Laba Rugi Mitra, termasuk angka closing audit.
 
 const TGL = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'format YYYY-MM-DD')
 const zPeriode = {
@@ -17,10 +16,6 @@ const zPeriode = {
   sampai: TGL.optional(),
 }
 
-// Bulan dengan laporan closing audit (Agustus–Oktober 2026): Laba Rugi Mitra memakai angka closing,
-// bukan rumus live. Alat ini tidak membaca closing, jadi menolak periode itu daripada memberi angka beda.
-const CLOSING_SAMPAI = '2026-10-31'
-const CLOSING_DARI = '2026-08-01'
 
 function periode(hariIni: string, a: { periode: KodePeriode; dari?: string; sampai?: string }) {
   try {
@@ -51,36 +46,38 @@ export const ALAT_PNL: DefinisiAlat[] = [
     nama: 'mitra_management_fee',
     domain: 'finance',
     deskripsi:
-      'Management fee per outlet mitra untuk satu periode: status BEP, persen fee, omzet kotor dasar, dan nominal fee. Kebijakan sejak September 2026: belum BEP = 3% omzet kotor, sudah BEP = 0%. Rumus sama dengan Laba Rugi Mitra. Outlet internal tidak dikenai fee.',
-    sumber: 'Laba Rugi Mitra (kebijakan fee) + Rangkuman Penjualan (omzet kotor)',
-    catatanMeta: 'Periode Agustus–Oktober 2026 memakai data closing audit di layar Laba Rugi Mitra; alat ini menolak periode tersebut.',
+      'Management fee per outlet mitra untuk satu periode: status BEP, persen fee, omzet kotor, dan nominal fee. Angka = kolom fee manajemen di Laba Rugi Mitra (rumus yang sama, termasuk laporan closing audit Agustus–Oktober 2026). Kebijakan sejak September 2026: belum BEP = 3% omzet kotor, sudah BEP = 0%. Outlet internal tidak dikenai fee.',
+    sumber: 'Laba Rugi Mitra (rumus lib/labaRugi/hitung.ts)',
+    catatanMeta: 'Bulan dengan laporan closing audit memakai angka closing, sama dengan layar Laba Rugi Mitra.',
     skema: z.object(zPeriode).strict(),
-    contoh: { periode: 'rentang', dari: '2026-07-01', sampai: '2026-07-31' },
+    contoh: { periode: 'bulan_lalu' },
     jalankan: async (ctx: KonteksHermes, a) => {
       const r = periode(ctx.finance.hariIni, a)
       if (!r.ok) return { status: 'galat', pesan: r.pesan }
-      const { dari, sampai } = r.p
-      if (dari <= CLOSING_SAMPAI && sampai >= CLOSING_DARI) {
-        return {
-          status: 'galat',
-          pesan: 'Periode Agustus–Oktober 2026 memakai data closing audit. Lihat layar Laba Rugi Mitra untuk periode itu.',
-        }
-      }
-      const mitra = outletTerhitung(ctx.penjualan.outlets).filter((o) => o.type === 'mitra')
-      const [investasi, omzet] = await Promise.all([
-        ctx.finance.investasiMitra(),
-        mapWithConcurrency(mitra, 4, async (o) => {
-          const l = await ctx.penjualan.ambilLaporan({ dari, sampai, outletIds: [o.id], kanal: ['all'] })
-          return [o.id, l.omzetKotor] as const
-        }),
-      ])
-      const hasil = hitungManagementFee({
-        periodeDari: dari,
-        outlets: mitra.filter((o) => o.is_active || (omzet.find(([id]) => id === o.id)?.[1] ?? 0) > 0).map((o) => ({ id: o.id, nama: o.name })),
-        investasi,
-        omzetKotor: new Map(omzet),
+      const input = await ctx.finance.labaRugi({
+        scope: 'mitra',
+        filter: { from: r.p.dari, to: r.p.sampai, outletId: 'all' },
       })
-      return { status: 'ok', periode: r.p.label, total_management_fee: hasil.total, per_outlet: hasil.per_outlet }
+      const h = hitungLabaRugi(input)
+      const per_outlet = h.outletBreakdown
+        .filter((o) => o.isMitra)
+        .map((o) => ({
+          outlet: o.name,
+          status_bep: o.isBep ? ('sudah_bep' as const) : ('belum_bep' as const),
+          fee_persen: o.mgmtFeePct,
+          omzet_kotor: Math.round(o.omzet),
+          management_fee: Math.round(o.mgmtFee),
+        }))
+        .sort((x, y) => y.management_fee - x.management_fee || x.outlet.localeCompare(y.outlet))
+      const peringatan = input.auxData?.peringatan ?? []
+      return {
+        status: 'ok',
+        periode: r.p.label,
+        total_management_fee: Math.round(h.managementFeeExpense),
+        per_outlet,
+        ...(h.closingMitra ? { catatan: 'Angka mengikuti laporan closing bulan ini (sama dengan layar Laba Rugi Mitra).' } : {}),
+        ...(peringatan.length ? { peringatan } : {}),
+      }
     },
   },
   {

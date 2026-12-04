@@ -7,7 +7,7 @@ import { ambilPengeluaranMentah } from '@/lib/pengeluaran/ambilPengeluaran'
 import { susunBarisPengeluaran } from '@/lib/pengeluaran/susunBaris'
 import type { OutletInfo } from '@/lib/sukaBot/alat/penjualan'
 import { hitungRingkasanPayrollHr } from '@/lib/server/ringkasanPayrollHr'
-import type { InvestasiMitra, KonteksFinance, RingkasanGajiOutlet, OutletNama, PoBaris, SetoranBaris, ShiftBaris } from '../finance/tipe'
+import type { KonteksFinance, RingkasanGajiOutlet, OutletNama, PoBaris, SetoranBaris, ShiftBaris } from '../finance/tipe'
 import { semuaHalaman } from './absensiSumber'
 import { muatInputLabaRugiServer } from '@/lib/labaRugi/muatServer'
 
@@ -92,32 +92,6 @@ export function buatKonteksFinance(svc: SupabaseClient, sekarang: Date, outletsS
         fisik: Number(r.actual_ending_cash) || 0,
         selisih: Number(r.variance) || 0,
         kasir: r.staff?.name ?? null,
-      }))
-    },
-
-    // Data investasi mitra (sumber yang sama dengan Laba Rugi Mitra: mitra_investments + mitra_transfers).
-    investasiMitra: async (): Promise<InvestasiMitra[]> => {
-      const [inv, trf] = await Promise.all([
-        semuaHalaman<any>(() =>
-          svc
-            .from('mitra_investments')
-            .select('outlet_id, nilai_investasi, omzet_historis, transfer_historis, management_fee, persentase_bagi_hasil')
-            .order('outlet_id', { ascending: true }),
-        ),
-        semuaHalaman<any>(() =>
-          svc.from('mitra_transfers').select('id, outlet_id, bulan, nominal').order('id', { ascending: true }),
-        ),
-      ])
-      return inv.map((i) => ({
-        outletId: i.outlet_id,
-        nilaiInvestasi: Number(i.nilai_investasi) || 0,
-        omzetHistoris: Number(i.omzet_historis) || 0,
-        transferHistoris: Number(i.transfer_historis) || 0,
-        managementFeeLama: Number(i.management_fee) || 0,
-        bagiHasilLama: Number(i.persentase_bagi_hasil) || 0,
-        transfers: trf
-          .filter((t) => t.outlet_id === i.outlet_id)
-          .map((t) => ({ bulan: String(t.bulan ?? ''), nominal: Number(t.nominal) || 0 })),
       }))
     },
 

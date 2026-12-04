@@ -4014,6 +4014,7 @@ Pemicu: admin finance mencoba menjadikan kas kecil "lalamove sayur" Mitra Karawa
 - **Paritas**: `lib/labaRugi/__paritas__/layar.paritas.test.tsx` merender layar LAMA (dari git) & BARU dengan data produksi yang sama, membandingkan semua props modal + ekspor, dan ringkasan alat. 11/11 identik (Agu–Des 2026, Global/Internal/Mitra, 5 kasus satu outlet). Cara jalan ada di kepala berkas.
 - **Bonus crew sesekali timeout** (`get_monthly_crew_bonus`, 57014) → laba bulan itu tampil terlalu tinggi tanpa peringatan (Agustus ±Rp 983 rb), di layar juga. Kini dicoba ulang 2× dan, bila tetap gagal, `ProrataAuxiliaryData.peringatan` terisi; alat `laba_rugi` menampilkannya di `catatan`.
 - Gerbang `pengecualian.ts` melarang kata gaji/payroll di domain finance → alat `laba_rugi` hanya memberi total OPEX (bulanan/lembur/kas kecil/joint), tanpa rincian per kategori.
+- **`mitra_management_fee` kini membaca `hitungLabaRugi` (cakupan mitra)**, bukan hitungan fee sendiri (`finance/managementFee.ts` & `investasiMitra` dihapus). Angkanya = kolom fee di Laba Rugi Mitra, termasuk closing Oktober (fee 4 mitra 0%); periode closing tak lagi ditolak. Catatan: September mengikuti layar Laba Rugi (live, total 22.824.108), bukan closing Dashboard Kemitraan.
 - Terbuka: ekspor CSV/PDF Laba Rugi (`lib/export/profitExportFetcher.ts`) masih salinan rumus terpisah tanpa closing Oktober — belum dipindah ke `hitung.ts`. Tes paritas `compositeUnit` admin vs Stok gagal sejak `695819a8b` (sesi lain), bukan dari pekerjaan ini.
 
 ---

@@ -9,6 +9,7 @@ export interface RingkasanLaporan {
   potongan?: number
   diskonPromo?: number
   komisiPlatform?: number
+  biayaXendit?: number
   totalHpp?: number
   labaKotor?: number
   totalPorsi?: number
@@ -102,6 +103,7 @@ function ringkas(p: Periode, l: RingkasanLaporan) {
     ...(l.potongan !== undefined ? { potongan: rupiah(l.potongan) } : {}),
     ...(l.diskonPromo !== undefined ? { diskon_promo: rupiah(l.diskonPromo) } : {}),
     ...(l.komisiPlatform !== undefined ? { komisi_platform: rupiah(l.komisiPlatform) } : {}),
+    ...(l.biayaXendit !== undefined ? { biaya_xendit: rupiah(l.biayaXendit) } : {}),
     ...(l.totalHpp !== undefined ? { hpp: rupiah(l.totalHpp) } : {}),
     ...(l.labaKotor !== undefined ? { laba_kotor: rupiah(l.labaKotor) } : {}),
     total_porsi: totalPorsi,
@@ -140,9 +142,9 @@ export async function alatBandingkan(ctx: KonteksPenjualan, a: ArgPeriode & { pe
   }
 }
 
-export async function alatMenuTerlaris(ctx: KonteksPenjualan, a: ArgPeriode & { outlet?: string; kanal?: KodeKanal; urutan?: 'terlaris' | 'tersepi'; jumlah?: number }) {
+export async function alatMenuTerlaris(ctx: KonteksPenjualan, a: ArgPeriode & { outlet?: string; kanal?: KodeKanal; urutan?: 'terlaris' | 'tersepi'; jumlah?: number; termasuk_ss_online?: boolean }) {
   const p = periodeDari(ctx, a)
-  const c = pilihCakupan(ctx, a.outlet)
+  const c = pilihCakupan(ctx, a.outlet, a.termasuk_ss_online)
   if (!c.ok) return c.hasil
   const kanal = KANAL[a.kanal ?? 'semua']
   const l = await ctx.ambilLaporan({ dari: p.dari, sampai: p.sampai, outletIds: c.ids, kanal: kanal.channels })

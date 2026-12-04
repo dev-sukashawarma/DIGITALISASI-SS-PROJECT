@@ -101,6 +101,11 @@ describe('alatMenuTerlaris', () => {
     expect(r.menu[0].nama).toBe('Extra Keju')
     expect(r.catatan).toContain('terjual minimal 1')
   })
+  it('termasuk_ss_online menyertakan ss-online pada cakupan outlet', async () => {
+    const ctx = konteks()
+    await alatMenuTerlaris(ctx, { periode: 'kemarin', termasuk_ss_online: true })
+    expect(ctx.panggilan[0].outletIds).toContain('ss-online')
+  })
 })
 
 describe('alatRankingOutlet', () => {

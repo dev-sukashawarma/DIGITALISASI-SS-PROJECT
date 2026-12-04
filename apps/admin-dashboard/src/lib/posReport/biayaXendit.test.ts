@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { hitungBiayaXendit, ringkasCakupanXendit, terapkanBiayaKeAnalytics, type BiayaPembayaran } from './biayaXendit'
+import { describe, expect, it, vi } from 'vitest'
+import { hitungBiayaXendit, muatBiayaPembayaran, ringkasCakupanXendit, terapkanBiayaKeAnalytics, type BiayaPembayaran } from './biayaXendit'
 
 const ID1 = '22a1629a-373f-4d3c-9c82-17e42740db59'
 const ID2 = '33b2730b-484f-4e4d-8d93-28f53851ec60'
@@ -67,5 +67,36 @@ describe('terapkanBiayaKeAnalytics', () => {
       biayaXenditPeriode: '01 Nov 2026 - 15 Nov 2026', biayaXenditDiunggah: '18 Nov 2026, 15.55 WIB',
     })
     expect(asal.totalAdminFee).toBe(5000)
+  })
+})
+
+describe('muatBiayaPembayaran', () => {
+  it('default memanggil RPC boleh_baca_xendit dan mengembalikan null bila ditolak', async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: false, error: null })
+    const from = vi.fn()
+    const hasil = await muatBiayaPembayaran({ rpc, from }, [ID1])
+    expect(rpc).toHaveBeenCalledWith('boleh_baca_xendit')
+    expect(from).not.toHaveBeenCalled()
+    expect(hasil).toBeNull()
+  })
+
+  it('skipRpcCheck: true melewati RPC boleh_baca_xendit (untuk konteks server/MCP service-role)', async () => {
+    const rpc = vi.fn()
+    const inFn = vi.fn().mockResolvedValue({
+      data: [{
+        external_order_id: ID1, nominal: '50000', channel: 'QRIS', dibayar_at: '2026-11-10T07:00:00Z',
+        biaya_mdr: '350', biaya_proses: '4440', bukan_penjualan: false,
+      }],
+      error: null,
+    })
+    const select = vi.fn().mockReturnValue({ in: inFn })
+    const from = vi.fn().mockReturnValue({ select })
+    const hasil = await muatBiayaPembayaran({ rpc, from }, [ID1], { skipRpcCheck: true })
+    expect(rpc).not.toHaveBeenCalled()
+    expect(from).toHaveBeenCalledWith('xendit_pembayaran')
+    expect(hasil).toEqual([{
+      externalOrderId: ID1, nominal: 50000, channel: 'QRIS', dibayarAt: '2026-11-10T07:00:00Z',
+      biayaMdr: 350, biayaProses: 4440, bukanPenjualan: false,
+    }])
   })
 })

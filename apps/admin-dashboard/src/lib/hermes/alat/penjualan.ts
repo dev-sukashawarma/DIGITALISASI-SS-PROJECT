@@ -25,7 +25,7 @@ export const ALAT_PENJUALAN: DefinisiAlat[] = [
     nama: 'penjualan_ringkasan',
     domain: 'penjualan',
     deskripsi:
-      'Omzet kotor, potongan/admin fee (diskon promo + komisi platform), omzet bersih, HPP, laba kotor (real Gross Profit = Laporan & Analitik Detail), dan jumlah transaksi untuk satu periode. Default menyertakan SS Online agar 100% sama dengan filter "Semua Cabang" di Dashboard.',
+      'Omzet kotor, potongan/admin fee (diskon promo + komisi platform + biaya Xendit), omzet bersih, HPP, laba kotor (real Gross Profit = Laporan & Analitik Detail), dan jumlah transaksi untuk satu periode. Default menyertakan SS Online agar 100% sama dengan filter "Semua Cabang" di Dashboard.',
     skema: z
       .object({
         ...zPeriode,
@@ -62,7 +62,7 @@ export const ALAT_PENJUALAN: DefinisiAlat[] = [
   {
     nama: 'penjualan_menu_terlaris',
     domain: 'penjualan',
-    deskripsi: 'Daftar menu terlaris (atau tersepi) berdasarkan jumlah porsi untuk satu periode.',
+    deskripsi: 'Daftar menu terlaris (atau tersepi) berdasarkan jumlah porsi untuk satu periode. Default menyertakan SS Online agar sama dengan filter "Semua Cabang" di Dashboard.',
     skema: z
       .object({
         ...zPeriode,
@@ -70,10 +70,14 @@ export const ALAT_PENJUALAN: DefinisiAlat[] = [
         kanal: KANAL.optional(),
         urutan: z.enum(['terlaris', 'tersepi']).optional(),
         jumlah: z.number().int().min(1).max(20).optional(),
+        termasuk_ss_online: z
+          .boolean()
+          .optional()
+          .describe('Default true (sama dengan "Semua Cabang" di Dashboard). Set false jika ingin mengecualikan SS Online.'),
       })
       .strict(),
     contoh: { periode: 'kemarin', jumlah: 3 },
-    jalankan: (ctx, a) => alatMenuTerlaris(ctx.penjualan, a),
+    jalankan: (ctx, a) => alatMenuTerlaris(ctx.penjualan, { ...a, termasuk_ss_online: a.termasuk_ss_online ?? true }),
   },
   {
     nama: 'penjualan_peringkat_outlet',

@@ -15,8 +15,9 @@ import { buatKonteksReview } from './reviewSumber'
 
 export async function konteksHermes(svc: any, sekarang: Date): Promise<KonteksHermes> {
   // Cakupan 'all' = sama dengan role berakses penuh (owner/admin) di layar Rangkuman Penjualan,
-  // jadi angka & cache-nya identik. Pembatasan per bot dilakukan lewat scope DOMAIN, bukan outlet.
-  const cakupan: CakupanLaporan = { supabase: svc, scopeKey: 'all', allowedOutletIds: 'all' }
+  // jadi angka & cache-nya identik. bolehBacaXendit=true agar service-role membaca biaya Xendit
+  // aktual dari Balance History (boleh_baca_xendit() berbasis auth.uid() mengembalikan false di service-role).
+  const cakupan: CakupanLaporan = { supabase: svc, scopeKey: 'all', allowedOutletIds: 'all', bolehBacaXendit: true }
   const outlets = await ambilOutlets(svc)
   const hariIni = jakartaDate(sekarang)
   return {

@@ -129,10 +129,16 @@ export async function muatCakupanXendit(supabase: any, from: string, to: string)
  * Biaya pembayaran Xendit milik pesanan website tertentu, lewat klien pemanggil (aturan akses
  * database berlaku). null = pemanggil tidak berhak membaca data Xendit.
  */
-export async function muatBiayaPembayaran(supabase: any, externalIds: string[]): Promise<BiayaPembayaran[] | null> {
-  const { data: boleh, error: errBoleh } = await supabase.rpc('boleh_baca_xendit')
-  if (errBoleh) throw new Error(errBoleh.message)
-  if (!boleh) return null
+export async function muatBiayaPembayaran(
+  supabase: any,
+  externalIds: string[],
+  options?: { skipRpcCheck?: boolean },
+): Promise<BiayaPembayaran[] | null> {
+  if (!options?.skipRpcCheck) {
+    const { data: boleh, error: errBoleh } = await supabase.rpc('boleh_baca_xendit')
+    if (errBoleh) throw new Error(errBoleh.message)
+    if (!boleh) return null
+  }
   const hasil: BiayaPembayaran[] = []
   for (let i = 0; i < externalIds.length; i += 200) {
     const { data, error } = await supabase.from('xendit_pembayaran')

@@ -16,10 +16,11 @@ export function buatAmbilLaporan(panggil: (req: PosReportRequest) => Promise<any
     })
     const totalDeductions = Number(r.analytics.totalDeductions) || 0
     const totalCommission = Number(r.analytics.totalCommission) || 0
+    const biayaXendit = Number(r.analytics.biayaXendit) || 0
     const totalAdminFee =
       r.analytics.totalAdminFee !== undefined
         ? Number(r.analytics.totalAdminFee) || 0
-        : totalDeductions + totalCommission
+        : totalDeductions + totalCommission + biayaXendit
     const netDisbursement =
       r.analytics.netDisbursement !== undefined
         ? Number(r.analytics.netDisbursement) || 0
@@ -38,6 +39,7 @@ export function buatAmbilLaporan(panggil: (req: PosReportRequest) => Promise<any
       potongan: totalAdminFee,
       diskonPromo: totalDeductions,
       komisiPlatform: totalCommission,
+      biayaXendit,
       totalHpp: Number(r.analytics.totalHPP) || 0,
       labaKotor: realGrossProfit,
       totalPorsi: Number(r.analytics.totalItemsSold) || 0,

@@ -92,7 +92,7 @@ describe('registry alat Hermes', () => {
   it('GERBANG §6: alat non-hr_rinci tak membocorkan gaji/kasbon per orang', async () => {
     for (const m of bangunAlatMcp(async () => ctx)) {
       const def = ALAT_HERMES.find((a) => a.nama === m.nama)!
-      if (def.domain === 'hr_rinci' || m.nama === 'kasbon_ringkasan') continue
+      if (def.domain === 'hr_rinci' || m.nama === 'kasbon_ringkasan' || m.nama === 'gaji_per_outlet') continue
       const teks = JSON.stringify(await m.jalankan(def.contoh))
       expect(teks, m.nama).not.toMatch(/gaji|salary|payroll|kasbon|cash_advance/i)
     }
@@ -145,6 +145,41 @@ describe('registry alat Hermes', () => {
     if (r.ok) {
       expect(r.data.daftar).toEqual([{ outlet: 'SUKA SHAWARMA EMPANG', tanggal: '2026-10-06', status: 'menunggu' }])
       expect(JSON.stringify(r.data)).not.toMatch(/catatan|dibuat_oleh|staff_id/i)
+    }
+  })
+  // Fixture berhari-ini 7 Okt; uji November perlu "hari ini" Desember.
+  const ctxDes: KonteksHermes = { ...ctx, stok: { ...stokPalsu, hariIni: '2026-12-04' }, finance: { ...financePalsu, hariIni: '2026-12-04' } }
+  const cariDes = (nama: string) => bangunAlatMcp(async () => ctxDes).find((m) => m.nama === nama)!
+  it('stok_waste_periode mengembalikan waste per outlet untuk rentang tanggal', async () => {
+    const r = await cariDes('stok_waste_periode').jalankan({ periode: 'rentang', dari: '2026-11-01', sampai: '2026-11-30' })
+    expect(r.ok).toBe(true)
+    if (r.ok) {
+      expect(r.data.dari).toBe('2026-11-01')
+      expect(r.data.total_nilai_waste).toBe(150000)
+    }
+  })
+  it('mitra_management_fee: hanya outlet mitra, 3% omzet kotor bila belum BEP', async () => {
+    const r = await cariDes('mitra_management_fee').jalankan({ periode: 'rentang', dari: '2026-11-01', sampai: '2026-11-30' })
+    expect(r.ok).toBe(true)
+    if (r.ok) {
+      expect(r.data.per_outlet).toEqual([
+        { outlet: 'MITRA CIBINONG', status_bep: 'belum_bep', fee_persen: 3, omzet_kotor: 1_000_000, management_fee: 30_000 },
+      ])
+      expect(r.data.total_management_fee).toBe(30_000)
+    }
+  })
+  it('mitra_management_fee menolak periode closing Agustus–Oktober 2026', async () => {
+    const r = await cariDes('mitra_management_fee').jalankan({ periode: 'rentang', dari: '2026-10-01', sampai: '2026-10-31' })
+    expect(r).toEqual({ ok: false, pesan: expect.stringContaining('closing audit') })
+  })
+  it('GERBANG §6: gaji_per_outlet hanya agregat per outlet, tanpa nama/id staf', async () => {
+    const r = await cari('gaji_per_outlet').jalankan({ periode: 'bulan_lalu' })
+    expect(r.ok).toBe(true)
+    const teks = JSON.stringify(r)
+    for (const kata of ['Andi', 'Budi', 'Eka', 'staff_id', 'staffId', 'staffName', '"nama"', 'basic_salary', 'kasbon']) expect(teks).not.toContain(kata)
+    if (r.ok) {
+      expect(r.data.total_gaji).toBe(9_000_000)
+      expect(String(r.data.catatan)).toContain('draft')
     }
   })
   it('stok_waste mengembalikan data waste bahan baku', async () => {

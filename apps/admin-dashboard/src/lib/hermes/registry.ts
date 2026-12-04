@@ -14,6 +14,7 @@ import { ALAT_FINANCE } from './alat/finance'
 import { ALAT_STOK } from './alat/stok'
 import { ALAT_SISTEM } from './alat/sistem'
 import { ALAT_REVIEW } from './alat/review'
+import { ALAT_PNL } from './alat/pnl'
 
 export interface KonteksHermes {
   penjualan: KonteksPenjualan
@@ -48,6 +49,7 @@ export const ALAT_HERMES: DefinisiAlat[] = [
   ...ALAT_STOK,
   ...ALAT_SISTEM,
   ...ALAT_REVIEW,
+  ...ALAT_PNL,
 ]
 
 export function skemaJson(s: z.ZodType): Record<string, unknown> {

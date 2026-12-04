@@ -24,4 +24,25 @@ export const financePalsu: KonteksFinance = {
     { outletId: 'o1', mulai: '2026-10-06T02:00:00Z', status: 'closed', seharusnya: 1_500_000, fisik: 1_480_000, selisih: -20_000, kasir: 'Andi' },
     { outletId: 'o2', mulai: '2026-10-05T02:00:00Z', status: 'open', seharusnya: 0, fisik: 0, selisih: 0, kasir: 'Budi' },
   ],
+  investasiMitra: async () => [
+    {
+      outletId: 'o2',
+      nilaiInvestasi: 150_000_000,
+      omzetHistoris: 0,
+      transferHistoris: 0,
+      managementFeeLama: 3,
+      bagiHasilLama: 100,
+      transfers: [{ bulan: '2026-08-01', nominal: 10_000_000 }],
+    },
+  ],
+  ringkasanGajiOutlet: async () => ({
+    status: 'partial',
+    total_gaji: 9_000_000,
+    slip_draft: 1,
+    slip_final: 2,
+    per_outlet: [
+      { outlet: 'SUKA SHAWARMA EMPANG', jumlah_karyawan: 2, total_gaji: 6_000_000, gaji_crew: 5_000_000, alokasi_manajer: 1_000_000, status: 'finalized', slip_draft: 0, slip_final: 2 },
+      { outlet: 'MITRA CIBINONG', jumlah_karyawan: 1, total_gaji: 3_000_000, gaji_crew: 3_000_000, alokasi_manajer: 0, status: 'draft', slip_draft: 1, slip_final: 0 },
+    ],
+  }),
 }

@@ -33,7 +33,8 @@ const PER_APP: Partial<Record<Domain, RegExp[]>> = {
 export function polaTerlarang(namaAlat: string, domain: Domain): RegExp[] {
   const pola = [...UMUM, ...(PER_APP[domain] ?? [])]
   if (domain === 'hr_rinci') return pola // gaji & kasbon per orang memang isi app ini (khusus Bot HRD)
-  pola.push(GAJI)
+  // gaji_per_outlet = agregat per outlet (izin owner 2026-12-04); nama/id orang tetap dijaga test registry.
+  if (namaAlat !== 'gaji_per_outlet') pola.push(GAJI)
   if (namaAlat !== 'kasbon_ringkasan') pola.push(KASBON) // kasbon_ringkasan = agregat per outlet
   return pola
 }

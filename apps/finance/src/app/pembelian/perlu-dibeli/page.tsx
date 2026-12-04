@@ -1,66 +1,143 @@
-// @ts-nocheck
 'use client'
 
-import { useState, Fragment, useMemo } from 'react'
+import { useEffect, useMemo, useState, Fragment } from 'react'
 import { useRouter } from 'next/navigation'
 import { usePurchaseSuggestion } from '@/hooks/usePurchaseSuggestion'
-import { formatStok } from '@/lib/format'
+import { formatStok, rupiah, rupiahCompact } from '@/lib/format'
+import {
+  apakahButuhPo,
+  DEFAULT_BUFFER_PER_KATEGORI,
+  type ModeBufferPo,
+  type PeriodePerluDibeli,
+  type StatusRekomendasiPo,
+} from '@/lib/purchase/suggestion'
 import { PageHeader, StatCard } from '@/components/ui'
-import { 
-  ShoppingCart, Search, AlertTriangle, AlertCircle, 
-  CheckCircle2, Sparkles, Package, ArrowRight
+import {
+  ShoppingCart,
+  Search,
+  AlertTriangle,
+  Clock,
+  CheckCircle2,
+  PauseCircle,
+  Sparkles,
+  Package,
+  ArrowRight,
+  HelpCircle,
+  SlidersHorizontal,
+  RefreshCw,
+  CalendarRange,
 } from 'lucide-react'
 import CountUp from 'react-countup'
 import { Spinner } from '@suka/design-system'
 
-const BADGE_STYLE: Record<string, { label: string; bg: string; text: string; border: string }> = {
-  mendesak: { label: 'Mendesak', bg: 'bg-red-50', text: 'text-red-600', border: 'border-red-200/80' },
-  menipis: { label: 'Menipis', bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200/80' },
-  aman: { label: 'Aman', bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200/80' },
+const STATUS_META: Record<
+  StatusRekomendasiPo,
+  { label: string; bg: string; text: string; border: string }
+> = {
+  KRITIS_PO: {
+    label: 'Segera PO',
+    bg: 'bg-red-50',
+    text: 'text-red-700',
+    border: 'border-red-200',
+  },
+  RENCANA_PO: {
+    label: 'Rencana PO',
+    bg: 'bg-amber-50',
+    text: 'text-amber-800',
+    border: 'border-amber-200',
+  },
+  AMAN: {
+    label: 'Stok Aman',
+    bg: 'bg-emerald-50',
+    text: 'text-emerald-700',
+    border: 'border-emerald-200',
+  },
+  TIDAK_BERGERAK: {
+    label: 'Belum Keluar',
+    bg: 'bg-slate-100',
+    text: 'text-slate-600',
+    border: 'border-slate-200',
+  },
 }
 
+const CATEGORY_ORDER = ['FOOD & BEVERAGE', 'BUMBU', 'PACKAGING', 'OPERASIONAL']
+
 export default function PerluDibeliPage() {
-  const { rows, loading } = usePurchaseSuggestion()
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'mendesak' | 'menipis' | 'aman'>('all')
-  const [checked, setChecked] = useState<Record<string, boolean>>({})
   const router = useRouter()
+  const [preset, setPreset] = useState<PeriodePerluDibeli>('bulan_ini')
+  const [modeBuffer, setModeBuffer] = useState<ModeBufferPo>('seragam')
+  const [targetHariGlobal, setTargetHariGlobal] = useState<number>(7)
+  const [bufferPerKategori, setBufferPerKategori] = useState<Record<string, number>>(() => ({
+    ...DEFAULT_BUFFER_PER_KATEGORI,
+  }))
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState<'butuh_po' | 'kritis' | 'rencana' | 'all'>('butuh_po')
+  const [checked, setChecked] = useState<Record<string, boolean>>({})
+  const [showRumus, setShowRumus] = useState(false)
 
-  const toggle = (id: string) => setChecked((c) => ({ ...c, [id]: !c[id] }))
+  const { rows, rekap, meta, loading, isFetching, error, refetch } = usePurchaseSuggestion({
+    preset,
+    modeBuffer,
+    targetHariGlobal,
+    bufferPerKategori,
+  })
 
-  // Hitung jumlah statistik
-  const mendesakCount = useMemo(() => rows.filter(r => r.tingkat === 'mendesak').length, [rows])
-  const menipisCount = useMemo(() => rows.filter(r => r.tingkat === 'menipis').length, [rows])
-  const amanCount = useMemo(() => rows.filter(r => r.tingkat === 'aman').length, [rows])
-  
-  const selectedRows = useMemo(() => rows.filter((r) => checked[r.bahan_baku_id]), [rows, checked])
-  const selectedCount = selectedRows.length
+  // Reset centang setiap kali periode atau pengaturan buffer berubah agar tidak mengirim rekomendasi basi
+  useEffect(() => {
+    setChecked({})
+  }, [preset, modeBuffer, targetHariGlobal, bufferPerKategori])
 
-  // Quick Action: Centang semua item mendesak
-  const selectMendesak = () => {
-    const newChecked: Record<string, boolean> = { ...checked }
-    rows.forEach(r => {
-      if (r.tingkat === 'mendesak') {
-        newChecked[r.bahan_baku_id] = true
-      }
-    })
-    setChecked(newChecked)
-  }
-
-  // Filter rows
   const filteredRows = useMemo(() => {
-    return rows.filter(r => {
-      const matchSearch = search ? r.nama.toLowerCase().includes(search.toLowerCase()) : true
-      const matchStatus = statusFilter !== 'all' ? r.tingkat === statusFilter : true
-      return matchSearch && matchStatus
+    const q = search.trim().toLowerCase()
+    return rows.filter((r) => {
+      if (q && !r.nama.toLowerCase().includes(q) && !r.kategori.toLowerCase().includes(q)) return false
+      if (statusFilter === 'butuh_po') return apakahButuhPo(r)
+      if (statusFilter === 'kritis') return r.status_stok === 'KRITIS_PO'
+      if (statusFilter === 'rencana') return r.status_stok === 'RENCANA_PO'
+      return true
     })
   }, [rows, search, statusFilter])
 
+  // Hanya kirim item yang terlihat & benar-benar memiliki qty_saran > 0
+  const selectedRows = useMemo(
+    () => filteredRows.filter((r) => checked[r.bahan_baku_id] && r.qty_saran > 0.01),
+    [filteredRows, checked],
+  )
+  const selectedCount = selectedRows.length
+  const selectedEstRp = useMemo(
+    () => selectedRows.reduce((acc, r) => acc + r.estimasi_po_rp, 0),
+    [selectedRows],
+  )
+
+  const toggle = (id: string, bisaDipilih: boolean) => {
+    if (!bisaDipilih) return
+    setChecked((c) => ({ ...c, [id]: !c[id] }))
+  }
+
+  const selectAllKritis = () => {
+    const next: Record<string, boolean> = {}
+    for (const r of filteredRows) {
+      if (r.status_stok === 'KRITIS_PO' && r.qty_saran > 0.01) {
+        next[r.bahan_baku_id] = true
+      }
+    }
+    setChecked(next)
+  }
+
   const buatDraft = () => {
     if (selectedRows.length === 0) return
-    sessionStorage.setItem('po_draft_items', JSON.stringify(
-      selectedRows.map((r) => ({ bahan_baku_id: r.bahan_baku_id, nama: r.nama, satuan: r.satuan, qty: r.qty_saran }))
-    ))
+    sessionStorage.setItem(
+      'po_draft_items',
+      JSON.stringify(
+        selectedRows.map((r) => ({
+          bahan_baku_id: r.bahan_baku_id,
+          nama: r.nama,
+          satuan: r.satuan,
+          qty: r.qty_saran,
+          harga_pesan: r.harga_beli_master,
+        })),
+      ),
+    )
     router.push('/pembelian/new?from=suggestion')
   }
 
@@ -68,175 +145,383 @@ export default function PerluDibeliPage() {
     return (
       <div className="p-16 flex flex-col items-center justify-center text-suka-gray-400 font-medium">
         <Spinner className="w-8 h-8 text-suka-orange" />
-        <span className="mt-3 text-xs font-bold text-suka-brown">Memuat analisis usulan pembelian…</span>
+        <span className="mt-3 text-xs font-bold text-suka-brown">
+          Menghitung kebutuhan pembelian Gudang Pusat (HQ)…
+        </span>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="p-6 rounded-2xl border border-red-200 bg-red-50 text-red-700 text-xs font-semibold space-y-2">
+        <p>Gagal memuat usulan bahan baku Perlu Dibeli: {(error as Error).message}</p>
+        <button
+          type="button"
+          onClick={() => refetch()}
+          className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold cursor-pointer"
+        >
+          Coba Muat Ulang
+        </button>
       </div>
     )
   }
 
   return (
-    <div className="space-y-6 animate-fade-in pb-12">
+    <div className="space-y-4 animate-fade-in pb-12">
       {/* Header */}
       <PageHeader
         title="Usulan Bahan Baku (Perlu Dibeli)"
-        description="Rekomendasi kuantitas pembelian otomatis berdasarkan sisa stok riil, threshold, dan permintaan cabang."
+        description={`Sinkron dengan Siklus Gudang Pusat (HQ) · Periode ${meta?.periode_label ?? 'Bulan Ini'} · Otomatis dikurangi PO berjalan.`}
       >
-        <button
-          onClick={buatDraft}
-          disabled={selectedCount === 0}
-          className="mt-3 sm:mt-0 flex items-center justify-center gap-2.5 bg-gradient-to-r from-suka-brown to-suka-ink text-white font-extrabold px-6 py-3 rounded-2xl hover:from-suka-ink hover:to-black active:scale-[.98] transition-all text-sm shadow-[0_8px_20px_rgba(44,24,16,0.15)] disabled:opacity-40 disabled:cursor-not-allowed w-full sm:w-auto"
-        >
-          <ShoppingCart className="w-4 h-4 text-suka-orange" />
-          <span>Buat Draft PO ({selectedCount})</span>
-          {selectedCount > 0 && <ArrowRight className="w-4 h-4 ml-1" />}
-        </button>
+        <div className="flex flex-wrap items-center gap-2 mt-3 sm:mt-0">
+          <button
+            type="button"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white border border-suka-brown/15 text-xs font-bold text-suka-brown hover:bg-suka-cream/60 cursor-pointer disabled:opacity-50"
+            title="Segarkan data"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">Segarkan</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={buatDraft}
+            disabled={selectedCount === 0}
+            className="flex items-center justify-center gap-2 bg-gradient-to-r from-suka-brown to-suka-ink text-white font-extrabold px-5 py-2.5 rounded-xl hover:opacity-95 active:scale-[.98] transition-all text-xs sm:text-sm shadow-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          >
+            <ShoppingCart className="w-4 h-4 text-suka-orange" />
+            <span>Buat PO ({selectedCount})</span>
+            {selectedCount > 0 && <ArrowRight className="w-4 h-4" />}
+          </button>
+        </div>
       </PageHeader>
 
       {/* Top Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard
-          label="Total Usulan Items"
-          value={<CountUp end={rows.length} duration={1} />}
-          hint="Jenis Bahan Baku Terdata"
-          icon={<Package className="w-5 h-5" />}
-          tone="brown"
-        />
-        <StatCard
-          label="Stok Mendesak"
-          value={<CountUp end={mendesakCount} duration={1} />}
-          hint="Butuh Restok Segera"
+          label="Segera PO (< 3 hr)"
+          value={<CountUp end={rekap.kritis_count} duration={0.7} />}
+          hint={rekap.estimasi_kritis_rp > 0 ? `Est. ${rupiahCompact(rekap.estimasi_kritis_rp)}` : 'Stok HQ aman'}
           icon={<AlertTriangle className="w-5 h-5" />}
           tone="red"
         />
         <StatCard
-          label="Stok Menipis"
-          value={<CountUp end={menipisCount} duration={1} />}
-          hint="Mendekati Limit Threshold"
-          icon={<AlertCircle className="w-5 h-5" />}
+          label="Rencana PO"
+          value={<CountUp end={rekap.rencana_count} duration={0.7} />}
+          hint={modeBuffer === 'per_kategori' ? 'Target per kategori' : `Target buffer ${targetHariGlobal} hari`}
+          icon={<Clock className="w-5 h-5" />}
           tone="orange"
         />
         <StatCard
-          label="Draft PO Dipilih"
-          value={<CountUp end={selectedCount} duration={1} />}
-          hint="Siap Diproses Ke PO"
+          label="Estimasi Total Beli"
+          value={rupiahCompact(rekap.estimasi_butuh_po_rp)}
+          hint={`${rekap.butuh_po_count} bahan butuh PO`}
+          icon={<Package className="w-5 h-5" />}
+          tone="blue"
+        />
+        <StatCard
+          label="Dipilih ke PO"
+          value={<CountUp end={selectedCount} duration={0.5} />}
+          hint={selectedEstRp > 0 ? `Est. ${rupiahCompact(selectedEstRp)}` : 'Centang bahan di tabel'}
           icon={<CheckCircle2 className="w-5 h-5" />}
           tone="green"
         />
       </div>
 
-      {/* Filter & Search Bar */}
-      <div className="bg-white/60 backdrop-blur-xl rounded-2xl border border-suka-gray-200/60 shadow-sm p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative flex-1 min-w-[220px]">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-suka-gray-400" />
-            <input
-              type="text"
-              placeholder="Cari nama bahan baku (misal: SAPI, MINYAK)..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2.5 text-xs font-bold text-suka-ink bg-white shadow-inner border border-suka-gray-200 rounded-xl focus:outline-none focus:border-suka-orange focus:ring-4 focus:ring-suka-orange/10 transition-all"
-            />
+      {/* Filter, Periode & Pengaturan Buffer */}
+      <div className="bg-white rounded-2xl border border-suka-brown/10 shadow-2xs p-3.5 space-y-3">
+        {/* Baris 1: Periode & Target Buffer */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 border-b border-suka-brown/10">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-1 text-[11px] font-bold text-suka-brown">
+              <CalendarRange className="w-3.5 h-3.5 text-suka-orange" />
+              <span>Basis Keluar HQ:</span>
+            </div>
+            <div className="inline-flex items-center gap-0.5 p-0.5 bg-suka-cream/60 rounded-lg border border-suka-brown/10">
+              {(
+                [
+                  { k: 'bulan_ini', l: 'Bulan Ini' },
+                  { k: '7_hari', l: '7 Hari' },
+                  { k: '30_hari', l: '30 Hari' },
+                ] as const
+              ).map(({ k, l }) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setPreset(k)}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                    preset === k
+                      ? 'bg-suka-brown text-white shadow-2xs'
+                      : 'text-suka-brown/70 hover:text-suka-brown'
+                  }`}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => setStatusFilter('all')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all border ${
-                statusFilter === 'all'
-                  ? 'bg-suka-brown text-white border-suka-brown shadow-xs'
-                  : 'bg-white text-suka-gray-600 border-suka-gray-200 hover:bg-suka-gray-50'
-              }`}
-            >
-              Semua ({rows.length})
-            </button>
-            <button
-              onClick={() => setStatusFilter('mendesak')}
-              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all border ${
-                statusFilter === 'mendesak'
-                  ? 'bg-red-600 text-white border-red-600 shadow-xs'
-                  : 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100'
-              }`}
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-red-600 animate-pulse" />
-              Mendesak ({mendesakCount})
-            </button>
-            <button
-              onClick={() => setStatusFilter('menipis')}
-              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all border ${
-                statusFilter === 'menipis'
-                  ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
-                  : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
-              }`}
-            >
-              Menipis ({menipisCount})
-            </button>
-            <button
-              onClick={() => setStatusFilter('aman')}
-              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all border ${
-                statusFilter === 'aman'
-                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                  : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-              }`}
-            >
-              Aman ({amanCount})
-            </button>
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-suka-brown">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-suka-orange" />
+              <span>Buffer PO:</span>
+            </span>
+            <div className="inline-flex items-center gap-0.5 p-0.5 bg-suka-cream/60 rounded-lg border border-suka-brown/10">
+              <button
+                type="button"
+                onClick={() => setModeBuffer('seragam')}
+                className={`px-2 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
+                  modeBuffer === 'seragam' ? 'bg-suka-brown text-white' : 'text-suka-brown/70 hover:text-suka-brown'
+                }`}
+              >
+                Seragam
+              </button>
+              <button
+                type="button"
+                onClick={() => setModeBuffer('per_kategori')}
+                className={`px-2 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
+                  modeBuffer === 'per_kategori' ? 'bg-suka-brown text-white' : 'text-suka-brown/70 hover:text-suka-brown'
+                }`}
+              >
+                Per Kategori
+              </button>
+            </div>
+
+            {modeBuffer === 'seragam' ? (
+              <div className="inline-flex items-center gap-1">
+                {[3, 5, 7, 14].map((h) => (
+                  <button
+                    key={h}
+                    type="button"
+                    onClick={() => setTargetHariGlobal(h)}
+                    className={`px-2 py-1 rounded-md text-[11px] font-bold border cursor-pointer ${
+                      targetHariGlobal === h
+                        ? 'bg-suka-orange text-white border-suka-orange'
+                        : 'bg-white text-suka-brown border-suka-brown/15 hover:border-suka-orange/50'
+                    }`}
+                  >
+                    {h} hr
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {CATEGORY_ORDER.map((kat) => (
+                  <label
+                    key={kat}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-suka-cream/60 border border-suka-brown/10 text-[10px] font-bold text-suka-brown"
+                  >
+                    <span>{kat === 'FOOD & BEVERAGE' ? 'F&B' : kat.charAt(0) + kat.slice(1).toLowerCase()}</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={60}
+                      value={bufferPerKategori[kat] ?? 7}
+                      onChange={(e) => {
+                        const val = Math.max(1, Math.min(60, Number(e.target.value) || 1))
+                        setBufferPerKategori((prev) => ({ ...prev, [kat]: val }))
+                      }}
+                      className="w-9 px-1 py-0.5 rounded border border-suka-brown/15 bg-white text-center text-[10px] font-extrabold text-suka-ink"
+                    />
+                    <span className="opacity-70">hr</span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Baris 2: Pencarian, Tab Status, Quick Action, & Cara Hitung */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="relative flex-1 min-w-[200px] max-w-xs">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-suka-gray-400" />
+            <input
+              type="text"
+              placeholder="Cari bahan atau kategori..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-8 pr-3 py-1.5 text-xs font-medium text-suka-ink bg-suka-cream/30 border border-suka-brown/15 rounded-xl focus:outline-none focus:border-suka-orange bg-white"
+            />
           </div>
 
-          {/* Quick Select Action */}
-          {mendesakCount > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { k: 'butuh_po', l: `Butuh PO (${rekap.butuh_po_count})` },
+                { k: 'kritis', l: `Segera PO (${rekap.kritis_count})` },
+                { k: 'rencana', l: `Rencana PO (${rekap.rencana_count})` },
+                { k: 'all', l: `Semua (${rekap.total_bahan})` },
+              ] as const
+            ).map(({ k, l }) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setStatusFilter(k)}
+                className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors border cursor-pointer ${
+                  statusFilter === k
+                    ? k === 'kritis'
+                      ? 'bg-red-600 text-white border-red-600'
+                      : 'bg-suka-brown text-white border-suka-brown'
+                    : 'bg-white text-suka-brown/80 border-suka-brown/15 hover:bg-suka-cream/60'
+                }`}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {rekap.kritis_count > 0 && (
+              <button
+                type="button"
+                onClick={selectAllKritis}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 cursor-pointer"
+              >
+                <Sparkles className="w-3 h-3" />
+                <span>Pilih Semua Segera PO</span>
+              </button>
+            )}
+            {selectedCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setChecked({})}
+                className="px-2 py-1.5 text-[11px] font-semibold text-suka-gray-500 hover:text-suka-brown cursor-pointer"
+              >
+                Reset
+              </button>
+            )}
             <button
-              onClick={selectMendesak}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black bg-orange-50 text-suka-orange border border-orange-200/80 hover:bg-orange-100 active:scale-95 transition-all shadow-2xs shrink-0"
+              type="button"
+              onClick={() => setShowRumus((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                showRumus
+                  ? 'bg-suka-brown text-white border-suka-brown'
+                  : 'bg-suka-cream/60 text-suka-brown border-suka-brown/15 hover:border-suka-orange/60'
+              }`}
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              Centang Semua Mendesak
+              <HelpCircle className="w-3.5 h-3.5" />
+              <span>{showRumus ? 'Tutup Rumus' : 'Cara Hitung'}</span>
             </button>
-          )}
+          </div>
         </div>
+
+        {/* Panel Keterangan Cara Hitung */}
+        {showRumus && (
+          <div className="rounded-xl bg-suka-cream/50 border border-suka-brown/10 p-3 grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] text-suka-gray-600">
+            <div className="space-y-1">
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-suka-brown">
+                Rumus Stok, Threshold &amp; Saran PO (Gudang HQ)
+              </div>
+              <ul className="space-y-0.5 leading-relaxed">
+                <li>
+                  • <strong className="text-suka-ink">Stok Sekarang (HQ)</strong> = Fisik opname terakhir + mutasi pasca opname{' '}
+                  <span className="opacity-80">(tidak memasukkan barang In-Transit)</span>, dibandingkan terhadap{' '}
+                  <strong className="text-suka-ink">Threshold Min.</strong> yang sudah disetting.
+                </li>
+                <li>
+                  • <strong className="text-suka-ink">Rata keluar / hari</strong> = Total keluar Gudang HQ ÷{' '}
+                  <strong>{meta?.jumlah_hari ?? 1} hari berjalan</strong> ({meta?.start_date} s/d {meta?.end_date}).
+                </li>
+                <li>
+                  • <strong className="text-suka-ink">Saran PO Baru</strong> = max(Rata keluar × Target Buffer, Threshold Min.) − Stok Sekarang HQ − PO Berjalan.
+                </li>
+              </ul>
+            </div>
+            <div className="space-y-1">
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-suka-brown">
+                Arti Status Badge
+              </div>
+              <ul className="space-y-0.5 leading-relaxed">
+                <li>
+                  • <strong className="text-red-700">Segera PO</strong>: <strong>Stok Sekarang &lt; Threshold Min.</strong>{' '}
+                  atau ketahanan <strong>&lt; 3 hari</strong>.
+                </li>
+                <li>
+                  • <strong className="text-amber-800">Rencana PO</strong>: ketahanan <strong>≤ target buffer</strong> atau masih ada saran PO &gt; 0.
+                </li>
+                <li>
+                  • <strong className="text-emerald-700">Stok Aman</strong>: stok di atas threshold, ketahanan <strong>&gt; target buffer</strong>, dan saran PO = 0.
+                </li>
+                <li>
+                  • <strong className="text-slate-600">Belum Keluar</strong>: belum ada pengiriman keluar HQ di periode ini &amp; stok masih di atas threshold.
+                </li>
+              </ul>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Glassmorphism Table Container */}
-      <div className="bg-white/70 backdrop-blur-xl rounded-3xl border border-suka-gray-200/60 shadow-[0_4px_20px_rgba(0,0,0,0.03)] overflow-hidden">
+      {/* Table Container */}
+      <div className="bg-white rounded-2xl border border-suka-brown/10 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[850px]">
+          <table className="w-full text-left border-collapse min-w-[960px]">
             <thead>
-              <tr className="bg-suka-cream/40 text-suka-gray-500 text-[9px] font-black uppercase tracking-widest border-b border-suka-gray-100">
-                <th className="py-4 px-5 text-center w-12">Pilih</th>
-                <th className="py-4 px-5">Nama Bahan Baku</th>
-                <th className="py-4 px-5 text-right">Stok Riil Saat Ini</th>
-                <th className="py-4 px-5 text-right">Threshold Min.</th>
-                <th className="py-4 px-5 text-right">Est. Sisa Hari</th>
-                <th className="py-4 px-5 text-right">Permintaan Cabang</th>
-                <th className="py-4 px-5 text-right">Sudah Dipesan</th>
-                <th className="py-4 px-5 text-right">Qty Saran Pembelian</th>
-                <th className="py-4 px-5 text-center">Status Stok</th>
+              <tr className="bg-suka-brown text-white text-[11px] font-extrabold">
+                <th className="py-2.5 pl-4 pr-2 text-center w-10">
+                  <input
+                    type="checkbox"
+                    aria-label="Pilih semua bahan saran PO"
+                    checked={
+                      filteredRows.some((r) => r.qty_saran > 0.01) &&
+                      filteredRows
+                        .filter((r) => r.qty_saran > 0.01)
+                        .every((r) => checked[r.bahan_baku_id])
+                    }
+                    onChange={(e) => {
+                      const next: Record<string, boolean> = {}
+                      if (e.target.checked) {
+                        for (const r of filteredRows) {
+                          if (r.qty_saran > 0.01) next[r.bahan_baku_id] = true
+                        }
+                      }
+                      setChecked(next)
+                    }}
+                    className="rounded cursor-pointer accent-suka-orange"
+                  />
+                </th>
+                <th className="py-2.5 px-3">Nama Bahan</th>
+                <th className="py-2.5 px-3 text-right">Stok Sekarang (HQ)</th>
+                <th className="py-2.5 px-3 text-right">Threshold Min.</th>
+                <th className="py-2.5 px-3 text-right">Rata Keluar / Hr</th>
+                <th className="py-2.5 px-3 text-center">Habis Dalam</th>
+                <th className="py-2.5 px-3 text-right">PO Berjalan</th>
+                <th className="py-2.5 px-3 text-right">Saran Beli (PO)</th>
+                <th className="py-2.5 px-3 text-center">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-suka-gray-100 text-xs">
+            <tbody className="divide-y divide-suka-brown/10 text-xs">
               {(() => {
                 if (filteredRows.length === 0) {
                   return (
                     <tr>
-                      <td colSpan={9} className="py-16 text-center text-suka-gray-400 space-y-2">
-                        <Package className="w-10 h-10 mx-auto text-suka-gray-300" />
-                        <p className="font-extrabold text-suka-brown text-sm">Tidak ada usulan bahan baku</p>
-                        <p className="text-xs text-suka-gray-400">Tidak ada item yang sesuai dengan filter atau kata kunci pencarian.</p>
+                      <td colSpan={9} className="py-12 text-center text-suka-gray-500 space-y-1.5">
+                        <Package className="w-8 h-8 mx-auto text-suka-gray-300" />
+                        <p className="font-bold text-suka-brown text-sm">
+                          {statusFilter === 'butuh_po'
+                            ? 'Semua stok Gudang HQ aman sesuai target buffer & threshold'
+                            : 'Tidak ada bahan yang cocok dengan filter'}
+                        </p>
+                        <p className="text-[11px] text-suka-gray-400">
+                          Ubah filter status ke &ldquo;Semua&rdquo; atau sesuaikan target hari buffer di atas.
+                        </p>
                       </td>
                     </tr>
                   )
                 }
 
                 const grouped = filteredRows.reduce((acc, r) => {
-                  let k = r.kategori || 'lainnya'
-                  if (k.toLowerCase() === 'lain-lain') k = 'lainnya'
+                  const k = (r.kategori || 'LAINNYA').toUpperCase()
                   if (!acc[k]) acc[k] = []
                   acc[k].push(r)
                   return acc
                 }, {} as Record<string, typeof filteredRows>)
 
-                const CATEGORY_ORDER = ['item core', 'bumbu', 'kemasan', 'minuman', 'lainnya']
                 const sortedGroups = Object.entries(grouped).sort(([catA], [catB]) => {
-                  const iA = CATEGORY_ORDER.indexOf(catA.toLowerCase())
-                  const iB = CATEGORY_ORDER.indexOf(catB.toLowerCase())
+                  const iA = CATEGORY_ORDER.indexOf(catA)
+                  const iB = CATEGORY_ORDER.indexOf(catB)
                   if (iA !== -1 && iB !== -1) return iA - iB
                   if (iA !== -1) return -1
                   if (iB !== -1) return 1
@@ -245,107 +530,145 @@ export default function PerluDibeliPage() {
 
                 return sortedGroups.map(([kategori, items]) => (
                   <Fragment key={kategori}>
-                    {/* Sub-header Kategori */}
-                    <tr className="bg-suka-brown/5 text-suka-brown font-black text-xs uppercase tracking-widest border-y border-suka-brown/10">
-                      <td colSpan={9} className="py-3 px-6 bg-gradient-to-r from-suka-cream/60 via-transparent to-transparent">
-                        <span className="flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full bg-suka-orange" />
-                          Kategori: {kategori} ({items.length} Item)
-                        </span>
+                    <tr className="bg-suka-cream/60 text-suka-brown font-extrabold text-[10px] uppercase tracking-wider border-y border-suka-brown/10">
+                      <td colSpan={9} className="py-2 px-4">
+                        {kategori} ({items.length} bahan)
                       </td>
                     </tr>
 
-                    {/* Table Rows */}
                     {items.map((r) => {
-                      const isSelected = !!checked[r.bahan_baku_id]
-                      const badgeMeta = BADGE_STYLE[r.tingkat] ?? BADGE_STYLE.aman
-                      const isMendesak = r.tingkat === 'mendesak'
+                      const bisaDipilih = r.qty_saran > 0.01
+                      const isSelected = bisaDipilih && Boolean(checked[r.bahan_baku_id])
+                      const badge = STATUS_META[r.status_stok]
+                      const rowTooltip =
+                        r.ketahanan_hari !== null
+                          ? `Stok ${formatStok(r.stok_hq_besar, r.satuan)} (Threshold ${formatStok(r.threshold_min_besar, r.satuan)}) · Tahan ${r.ketahanan_hari.toFixed(1)} hr · Target ${r.target_hari} hr · Kebutuhan ${formatStok(r.kebutuhan_target_besar, r.satuan)} − Stok − PO berjalan ${formatStok(r.po_berjalan_besar, r.satuan)}`
+                          : `Stok ${formatStok(r.stok_hq_besar, r.satuan)} · Threshold ${formatStok(r.threshold_min_besar, r.satuan)}`
 
                       return (
-                        <tr 
-                          key={r.bahan_baku_id} 
-                          onClick={() => toggle(r.bahan_baku_id)}
-                          className={`transition-all duration-200 cursor-pointer ${
-                            isSelected 
-                              ? 'bg-orange-50/70 font-semibold' 
-                              : 'hover:bg-white/80'
-                          }`}
+                        <tr
+                          key={r.bahan_baku_id}
+                          onClick={() => toggle(r.bahan_baku_id, bisaDipilih)}
+                          title={rowTooltip}
+                          className={`transition-colors ${
+                            bisaDipilih ? 'cursor-pointer' : 'cursor-default'
+                          } ${isSelected ? 'bg-orange-50/70' : 'hover:bg-suka-cream/30'}`}
                         >
-                          <td className="py-3.5 px-5 text-center" onClick={(e) => e.stopPropagation()}>
-                            <input 
-                              type="checkbox" 
-                              checked={isSelected} 
-                              onChange={() => toggle(r.bahan_baku_id)} 
-                              className="w-4 h-4 rounded text-suka-orange focus:ring-suka-orange cursor-pointer"
+                          <td className="py-2.5 pl-4 pr-2 text-center" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="checkbox"
+                              disabled={!bisaDipilih}
+                              checked={isSelected}
+                              onChange={() => toggle(r.bahan_baku_id, bisaDipilih)}
+                              className="rounded cursor-pointer disabled:opacity-30 accent-suka-orange"
                             />
                           </td>
-                          <td className="py-3.5 px-5">
-                            <div className="font-extrabold text-suka-brown text-sm">{r.nama}</div>
-                            {r.bahan_baku?.satuan_tengah && r.bahan_baku?.faktor_tengah ? (
-                              <div className="text-[10px] text-suka-gray-400 mt-0.5 font-medium tracking-wide">
-                                1 {r.satuan} = {r.bahan_baku.faktor_tengah} {r.bahan_baku.satuan_tengah}
-                                {r.bahan_baku.satuan_kecil && r.bahan_baku.faktor_tampilan ? 
-                                  ` \u2022 1 ${r.bahan_baku.satuan_tengah} = ${r.bahan_baku.faktor_tampilan} ${r.bahan_baku.satuan_kecil}` 
-                                : ''}
-                              </div>
-                            ) : null}
+
+                          <td className="py-2.5 px-3">
+                            <div className="font-bold text-suka-ink">{r.nama}</div>
+                            <div className="text-[10px] text-suka-gray-500">
+                              Target {r.target_hari} hr
+                              {r.harga_beli_master > 0 ? ` · Master ${rupiah(r.harga_beli_master)}/${r.satuan}` : ''}
+                            </div>
                           </td>
-                          <td className="py-3.5 px-5 text-right font-bold text-suka-ink whitespace-nowrap">
-                            {formatStok(
-                              r.stok,
-                              r.satuan,
-                              r.bahan_baku?.satuan_tengah,
-                              r.bahan_baku?.faktor_tengah,
-                              r.bahan_baku?.satuan_kecil,
-                              r.bahan_baku?.faktor_tampilan
+
+                          <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">
+                            <div className={`font-extrabold ${r.di_bawah_threshold ? 'text-red-700' : 'text-suka-ink'}`}>
+                              {formatStok(r.stok_hq_besar, r.satuan)}
+                            </div>
+                            {r.di_bawah_threshold && (
+                              <div className="text-[10px] font-bold text-red-600">Di bawah threshold</div>
+                            )}
+                            {r.in_transit_besar > 0.01 && (
+                              <div className="text-[10px] text-suka-gray-500">
+                                In-Transit {formatStok(r.in_transit_besar, r.satuan)}
+                              </div>
                             )}
                           </td>
-                          <td className="py-3.5 px-5 text-right font-semibold text-suka-gray-500">
-                            {r.threshold} {r.satuan}
+
+                          <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">
+                            {r.threshold_min_besar > 0 ? (
+                              <div>
+                                <div className="font-semibold text-suka-brown">
+                                  {formatStok(r.threshold_min_besar, r.satuan)}
+                                </div>
+                                <div className="text-[10px] text-suka-gray-400">
+                                  {r.is_threshold_hq_override ? 'Setting HQ' : 'Default'}
+                                </div>
+                              </div>
+                            ) : (
+                              <span className="text-suka-gray-400">—</span>
+                            )}
                           </td>
-                          <td className="py-3.5 px-5 text-right font-bold text-suka-brown">
-                            {r.days_left != null ? (
-                              <span className={r.days_left <= 3 ? 'text-red-600 font-extrabold' : 'text-suka-brown'}>
-                                {r.days_left} hari
+
+                          <td className="py-2.5 px-3 text-right font-semibold text-suka-gray-600 tabular-nums whitespace-nowrap">
+                            {r.rata_keluar_harian_besar > 0.001
+                              ? `${formatStok(r.rata_keluar_harian_besar, r.satuan)} / hr`
+                              : '—'}
+                          </td>
+
+                          <td className="py-2.5 px-3 text-center tabular-nums whitespace-nowrap">
+                            {r.ketahanan_hari !== null ? (
+                              <span
+                                className={`font-extrabold ${
+                                  r.ketahanan_hari < 3
+                                    ? 'text-red-700'
+                                    : r.ketahanan_hari <= r.target_hari
+                                      ? 'text-amber-800'
+                                      : 'text-emerald-700'
+                                }`}
+                              >
+                                {r.ketahanan_hari.toFixed(1)} hari
                               </span>
                             ) : (
-                              <span className="text-suka-gray-300">—</span>
+                              <span className="text-suka-gray-400">—</span>
                             )}
                           </td>
-                          <td className="py-3.5 px-5 text-right font-semibold text-suka-gray-600 whitespace-nowrap">
-                            {r.permintaan_pending ? formatStok(
-                              r.permintaan_pending,
-                              r.satuan,
-                              r.bahan_baku?.satuan_tengah,
-                              r.bahan_baku?.faktor_tengah,
-                              r.bahan_baku?.satuan_kecil,
-                              r.bahan_baku?.faktor_tampilan
-                            ) : <span className="text-suka-gray-300">—</span>}
-                          </td>
-                          <td className="py-3.5 px-5 text-right font-semibold text-suka-gray-600 whitespace-nowrap">
-                            {r.sudah_dipesan ? formatStok(
-                              r.sudah_dipesan,
-                              r.satuan,
-                              r.bahan_baku?.satuan_tengah,
-                              r.bahan_baku?.faktor_tengah,
-                              r.bahan_baku?.satuan_kecil,
-                              r.bahan_baku?.faktor_tampilan
-                            ) : <span className="text-suka-gray-300">—</span>}
-                          </td>
-                          <td className="py-3.5 px-5 text-right font-black text-suka-brown whitespace-nowrap text-sm bg-suka-cream/20">
-                            {formatStok(
-                              r.qty_saran,
-                              r.satuan,
-                              r.bahan_baku?.satuan_tengah,
-                              r.bahan_baku?.faktor_tengah,
-                              r.bahan_baku?.satuan_kecil,
-                              r.bahan_baku?.faktor_tampilan
+
+                          <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">
+                            <div className="font-semibold text-blue-700">
+                              {r.po_berjalan_besar > 0.01 ? formatStok(r.po_berjalan_besar, r.satuan) : '—'}
+                            </div>
+                            {r.po_menunggu_approval_besar > 0.01 && (
+                              <div className="text-[10px] text-amber-700 font-medium">
+                                +{formatStok(r.po_menunggu_approval_besar, r.satuan)} tunggu approval
+                              </div>
+                            )}
+                            {r.permintaan_pending_besar > 0.01 && (
+                              <div className="text-[10px] text-suka-gray-500">
+                                PR cabang: {formatStok(r.permintaan_pending_besar, r.satuan)}
+                              </div>
                             )}
                           </td>
-                          <td className="py-3.5 px-5 text-center whitespace-nowrap">
-                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border ${badgeMeta.bg} ${badgeMeta.text} ${badgeMeta.border} shadow-2xs`}>
-                              {isMendesak && <span className="w-1.5 h-1.5 rounded-full bg-red-600 animate-pulse" />}
-                              {badgeMeta.label}
+
+                          <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">
+                            {r.qty_saran > 0.01 ? (
+                              <div>
+                                <div className="font-extrabold text-suka-brown">
+                                  +{formatStok(r.qty_saran, r.satuan)}
+                                </div>
+                                {r.estimasi_po_rp > 0 && (
+                                  <div className="text-[10px] text-suka-gray-500">
+                                    Est. {rupiah(r.estimasi_po_rp)}
+                                  </div>
+                                )}
+                              </div>
+                            ) : r.status_stok === 'RENCANA_PO' && r.po_berjalan_besar > 0.01 ? (
+                              <span className="text-[11px] font-semibold text-blue-700">Cukup oleh PO berjalan</span>
+                            ) : (
+                              <span className="text-suka-gray-400">—</span>
+                            )}
+                          </td>
+
+                          <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${badge.bg} ${badge.text} ${badge.border}`}
+                            >
+                              {r.status_stok === 'KRITIS_PO' && <AlertTriangle className="w-3 h-3" />}
+                              {r.status_stok === 'RENCANA_PO' && <Clock className="w-3 h-3" />}
+                              {r.status_stok === 'AMAN' && <CheckCircle2 className="w-3 h-3" />}
+                              {r.status_stok === 'TIDAK_BERGERAK' && <PauseCircle className="w-3 h-3" />}
+                              <span>{badge.label}</span>
                             </span>
                           </td>
                         </tr>
@@ -361,4 +684,3 @@ export default function PerluDibeliPage() {
     </div>
   )
 }
-

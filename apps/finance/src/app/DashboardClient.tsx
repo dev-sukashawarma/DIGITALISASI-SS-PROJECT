@@ -19,6 +19,7 @@ import { ringkasGrup, lokasiGrup, GRUP_LABEL, URUTAN_GRUP, type GrupKas } from '
 import { isTestOutlet, isExcludedOutlet } from '@/lib/outletFilters'
 import { tanggal, rupiah } from '@/lib/format'
 import { TxStatusBadge } from '@/components/ui'
+import { PerluDibeliBanner } from '@/components/pembelian/PerluDibeliBanner'
 
 const container = {
   hidden: { opacity: 0 },
@@ -300,6 +301,11 @@ export default function DashboardClient() {
         animate="show"
         className="space-y-4"
       >
+        {/* Ringkasan Bahan Baku Butuh PO (Sinkron Siklus Gudang HQ) */}
+        <motion.div variants={itemAnim}>
+          <PerluDibeliBanner compact />
+        </motion.div>
+
         {/* Compact Filter Bar */}
         <motion.div
           variants={itemAnim}

@@ -1,7 +1,7 @@
 // @ts-nocheck
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Plus, Trash2, ArrowLeft, AlertCircle, ShoppingCart, Check } from 'lucide-react'
 import { useCreatePO, useSuppliers, useBahanBakuOptions, type POStatus } from '@/hooks/usePurchaseOrder'
@@ -28,14 +28,66 @@ export default function NewPOPage() {
   const [tanggalPo, setTanggalPo] = useState(() => new Date().toISOString().split('T')[0])
   const [catatan, setCatatan] = useState('')
   const [items, setItems] = useState<ItemRow[]>([{ bahan_baku_id: '', item_description: '', satuan_ad_hoc: '', qty_pesan: '', harga_pesan: '' }])
+  const [prefilledCount, setPrefilledCount] = useState(0)
 
   const isLoading = loadingSuppliers || loadingBahan
+
+  // Muat item usulan dari halaman Perlu Dibeli (?from=suggestion)
+  useEffect(() => {
+    if (loadingBahan) return
+    if (typeof window === 'undefined') return
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('from') !== 'suggestion') return
+
+    const raw = sessionStorage.getItem('po_draft_items')
+    if (!raw) return
+    try {
+      const parsed = JSON.parse(raw) as Array<{
+        bahan_baku_id?: string
+        qty?: number
+        harga_pesan?: number
+      }>
+      if (!Array.isArray(parsed) || parsed.length === 0) return
+
+      const prefilled: ItemRow[] = parsed
+        .filter((p) => p.bahan_baku_id && Number(p.qty) > 0)
+        .map((p) => {
+          const bahan = bahanList.find((b) => b.id === p.bahan_baku_id)
+          const harga =
+            Number(p.harga_pesan) > 0
+              ? Number(p.harga_pesan)
+              : bahan?.harga_beli
+                ? Number(bahan.harga_beli)
+                : 0
+          return {
+            bahan_baku_id: String(p.bahan_baku_id),
+            item_description: '',
+            satuan_ad_hoc: '',
+            qty_pesan: String(Math.round(Number(p.qty) * 100) / 100),
+            harga_pesan: harga > 0 ? String(Math.round(harga)) : '',
+          }
+        })
+
+      if (prefilled.length > 0) {
+        setItems(prefilled)
+        setPrefilledCount(prefilled.length)
+        setCatatan((prev) => prev || 'Dibuat dari Usulan Perlu Dibeli (Siklus Gudang HQ)')
+        sessionStorage.removeItem('po_draft_items')
+      }
+    } catch {
+      // Abaikan payload sessionStorage yang tidak valid
+    }
+  }, [loadingBahan, bahanList])
 
   function handleSupplierChange(id: string) {
     setSupplierId(id)
     const s = suppliers.find(s => s.id === id)
     setSupplierNama(s?.nama ?? '')
-    
+
+    // Jangan timpa daftar barang jika sudah diisi dari usulan Perlu Dibeli atau sudah ada qty terisi
+    const hasFilledItems = prefilledCount > 0 || items.some(it => it.bahan_baku_id && parseFloat(it.qty_pesan) > 0)
+    if (hasFilledItems) return
+
     if (s && s.bahan_baku_ids && s.bahan_baku_ids.length > 0) {
       const newItems = s.bahan_baku_ids.map(bId => {
         const bahan = bahanList.find(b => b.id === bId)
@@ -122,6 +174,15 @@ export default function NewPOPage() {
           description="Formulir pengadaan barang untuk diterbitkan ke supplier atau diajukan ke finance."
         />
       </div>
+
+      {prefilledCount > 0 && (
+        <div className="px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium flex items-center gap-2.5">
+          <ShoppingCart className="w-4 h-4 text-suka-orange shrink-0" />
+          <span>
+            <strong>{prefilledCount} bahan baku</strong> otomatis dimuat dari halaman <strong>Perlu Dibeli</strong>. Silakan pilih Supplier dan sesuaikan qty atau harga bila perlu.
+          </span>
+        </div>
+      )}
 
       {isLoading ? (
         <div className="flex justify-center py-16"><Spinner className="w-8 h-8 text-suka-orange" /></div>

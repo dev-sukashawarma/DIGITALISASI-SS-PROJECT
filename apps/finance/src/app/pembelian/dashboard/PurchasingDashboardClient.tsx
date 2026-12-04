@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import CountUp from 'react-countup'
+import { PerluDibeliBanner } from '@/components/pembelian/PerluDibeliBanner'
 
 export function PurchasingDashboardClient() {
   const now = new Date()
@@ -231,6 +232,9 @@ export function PurchasingDashboardClient() {
               </motion.div>
             </Link>
           </div>
+
+          {/* Bahan Baku Butuh PO (Sinkron Siklus Gudang HQ) */}
+          <PerluDibeliBanner />
 
           {/* Quick Operations Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

@@ -132,7 +132,7 @@ const FINANCE_NAV_GROUPS: NavGroup[] = [
       { href: '/laporan/target-harian', label: 'Target Harian', icon: Target },
       { href: '/laporan/bonus-crew', label: 'Bonus Crew', icon: UserCheck },
       { href: '/laporan/waste', label: 'Kerugian Waste', icon: TrendingDown },
-      { href: '/laporan/pembelian', label: 'Tren Pembelian Bahan', icon: BarChart3 },
+      { href: '/laporan/pembelian', label: 'Belanja Bahan Baku', icon: BarChart3 },
       { href: '/eom-closing', label: 'EOM Closing Satelit', icon: FileCheck },
     ],
   },

@@ -25,8 +25,8 @@ export const GRUP_TAB: TabRute[][] = [
   ],
   [
     { href: '/pembelian/laporan', label: 'Realisasi PO' },
-    { href: '/laporan/pembelian', label: 'Tren bulanan' },
-    { href: '/pembelian/harga', label: 'Harga bahan' },
+    { href: '/laporan/pembelian', label: 'Belanja bahan' },
+    { href: '/pembelian/harga', label: 'Fluktuasi harga' },
   ],
 ]
 

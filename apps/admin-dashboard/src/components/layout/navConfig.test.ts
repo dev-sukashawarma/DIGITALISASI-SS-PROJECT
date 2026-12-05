@@ -73,7 +73,6 @@ const BASELINE_ROUTES: Record<Role, string[]> = {
     '/dashboard/owner/waste',
     '/dashboard/panduan',
     '/dashboard/pembelian',
-    '/dashboard/pembelian/harga',
     '/dashboard/pembelian/perlu-dibeli',
     '/dashboard/pembelian/permintaan',
     '/dashboard/pembelian/supplier',
@@ -156,7 +155,6 @@ const BASELINE_ROUTES: Record<Role, string[]> = {
   PURCHASING: [
     '/dashboard/bahan-baku',
     '/dashboard/pembelian',
-    '/dashboard/pembelian/harga',
     '/dashboard/pembelian/perlu-dibeli',
     '/dashboard/pembelian/permintaan',
     '/dashboard/pembelian/supplier',

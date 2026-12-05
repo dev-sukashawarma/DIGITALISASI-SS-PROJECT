@@ -123,7 +123,7 @@ export default function WastePage() {
         <div className="p-4 bg-amber-50 text-amber-800 rounded-2xl border border-amber-200 text-xs font-semibold flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />
           <span>
-            Rentang tanggal terlalu panjang — data dipotong di 1.000 baris. Persempit rentang tanggal untuk melihat akurasi
+            Rentang tanggal terlalu panjang — data dipotong di 50.000 baris. Persempit rentang tanggal untuk melihat akurasi
             angka lengkap.
           </span>
         </div>

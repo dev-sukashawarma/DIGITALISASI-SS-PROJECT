@@ -6,13 +6,12 @@ import type { PeriodFilterValue } from '@/lib/types'
 import type { WasteSummaryRow } from '@/lib/wasteMetrics'
 import { isTestOutlet, TEST_OUTLET_ID } from '@/lib/outletFilters'
 
-// RPC tak punya LIMIT dan mengembalikan ~250 baris/bulan — rentang custom di
-// atas ~4 bulan bisa menyentuh cap 1.000 baris PostgREST yang sama seperti
-// query mentah lain di app ini. RPC-nya sendiri TIDAK diubah (butuh migration
-// produksi lagi); sebagai gantinya kita deteksi cap-nya di sini (raw.length
-// >= RPC_ROW_CAP) dan expose `truncated` supaya halaman bisa menampilkan
-// peringatan alih-alih angka yang diam-diam salah.
-const RPC_ROW_CAP = 1000
+// Hasil RPC kena cap 1.000 baris PostgREST (November 2026 sudah >1.000 baris
+// sebulan). Diambil per halaman sampai habis dengan urutan unik — grain RPC =
+// satu baris per (outlet, bahan, alasan, tanggal). `truncated` hanya true bila
+// batas pengaman MAX_PAGES tersentuh.
+const PAGE_SIZE = 1000
+const MAX_PAGES = 50
 
 /**
  * Agregat waste APPROVED dari get_waste_summary_v2 (owner/admin only).
@@ -35,13 +34,25 @@ export function useWasteSummary(
     queryKey: ['waste_summary_v2', from, to, filter.outletId],
     staleTime: 2 * 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_waste_summary_v2', {
-        p_from: from,
-        p_to: to,
-      })
-      if (error) throw error
-      const raw = data ?? []
-      const truncated = raw.length >= RPC_ROW_CAP
+      const raw: any[] = []
+      let truncated = false
+      for (let page = 0; ; page++) {
+        if (page >= MAX_PAGES) {
+          truncated = true
+          break
+        }
+        const { data, error } = await supabase
+          .rpc('get_waste_summary_v2', { p_from: from, p_to: to })
+          .order('tanggal', { ascending: true })
+          .order('outlet_id', { ascending: true })
+          .order('bahan_baku_id', { ascending: true })
+          .order('reason', { ascending: true })
+          .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1)
+        if (error) throw error
+        const batch = data ?? []
+        raw.push(...batch)
+        if (batch.length < PAGE_SIZE) break
+      }
       let rows: WasteSummaryRow[] = raw
         .filter((r: any) => r.outlet_id !== TEST_OUTLET_ID && !isTestOutlet(r.outlet_id))
         .map((r: any) => ({

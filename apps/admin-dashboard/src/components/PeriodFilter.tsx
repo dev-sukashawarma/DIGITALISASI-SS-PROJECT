@@ -178,7 +178,7 @@ function CustomDateRangePopover({
 const DEFAULT_PRESETS: Preset[] = ['yesterday', 'today', 'last_month', 'this_month']
 
 export function PeriodFilter({
-  value, onChange, outlets, lockedOutletId, hideSource, hideOutlet, isLoading, presets = DEFAULT_PRESETS
+  value, onChange, outlets, lockedOutletId, hideSource, hideOutlet, isLoading, presets = DEFAULT_PRESETS, includeGudang
 }: {
   value: PeriodFilterValue
   onChange: (v: PeriodFilterValue) => void
@@ -188,6 +188,8 @@ export function PeriodFilter({
   /** Sembunyikan pemilih outlet sepenuhnya — untuk layar yang memang hanya
    *  punya satu arti, mis. Laba Rugi Global yang selalu seluruh outlet. */
   hideOutlet?: boolean
+  /** Teruskan ke OutletCombobox: tampilkan grup Gudang. */
+  includeGudang?: boolean
   isLoading?: boolean
   /** Tombol preset yang ditampilkan, berurutan. Default = empat tombol lama. */
   presets?: Preset[]
@@ -274,6 +276,7 @@ export function PeriodFilter({
               value={value.outletId}
               outlets={outlets || []}
               includeAll={!outlets || outlets.length > 1}
+              includeGudang={includeGudang}
               periodeMulai={value.from}
               onChange={(outletId) => onChange({ ...value, outletId: outletId as PeriodFilterValue['outletId'] })}
             />

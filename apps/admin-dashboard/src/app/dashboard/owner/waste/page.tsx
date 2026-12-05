@@ -108,7 +108,7 @@ export default function WastePage() {
         description="Rincian waste bahan baku yang sudah disetujui (approved) & evaluasi efisiensi operasional"
         icon={Trash2}
       >
-        <PeriodFilter value={filter} onChange={setFilter} outlets={outlets} lockedOutletId={lockedOutletId} hideSource />
+        <PeriodFilter value={filter} onChange={setFilter} outlets={outlets} lockedOutletId={lockedOutletId} hideSource includeGudang />
       </PageHeader>
 
       {/* Error / Alert Notices */}

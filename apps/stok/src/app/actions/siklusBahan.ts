@@ -8,6 +8,7 @@ import { GUDANG_PUSAT_ID } from '@/lib/stok/outletPapan'
 import { isBahanOpname } from '@/lib/stok/opnameScope'
 import { batasHariWIB } from '@/lib/stok/jendelaRentangOpname'
 import { fetchAllPagesKeyset } from '@/lib/stok/jurnal/keyset'
+import { buatPenentuSkala, type TransisiSkala } from '@/lib/stok/jurnal/skalaBaris'
 import { isMutasiOrder } from '@/lib/stok/mutasiOrder'
 import { isInboundAdjustment } from '@/lib/stok/klasifikasiMutasi'
 import {
@@ -212,7 +213,7 @@ export async function fetchSiklusBahanAction(params: {
     const hMinus1 = geserHariYmd(startDate, -1)
 
     // 1. Master bahan baku, harga, saldo HQ, & opname HQ finalized (H-1 .. endDate)
-    const [hqRes, bahanRes, hargaRes, balanceRes, opnameRes] = await Promise.all([
+    const [hqRes, bahanRes, hargaRes, balanceRes, opnameRes, transisiRes] = await Promise.all([
       serviceClient.from('outlets').select('id, name').eq('id', GUDANG_PUSAT_ID).maybeSingle(),
       serviceClient
         .from('bahan_baku')
@@ -231,9 +232,11 @@ export async function fetchSiklusBahanAction(params: {
         .lte('tanggal', endDate)
         .order('tanggal', { ascending: true })
         .order('created_at', { ascending: true }),
+      // Skala per BARIS ledger (lihat lib/stok/jurnal/skalaBaris). Satu outlet: < 1000 baris.
+      serviceClient.rpc('transisi_skala_ledger', { p_outlet_ids: [GUDANG_PUSAT_ID] }),
     ])
 
-    const batch1Err = bahanRes.error || hargaRes.error || balanceRes.error || opnameRes.error
+    const batch1Err = bahanRes.error || hargaRes.error || balanceRes.error || opnameRes.error || transisiRes.error
     if (batch1Err) return { data: null, error: batch1Err.message }
 
     const hqName = hqRes.data?.name || 'GUDANG PUSAT (HQ)'
@@ -271,19 +274,30 @@ export async function fetchSiklusBahanAction(params: {
       })
     }
 
-    const notGramOB = new Set<string>()
     const currentBalanceMap = new Map<string, number>()
     for (const bal of (balanceRes.data ?? []) as any[]) {
       const k = `${bal.outlet_id}|${bal.bahan_baku_id}`
-      if (bal.saldo_is_gram === false) notGramOB.add(k)
       const f = faktorMap.get(bal.bahan_baku_id) || 1
       const rawSaldo = Number(bal.saldo) || 0
       currentBalanceMap.set(k, bal.saldo_is_gram === false && f > 1 ? rawSaldo * f : rawSaldo)
     }
 
-    const normalizeOB = (outletId: string, bahanId: string, raw: number | string | null | undefined) => {
+    // Baris ledger dinormalisasi menurut waktunya (sebelum opname_selisih pertama = satuan
+    // besar), bukan status skala hari ini. kolom 'sebelum' = saldo_sebelum.
+    const skala = buatPenentuSkala((transisiRes.data ?? []) as TransisiSkala[])
+    const normalizeOB = (
+      outletId: string,
+      bahanId: string,
+      raw: number | string | null | undefined,
+      createdAt: string | null | undefined,
+      kolom: 'qty' | 'sebelum' = 'qty',
+    ) => {
       const n = Number(raw) || 0
-      if (!notGramOB.has(`${outletId}|${bahanId}`)) return n
+      const besar =
+        kolom === 'sebelum'
+          ? skala.saldoSebelumSkalaBesar(outletId, bahanId, createdAt)
+          : skala.barisSkalaBesar(outletId, bahanId, createdAt)
+      if (!besar) return n
       const f = faktorMap.get(bahanId) || 1
       return f > 1 ? n * f : n
     }
@@ -350,7 +364,7 @@ export async function fetchSiklusBahanAction(params: {
       outlet_id: r.outlet_id,
       bahan_baku_id: r.bahan_baku_id,
       tipe: r.tipe,
-      qty: normalizeOB(r.outlet_id, r.bahan_baku_id, r.qty),
+      qty: normalizeOB(r.outlet_id, r.bahan_baku_id, r.qty, r.created_at),
       catatan: r.catatan ?? null,
       ref_order_id: r.ref_order_id ?? null,
       ref_waste_id: r.ref_waste_id ?? null,
@@ -383,7 +397,7 @@ export async function fetchSiklusBahanAction(params: {
     for (const r of rawLedger) {
       const k = `${GUDANG_PUSAT_ID}|${r.bahan_baku_id}`
       if (!saldoAwalMap.has(k) && r.saldo_sebelum !== null && r.saldo_sebelum !== undefined) {
-        saldoAwalMap.set(k, normalizeOB(GUDANG_PUSAT_ID, r.bahan_baku_id, r.saldo_sebelum))
+        saldoAwalMap.set(k, normalizeOB(GUDANG_PUSAT_ID, r.bahan_baku_id, r.saldo_sebelum, r.created_at, 'sebelum'))
       }
     }
 
@@ -412,7 +426,7 @@ export async function fetchSiklusBahanAction(params: {
         for (const row of (prevLed ?? []) as any[]) {
           const k = `${GUDANG_PUSAT_ID}|${row.bahan_baku_id}`
           if (!saldoAwalMap.has(k) && row.saldo_sesudah !== null && row.saldo_sesudah !== undefined) {
-            saldoAwalMap.set(k, normalizeOB(GUDANG_PUSAT_ID, row.bahan_baku_id, row.saldo_sesudah))
+            saldoAwalMap.set(k, normalizeOB(GUDANG_PUSAT_ID, row.bahan_baku_id, row.saldo_sesudah, row.created_at))
           }
         }
       }
@@ -582,7 +596,7 @@ export async function fetchDetailSiklusBahanAction(params: {
     const endIso = batasHariWIB(endDate).akhirIso
     const hMinus1 = geserHariYmd(startDate, -1)
 
-    const [bahanRes, hargaRes, hqRes, balanceRes, poItemsRes, sjRes, opnameRes, vendorSaldoRes] = await Promise.all([
+    const [bahanRes, hargaRes, hqRes, balanceRes, poItemsRes, sjRes, opnameRes, vendorSaldoRes, transisiRes] = await Promise.all([
       serviceClient.from('bahan_baku').select('id, faktor_tampilan').eq('id', bahanBakuId).maybeSingle(),
       serviceClient
         .from('bahan_baku_harga')
@@ -626,6 +640,7 @@ export async function fetchDetailSiklusBahanAction(params: {
         .order('tanggal', { ascending: true })
         .order('created_at', { ascending: true }),
       serviceClient.rpc('saldo_vendor_gudang', { p_bahan_ids: [bahanBakuId] }),
+      serviceClient.rpc('transisi_skala_ledger', { p_outlet_ids: [GUDANG_PUSAT_ID], p_bahan_ids: [bahanBakuId] }),
     ])
 
     const detailErr =
@@ -691,12 +706,23 @@ export async function fetchDetailSiklusBahanAction(params: {
     sjList.sort((a, b) => b.created_at.localeCompare(a.created_at))
 
     // 3. Posisi Stok & Opname Gudang HQ
+    // Saldo hari ini memakai skala hari ini; baris ledger memakai skala menurut waktunya.
     const isNotGram = balanceRes.data?.saldo_is_gram === false
     const rawCurrentSaldo = Number(balanceRes.data?.saldo) || 0
     const currentSaldoHq = isNotGram && faktor > 1 ? rawCurrentSaldo * faktor : rawCurrentSaldo
-    const normHq = (val: number | string | null | undefined) => {
+    if (transisiRes.error) return { data: null, error: transisiRes.error.message }
+    const skala = buatPenentuSkala((transisiRes.data ?? []) as TransisiSkala[])
+    const normHq = (
+      val: number | string | null | undefined,
+      createdAt: string | null | undefined,
+      kolom: 'qty' | 'sebelum' = 'qty',
+    ) => {
       const n = Number(val) || 0
-      return isNotGram && faktor > 1 ? n * faktor : n
+      const besar =
+        kolom === 'sebelum'
+          ? skala.saldoSebelumSkalaBesar(GUDANG_PUSAT_ID, bahanBakuId, createdAt)
+          : skala.barisSkalaBesar(GUDANG_PUSAT_ID, bahanBakuId, createdAt)
+      return besar && faktor > 1 ? n * faktor : n
     }
 
     const ledgerItemRows = await fetchAllPagesKeyset<any>(
@@ -771,10 +797,10 @@ export async function fetchDetailSiklusBahanAction(params: {
     const keluarDates: string[] = []
     for (const r of ledgerItemRows) {
       if (awalHq === null && r.saldo_sebelum !== null && r.saldo_sebelum !== undefined) {
-        awalHq = normHq(r.saldo_sebelum)
+        awalHq = normHq(r.saldo_sebelum, r.created_at, 'sebelum')
       }
       if (r.tipe === 'opname_selisih') continue
-      const q = normHq(r.qty)
+      const q = normHq(r.qty, r.created_at)
       const ymdWib = isoToWibYmd(r.created_at)
       let delta = 0
       if (isMutasiOrder({ tipe: r.tipe, ref_order_id: r.ref_order_id })) {
@@ -827,7 +853,7 @@ export async function fetchDetailSiklusBahanAction(params: {
     if (awalHq === null && isHistorical) {
       const { data: prevOne } = await serviceClient
         .from('ledger_stok')
-        .select('saldo_sesudah')
+        .select('saldo_sesudah, created_at')
         .eq('outlet_id', GUDANG_PUSAT_ID)
         .eq('bahan_baku_id', bahanBakuId)
         .lt('created_at', startIso)
@@ -835,7 +861,7 @@ export async function fetchDetailSiklusBahanAction(params: {
         .limit(1)
         .maybeSingle()
       if (prevOne && prevOne.saldo_sesudah !== null && prevOne.saldo_sesudah !== undefined) {
-        awalHq = normHq(prevOne.saldo_sesudah)
+        awalHq = normHq(prevOne.saldo_sesudah, prevOne.created_at)
       } else {
         awalHq = 0
       }

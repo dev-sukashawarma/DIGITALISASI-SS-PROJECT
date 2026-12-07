@@ -9,6 +9,7 @@ interface MyOutletData {
   outletId: string | null
   outletName: string | null
   outletRegion: string | null
+  staffName: string | null
   isBlocked: boolean
   blockedReason: string
 }
@@ -30,11 +31,11 @@ async function fetchMyOutletFromNetwork(): Promise<MyOutletData> {
   }
 
   if (!userId) {
-    return { outletId: '550e8400-e29b-41d4-a716-446655440001', outletName: 'Pusat (Kiosk)', outletRegion: null, isBlocked: false, blockedReason: '' }
+    return { outletId: '550e8400-e29b-41d4-a716-446655440001', outletName: 'Pusat (Kiosk)', outletRegion: null, staffName: null, isBlocked: false, blockedReason: '' }
   }
 
   const { data: profile, error } = await supabase.from('outlet_staff')
-    .select('role, outlet_id, is_active, inactive_reason, outlets!outlet_staff_outlet_id_fkey(name, region, is_active, status, inactive_reason)')
+    .select('name, role, outlet_id, is_active, inactive_reason, outlets!outlet_staff_outlet_id_fkey(name, region, is_active, status, inactive_reason)')
     .eq('id', userId).single()
 
   // Error jaringan/DB (mis. offline) ' lempar supaya fallback cache dipakai.
@@ -44,7 +45,7 @@ async function fetchMyOutletFromNetwork(): Promise<MyOutletData> {
   }
 
   if (!profile) {
-    return { outletId: null, outletName: null, outletRegion: null, isBlocked: false, blockedReason: '' }
+    return { outletId: null, outletName: null, outletRegion: null, staffName: null, isBlocked: false, blockedReason: '' }
   }
 
   let isBlocked = false
@@ -101,10 +102,15 @@ async function fetchMyOutletFromNetwork(): Promise<MyOutletData> {
     outletName = 'Pusat (Kiosk)'
   }
 
+  const staffName = typeof (profile as any).name === 'string' && (profile as any).name.trim()
+    ? (profile as any).name.trim()
+    : null
+
   return {
     outletId,
     outletName,
     outletRegion,
+    staffName,
     isBlocked,
     blockedReason,
   }
@@ -150,6 +156,7 @@ export function useMyOutlet() {
     outletId: data?.outletId ?? null,
     outletName: data?.outletName ?? null,
     outletRegion: data?.outletRegion ?? null,
+    staffName: data?.staffName ?? null,
     loaded: isFetched,
     isBlocked: data?.isBlocked ?? false,
     blockedReason: data?.blockedReason ?? '',

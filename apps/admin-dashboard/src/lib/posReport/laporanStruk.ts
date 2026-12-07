@@ -15,6 +15,7 @@ import {
   computeRekapStrukBase,
   filterRekapStrukOrders,
   normalizeCashierName,
+  resolveRecapCashierName,
   toSkipKindFilter,
   type SkipKindFilter,
 } from '@/lib/posReport/rekapStruk'
@@ -157,7 +158,7 @@ async function getPreparedRekapStruk(rawReq: RekapStrukRequest, scope: CakupanLa
   const includesToday = from <= today && today <= req.to
 
   const key = [
-    'rekap-struk-v3',
+    'rekap-struk-v4',
     scopeKey,
     from,
     req.to,
@@ -329,7 +330,7 @@ async function getPreparedDetailKasirStruk(rawReq: DetailKasirStrukRequest, scop
   const includesToday = from <= today && today <= req.to
 
   const key = [
-    'rekap-struk-detail-v1',
+    'rekap-struk-detail-v2',
     scopeKey,
     from,
     req.to,
@@ -356,7 +357,7 @@ async function getPreparedDetailKasirStruk(rawReq: DetailKasirStrukRequest, scop
 
     // Filter super cepat hanya untuk 1 outlet dan 1 kasir target sebelum agregasi
     const outletOrders = selectReportOrders(ordersRes.pos, [], [req.outletId]).filter(
-      (o) => normalizeCashierName(o.cashier_name) === req.cashierName
+      (o) => resolveRecapCashierName(o) === req.cashierName
     )
 
     const base = computeRekapStrukBase({

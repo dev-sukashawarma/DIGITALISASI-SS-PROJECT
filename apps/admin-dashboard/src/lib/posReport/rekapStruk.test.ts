@@ -4,6 +4,7 @@ import {
   computeRekapStrukBase,
   filterRekapStrukOrders,
   isOfflineOrWebsiteOrder,
+  resolveRecapCashierName,
   toSkipKindFilter,
 } from './rekapStruk'
 import type { OrderRow } from './compute'
@@ -20,7 +21,7 @@ function makeOrder(overrides: Partial<OrderRow> = {}): OrderRow {
     channel: overrides.channel ?? 'pos_kasir',
     sales_source: overrides.sales_source ?? 'pos',
     customer_name: overrides.customer_name ?? 'Pelanggan Walk-In',
-    cashier_name: overrides.cashier_name ?? 'HENDRIYAWAN',
+    cashier_name: 'cashier_name' in overrides ? overrides.cashier_name : 'HENDRIYAWAN',
     customer_receipt_print_count: overrides.customer_receipt_print_count ?? 0,
     kitchen_receipt_print_count: overrides.kitchen_receipt_print_count ?? 0,
     customer_receipt_skipped: overrides.customer_receipt_skipped ?? false,
@@ -224,5 +225,35 @@ describe('rekapStruk — klasifikasi & agregasi kepatuhan cetak struk', () => {
     })
     expect(filteredByAm.rows).toHaveLength(3)
     expect(filteredByAm.totalAmount).toBe(54000 + 42000 + 48000)
+  })
+
+  it('melabeli order Website Online tanpa cashier_name sebagai Order Website (Tanpa Kasir)', () => {
+    const webOrder = makeOrder({
+      id: 'web-1',
+      channel: 'online',
+      sales_source: 'online',
+      cashier_name: null,
+      customer_receipt_print_count: 1,
+    })
+    const offlineNoCashier = makeOrder({
+      id: 'off-1',
+      channel: 'pos_kasir',
+      sales_source: 'pos',
+      cashier_name: '',
+      customer_receipt_print_count: 1,
+    })
+
+    expect(resolveRecapCashierName(webOrder)).toBe('Order Website (Tanpa Kasir)')
+    expect(resolveRecapCashierName(offlineNoCashier)).toBe('Tanpa Nama Kasir')
+
+    const res = computeRekapStrukBase({
+      orders: [webOrder, offlineNoCashier],
+      outlets: [{ id: 'out-1', name: 'Mitra Karawaci', type: 'mitra', amName: 'Mulyadi' }],
+      selectedChannels: ['all'],
+    })
+    expect(res.cashierRecap.map((c) => c.cashierName)).toEqual([
+      'Order Website (Tanpa Kasir)',
+      'Tanpa Nama Kasir',
+    ])
   })
 })

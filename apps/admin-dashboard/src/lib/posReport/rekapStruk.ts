@@ -310,6 +310,23 @@ export function normalizeCashierName(raw?: string | null): string {
   return trimmed.length > 0 ? trimmed : 'Tanpa Nama Kasir'
 }
 
+export function resolveRecapCashierName(
+  order: Partial<
+    Pick<OrderRow, 'cashier_name' | 'channel' | 'sales_source' | 'customer_name' | 'is_endorse'>
+  >
+): string {
+  const trimmed = (order.cashier_name || '').trim()
+  if (trimmed.length > 0) return trimmed
+  const src = resolveOrderSource(
+    order.channel,
+    order.sales_source,
+    order.customer_name,
+    order.is_endorse
+  ).key.toLowerCase()
+  if (src === 'online') return 'Order Website (Tanpa Kasir)'
+  return 'Tanpa Nama Kasir'
+}
+
 export interface ComputeRekapStrukInput {
   orders: OrderRow[]
   outlets: { id: string; name: string; type?: string | null; amName?: string | null }[]
@@ -415,7 +432,7 @@ export function computeRekapStrukBase({
     }
     const cls = classifyOrderReceipt(o)
     const amount = Number(o.total_amount) || 0
-    const cashierName = normalizeCashierName(o.cashier_name)
+    const cashierName = resolveRecapCashierName(o)
 
     const enriched: RekapStrukOrderRow = {
       ...o,

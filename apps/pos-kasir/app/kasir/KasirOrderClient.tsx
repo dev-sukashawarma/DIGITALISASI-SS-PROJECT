@@ -650,7 +650,7 @@ export default function KasirOrderClient({
   useEffect(() => {
     handlersRef.current = { cancelOrder, markAsPreparing, handlePrintCustomerOnly, markAsCompleted, setReprintTargetOrder, deleteLocalOrder, retryLocalOrderSync }
   })
-  const { outletId: clientOutletId, outletName } = useMyOutlet()
+  const { outletId: clientOutletId, outletName, staffName } = useMyOutlet()
   const { brandLogo, userBrandLogo } = useBrand()
   const customerLogo = userBrandLogo || brandLogo
   const { device, isConnecting } = usePrinterStore()
@@ -984,10 +984,23 @@ export default function KasirOrderClient({
     }
   }
 
+  function withMissingCashier(
+    order: { cashier_name?: string | null } | undefined,
+    patch: Record<string, any>
+  ) {
+    if (staffName && !(order?.cashier_name || '').trim()) {
+      return { ...patch, cashier_name: staffName }
+    }
+    return patch
+  }
+
   // Mark as Preparing
   async function markAsPreparing(order: ParsedOrder) {
     postToNative({ type: 'haptic', style: 'success' })
-    const success = await applyStatusChange(order.id, { status: 'preparing', kitchen_receipt_printed: true })
+    const success = await applyStatusChange(
+      order.id,
+      withMissingCashier(order, { status: 'preparing', kitchen_receipt_printed: true })
+    )
     if (!success) return
     queryClient.invalidateQueries({ queryKey: ['orders', outletId] })
 
@@ -1037,7 +1050,7 @@ export default function KasirOrderClient({
     }
 
     postToNative({ type: 'haptic', style: 'success' })
-    const success = await applyStatusChange(id, { status: 'completed' })
+    const success = await applyStatusChange(id, withMissingCashier(targetOrder, { status: 'completed' }))
     if (!success) return false
     queryClient.invalidateQueries({ queryKey: ['orders', outletId] })
     queryClient.invalidateQueries({ queryKey: ['target_progress', outletId] })
@@ -1117,7 +1130,10 @@ export default function KasirOrderClient({
 
     try {
       await printReceipt(receiptData)
-      const success = await applyStatusChange(order.id, { customer_receipt_printed: true })
+      const success = await applyStatusChange(
+        order.id,
+        withMissingCashier(order, { customer_receipt_printed: true })
+      )
       if (success) {
         queryClient.invalidateQueries({ queryKey: ['orders', outletId] })
       }
@@ -1127,7 +1143,10 @@ export default function KasirOrderClient({
         `Printer Terputus: ${err.message || 'Gagal mengirim data ke printer'}. Apakah Anda ingin menandai Struk Pelanggan sudah dicetak secara manual?`
       )
       if (confirmManual) {
-        await applyStatusChange(order.id, { customer_receipt_printed: true })
+        await applyStatusChange(
+          order.id,
+          withMissingCashier(order, { customer_receipt_printed: true })
+        )
         queryClient.invalidateQueries({ queryKey: ['orders', outletId] })
       }
     }

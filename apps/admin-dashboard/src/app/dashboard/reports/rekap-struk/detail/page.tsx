@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { createSupabaseServerClient, getVerifiedUserId } from '@suka/auth'
 import DetailKasirStrukView from './DetailKasirStrukView'
 import { laporanDetailKasirStrukUntukScope } from '@/lib/posReport/laporanStruk'
+import { toSkipKindFilter } from '@/lib/posReport/rekapStruk'
 import { isDateStr, jakartaDate } from '@/lib/ownerDashboardCache'
 
 export const dynamic = 'force-dynamic'
@@ -73,13 +74,15 @@ export default async function DetailKasirStrukPage({ searchParams }: DetailKasir
     backParams.toString() ? `?${backParams.toString()}` : ''
   }`
 
+  const initialSkipKindFilter = toSkipKindFilter(getStr(params.skipKind))
+
   const initialRequest = {
     outletId,
     cashierName,
     from,
     to,
     channels,
-    skipKindFilter: 'all_not_printed' as const,
+    skipKindFilter: initialSkipKindFilter,
     paymentMethod: 'all',
     search: '',
     sortDir: 'desc' as const,
@@ -109,6 +112,7 @@ export default async function DetailKasirStrukPage({ searchParams }: DetailKasir
       backHref={backHref}
       initialData={initialData}
       initialRequestKey={initialData ? JSON.stringify(initialRequest) : null}
+      initialSkipKindFilter={initialSkipKindFilter}
     />
   )
 }

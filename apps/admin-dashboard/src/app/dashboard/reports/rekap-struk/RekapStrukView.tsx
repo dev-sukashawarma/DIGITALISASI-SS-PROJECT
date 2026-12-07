@@ -151,7 +151,8 @@ export default function RekapStrukView({
   const [customStartDate, setCustomStartDate] = useState<string>(initialFilterState?.from || '')
   const [customEndDate, setCustomEndDate] = useState<string>(initialFilterState?.to || '')
 
-  // Table Search & Sort
+  // Table Filter, Search & Sort
+  const [showOnlyNotPrinted, setShowOnlyNotPrinted] = useState<boolean>(false)
   const [cashierSearch, setCashierSearch] = useState<string>('')
   const [cashierSortBy, setCashierSortBy] = useState<
     'notPrinted' | 'printed' | 'total' | 'printedRate' | 'cashierName' | 'outletName' | 'amName'
@@ -335,9 +336,9 @@ export default function RekapStrukView({
         .filter(Boolean)
         .join(', ') || 'Cabang Terpilih'
 
-  // Hanya tampilkan kasir yang tidak cetak struk (notPrintedOrders > 0), sesuai filter AM & pencarian
-  const filteredCashiers = useMemo(() => {
-    let list = cashierRecap.filter((c) => c.notPrintedOrders > 0)
+  // Filter AM & pencarian sebelum filter status cetak agar jumlah tab toggle tetap akurat
+  const amAndSearchFilteredCashiers = useMemo(() => {
+    let list = cashierRecap
 
     if (selectedAm !== 'all') {
       const qAm = selectedAm.toLowerCase()
@@ -353,6 +354,19 @@ export default function RekapStrukView({
           (c.amName && c.amName.toLowerCase().includes(q))
       )
     }
+
+    return list
+  }, [cashierRecap, selectedAm, cashierSearch])
+
+  const notPrintedCashierCount = useMemo(
+    () => amAndSearchFilteredCashiers.filter((c) => c.notPrintedOrders > 0).length,
+    [amAndSearchFilteredCashiers]
+  )
+
+  const filteredCashiers = useMemo(() => {
+    const list = showOnlyNotPrinted
+      ? amAndSearchFilteredCashiers.filter((c) => c.notPrintedOrders > 0)
+      : [...amAndSearchFilteredCashiers]
 
     list.sort((a, b) => {
       let diff = 0
@@ -375,7 +389,12 @@ export default function RekapStrukView({
     })
 
     return list
-  }, [cashierRecap, selectedAm, cashierSearch, cashierSortBy, cashierSortDir])
+  }, [amAndSearchFilteredCashiers, showOnlyNotPrinted, cashierSortBy, cashierSortDir])
+
+  const uniqueOutletsCount = useMemo(
+    () => new Set(filteredCashiers.map((c) => c.outletId)).size,
+    [filteredCashiers]
+  )
 
   // Footer totals for the filtered cashier recap table
   const cashierTableTotals = useMemo(() => {
@@ -437,7 +456,9 @@ export default function RekapStrukView({
             .join(', ')
 
       const filterParts: string[] = [
-        'Daftar Kasir Tidak Cetak Struk (Khusus Order Offline & Website)',
+        showOnlyNotPrinted
+          ? 'Daftar Kasir Tidak Cetak Struk (Khusus Order Offline & Website)'
+          : 'Daftar Rekap Cetak Struk Kasir & Outlet (Khusus Order Offline & Website)',
       ]
       if (selectedChannels.length > 0 && !selectedChannels.includes('all')) {
         filterParts.push(`Sumber: ${channelLabel}`)
@@ -454,6 +475,7 @@ export default function RekapStrukView({
         channelLabel,
         filterInfoLabel: filterParts.join('  ·  '),
         cashiers: filteredCashiers,
+        onlyNotPrinted: showOnlyNotPrinted,
       })
     } catch (err) {
       console.error('export PDF error:', err)
@@ -676,11 +698,38 @@ export default function RekapStrukView({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="text-base sm:text-lg font-extrabold text-[#2C1810]">
-              Daftar Kasir Tidak Cetak Struk
+              {showOnlyNotPrinted
+                ? 'Daftar Kasir Tidak Cetak Struk'
+                : 'Daftar Rekap Cetak Struk Kasir & Outlet'}
             </h2>
-            <span className="px-2.5 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 text-xs font-extrabold tabular-nums">
-              {filteredCashiers.length.toLocaleString('id-ID')} Kasir
+            <span className="px-2.5 py-0.5 rounded-full bg-stone-100 text-[#2C1810] border border-stone-200 text-xs font-extrabold tabular-nums">
+              {filteredCashiers.length.toLocaleString('id-ID')} Kasir ·{' '}
+              {uniqueOutletsCount.toLocaleString('id-ID')} Outlet
             </span>
+            <div className="inline-flex items-center bg-stone-100 p-0.5 rounded-xl border border-stone-200/80 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setShowOnlyNotPrinted(false)}
+                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer tabular-nums ${
+                  !showOnlyNotPrinted
+                    ? 'bg-white text-[#2C1810] shadow-2xs'
+                    : 'text-stone-500 hover:text-[#2C1810]'
+                }`}
+              >
+                Semua ({amAndSearchFilteredCashiers.length.toLocaleString('id-ID')})
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowOnlyNotPrinted(true)}
+                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer tabular-nums ${
+                  showOnlyNotPrinted
+                    ? 'bg-white text-red-700 shadow-2xs'
+                    : 'text-stone-500 hover:text-red-700'
+                }`}
+              >
+                Tidak Cetak ({notPrintedCashierCount.toLocaleString('id-ID')})
+              </button>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -863,10 +912,14 @@ export default function RekapStrukView({
                   <td colSpan={9} className="py-14 text-center">
                     <CheckCircle2 className="w-9 h-9 text-emerald-500 mx-auto mb-2" />
                     <div className="text-sm font-bold text-[#2C1810]">
-                      Tidak Ada Kasir yang Melewati Cetak Struk pada Filter Ini
+                      {showOnlyNotPrinted
+                        ? 'Tidak Ada Kasir yang Melewati Cetak Struk pada Filter Ini'
+                        : 'Tidak Ada Data Transaksi pada Filter Ini'}
                     </div>
                     <div className="text-xs text-stone-400 mt-0.5 font-medium">
-                      Seluruh transaksi pada filter yang dipilih telah dicetak struknya dengan tertib.
+                      {showOnlyNotPrinted
+                        ? 'Seluruh transaksi pada filter yang dipilih telah dicetak struknya dengan tertib.'
+                        : 'Coba ubah rentang tanggal, cabang, Area Manager, atau kata kunci pencarian.'}
                     </div>
                   </td>
                 </tr>
@@ -885,6 +938,7 @@ export default function RekapStrukView({
                     outlets: selectedOutlets.join(','),
                     am: selectedAm,
                     channels: selectedChannels.join(','),
+                    skipKind: cashier.notPrintedOrders > 0 ? 'all_not_printed' : 'all_tracked',
                   })
                   const detailHref = `/dashboard/reports/rekap-struk/detail?${detailParams.toString()}`
 
@@ -933,7 +987,13 @@ export default function RekapStrukView({
                       {/* Tidak Dicetak */}
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex flex-col items-end">
-                          <span className="inline-block px-2.5 py-0.5 rounded-lg bg-red-50 text-red-700 border border-red-200/80 font-bold text-xs tabular-nums">
+                          <span
+                            className={`inline-block px-2.5 py-0.5 rounded-lg border font-bold text-xs tabular-nums ${
+                              cashier.notPrintedOrders > 0
+                                ? 'bg-red-50 text-red-700 border-red-200/80'
+                                : 'bg-stone-100 text-stone-500 border-stone-200/80'
+                            }`}
+                          >
                             {cashier.notPrintedOrders.toLocaleString('id-ID')}
                           </span>
                           <span className="text-[10px] text-stone-400 font-medium mt-0.5">
@@ -951,7 +1011,11 @@ export default function RekapStrukView({
                           >
                             {cashier.printedRate}% Dicetak
                           </span>
-                          <span className="text-[11px] font-bold text-red-600 tabular-nums">
+                          <span
+                            className={`text-[11px] font-bold tabular-nums ${
+                              cashier.notPrintedOrders > 0 ? 'text-red-600' : 'text-stone-400'
+                            }`}
+                          >
                             ({cashier.notPrintedRate}% Tidak Cetak)
                           </span>
                         </div>
@@ -983,7 +1047,8 @@ export default function RekapStrukView({
               <tfoot className="bg-stone-50 border-t-2 border-stone-200 font-extrabold text-xs text-[#2C1810]">
                 <tr>
                   <td colSpan={4} className="py-3.5 px-4 uppercase tracking-wider">
-                    TOTAL ({filteredCashiers.length.toLocaleString('id-ID')} KASIR TIDAK CETAK STRUK)
+                    TOTAL ({filteredCashiers.length.toLocaleString('id-ID')} KASIR ·{' '}
+                    {uniqueOutletsCount.toLocaleString('id-ID')} OUTLET)
                   </td>
                   <td className="py-3.5 px-4 text-right tabular-nums text-sm">
                     {cashierTableTotals.totalOrders.toLocaleString('id-ID')}

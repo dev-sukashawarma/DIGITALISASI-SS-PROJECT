@@ -96,6 +96,7 @@ interface DetailKasirStrukViewProps {
   backHref: string
   initialData: Awaited<ReturnType<typeof getDetailKasirStrukReport>> | null
   initialRequestKey: string | null
+  initialSkipKindFilter?: SkipKindFilter
 }
 
 const STATUS_FILTER_OPTIONS: { value: SkipKindFilter; label: string }[] = [
@@ -116,6 +117,7 @@ export default function DetailKasirStrukView({
   backHref,
   initialData,
   initialRequestKey,
+  initialSkipKindFilter = 'all_not_printed',
 }: DetailKasirStrukViewProps) {
   const [data, setData] = useState<Awaited<ReturnType<typeof getDetailKasirStrukReport>> | null>(
     initialData
@@ -127,7 +129,7 @@ export default function DetailKasirStrukView({
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   // Detail Filters
-  const [skipKindFilter, setSkipKindFilter] = useState<SkipKindFilter>('all_not_printed')
+  const [skipKindFilter, setSkipKindFilter] = useState<SkipKindFilter>(initialSkipKindFilter)
   const [selectedChannel, setSelectedChannel] = useState<string>(
     initialChannels.length === 1 && initialChannels[0] !== 'all' ? initialChannels[0] : 'all'
   )

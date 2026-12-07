@@ -84,6 +84,7 @@ export interface RekapStrukPdfInput {
   channelLabel: string
   filterInfoLabel: string
   cashiers: CashierStrukRecapRow[]
+  onlyNotPrinted?: boolean
 }
 
 export function susunPdfRekapStruk(
@@ -145,7 +146,11 @@ export function susunPdfRekapStruk(
     doc.addImage(logo, 'PNG', M + 1.8, 7.3, 15.4, 15.4)
     xJudul = M + 24
   }
-  teks('REKAP KASIR TIDAK CETAK STRUK', xJudul, 14.2, { size: 18, bold: true, warna: PUTIH })
+  const onlyNotPrinted = input.onlyNotPrinted ?? true
+  const judulUtama = onlyNotPrinted
+    ? 'REKAP KASIR TIDAK CETAK STRUK'
+    : 'REKAP CETAK STRUK KASIR & OUTLET'
+  teks(judulUtama, xJudul, 14.2, { size: 18, bold: true, warna: PUTIH })
   teks(
     `SS Shawarma  ·  ${aman(input.filterInfoLabel)}`,
     xJudul,
@@ -192,7 +197,10 @@ export function susunPdfRekapStruk(
   // Strip Ringkasan di Atas Tabel
   const yS = 36
   const stripItems: [string, string][] = [
-    ['KASIR TIDAK CETAK STRUK', `${angka(input.cashiers.length)} kasir`],
+    [
+      onlyNotPrinted ? 'KASIR TIDAK CETAK STRUK' : 'TOTAL KASIR AKTIF',
+      `${angka(input.cashiers.length)} kasir`,
+    ],
     ['TOTAL TRANSAKSI KASIR', `${angka(sumTotalTrx)} transaksi`],
     ['STRUK DICETAK', `${angka(sumPrinted)} transaksi (${sumPrintedPct})`],
     ['STRUK TIDAK DICETAK', `${angka(sumNotPrinted)} transaksi (${sumNotPrintedPct})`],
@@ -218,7 +226,9 @@ export function susunPdfRekapStruk(
   // ── Tabel Rekap Cetak Struk per Kasir, Outlet & AM ──
   // Total lebar kolom = 10 + 48 + 52 + 35 + 24 + 24 + 24 + 32 + 24 = 273 mm (100% pas LK)
   const y = judulBagian(
-    'Tabel Rekap Kasir Tidak Cetak Struk (Order Offline & Website)',
+    onlyNotPrinted
+      ? 'Tabel Rekap Kasir Tidak Cetak Struk (Order Offline & Website)'
+      : 'Tabel Rekap Cetak Struk Kasir & Outlet (Order Offline & Website)',
     56.5,
     '% Struk Dicetak = (Struk Dicetak / Total Transaksi) x 100%'
   )
@@ -335,7 +345,7 @@ export function susunPdfRekapStruk(
       doc.rect(0, 0, W, 12, 'F')
       doc.setFillColor(...rgb(WARNA.oranye))
       doc.rect(0, 12, W, 0.6, 'F')
-      teks('REKAP KASIR TIDAK CETAK STRUK  ·  SS SHAWARMA', M, 7.8, {
+      teks(`${judulUtama}  ·  SS SHAWARMA`, M, 7.8, {
         size: 8.6,
         bold: true,
         warna: PUTIH,

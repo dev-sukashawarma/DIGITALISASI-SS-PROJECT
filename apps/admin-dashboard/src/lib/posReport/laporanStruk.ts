@@ -11,9 +11,11 @@ import { loadPosReportOrders, getEarliestSalesDate, selectReportOrders } from '@
 import { getPrepared, PREPARED_TTL_WITH_TODAY_MS, PREPARED_TTL_PAST_ONLY_MS } from '@/lib/posReport/prepared'
 import { computeAvailablePaymentMethods } from '@/lib/posReport/compute'
 import {
+  buildCashierNameByOrderId,
   computeAvailableRekapStrukChannels,
   computeRekapStrukBase,
   filterRekapStrukOrders,
+  isOfflineOrWebsiteOrder,
   normalizeCashierName,
   resolveRecapCashierName,
   toSkipKindFilter,
@@ -143,6 +145,70 @@ function sanitizeRekapStrukRequest(req: RekapStrukRequest) {
   }
 }
 
+const PRINT_LOG_CHUNK_SIZE = 200
+
+/**
+ * Untuk order Offline/Website yang `orders.cashier_name`-nya masih kosong
+ * (mis. order Website Online yang dicetak melalui tablet kasir), isi fallback
+ * dari `order_receipt_prints.printed_by_name`.
+ */
+async function enrichMissingCashierNamesFromPrintLogs<T extends Record<string, any>>(
+  supabase: any,
+  orders: T[]
+): Promise<T[]> {
+  const missingIds: string[] = []
+  for (let i = 0; i < orders.length; i++) {
+    const o = orders[i]
+    if (!o?.id || !o?.outlet_id) continue
+    if (o.status !== 'completed' && o.status !== 'settled') continue
+    if ((o.cashier_name || '').trim()) continue
+    if (!isOfflineOrWebsiteOrder(o)) continue
+    missingIds.push(o.id)
+  }
+
+  if (missingIds.length === 0) return orders
+
+  try {
+    const chunks: string[][] = []
+    for (let i = 0; i < missingIds.length; i += PRINT_LOG_CHUNK_SIZE) {
+      chunks.push(missingIds.slice(i, i + PRINT_LOG_CHUNK_SIZE))
+    }
+
+    const responses = await Promise.all(
+      chunks.map((chunk) =>
+        supabase
+          .from('order_receipt_prints')
+          .select('order_id, kind, printed_by_name, printed_at')
+          .in('order_id', chunk)
+          .not('printed_by_name', 'is', null)
+          .order('printed_at', { ascending: true })
+      )
+    )
+
+    const allLogs: any[] = []
+    for (const res of responses) {
+      if (res.error) {
+        console.warn('[rekapStruk] gagal baca order_receipt_prints:', res.error.message)
+        continue
+      }
+      if (res.data?.length) allLogs.push(...res.data)
+    }
+
+    if (allLogs.length === 0) return orders
+    const byOrderId = buildCashierNameByOrderId(allLogs)
+    if (byOrderId.size === 0) return orders
+
+    return orders.map((o) => {
+      if ((o.cashier_name || '').trim()) return o
+      const fallbackName = byOrderId.get(o.id)
+      return fallbackName ? { ...o, cashier_name: fallbackName } : o
+    })
+  } catch (err) {
+    console.warn('[rekapStruk] fallback order_receipt_prints dilewati:', err)
+    return orders
+  }
+}
+
 async function getPreparedRekapStruk(rawReq: RekapStrukRequest, scope: CakupanLaporan) {
   const req = sanitizeRekapStrukRequest(rawReq)
   const { supabase, scopeKey, allowedOutletIds } = scope
@@ -158,7 +224,7 @@ async function getPreparedRekapStruk(rawReq: RekapStrukRequest, scope: CakupanLa
   const includesToday = from <= today && today <= req.to
 
   const key = [
-    'rekap-struk-v4',
+    'rekap-struk-v5',
     scopeKey,
     from,
     req.to,
@@ -182,7 +248,11 @@ async function getPreparedRekapStruk(rawReq: RekapStrukRequest, scope: CakupanLa
       getCachedOutletsWithAm(supabase, scopeKey),
     ])
 
-    const selectedOrders = selectReportOrders(ordersRes.pos, [], req.outlets)
+    const rawSelectedOrders = selectReportOrders(ordersRes.pos, [], req.outlets)
+    const selectedOrders = await enrichMissingCashierNamesFromPrintLogs(
+      supabase,
+      rawSelectedOrders
+    )
     const base = computeRekapStrukBase({
       orders: selectedOrders,
       outlets,
@@ -330,7 +400,7 @@ async function getPreparedDetailKasirStruk(rawReq: DetailKasirStrukRequest, scop
   const includesToday = from <= today && today <= req.to
 
   const key = [
-    'rekap-struk-detail-v2',
+    'rekap-struk-detail-v3',
     scopeKey,
     from,
     req.to,
@@ -356,7 +426,12 @@ async function getPreparedDetailKasirStruk(rawReq: DetailKasirStrukRequest, scop
     ])
 
     // Filter super cepat hanya untuk 1 outlet dan 1 kasir target sebelum agregasi
-    const outletOrders = selectReportOrders(ordersRes.pos, [], [req.outletId]).filter(
+    const rawOutletOrders = selectReportOrders(ordersRes.pos, [], [req.outletId])
+    const enrichedOutletOrders = await enrichMissingCashierNamesFromPrintLogs(
+      supabase,
+      rawOutletOrders
+    )
+    const outletOrders = enrichedOutletOrders.filter(
       (o) => resolveRecapCashierName(o) === req.cashierName
     )
 

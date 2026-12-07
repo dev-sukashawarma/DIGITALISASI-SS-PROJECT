@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildCashierNameByOrderId,
   classifyOrderReceipt,
   computeRekapStrukBase,
   filterRekapStrukOrders,
@@ -255,5 +256,19 @@ describe('rekapStruk — klasifikasi & agregasi kepatuhan cetak struk', () => {
       'Order Website (Tanpa Kasir)',
       'Tanpa Nama Kasir',
     ])
+  })
+
+  it('memilih printed_by_name dari log cetak struk dengan prioritas customer lalu jenis lain', () => {
+    const map = buildCashierNameByOrderId([
+      { order_id: 'ord-a', kind: 'kitchen', printed_by_name: 'KOKI 1' },
+      { order_id: 'ord-a', kind: 'customer', printed_by_name: 'KASIR A' },
+      { order_id: 'ord-b', kind: 'kitchen', printed_by_name: 'KASIR B' },
+      { order_id: 'ord-c', kind: 'customer', printed_by_name: '   ' },
+      { order_id: 'ord-c', kind: 'customer', printed_by_name: null },
+    ])
+
+    expect(map.get('ord-a')).toBe('KASIR A')
+    expect(map.get('ord-b')).toBe('KASIR B')
+    expect(map.has('ord-c')).toBe(false)
   })
 })

@@ -327,6 +327,48 @@ export function resolveRecapCashierName(
   return 'Tanpa Nama Kasir'
 }
 
+export interface ReceiptPrintCashierLog {
+  order_id: string
+  kind?: string | null
+  printed_by_name?: string | null
+}
+
+/**
+ * Memilih nama kasir dari riwayat cetak struk (`order_receipt_prints`) untuk
+ * order yang `orders.cashier_name`-nya kosong (misalnya order Website Online
+ * yang dicetak dari tablet kasir via RPC `record_receipt_print`).
+ * Memprioritaskan cetakan struk `customer` dibanding `kitchen`.
+ */
+export function buildCashierNameByOrderId(
+  logs: ReceiptPrintCashierLog[]
+): Map<string, string> {
+  const byOrder = new Map<string, { customer?: string; other?: string }>()
+  for (let i = 0; i < logs.length; i++) {
+    const log = logs[i]
+    const orderId = (log.order_id || '').trim()
+    const name = (log.printed_by_name || '').trim()
+    if (!orderId || !name) continue
+
+    let entry = byOrder.get(orderId)
+    if (!entry) {
+      entry = {}
+      byOrder.set(orderId, entry)
+    }
+    if (log.kind === 'customer') {
+      if (!entry.customer) entry.customer = name
+    } else if (!entry.other) {
+      entry.other = name
+    }
+  }
+
+  const result = new Map<string, string>()
+  byOrder.forEach((entry, orderId) => {
+    const chosen = entry.customer || entry.other
+    if (chosen) result.set(orderId, chosen)
+  })
+  return result
+}
+
 export interface ComputeRekapStrukInput {
   orders: OrderRow[]
   outlets: { id: string; name: string; type?: string | null; amName?: string | null }[]

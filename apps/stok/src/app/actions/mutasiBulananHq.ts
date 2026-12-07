@@ -5,6 +5,7 @@ import { cookies } from 'next/headers'
 import { createSupabaseServerClient, getVerifiedUserId } from '@suka/auth'
 import { canViewJurnalMutasi } from '@/lib/stok/navAccess'
 import { GUDANG_PUSAT_ID } from '@/lib/stok/outletPapan'
+import { buatPenentuSkala, type TransisiSkala } from '@/lib/stok/jurnal/skalaBaris'
 import { isBahanOpname } from '@/lib/stok/opnameScope'
 import { ambilWaktuTutupOpname } from '@/lib/stok/waktuTutupOpname'
 import { batasHariWIB, keMikrodetik } from '@/lib/stok/jendelaRentangOpname'
@@ -118,14 +119,13 @@ export async function fetchMutasiBulananHqAction(params: {
     const hMinus1 = geserHariYmd(startDate, -1)
 
     // 1. Master data & seluruh opname finalized HQ dari H-1 s/d endDate
-    const [outletRes, bahanRes, hargaRes, subsRes, balanceRes, opnameRes] = await Promise.all([
+    const [outletRes, bahanRes, hargaRes, subsRes, opnameRes, transisiRes] = await Promise.all([
       serviceClient.from('outlets').select('id, name').eq('id', GUDANG_PUSAT_ID).maybeSingle(),
       serviceClient
         .from('bahan_baku')
         .select('id, nama, kategori, satuan, satuan_tengah, faktor_tengah, satuan_kecil, faktor_tampilan, is_active'),
       serviceClient.from('bahan_baku_harga').select('bahan_baku_id, harga_beli, kemasan_qty'),
       serviceClient.from('bahan_baku_substitusi').select('bahan_baku_utama_id, bahan_baku_pengganti_id'),
-      serviceClient.from('stok_balance').select('bahan_baku_id, saldo, saldo_is_gram').eq('outlet_id', GUDANG_PUSAT_ID),
       serviceClient
         .from('opname')
         .select(
@@ -137,10 +137,14 @@ export async function fetchMutasiBulananHqAction(params: {
         .lte('tanggal', endDate)
         .order('tanggal', { ascending: true })
         .order('created_at', { ascending: true }),
+      // Skala per BARIS ledger (lihat lib/stok/jurnal/skalaBaris). Satu outlet: < 1000 baris.
+      serviceClient.rpc('transisi_skala_ledger', { p_outlet_ids: [GUDANG_PUSAT_ID] }),
     ])
 
     if (bahanRes.error) return { data: null, error: bahanRes.error.message }
     if (opnameRes.error) return { data: null, error: opnameRes.error.message }
+    // Gagal muat skala = galat, bukan diam-diam menganggap semua baris satuan kecil.
+    if (transisiRes.error) return { data: null, error: transisiRes.error.message }
 
     const outletName = outletRes.data?.name || 'GUDANG PUSAT (HQ)'
 
@@ -194,14 +198,21 @@ export async function fetchMutasiBulananHqAction(params: {
       s.bahan_baku_pengganti_id,
     ])
 
-    const notGramSet = new Set<string>()
-    for (const bal of (balanceRes.data ?? []) as any[]) {
-      if (bal.saldo_is_gram === false) notGramSet.add(bal.bahan_baku_id)
-    }
-
-    const normalizeQty = (bahanId: string, raw: number | string | null | undefined): number => {
+    // Baris ledger dinormalisasi menurut waktunya (sebelum opname_selisih pertama = satuan
+    // besar), bukan status skala hari ini. kolom 'sebelum' = saldo_sebelum.
+    const skala = buatPenentuSkala((transisiRes.data ?? []) as TransisiSkala[])
+    const normalizeQty = (
+      bahanId: string,
+      raw: number | string | null | undefined,
+      createdAt: string | null | undefined,
+      kolom: 'qty' | 'sebelum' = 'qty',
+    ): number => {
       const n = Number(raw) || 0
-      if (!notGramSet.has(bahanId)) return n
+      const besar =
+        kolom === 'sebelum'
+          ? skala.saldoSebelumSkalaBesar(GUDANG_PUSAT_ID, bahanId, createdAt)
+          : skala.barisSkalaBesar(GUDANG_PUSAT_ID, bahanId, createdAt)
+      if (!besar) return n
       const f = faktorMap.get(bahanId) || 1
       return f > 1 ? n * f : n
     }
@@ -251,7 +262,7 @@ export async function fetchMutasiBulananHqAction(params: {
       id: r.id,
       bahan_baku_id: r.bahan_baku_id,
       tipe: r.tipe,
-      qty: normalizeQty(r.bahan_baku_id, r.qty),
+      qty: normalizeQty(r.bahan_baku_id, r.qty, r.created_at),
       catatan: r.catatan ?? null,
       ref_order_id: r.ref_order_id ?? null,
       ref_waste_id: r.ref_waste_id ?? null,
@@ -272,7 +283,7 @@ export async function fetchMutasiBulananHqAction(params: {
     const saldoAwalLedgerMap = new Map<string, number>()
     for (const r of rawLedgerInWindow) {
       if (!saldoAwalLedgerMap.has(r.bahan_baku_id) && r.saldo_sebelum !== null && r.saldo_sebelum !== undefined) {
-        saldoAwalLedgerMap.set(r.bahan_baku_id, normalizeQty(r.bahan_baku_id, r.saldo_sebelum))
+        saldoAwalLedgerMap.set(r.bahan_baku_id, normalizeQty(r.bahan_baku_id, r.saldo_sebelum, r.created_at, 'sebelum'))
       }
     }
 
@@ -301,7 +312,7 @@ export async function fetchMutasiBulananHqAction(params: {
           setelahHalaman: (rows) => {
             for (const r of rows) {
               if (belumPunyaAwal.has(r.bahan_baku_id) && r.saldo_sesudah !== null && r.saldo_sesudah !== undefined) {
-                saldoAwalLedgerMap.set(r.bahan_baku_id, normalizeQty(r.bahan_baku_id, r.saldo_sesudah))
+                saldoAwalLedgerMap.set(r.bahan_baku_id, normalizeQty(r.bahan_baku_id, r.saldo_sesudah, r.created_at))
                 belumPunyaAwal.delete(r.bahan_baku_id)
               }
             }

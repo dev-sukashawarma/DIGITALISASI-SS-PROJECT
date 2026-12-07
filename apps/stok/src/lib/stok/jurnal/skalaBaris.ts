@@ -15,6 +15,12 @@ export interface TransisiSkala {
 export interface PenentuSkala {
   /** true = qty/saldo baris ini berskala satuan besar dan perlu dikali faktor. */
   barisSkalaBesar(outletId: string, bahanBakuId: string, createdAt: string | null | undefined): boolean
+  /**
+   * true = saldo_sebelum baris ini berskala satuan besar. Sama dengan barisSkalaBesar,
+   * kecuali baris transisi (opname_selisih pertama): saldo_sebelum-nya masih satuan besar
+   * walau qty & saldo_sesudah-nya sudah satuan kecil.
+   */
+  saldoSebelumSkalaBesar(outletId: string, bahanBakuId: string, createdAt: string | null | undefined): boolean
 }
 
 const kunci = (o: string, b: string) => `${o}|${b}`
@@ -27,16 +33,18 @@ export function buatPenentuSkala(rows: TransisiSkala[]): PenentuSkala {
     const t = r.transisi_at ? Date.parse(normalisasiIso(r.transisi_at)) : Number.POSITIVE_INFINITY
     peta.set(kunci(r.outlet_id, r.bahan_baku_id), Number.isNaN(t) ? Number.POSITIVE_INFINITY : t)
   }
+  const banding = (outletId: string, bahanBakuId: string, createdAt: string | null | undefined, termasukTransisi: boolean) => {
+    const t = peta.get(kunci(outletId, bahanBakuId))
+    if (t === undefined) return false
+    if (t === Number.POSITIVE_INFINITY) return true
+    if (!createdAt) return false
+    const c = Date.parse(normalisasiIso(createdAt))
+    if (Number.isNaN(c)) return false
+    return termasukTransisi ? c <= t : c < t
+  }
   return {
-    barisSkalaBesar(outletId, bahanBakuId, createdAt) {
-      const t = peta.get(kunci(outletId, bahanBakuId))
-      if (t === undefined) return false
-      if (t === Number.POSITIVE_INFINITY) return true
-      if (!createdAt) return false
-      const c = Date.parse(normalisasiIso(createdAt))
-      if (Number.isNaN(c)) return false
-      return c < t
-    },
+    barisSkalaBesar: (o, b, c) => banding(o, b, c, false),
+    saldoSebelumSkalaBesar: (o, b, c) => banding(o, b, c, true),
   }
 }
 

@@ -19,6 +19,14 @@ describe('buatPenentuSkala', () => {
     expect(skala.barisSkalaBesar(O, B, t)).toBe(false)
   })
 
+  it('saldo_sebelum baris transisi masih satuan besar, sesudahnya satuan kecil', () => {
+    const t = '2026-12-05T15:09:42.813+00:00'
+    const skala = buatPenentuSkala([{ outlet_id: O, bahan_baku_id: B, transisi_at: t }])
+    expect(skala.saldoSebelumSkalaBesar(O, B, '2026-12-04T00:00:00Z')).toBe(true)
+    expect(skala.saldoSebelumSkalaBesar(O, B, t)).toBe(true)
+    expect(skala.saldoSebelumSkalaBesar(O, B, '2026-12-06T00:00:00Z')).toBe(false)
+  })
+
   it('format zona waktu berbeda tetap dibandingkan sebagai waktu', () => {
     const skala = buatPenentuSkala([{ outlet_id: O, bahan_baku_id: B, transisi_at: '2026-12-05 22:09:42.813852+07' }])
     expect(skala.barisSkalaBesar(O, B, '2026-12-05T15:00:00Z')).toBe(true)

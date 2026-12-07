@@ -5,6 +5,7 @@ import { cookies } from 'next/headers'
 import { createSupabaseServerClient, getVerifiedUserId } from '@suka/auth'
 import { canViewJurnalMutasi } from '@/lib/stok/navAccess'
 import { GUDANG_PUSAT_ID } from '@/lib/stok/outletPapan'
+import { buatPenentuSkala, type TransisiSkala } from '@/lib/stok/jurnal/skalaBaris'
 import { isSelisihFlagged } from '@/lib/stok/selisih'
 import {
   analisaSelisihOpnameHq,
@@ -177,15 +178,16 @@ async function buildHqSessionReports(
   const earliestCutoff = chrono[0].updated_at || chrono[0].created_at
   const latestCutoff = chrono[chrono.length - 1].updated_at || chrono[chrono.length - 1].created_at
 
-  // 1. Ambil master data bahan, harga, substitusi, nama outlet HQ, saldo_is_gram, & opname HQ finalized sebelumnya
-  const [outletRes, bahanRes, hargaRes, subsRes, balanceRes, prevFinalRes] = await Promise.all([
+  // 1. Ambil master data bahan, harga, substitusi, nama outlet HQ, transisi skala, & opname HQ finalized sebelumnya
+  const [outletRes, bahanRes, hargaRes, subsRes, transisiRes, prevFinalRes] = await Promise.all([
     supabase.from('outlets').select('id, name').eq('id', GUDANG_PUSAT_ID).maybeSingle(),
     supabase
       .from('bahan_baku')
       .select('id, nama, kategori, satuan, satuan_tengah, faktor_tengah, satuan_kecil, faktor_tampilan'),
     supabase.from('bahan_baku_harga').select('bahan_baku_id, harga_beli, kemasan_qty'),
     supabase.from('bahan_baku_substitusi').select('bahan_baku_utama_id, bahan_baku_pengganti_id'),
-    supabase.from('stok_balance').select('bahan_baku_id, saldo_is_gram').eq('outlet_id', GUDANG_PUSAT_ID),
+    // Skala per BARIS ledger (lihat lib/stok/jurnal/skalaBaris). Satu outlet: < 1000 baris.
+    supabase.rpc('transisi_skala_ledger', { p_outlet_ids: [GUDANG_PUSAT_ID] }),
     supabase
       .from('opname')
       .select('id, tanggal, updated_at, created_at, opname_item(bahan_baku_id, selisih)')
@@ -226,10 +228,11 @@ async function buildHqSessionReports(
     s.bahan_baku_pengganti_id,
   ])
 
-  const notGramBahanIds = new Set<string>()
-  for (const bal of balanceRes.data ?? []) {
-    if (bal.saldo_is_gram === false) notGramBahanIds.add(bal.bahan_baku_id)
-  }
+  // Gagal muat skala = galat, bukan diam-diam menganggap semua baris satuan kecil.
+  if (transisiRes.error) throw new Error(`Gagal memuat skala satuan stok Gudang Pusat: ${transisiRes.error.message}`)
+  // Baris ledger dinormalisasi menurut waktunya (sebelum opname_selisih pertama = satuan
+  // besar), bukan status skala hari ini.
+  const skala = buatPenentuSkala((transisiRes.data ?? []) as TransisiSkala[])
 
   // Ambil juga semua opname finalized HQ di dalam rentang [earliestCutoff, latestCutoff]
   // (berjaga bila filter status sedang bukan 'all', tetap butuh opname final sebelumnya yang akurat)
@@ -536,7 +539,7 @@ async function buildHqSessionReports(
     adjRows = ((adjRes.data ?? []) as any[]).map((a) => {
       const f = bahanMap[a.bahan_baku_id]?.faktor_tampilan || 1
       const rawQty = Number(a.qty) || 0
-      const qtyKecil = notGramBahanIds.has(a.bahan_baku_id) && f > 1 ? rawQty * f : rawQty
+      const qtyKecil = skala.barisSkalaBesar(GUDANG_PUSAT_ID, a.bahan_baku_id, a.created_at) && f > 1 ? rawQty * f : rawQty
       return {
         id: a.id,
         bahan_baku_id: a.bahan_baku_id,

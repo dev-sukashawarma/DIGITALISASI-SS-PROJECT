@@ -79,6 +79,7 @@ import {
   tanggalJendela,
 } from '@/lib/stok/jurnal/cacheSnapshot'
 import { wajib } from '@/lib/stok/jurnal/galat'
+import { buatPenentuSkala, type TransisiSkala } from '@/lib/stok/jurnal/skalaBaris'
 
 /** Kunci pasangan (outlet, bahan). UUID tak memuat '|', jadi aman dipisah. */
 const kunciOB = (outletId: string, bahanId: string) => `${outletId}|${bahanId}`
@@ -1565,17 +1566,16 @@ async function hitungSnapshotRekonsiliasi(
     supabase
       .from('bahan_baku_harga')
       .select('bahan_baku_id, harga_beli, kemasan_qty'),
-    // Skala satuan per outlet menentukan qty (x faktor): gagal muat = galat, bukan
-    // diam-diam menganggap semua outlet berskala kecil.
-    fetchAllPages<any>(() => {
-      const q = supabase
-        .from('stok_balance')
-        .select('outlet_id, bahan_baku_id, saldo_is_gram')
-        .eq('saldo_is_gram', false)
-        .order('outlet_id', { ascending: true })
-        .order('bahan_baku_id', { ascending: true })
-      return isAll ? q.in('outlet_id', targetOutletIds) : q.eq('outlet_id', outletId)
-    }, ['outlet_id', 'bahan_baku_id']).catch((e: any) => {
+    // Skala satuan per BARIS (waktu transisi per outlet+bahan) menentukan qty (x faktor):
+    // gagal muat = galat, bukan diam-diam menganggap semua baris berskala kecil.
+    fetchAllPages<TransisiSkala>(
+      () =>
+        supabase
+          .rpc('transisi_skala_ledger', { p_outlet_ids: isAll ? targetOutletIds : [outletId] })
+          .order('outlet_id', { ascending: true })
+          .order('bahan_baku_id', { ascending: true }),
+      ['outlet_id', 'bahan_baku_id']
+    ).catch((e: any) => {
       throw new Error(`Gagal memuat skala satuan stok outlet: ${e?.message ?? e}`)
     }),
   ])
@@ -1583,9 +1583,7 @@ async function hitungSnapshotRekonsiliasi(
   wajib(hargaRes, 'harga bahan baku')
 
   const hargaMap = new Map((hargaRes.data || []).map((h) => [h.bahan_baku_id, h]))
-  const notGramSet = new Set<string>(
-    (balanceScaleRows || []).map((sb: any) => `${sb.outlet_id}_${sb.bahan_baku_id}`)
-  )
+  const skala = buatPenentuSkala(balanceScaleRows || [])
   const faktorPenuhMap = new Map<string, number>()
   for (const b of bahanRes.data || []) {
     const h = hargaMap.get(b.id)
@@ -1593,12 +1591,12 @@ async function hitungSnapshotRekonsiliasi(
     faktorPenuhMap.set(b.id, f > 0 ? f : 1)
   }
 
-  // Normalisasi baris ledger ke satuan kecil apabila pasangan (outlet, bahan) di stok_balance
-  // masih berskala satuan besar (saldo_is_gram = false).
+  // Normalisasi baris ledger ke satuan kecil apabila BARIS itu berskala satuan besar
+  // (sebelum opname_selisih pertama pasangan outlet+bahan; lihat lib/stok/jurnal/skalaBaris).
   const normalizeLedgerRow = (row: any) => {
     const oId = row.outlet_id || outletId
     const bId = row.bahan_baku_id
-    if (!notGramSet.has(`${oId}_${bId}`)) return row
+    if (!skala.barisSkalaBesar(oId, bId, row.created_at)) return row
     const f = faktorPenuhMap.get(bId) || 1
     if (f <= 1) return row
     return {
@@ -2174,7 +2172,7 @@ async function hitungSnapshotRekonsiliasi(
                   if (!belumKetemu.has(row.bahan_baku_id)) continue
                   if (row.saldo_sesudah === null || row.saldo_sesudah === undefined) continue
                   let val = Number(row.saldo_sesudah)
-                  if (notGramSet.has(`${oId}_${row.bahan_baku_id}`)) {
+                  if (skala.barisSkalaBesar(oId, row.bahan_baku_id, row.created_at)) {
                     const f = faktorPenuhMap.get(row.bahan_baku_id) || 1
                     if (f > 1) val = val * f
                   }
@@ -2712,20 +2710,11 @@ export async function fetchItemTransactionLedger(
       .select('harga_beli, kemasan_qty')
       .eq('bahan_baku_id', bahanBakuId)
       .maybeSingle(),
-    (isAll
-      ? supabase
-          .from('stok_balance')
-          .select('outlet_id, saldo_is_gram')
-          .eq('bahan_baku_id', bahanBakuId)
-          .eq('saldo_is_gram', false)
-          .in('outlet_id', targetOutletIds)
-      : supabase
-          .from('stok_balance')
-          .select('outlet_id, saldo_is_gram')
-          .eq('bahan_baku_id', bahanBakuId)
-          .eq('saldo_is_gram', false)
-          .eq('outlet_id', outletId)
-    ),
+    // Skala per BARIS (waktu transisi per outlet), lihat lib/stok/jurnal/skalaBaris.
+    supabase.rpc('transisi_skala_ledger', {
+      p_outlet_ids: isAll ? targetOutletIds : [outletId],
+      p_bahan_ids: [bahanBakuId],
+    }),
   ])
   wajib(bahanRes, 'bahan baku timeline')
   wajib(hargaRes, 'harga bahan timeline')
@@ -2739,7 +2728,7 @@ export async function fetchItemTransactionLedger(
     1
   const hargaMaster = Number(hargaRes.data?.harga_beli) || 0
   const unitPrice = kemasanQty > 0 ? hargaMaster / kemasanQty : hargaMaster
-  const notGramOutlets = new Set<string>((balanceScaleRes.data || []).map((sb: any) => sb.outlet_id))
+  const skalaTl = buatPenentuSkala((balanceScaleRes.data || []) as TransisiSkala[])
 
   // Query seluruh baris ledger_stok -- WAJIB berhalaman: mode Semua Outlet bisa
   // ±1.400 baris per bahan per hari, dan satu request polos dipotong PostgREST di
@@ -2788,7 +2777,7 @@ export async function fetchItemTransactionLedger(
     .filter((r: any) => r.tipe !== 'opname_selisih')
     .map((r: any) => {
       const oId = r.outlet_id || outletId
-      if (!notGramOutlets.has(oId) || kemasanQty <= 1) return r
+      if (!skalaTl.barisSkalaBesar(oId, bahanBakuId, r.created_at) || kemasanQty <= 1) return r
       return {
         ...r,
         qty: r.qty !== null && r.qty !== undefined ? Number(r.qty) * kemasanQty : r.qty,
@@ -2903,7 +2892,9 @@ export async function fetchItemTransactionLedger(
     kebutuhan: kebutuhanPerOutlet,
     kunci: (r: any) => r.outlet_id || outletId,
     normalisasi: (r: any) =>
-      notGramOutlets.has(r.outlet_id || outletId) && kemasanQty > 1 ? { ...r, qty: Number(r.qty) * kemasanQty } : r,
+      skalaTl.barisSkalaBesar(r.outlet_id || outletId, bahanBakuId, r.created_at) && kemasanQty > 1
+        ? { ...r, qty: Number(r.qty) * kemasanQty }
+        : r,
   })
   {
     const kunci = new Map<string, { outlet_id: string; bahan_baku_id: string; tanggal: string }>()

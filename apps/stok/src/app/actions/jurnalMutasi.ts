@@ -66,6 +66,8 @@ import {
 } from '@/lib/stok/jurnal/vendorPosisiFifo'
 import { serapLapisan, type BarisLapisan } from '@/lib/stok/lapisanAwalFifo'
 import { fetchAllPagesKeyset, type Arah } from '@/lib/stok/jurnal/keyset'
+import { bagiKomponenPaket, KATEGORI_MINUMAN, type SlotPaket } from '@/lib/stok/jurnal/komponenPaket'
+import { minumanPaket, susunPaketMinuman, MINUMAN_TAK_TERCATAT } from '@/lib/laporanPenjualan/aggregate'
 import { unstable_cache } from 'next/cache'
 import { bumpDayGenerations, daysGeneration } from '@/lib/server/dayGenerations'
 import {
@@ -1250,6 +1252,9 @@ function SIDIK_JARI_JURNAL(): string {
     pilihOpnameSebelumValid,
     ambilWaktuTutupOpname,
     isMutasiOrder,
+    bagiKomponenPaket,
+    minumanPaket,
+    susunPaketMinuman,
     normalisasiSkalaVersi
   )
   return sidikJariJurnal
@@ -1798,7 +1803,7 @@ async function hitungSnapshotRekonsiliasi(
     }
 
     const orderChunks = chunkArray(completedOrderIds, 200)
-    const allOrderItems: { menu_item_id: string; menu_item_name: string | null; quantity: number }[] = []
+    const allOrderItems: { menu_item_id: string; menu_item_name: string | null; quantity: number; package_choices?: Record<string, string> | null }[] = []
     const itemValueByOrder = new Map<string, { n: number; value: number }>()
 
     for (const chunk of orderChunks) {
@@ -1809,7 +1814,7 @@ async function hitungSnapshotRekonsiliasi(
           () =>
             supabase
               .from('order_items')
-              .select('id, order_id, menu_item_id, menu_item_name, quantity, subtotal')
+              .select('id, order_id, menu_item_id, menu_item_name, quantity, subtotal, package_choices')
               .in('order_id', chunk)
               .order('id', { ascending: true }),
           ['id']
@@ -1842,6 +1847,8 @@ async function hitungSnapshotRekonsiliasi(
     potonganRp = Math.round(potonganRp)
 
     const soldMenuMap = new Map<string, { name: string; totalPorsi: number }>()
+    /** Kunci baris menu -> menu_item_id resepnya (baris minuman tak tercatat). */
+    const resepRefMenu = new Map<string, string>()
     for (const oi of allOrderItems) {
       const mid = String(oi.menu_item_id)
       const qty = Number(oi.quantity || 0)
@@ -1861,25 +1868,95 @@ async function hitungSnapshotRekonsiliasi(
       // Ambil data menu_packages untuk mendeteksi apakah ada menu paket/combo yang terjual
       const { data: pkgList } = await supabase
         .from('menu_packages')
-        .select('package_id, menu_item_id, quantity')
+        .select('package_id, menu_item_id, or_menu_item_id, quantity')
         .in('package_id', menuItemIds)
 
       // Kumpulkan semua menu_item_id yang butuh resep:
       // Menu langsung + komponen dari menu paket
-      const pkgMap = new Map<string, { menu_item_id: string; quantity: number }[]>()
+      const slotPerPaket = new Map<string, SlotPaket[]>()
       const allMenuIdsToFetch = new Set<string>(menuItemIds)
 
       for (const p of pkgList || []) {
-        let list = pkgMap.get(p.package_id)
+        let list = slotPerPaket.get(p.package_id)
         if (!list) {
           list = []
-          pkgMap.set(p.package_id, list)
+          slotPerPaket.set(p.package_id, list)
         }
         list.push({
           menu_item_id: p.menu_item_id,
+          or_menu_item_id: p.or_menu_item_id ?? null,
           quantity: Number(p.quantity || 1),
         })
         allMenuIdsToFetch.add(p.menu_item_id)
+        if (p.or_menu_item_id) allMenuIdsToFetch.add(p.or_menu_item_id)
+      }
+
+      // Slot minuman paket (tetap "+ AQUA", pilihan Ice Tea / Orange Juice) dikeluarkan
+      // dari baris paket dan dihitung sebagai porsi menu minumannya sendiri -- aturan
+      // & penentuan jenis pilihan sama dengan Laporan Penjualan (`minumanPaket`).
+      const komponenIds = [
+        ...new Set(
+          [...slotPerPaket.values()].flat().flatMap((s) => [s.menu_item_id, s.or_menu_item_id]).filter((x): x is string => !!x)
+        ),
+      ]
+      const menuKomponen: { id: string; name: string | null; categories: any }[] = []
+      if (komponenIds.length > 0) {
+        const { data: kompMenus, error: kompErr } = await supabase
+          .from('menu_items')
+          .select('id, name, categories(name)')
+          .in('id', komponenIds)
+        if (kompErr) throw new Error(`Gagal memuat menu komponen paket: ${kompErr.message}`)
+        menuKomponen.push(...((kompMenus || []) as any[]))
+      }
+      const paketMinuman = susunPaketMinuman(
+        (pkgList || []).map((p: any) => ({
+          package_id: p.package_id,
+          menu_item_id: p.menu_item_id,
+          or_menu_item_id: p.or_menu_item_id ?? null,
+          quantity: p.quantity,
+        })),
+        menuKomponen
+      )
+      const namaMenuKomponen = new Map(menuKomponen.map((m) => [String(m.id), (m.name || '').trim()]))
+      const isMinumanKomponen = (id: string) => {
+        const m = menuKomponen.find((x) => String(x.id) === id)
+        const kat = Array.isArray(m?.categories) ? m?.categories[0] : m?.categories
+        return !!m && KATEGORI_MINUMAN.test(kat?.name || '')
+      }
+
+      const pkgMap = new Map<string, SlotPaket[]>()
+      const paketHanyaMinuman = new Set<string>()
+      for (const [pid, slots] of slotPerPaket) {
+        const { makanan, minuman } = bagiKomponenPaket(slots, isMinumanKomponen)
+        pkgMap.set(pid, makanan)
+        if (makanan.length === 0 && minuman.length > 0) paketHanyaMinuman.add(pid)
+      }
+
+      // Porsi minuman per baris order (pilihan bisa beda tiap pesanan).
+      const tambahMinuman = (kunci: string, nama: string, resepRef: string, porsi: number) => {
+        const ada = soldMenuMap.get(kunci)
+        if (ada) ada.totalPorsi += porsi
+        else soldMenuMap.set(kunci, { name: nama, totalPorsi: porsi })
+        if (kunci !== resepRef) resepRefMenu.set(kunci, resepRef)
+      }
+      for (const oi of allOrderItems) {
+        const pid = String(oi.menu_item_id)
+        const slots = paketMinuman[pid]
+        if (!slots) continue
+        const porsiItem = Number(oi.quantity || 0)
+        for (const d of minumanPaket(
+          { menu_item_id: pid, menu_item_name: oi.menu_item_name, package_choices: oi.package_choices ?? null },
+          paketMinuman
+        )) {
+          const opsi = slots.flatMap((s) => s.opsi).find((o) => o.name === d.name)
+          if (opsi) {
+            tambahMinuman(opsi.id, namaMenuKomponen.get(opsi.id) || d.name, opsi.id, d.qty * porsiItem)
+          } else {
+            // Pilihan tak tercatat: resep pakai opsi bawaan slot (seperti potongan BOM).
+            const bawaan = slots.find((s) => s.opsi.length > 1)?.opsi[0]?.id ?? slots[0].opsi[0].id
+            tambahMinuman(`tak-tercatat:${bawaan}`, MINUMAN_TAK_TERCATAT, bawaan, d.qty * porsiItem)
+          }
+        }
       }
 
       const { data: resepList } = await supabase
@@ -1919,12 +1996,13 @@ async function hitungSnapshotRekonsiliasi(
       const bahanMap = new Map((bahanList || []).map((b) => [b.id, b]))
 
       for (const [mid, menuInfo] of soldMenuMap.entries()) {
-        const directRecipe = activeResepPerMenu.get(mid)
+        const directRecipe = activeResepPerMenu.get(resepRefMenu.get(mid) ?? mid)
         const hasDirectRecipe = !!(directRecipe && directRecipe.resep_item && directRecipe.resep_item.length > 0)
         const components = pkgMap.get(mid) || []
         const isPackage = components.length > 0
 
-        let hasRecipe = hasDirectRecipe
+        // Paket yang isinya cuma minuman tetap: porsinya sudah pindah ke menu minuman.
+        let hasRecipe = hasDirectRecipe || paketHanyaMinuman.has(mid)
         const ingredients: MenuBomIngredient[] = []
 
         if (isPackage) {

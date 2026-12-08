@@ -138,7 +138,7 @@ export function FinanceApprovalModal({ isOpen, onClose, request, onApprove, onRe
       const cekKini = cekBatasProsesFinanceTopupWib(request.created_at, undefined, Boolean(request.is_darurat))
       setBatasProses(cekKini)
       if (!cekKini.diizinkan) {
-        toast.error(cekKini.pesan || 'Pengajuan sudah melewati batas waktu proses pukul 17:00 WIB.')
+        toast.error(cekKini.pesan || 'Pengajuan tidak dapat diproses.')
         return
       }
       if (!canApprove) return
@@ -199,9 +199,7 @@ export function FinanceApprovalModal({ isOpen, onClose, request, onApprove, onRe
             <Clock className={`w-4 h-4 shrink-0 mt-0.5 ${batasProses.diizinkan ? 'text-blue-600' : 'text-red-600'}`} />
             <span>
               {batasProses.diizinkan
-                ? request.is_darurat
-                  ? 'Mode Proses Darurat aktif — pencairan diizinkan melewati batas pukul 17:00 WIB untuk pengajuan hari ini.'
-                  : 'Batas proses pencairan top up adalah pukul 17:00 WIB pada hari yang sama. Jika melewati pukul 17:00 WIB, gunakan tombol Proses Darurat di halaman Petty Cash.'
+                ? 'Pencairan top up tidak dibatasi waktu — Finance dapat memproses kapan saja.'
                 : batasProses.pesan}
             </span>
           </div>

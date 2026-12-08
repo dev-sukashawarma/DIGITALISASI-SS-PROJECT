@@ -182,7 +182,7 @@ export function useProcessPettyCashFinance() {
       if (action === 'approve') {
         const cekJam = cekBatasProsesFinanceTopupWib(createdAt, undefined, isDarurat)
         if (!cekJam.diizinkan) {
-          throw new Error(cekJam.pesan || 'Pengajuan top up petty cash sudah melewati batas pukul 17:00 WIB.')
+          throw new Error(cekJam.pesan || 'Pengajuan top up petty cash tidak dapat diproses.')
         }
       }
       const formData = new FormData()

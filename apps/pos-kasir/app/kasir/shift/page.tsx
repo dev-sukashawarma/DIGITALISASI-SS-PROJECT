@@ -199,10 +199,10 @@ export default function CashierShiftPage() {
       }).formatToParts(new Date())
       const rawHour = Number(parts.find((p) => p.type === 'hour')?.value ?? '0')
       const hour = rawHour === 24 ? 0 : rawHour
-      return hour >= 6 && hour < 21
+      return hour >= 6 && hour < 20
     } catch {
       const hour = new Date().getHours()
-      return hour >= 6 && hour < 21
+      return hour >= 6 && hour < 20
     }
   }
 
@@ -557,7 +557,7 @@ export default function CashierShiftPage() {
     const jamBukaKini = checkIsExpenseWindowOpenWib()
     setIsExpenseTimeAllowed(jamBukaKini)
     if (!jamBukaKini) {
-      setErrorMsg('Pengajuan pengeluaran outlet hanya dapat dilakukan pukul 06:00 hingga 21:00 WIB.')
+      setErrorMsg('Pengajuan pengeluaran outlet hanya dapat dilakukan pukul 06:00 hingga 20:00 WIB.')
       return
     }
     submittingRef.current = true
@@ -921,14 +921,14 @@ export default function CashierShiftPage() {
                     <div className="flex items-start gap-2 bg-red-50 border border-red-200 rounded-xl px-3 py-2.5 text-xs text-red-800 font-medium">
                       <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
                       <span>
-                        Pengajuan pengeluaran outlet ditutup. Batas pengajuan maksimal pukul <b>21:00 WIB</b> (dibuka kembali pukul 06:00 WIB).
+                        Pengajuan pengeluaran outlet ditutup. Batas pengajuan maksimal pukul <b>20:00 WIB</b> (dibuka kembali pukul 06:00 WIB).
                       </span>
                     </div>
                   )}
                   <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 text-xs text-amber-800">
                     <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                     <span>
-                      Pengeluaran diajukan maksimal pukul <b>21:00 WIB</b> dan masuk antrean <b>Approval Finance</b>. Saldo Petty Cash baru terpotong setelah disetujui Finance, dan shift tidak dapat ditutup selama masih ada pengajuan menunggu.
+                      Pengeluaran diajukan maksimal pukul <b>20:00 WIB</b> dan masuk antrean <b>Approval Finance</b>. Saldo Petty Cash baru terpotong setelah disetujui Finance, dan shift tidak dapat ditutup selama masih ada pengajuan menunggu.
                     </span>
                   </div>
                   <div ref={categoryDropdownRef} className="relative">
@@ -987,7 +987,7 @@ export default function CashierShiftPage() {
                     <input type="file" required accept="image/*,application/pdf" capture="environment" onChange={e => setReceiptFile(e.target.files?.[0] || null)} disabled={isSubmitting} className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-red-50 file:text-red-700 hover:file:bg-red-100 transition-colors" />
                   </div>
                   <button type="submit" disabled={isSubmitting || availablePettyCashBalance <= 0 || !isExpenseTimeAllowed} className="w-full bg-red-600 hover:bg-red-700 text-white py-2.5 rounded-xl text-sm font-bold transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
-                    {isSubmitting ? <><Loader2 className="w-4 h-4 animate-spin" /> Mengajukan...</> : !isExpenseTimeAllowed ? 'Pengajuan Tutup (Maks. 21:00 WIB)' : 'Ajukan Pengeluaran'}
+                    {isSubmitting ? <><Loader2 className="w-4 h-4 animate-spin" /> Mengajukan...</> : !isExpenseTimeAllowed ? 'Pengajuan Tutup (Maks. 20:00 WIB)' : 'Ajukan Pengeluaran'}
                   </button>
                   {availablePettyCashBalance <= 0 && (
                     <p className="text-xs text-red-500 font-bold text-center mt-2">

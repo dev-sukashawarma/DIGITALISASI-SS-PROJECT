@@ -27,18 +27,19 @@ describe('cekJamPengajuanTopupWib (09:00–16:00 WIB)', () => {
   })
 })
 
-describe('cekJamPengeluaranPosWib (06:00–21:00 WIB)', () => {
+describe('cekJamPengeluaranPosWib (06:00–20:00 WIB)', () => {
   it('menolak sebelum 06:00 WIB', () => {
     expect(cekJamPengeluaranPosWib(wib(5, 59)).diizinkan).toBe(false)
   })
 
-  it('mengizinkan antara 06:00 dan 20:59 WIB', () => {
+  it('mengizinkan antara 06:00 dan 19:59 WIB', () => {
     expect(cekJamPengeluaranPosWib(wib(6, 0)).diizinkan).toBe(true)
-    expect(cekJamPengeluaranPosWib(wib(20, 59)).diizinkan).toBe(true)
+    expect(cekJamPengeluaranPosWib(wib(19, 59)).diizinkan).toBe(true)
   })
 
-  it('menolak tepat 21:00 WIB ke atas', () => {
-    expect(cekJamPengeluaranPosWib(wib(21, 0)).diizinkan).toBe(false)
+  it('menolak tepat 20:00 WIB ke atas', () => {
+    expect(cekJamPengeluaranPosWib(wib(20, 0)).diizinkan).toBe(false)
+    expect(cekJamPengeluaranPosWib(wib(20, 30)).diizinkan).toBe(false)
     expect(cekJamPengeluaranPosWib(wib(23, 30)).diizinkan).toBe(false)
   })
 })
@@ -84,22 +85,16 @@ describe('bisaProsesDaruratTopup', () => {
   })
 })
 
-describe('cekBatasProsesFinanceTopupWib (17:00 WIB + darurat)', () => {
+describe('cekBatasProsesFinanceTopupWib (tanpa batas waktu)', () => {
   const createdSameDay = '2026-11-28T08:35:00Z' // 15:35 WIB
 
-  it('mengizinkan antara 16:00 dan 16:59 WIB (grace period 1 jam)', () => {
-    const jam1630 = new Date(Date.UTC(2026, 10, 28, 9, 30, 0)) // 16:30 WIB
-    expect(cekBatasProsesFinanceTopupWib(createdSameDay, jam1630, false).diizinkan).toBe(true)
+  it('mengizinkan lewat 17:00 WIB tanpa jalur darurat', () => {
+    const jam2130 = new Date(Date.UTC(2026, 10, 28, 14, 30, 0)) // 21:30 WIB
+    expect(cekBatasProsesFinanceTopupWib(createdSameDay, jam2130, false).diizinkan).toBe(true)
   })
 
-  it('menolak normal tepat 17:00 WIB ke atas, tetapi mengizinkan bila isDarurat = true', () => {
-    const jam1705 = new Date(Date.UTC(2026, 10, 28, 10, 5, 0)) // 17:05 WIB
-    expect(cekBatasProsesFinanceTopupWib(createdSameDay, jam1705, false).diizinkan).toBe(false)
-    expect(cekBatasProsesFinanceTopupWib(createdSameDay, jam1705, true).diizinkan).toBe(true)
-  })
-
-  it('tetap menolak pengajuan dari hari sebelumnya walau isDarurat = true', () => {
+  it('mengizinkan pengajuan dari hari sebelumnya', () => {
     const besokPagi = new Date(Date.UTC(2026, 10, 29, 3, 0, 0)) // 29 Nov 10:00 WIB
-    expect(cekBatasProsesFinanceTopupWib(createdSameDay, besokPagi, true).diizinkan).toBe(false)
+    expect(cekBatasProsesFinanceTopupWib(createdSameDay, besokPagi, false).diizinkan).toBe(true)
   })
 })

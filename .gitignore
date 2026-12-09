@@ -76,6 +76,7 @@ apps/*/public/workbox-*.js
 .worktrees/
 plan_masa_depan/
 SukaReview/
+form-order-online/
 
 # Old setup scripts (now in DEPLOY-CPANEL.md)
 create-bucket.js

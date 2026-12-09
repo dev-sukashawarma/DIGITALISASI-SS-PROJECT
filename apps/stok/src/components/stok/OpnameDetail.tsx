@@ -1,4 +1,5 @@
 'use client'
+import { opnameTidakDiterapkan, LABEL_TIDAK_DITERAPKAN } from '@/lib/stok/opnameTidakDiterapkan'
 import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
 import { Scale, FileDown, Loader2, Search, X, ArrowUpDown } from 'lucide-react'
@@ -383,6 +384,7 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
   const isFinalized = opname.status === 'finalized'
   const isPending = opname.status === 'pending_approval'
   const isRejected = opname.status === 'rejected'
+  const tidakDiterapkan = opnameTidakDiterapkan(opname)
   const formattedDate = new Date(opname.tanggal).toLocaleDateString('id-ID', {
     weekday: 'long',
     day: 'numeric',
@@ -418,7 +420,15 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
         </div>
       )}
 
-      {isRejected && (
+      {tidakDiterapkan && (
+        <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-700">
+          <strong>Hitungan fisik tidak diterapkan ke stok.</strong> Draf opname ini terlambat difinalisasi,
+          sehingga selisihnya tidak dipakai untuk menyesuaikan saldo. Angka di bawah adalah hitungan fisik crew
+          pada tanggal opname, hanya untuk arsip.
+        </div>
+      )}
+
+      {isRejected && !tidakDiterapkan && (
         <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-2.5 text-xs text-red-800">
           <strong>Opname Ditolak</strong>
           {opname.approval_notes ? ` — Alasan: ${opname.approval_notes}.` : '.'} Silakan lakukan opname ulang.
@@ -436,7 +446,9 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
                     ? 'bg-emerald-50 text-emerald-700'
                     : isPending
                       ? 'bg-blue-50 text-blue-700'
-                      : isRejected
+                      : tidakDiterapkan
+                        ? 'bg-slate-100 text-slate-700'
+                        : isRejected
                         ? 'bg-red-50 text-red-700'
                         : 'bg-amber-50 text-amber-800'
                 }`}
@@ -447,7 +459,9 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
                       ? 'bg-emerald-500'
                       : isPending
                         ? 'bg-blue-500'
-                        : isRejected
+                        : tidakDiterapkan
+                          ? 'bg-slate-400'
+                          : isRejected
                           ? 'bg-red-500'
                           : 'bg-amber-500'
                   }`}
@@ -456,7 +470,9 @@ export function OpnameDetail({ opnameId }: { opnameId: string }) {
                   ? 'Selesai'
                   : isPending
                     ? 'Menunggu Persetujuan'
-                    : isRejected
+                    : tidakDiterapkan
+                      ? LABEL_TIDAK_DITERAPKAN
+                      : isRejected
                       ? 'Ditolak'
                       : 'Draft'}
               </span>

@@ -1,5 +1,6 @@
 'use client';
 
+import { opnameTidakDiterapkan, LABEL_TIDAK_DITERAPKAN } from '@/lib/stok/opnameTidakDiterapkan'
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { Opname } from '@/types/stok';
@@ -417,6 +418,10 @@ export function OpnameList({
                     ) : o.status === 'pending_approval' ? (
                       <span className="bg-amber-100 text-amber-800 border border-amber-200 px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider animate-pulse flex items-center gap-1">
                         <Clock className="w-2.5 h-2.5" /> Menunggu
+                      </span>
+                    ) : opnameTidakDiterapkan(o) ? (
+                      <span className="bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider">
+                        {LABEL_TIDAK_DITERAPKAN}
                       </span>
                     ) : o.status === 'rejected' ? (
                       <span className="bg-red-50 text-suka-danger border border-red-200 px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1">

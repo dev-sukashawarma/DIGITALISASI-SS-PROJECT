@@ -10,7 +10,7 @@ import { DatePicker, TimeInput } from '@/components/ui/controls'
 import { resolveLokasiGoogleMaps } from '@/app/dashboard/outlets/lokasiActions'
 import { buatOutletBaru } from '@/app/dashboard/pembukaan-outlet/actions'
 import { validasiInputWizard, type KunciGalat } from '@/lib/pembukaanOutlet/validasi'
-import { BAWAAN_MITRA, KATEGORI_KECUALI_RAB_BAWAAN } from '@/lib/pembukaanOutlet/konstanta'
+import { akhirBulanRab, BAWAAN_MITRA, KATEGORI_KECUALI_RAB_BAWAAN } from '@/lib/pembukaanOutlet/konstanta'
 import type { InputWizard, JenisOutlet } from '@/lib/pembukaanOutlet/types'
 
 export interface OpsiStaf {
@@ -267,7 +267,15 @@ export function WizardPembukaan({
               </Isian>
             </div>
             <div>
-              <DatePicker label="Tanggal grand opening (boleh kosong)" value={grandOpening} onChange={setGrandOpening} today={hariIni} />
+              <DatePicker
+                label="Tanggal grand opening (boleh kosong)"
+                value={grandOpening}
+                onChange={v => {
+                  setGrandOpening(v)
+                  if (v) setRabSampai(akhirBulanRab(v))
+                }}
+                today={hariIni}
+              />
               <p className="mt-1 text-xs text-suka-ink/60">Wajib diisi sebelum Go-Live. Bisa diisi atau diubah nanti di papan persiapan.</p>
               {galatTampil.tanggalGrandOpening && <p className="mt-1 text-xs font-semibold text-red-600">{galatTampil.tanggalGrandOpening}</p>}
             </div>
@@ -364,6 +372,7 @@ export function WizardPembukaan({
               {pakaiRab && (
                 <>
                   <DatePicker label="RAB berlaku sampai" value={rabSampai} onChange={setRabSampai} today={hariIni} />
+                  <p className="text-xs text-suka-ink/60">Terisi otomatis akhir bulan grand opening, dan disamakan lagi saat Go-Live.</p>
                   <div>
                     <p className="mb-2 text-xs text-suka-ink/70">Kategori yang tetap dihitung OPEX:</p>
                     <div className="flex flex-wrap gap-2">

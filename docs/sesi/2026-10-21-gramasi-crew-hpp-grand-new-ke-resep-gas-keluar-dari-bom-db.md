@@ -1,0 +1,26 @@
+# Session 2026-10-21: Gramasi Crew "HPP GRAND NEW" ke resep, gas keluar dari BOM (DB)
+
+
+**Status:** ✅ LIVE — migration `20261021100000_gramasi_crew_grand_new` applied, terstempel, diverifikasi (34/34 nilai cocok; uji tandingan qty lama salah → `ASERSI GAGAL` 29≠30). Nol app perlu redeploy. Berkas migration di branch `feat/gramasi-crew-grand-new`, **belum di-push**.
+
+- **Sumber:** `HPP GRAND NEW (Sedang-Besar-Jumbo).xlsx`, tab GRAMASI CREW (12 menu Original/Suka). 30 baris resep global diubah: TUM naik hampir semua menu, mayo turun 15–25 g, lettuce/kentang disesuaikan. Suka Samyang: +TUM 10 g, SAOS TOMAT POUCH dibuang. Suka Chicken sudah sama.
+- **Keputusan owner atas selisih Excel:** lettuce Ayam Besar tetap 65 (Excel 30 = salah ketik); Mix Jumbo tetap ayam 80/sapi 105 (Excel menukar); minyak/foil/plastik/paper wrap tetap angka DB (Excel per "porsi"/"pcs"); gramasi = berat matang.
+- **GAS 3Kg keluar dari BOM** (39 baris, semua resep aktif termasuk Online/Reguler/BOGO/Best Seller). Stok gas outlet kini hanya bergerak lewat kiriman & opname; pemakaian terlihat sebagai selisih opname.
+- **12 menu "Voucher Pamulang 10%" dinonaktifkan, bukan DELETE** (29 order_items merujuknya; DELETE meng-CASCADE riwayat HPP). Resepnya sengaja tetap aktif untuk order susulan offline.
+- Best Seller (Mix Jumbo), Best Seller 2, menu Online/Reguler/BOGO gramasinya tidak disentuh (tak ada di Excel). `hpp_override` tidak disentuh.
+- ⏸ **Suka Sosis ditunda** (owner 2026-10-21: "dinonaktifkan dulu"). Menu, bahan SOSIS, dan resepnya belum ada sama sekali di DB, jadi tidak ada yang dimatikan. Data untuk nanti: Rp 28.850 per pack isi 10; gramasi Excel 2 pcs sosis, lettuce 50, TUM 10, mayo/saos cabe/saos tomat 25, minyak 2 porsi. Saat dibuat masih perlu supplier (harga master diturunkan dari katalog vendor), harga jual (Excel Rp 25.000), kategori; buat menunya nonaktif dulu.
+- ⚠️ **Gotcha alat:** konektor `mcp__supabase__execute_sql` / `apply_migration` menolak otomatis (`declined`) setiap SQL yang memuat `DELETE` (konfirmasi perintah destruktif tak pernah sampai ke user); `UPDATE` saja lolos. Konektor kedua (`mcp__5f2e798c-…__execute_sql`, project `khpkoreaaucvyqfhynfq`) menjalankannya setelah user menyetujui di chat.
+
+### Lanjutan 21 Okt: HPP dari tab SUMMARY HPP (DB, LIVE)
+- **Keputusan owner (grilling):** `hpp_override` = kolom **HPP + OPEX** (HPP × 1,1, pola sama dengan file XX); **berlaku 21 Okt 2026** (1–20 Okt tetap XX); HPP SS Online (`channel_hpp`) **tidak diubah**; Ayam Besar & Mix Jumbo pakai **angka koreksi** sesuai gramasi yang benar (19.401,8 & 27.078,4, dihitung dengan harga per gram Excel); **Best Seller 2 = Sapi Jumbo, Best Seller (Mix Jumbo) = Mix Jumbo** (gramasi + HPP).
+- 14 menu lewat `ubah_hpp_menu` (Admin Dev) dengan alasan "HPP GRAND NEW … kolom HPP + OPEX"; tampilan mitra `menu_outlet_prices` = round(× 1,1) untuk 14 outlet mitra. Arsip: `SS COGS SET/input-hpp-grand-new-berlaku-21okt-2026-10-21.sql` — jangan diulang. Gramasi Best Seller: migration `20261021110000_gramasi_best_seller_ikut_jumbo` (applied+terstempel).
+- Diverifikasi: COGS owner & mitra Agustus/September/1–20 Okt identik sampai rupiah; paket ikut sendiri (Shawarma Duo Combo 31.786,7 → 29.267,7); SS Online Sapi Sedang tetap 13.081,2.
+- ⚠️ **Gotcha uji skrip HPP:** `get_owner_dashboard_summary` yang dipanggil sebagai `postgres` **tanpa** `request.jwt.claims` mengembalikan COGS **0** (tak melihat outlet). Pasang klaim Admin Dev SEBELUM pengukuran "sebelum", kalau tidak asersi baseline gagal palsu. (Skrip 28 Sep memasangnya sesudah baseline.)
+- ℹ️ COGS owner September kini **1.012.112.265**, bukan 1.017.387.460 yang tercatat 10 Okt (−5,3 jt). Bukan dari sesi ini (asersi identik sebelum/sesudah); kemungkinan menu Shawarmie terhapus lagi setelah 10 Okt (lihat Session 2026-10-12). Belum ditelusuri.
+
+### Lanjutan 21 Okt: HPP & resep menu Reguler (DB, LIVE)
+- **Akar HPP 0:** riwayat kunci `hpp_override` ketiga menu Reguler kosong (NULL) sejak 1 Sep, sehingga kasir & food apps tercatat tanpa HPP, padahal `menu_items.hpp_override` di layar terisi. HPP SS Online terisi.
+- **HPP (berlaku 21 Okt, 1–20 Okt tetap 0):** Ayam 10.316,9, Sapi 10.595,2 (= jumlah rincian kartu HPP owner 9.379 / 9.632 × 1,1); Mix 12.269,4 (= HPP SS Online-nya, tanpa kartu). Angka kuning kartu (9.000 / 9.700) = HPP lama sebelum 1 Sep, tidak dipakai. Mitra tampilan = round(×1,1). Arsip `SS COGS SET/input-hpp-reguler-berlaku-21okt-2026-10-21.sql` — jangan diulang. COGS Agu/Sep/1–20 Okt identik. NONGKI 1/2 ikut naik (15.395,2 / 15.116,9).
+- **Resep (migration `20261021120000_resep_reguler_ikut_kartu`, applied+terstempel):** 5 resep (Ayam/Sapi/Mix Reguler + 2 BOGO): FOIL 5M + PLASTIK MERAH + PAPER WRAP dibuang, diganti PLASTIK VACUM 1 lembar + DUS PACKING 1 pcs, + sayur 20 g (Ayam) / 25 g (Sapi & Mix). Gas kartu tidak dimasukkan.
+- ⚠️ **Stok:** per 21 Okt DUS PACKING belum pernah dikirim ke outlet (Gudang Pusat 6.250 pcs) dan PLASTIK VACUM hanya di BNR (Gudang 2.100). Potongan `pemakaian` boleh minus, jadi order tidak gagal, tetapi saldo outlet minus sampai dikirim. Reguler hampir hanya laku di MITRA CILEUDUG (81 porsi 1–20 Okt).
+- ℹ️ COGS owner 1–20 Okt bergeser 792.765.158 → 792.095.492 antara pagi dan siang 21 Okt: 23 order periode itu diubah hari ini (status tetap completed). Bukan dari perubahan HPP; belum ditelusuri.

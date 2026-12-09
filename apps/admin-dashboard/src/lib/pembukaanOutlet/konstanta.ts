@@ -11,6 +11,13 @@ export const KATEGORI_KECUALI_RAB_BAWAAN = [
   'sewa_outlet',
 ] as const
 
+/** Masa RAB berakhir di akhir bulan grand opening (keputusan owner 9 Des 2026). */
+export function akhirBulanRab(grandOpening: string | null): string {
+  if (!grandOpening) return ''
+  const [tahun, bulan] = grandOpening.split('-').map(Number)
+  return new Date(Date.UTC(tahun, bulan, 0)).toISOString().slice(0, 10)
+}
+
 /** Bawaan mitra baru (13 dari 14 mitra per 2026-11-13). */
 export const BAWAAN_MITRA = { persentaseBagiHasil: 100, managementFee: 3 } as const
 

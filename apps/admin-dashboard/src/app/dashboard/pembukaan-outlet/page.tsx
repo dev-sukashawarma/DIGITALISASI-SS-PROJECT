@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { Sparkles, Store, ChevronRight } from 'lucide-react'
 import { requireRole } from '@/lib/authz'
+import { createServiceClient } from '@/lib/supabase/server'
 import { Card, EmptyState, PageHeader } from '@/components/ui'
 import { ambilDaftarPersiapan } from './actions'
 import { hitungPenutupanTerbuka } from '../penutupan-outlet/actions'
@@ -13,8 +14,26 @@ export const dynamic = 'force-dynamic'
 export default async function PembukaanOutletPage() {
   const { role } = await requireRole(['admin', 'owner'])
   const bolehTulis = role === 'admin' || role === 'developer'
-  const [{ daftar, gagal }, jumlahPenutupan] = await Promise.all([ambilDaftarPersiapan(), hitungPenutupanTerbuka()])
   const hariIni = hariIniWib()
+  // Masa RAB outlet yang sudah buka (berjalan atau baru habis bulan lalu), agar
+  // tetap bisa dibuka dan diubah setelah outlet keluar dari daftar Persiapan.
+  const [tahun, bulan] = hariIni.split('-').map(Number)
+  const awalBulanLalu = new Date(Date.UTC(tahun, bulan - 2, 1)).toISOString().slice(0, 10)
+  const [{ daftar, gagal }, jumlahPenutupan, rabRes] = await Promise.all([
+    ambilDaftarPersiapan(),
+    hitungPenutupanTerbuka(),
+    createServiceClient()
+      .from('rab_outlet_otomatis')
+      .select('outlet_id, berlaku_sampai, outlets!inner(name, status)')
+      .eq('outlets.status', 'active')
+      .gte('berlaku_sampai', awalBulanLalu)
+      .order('berlaku_sampai', { ascending: false }),
+  ])
+  const masaRab = (rabRes.data ?? []) as unknown as {
+    outlet_id: string
+    berlaku_sampai: string
+    outlets: { name: string }
+  }[]
 
   return (
     <div className="space-y-6">
@@ -95,6 +114,34 @@ export default async function PembukaanOutletPage() {
               </Link>
             )
           })}
+        </div>
+      )}
+
+      {rabRes.error && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          Daftar masa RAB gagal dimuat, coba muat ulang halaman.
+        </div>
+      )}
+
+      {masaRab.length > 0 && (
+        <div className="space-y-3">
+          <h2 className="font-bold text-suka-ink">Masa RAB outlet yang sudah buka</h2>
+          <div className="grid gap-3">
+            {masaRab.map(r => (
+              <Link key={r.outlet_id} href={`/dashboard/pembukaan-outlet/${r.outlet_id}`}>
+                <Card className="hover:border-suka-orange transition-colors">
+                  <div className="flex items-center gap-4">
+                    <span className="min-w-0 flex-1 font-bold text-suka-ink">{r.outlets.name}</span>
+                    <span className="text-sm text-suka-ink/70">
+                      {r.berlaku_sampai < hariIni ? 'Berakhir ' : 'Berlaku sampai '}
+                      {new Date(`${r.berlaku_sampai}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    </span>
+                    <ChevronRight className="h-5 w-5 shrink-0 text-suka-ink/40" />
+                  </div>
+                </Card>
+              </Link>
+            ))}
+          </div>
         </div>
       )}
     </div>

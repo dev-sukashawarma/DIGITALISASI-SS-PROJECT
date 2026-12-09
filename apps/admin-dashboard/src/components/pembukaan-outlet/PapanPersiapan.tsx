@@ -15,7 +15,7 @@ import {
 } from '@/app/dashboard/pembukaan-outlet/actions'
 import { hitungMundur, ringkasLangkahWajib } from '@/lib/pembukaanOutlet/petakan'
 import { tautanLangkah } from '@/lib/pembukaanOutlet/tautanLangkah'
-import { KATEGORI_KECUALI_RAB_BAWAAN } from '@/lib/pembukaanOutlet/konstanta'
+import { akhirBulanRab, KATEGORI_KECUALI_RAB_BAWAAN } from '@/lib/pembukaanOutlet/konstanta'
 import type { StatusPersiapan } from '@/lib/pembukaanOutlet/types'
 import type { OpsiStaf } from './WizardPembukaan'
 import { DialogBatalkan, DialogGoLive } from './DialogPembukaan'
@@ -43,7 +43,7 @@ export function PapanPersiapan({
   const router = useRouter()
   const [dialog, setDialog] = useState<'golive' | 'batal' | null>(null)
   const [tanggalGo, setTanggalGo] = useState(status.tanggalGrandOpening ?? '')
-  const [rabSampai, setRabSampai] = useState(rab?.berlakuSampai ?? '')
+  const [rabSampai, setRabSampai] = useState(rab?.berlakuSampai ?? akhirBulanRab(status.tanggalGrandOpening ?? null))
   const [rabKecuali, setRabKecuali] = useState<string[]>(rab?.kategoriKecuali ?? [...KATEGORI_KECUALI_RAB_BAWAAN])
   const [editRab, setEditRab] = useState(false)
   const [formAkun, setFormAkun] = useState(false)
@@ -194,8 +194,19 @@ export function PapanPersiapan({
                     </td>
                     <td className="px-4 py-3 text-suka-ink/70">
                       {l.info ?? (l.selesai ? '' : '—')}
-                      {l.kunci === 'masa_rab' && persiapan && bolehTulis && (
-                        <button type="button" onClick={() => setEditRab(v => !v)} className="ml-2 text-xs font-semibold text-suka-orange hover:underline">
+                      {/* Setelah Go-Live hanya masa RAB yang sudah ada: membuat baru akan
+                          menarik pengeluaran outlet lama ke RAB sejak tanggal outlet dibuat. */}
+                      {l.kunci === 'masa_rab' && (persiapan || (status.status === 'active' && rab)) && bolehTulis && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            // Nilai tersimpan bisa berubah sendiri saat grand opening digeser.
+                            setRabSampai(rab?.berlakuSampai ?? akhirBulanRab(status.tanggalGrandOpening ?? null))
+                            setRabKecuali(rab?.kategoriKecuali ?? [...KATEGORI_KECUALI_RAB_BAWAAN])
+                            setEditRab(v => !v)
+                          }}
+                          className="ml-2 text-xs font-semibold text-suka-orange hover:underline"
+                        >
                           {l.selesai ? 'Ubah' : 'Atur'}
                         </button>
                       )}
@@ -216,6 +227,11 @@ export function PapanPersiapan({
       {editRab && (
         <Card className="space-y-4">
           <h2 className="font-bold text-suka-ink">Masa RAB</h2>
+          <p className="text-xs text-suka-ink/70">
+            {persiapan
+              ? 'Saat Go-Live, tanggal ini disamakan ke akhir bulan grand opening.'
+              : 'Pengeluaran yang sudah tercatat dalam masa RAB ikut jadi RAB. Memendekkan masa RAB tidak mengembalikannya ke OPEX.'}
+          </p>
           <div className="max-w-xs">
             <DatePicker label="RAB berlaku sampai" value={rabSampai} onChange={setRabSampai} today={hariIni} />
           </div>

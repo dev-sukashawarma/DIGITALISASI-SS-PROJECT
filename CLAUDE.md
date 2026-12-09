@@ -297,6 +297,60 @@ Server produksi: shared hosting **connectindo** (`grace`, IP publik **103.77.106
 
 ---
 
+## Aturan & Gotcha Lintas Sesi (WAJIB dibaca sebelum mengubah DB, stok, atau laporan uang)
+
+Diringkas dari log sesi (`docs/sesi/`). Tiap butir masih berlaku per 2026-12-09; tautan = asal-usul & detailnya.
+
+### Database & migration
+- **DB produksi dipakai bersama; dev lain push migration paralel.** Jangan `db push` polos, jangan `migration repair` pada versi milik orang lain. Kebenaran = katalog DB (`pg_get_functiondef`, `prosecdef`, `pg_class.reloptions`, `SELECT` ke `schema_migrations` sesudah apply), bukan `migration list` atau exit code.
+- **Ranjau timestamp 2030.** Migration `2030…` jalan paling akhir saat replay dan menimpa fix bertanggal wajar. Sebelum `CREATE OR REPLACE` fungsi apa pun: `grep -rn "<nama_fungsi>" supabase/migrations/`. Lint CI menolak timestamp >2 hari ke depan; cek bentrok timestamp: `ls supabase/migrations | cut -c1-14 | sort | uniq -d`. ([2026-07-21](docs/sesi/2026-07-21-bug-hunt-pos-kasir-8-temuan-4-diperbaiki.md))
+- **`CREATE OR REPLACE FUNCTION` diam-diam membuang `SET` yang dulu ditambah lewat `ALTER`** — dan tak mengeluh bila badan fungsi kehilangan blok penting. Fungsi panjang: patch terarah (`pg_get_functiondef` + replace + asersi), jangan salin ulang. Wajib dipertahankan:
+  - `get_owner_dashboard_summary` → `SET plan_cache_mode = force_custom_plan` (tanpanya timeout 8 dtk) + `type <> 'rab'`.
+  - `get_mitra_roi` → `type <> 'rab'` (uji `supabase/verifikasi/kategori_rab/t2_kas_kecil.sql`).
+  - `ledger_stamp_saldo` → salin dari `20261204170000`, bukan dari berkas 2030.
+  - `menu_hpp_pada` → JANGAN diberi `SET search_path` (memblokir inlining, ringkasan mitra jadi timeout); jalankan `supabase/verifikasi/riwayat_hpp/t1–t4` setelah mengubahnya.
+- **View di atas tabel ber-RLS wajib `security_invoker = true`.** Tabel baru: `REVOKE ALL … FROM anon, authenticated` eksplisit (default privileges memberi ALL). Trigger yang menulis tabel tanpa policy INSERT wajib `SECURITY DEFINER SET search_path = public`.
+- **Di dalam `SECURITY DEFINER`, `current_user` = pemilik fungsi** — cek peran lewat `auth.uid()`. `array_agg(x ORDER BY 1)` tidak mengurutkan (1 = konstanta). `NOT IN (subquery)` rapuh terhadap NULL → `NOT EXISTS`.
+- **PostgREST membatasi 1.000 baris** — `.limit()` klien tak bisa melewatinya. Paginasi `.range()` + `ORDER BY` unik, atau tandai hasil "terpotong". Hook omzet: pakai `useSalesDaily` (berpaginasi), bukan `useSalesHourlyRaw`.
+- **Menguji fungsi ber-scope sebagai `postgres` tanpa `request.jwt.claims` mengembalikan 0** → asersi baseline gagal palsu. Pasang klaim sebelum mengukur "sebelum".
+- Konektor `mcp__supabase__execute_sql` menolak otomatis SQL ber-`DELETE`/DDL tertentu; konektor `5f2e798c` jalan setelah user menyetujui.
+
+### Akses & keamanan
+- **`'use server'` = endpoint POST publik.** Guard halaman/middleware tidak melindunginya. Setiap Server Action yang memakai service role WAJIB cek peran + status aktif di dalamnya (pola `requireOpnameApprover`), dan TIDAK boleh menerima cakupan/outlet yang boleh dibaca sebagai argumen. ([2026-07-20](docs/sesi/2026-07-20-bug-hunt-lintas-app-lubang-otorisasi-server-action-apps-stok-apps-admi.md))
+- **Jangan re-export TIPE dari berkas `'use server'`** — Turbopack menjadikannya nilai runtime → `ReferenceError` saat modul dimuat (tsc & build tetap lolos).
+- **`accessible_outlet_ids()` memberi hak TULIS, bukan cuma baca** — menambah role ke sana membuka ±27 policy tulis (insiden driver, [2026-10-27](docs/sesi/2026-10-27-pelacakan-driver-distribusi-db-apps-distribusi-native-superapp.md)). Fungsi ini (dan `has_all_outlets_access()`) juga mengakui `service_role`. Untuk agregasi laporan pakai `outlet_ids_terhitung()`.
+- **Pencatat uang = `kas_pencatat_ok()`**, JANGAN `is_finance()` (memuat spv/leader/area_manager/purchasing).
+- **Policy `USING(true)` masih terbuka** di banyak tabel (`payroll_records`, `bahan_baku`, `menu_outlet_prices`, `cash_advances`, `global_settings`, `ecommerce_*`, …) — jangan mengandalkan RLS tabel-tabel itu. Tutup satu tabel satu migration + kontrol positif. ([2026-09-10](docs/sesi/2026-09-10-sapuan-rls-lintas-tabel-pola-using-true-masih-luas.md))
+
+### Stok
+- **Semua perubahan stok WAJIB lewat `ledger_stok`** (`adjustment`/`terima_kiriman`/`opname_selisih`) — jangan `UPDATE`/`INSERT` `stok_balance`. Koreksi wajib idempoten (delta = target − saldo live).
+- **Skala baris berbeda (`saldo_is_gram`)** — jangan bandingkan/jumlah angka ledger atau opname tanpa cek skala; penulis ledger baru wajib scale-aware.
+- **Mengubah `satuan`/faktor bahan → pakai tombol Ganti Satuan**, jangan UPDATE manual; dokumen in-flight (SJ `dikirim`/`draft`, PO, permintaan) menyimpan qty satuan besar dan akan salah lipat.
+- **Menonaktifkan bahan TIDAK menghentikan potongan BOM** (`trg_process_bom_stok` tak menyaring `is_active`) — pindahkan baris resepnya. Sebelum menonaktifkan/menggabung bahan, sisir SJ `dikirim` yang memuatnya.
+- **Harga master per satuan besar; pembagi kanonik `kemasan_qty`.** Harga master diturunkan dari katalog vendor (tulis hanya lewat RPC `simpan_*`), tidak diketik.
+- **Vendor bukan identitas barang** — pecah bahan hanya bila isi satuan-beli antar vendor berbeda; nama pecahan ikut spesifikasi, bukan merek.
+- **Order impor (`external_order_id IS NOT NULL`) tidak boleh memotong BOM.**
+
+### Laporan & uang
+- **Outlet tes dikenali `outlets.type = 'test'`**, bukan nama atau `is_active`. Outlet Persiapan: saring `status <> 'pending'` (BUKAN `= 'active'` — laporan lama butuh outlet tutup). `type = 'office'` memuat Gudang Pusat (gudang sungguhan) — jangan disaring per-type. Setiap app punya query outlet sendiri; memperbaiki satu tidak memperbaiki yang lain.
+- **`orders.total_amount` sudah net** — jangan dikurangi diskon lagi.
+- **Markup HPP mitra = (HPP + OPEX) × 1,12 sejak 1 Nov 2026** (Okt ×1,00 kecuali Cileungsi ×1,10; sebelum Okt ×1,10). Konstanta diduplikasi di ±14 berkas 6 app + 2 fungsi DB (`get_mitra_item_hpp`, `get_owner_dashboard_summary`) — ubah semuanya bersamaan; penjaga `apps/admin-dashboard/src/lib/hpp/markupMitra.parity.test.ts`. ([2026-11-25](docs/sesi/2026-11-25-markup-hpp-mitra-15-12-db-6-app.md))
+- **HPP dibaca per tanggal order** (`menu_hpp_riwayat`, per kunci). Ubah HPP hanya lewat RPC `ubah_hpp_menu`. HPP SS Online (`channel_hpp`) hanya untuk Shopee toko & TikTok Shop — ShopeeFood/TikTok GO memakai `hpp_override`.
+- **Rumus Laba Rugi satu sumber: `apps/admin-dashboard/src/lib/labaRugi/hitung.ts`** — layar & alat MCP memanggilnya; ubah di sana, bukan di layar.
+- **Angka closing (Agustus/September/Oktober 2026) sengaja berbeda dari hitungan live** — jangan "diperbaiki" agar cocok.
+- **Berkas kembar antar app dijaga tes paritas** — ubah sumbernya lalu salin: Buku Kas OPEX admin↔finance (`opex.parity.test.ts`), Rangkuman Penjualan admin → finance & HR (`rangkumanPenjualan.parity.test.ts`), `statusKasbon.ts` HR↔admin. Belum dijaga tes: `pettyCash/tahap.ts` (finance/admin/manager), salinan `lib/persediaan` & `lib/kas` di admin.
+- **RAB (`type = 'rab'`) tidak pernah dihitung OPEX/laba.** Naikkan `batas_closing_opex()` (DB) dan `BATAS_CLOSING_RAB` (4 salinan: `lib/pengeluaran/rab.ts` admin & finance, `lib/laba-rugi/pengeluaran/rab.ts` manager & marcom) setiap closing bulan baru. Sinkron apa pun ke `expenses` tidak boleh menulis `cash_location_id`.
+- **Jangan DELETE `menu_items` / `outlets` yang punya riwayat** — FK meng-CASCADE riwayat HPP, paket, ledger, order. Nonaktifkan, atau pakai wizard Penutupan/Pembatalan outlet.
+- **Form yang tidak mengelola sebuah kolom jangan menulis nilai bawaannya saat UPDATE** (insiden `is_package` tertimpa marcom).
+- **Cache laporan admin-dashboard tahan redeploy** — jalur baru yang mengubah penjualan tanggal lampau wajib `bumpDayGenerations(dates)`; ubah bentuk hasil tanpa menyentuh fungsi yang di-fingerprint → naikkan versi kunci cache.
+
+### Alat kerja
+- **Otomasi repo bisa memindah branch, meng-commit, dan mem-push di tengah sesi.** Cek `git branch --show-current` sebelum commit; jangan percaya judul commit otomatis sebagai jejak audit.
+- **Jangan jalankan `yarn` di worktree yang `node_modules`-nya junction** ke repo utama (memangkas paket). `npx` rusak di repo ini → pakai `./node_modules/.bin/<tool>`. Build di worktree: `next build --webpack`.
+- Jangan jalankan install paralel (yarn & pnpm berbarengan merusak `node_modules`).
+
+---
+
 ## Log Perubahan & Sesi
 
 Tiga lapis catatan, masing-masing satu tugas:
@@ -311,7 +365,7 @@ Tiga lapis catatan, masing-masing satu tugas:
 - Pesan commit wajib conventional: `feat(<app>): …`, `fix(<app>): …`, `perf(<app>): …` — `<app>` = nama folder di `apps/` (atau `db` untuk migration). Commit di luar pola itu tidak masuk CHANGELOG.
 - Setelah merge ke `main`, jalankan ulang skrip changelog dan commit `CHANGELOG.md` bersama perubahan berikutnya (berkas ditulis ulang penuh; jangan disunting tangan).
 - Catatan sesi baru **tidak** ditulis lagi di CLAUDE.md: buat `docs/sesi/<YYYY-MM-DD>-<topik>.md` (judul `# Session <tanggal>: <judul>`), tambah satu baris di indeks di bawah dan di `docs/sesi/README.md`.
-- Gotcha yang berlaku lintas sesi (mis. "markup mitra ada di N tempat") dipindah ke bagian aturan di atas, bukan dibiarkan terkubur di log sesi.
+- Gotcha yang berlaku lintas sesi (mis. "markup mitra ada di N tempat") ditulis juga di **Aturan & Gotcha Lintas Sesi** di atas, bukan hanya di log sesi. Bila aturan di sana berubah (mis. tarif markup baru), perbarui butirnya — jangan tambah butir kedua yang bertentangan.
 
 ### Indeks sesi (terlama → terbaru)
 

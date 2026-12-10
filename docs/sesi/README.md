@@ -3,6 +3,7 @@
 Catatan per sesi kerja: apa yang diubah, migration, gotcha, dan sisa pekerjaan.
 Dipindah dari `CLAUDE.md` pada 2026-12-09. Log per commit ada di [CHANGELOG.md](../../CHANGELOG.md).
 
+- [2026-12-10: Modal Awal Petty Cash Outlet Baru (DB + finance)](2026-12-10-modal-awal-petty-cash-outlet-baru-db-finance.md)
 - [2026-12-10: Closing Laba Rugi November 2026 (DB + admin-dashboard, finance, manager, marcom)](2026-12-10-closing-laba-rugi-november-2026-db-admin-dashboard-finance-manager-marcom.md)
 - [2026-12-09: Masa RAB = sampai akhir bulan grand opening (DB + admin-dashboard)](2026-12-09-masa-rab-sampai-akhir-bulan-grand-opening-db-admin-dashboard.md)
 - [2026-12-04 (lanjutan): Penjaga saldo, batal→waste, finalize_opname, pesanan dipulihkan audit (DB + 4 app)](2026-12-04-lanjutan-penjaga-saldo-batalwaste-finalize-opname-pesanan-dipulihkan-a.md)

@@ -1,7 +1,9 @@
 import { LABA_KOTOR_INTERNAL_CLOSING_SEPT_2026, type KomponenLabaKotor } from './labaKotorInternalClosingSeptember2026'
 import { PENDAPATAN_MITRA_CLOSING_SEPT_2026, type PendapatanMitraClosing } from './pendapatanMitraClosingSeptember2026'
 import { LABA_KOTOR_INTERNAL_CLOSING_OKT_2026, PENDAPATAN_MITRA_CLOSING_OKT_2026 } from './closingOktober2026'
+import { LABA_KOTOR_INTERNAL_CLOSING_NOV_2026, PENDAPATAN_MITRA_CLOSING_NOV_2026 } from './closingNovember2026'
 import { MITRA_CLOSING_DATA_OKTOBER_2026 } from '@/lib/laba-rugi/closing/mitraPnlClosingDataOktober2026'
+import { MITRA_CLOSING_DATA_NOVEMBER_2026 } from '@/lib/laba-rugi/closing/mitraPnlClosingDataNovember2026'
 import type { MitraMonthlyClosingOutlet } from '@/lib/laba-rugi/closing/mitraPnlClosingData'
 import type { ExpenseRow } from '@/lib/laba-rugi/expenseRow'
 
@@ -20,11 +22,13 @@ interface BulanLabaKotor {
 const BULAN_LABA_KOTOR: BulanLabaKotor[] = [
   { label: 'September 2026', ...pick(LABA_KOTOR_INTERNAL_CLOSING_SEPT_2026), pendapatanLain: null },
   { label: LABA_KOTOR_INTERNAL_CLOSING_OKT_2026.label, ...pick(LABA_KOTOR_INTERNAL_CLOSING_OKT_2026), pendapatanLain: LABA_KOTOR_INTERNAL_CLOSING_OKT_2026.pendapatanLain },
+  { label: LABA_KOTOR_INTERNAL_CLOSING_NOV_2026.label, ...pick(LABA_KOTOR_INTERNAL_CLOSING_NOV_2026), pendapatanLain: LABA_KOTOR_INTERNAL_CLOSING_NOV_2026.pendapatanLain },
 ]
 
 const BULAN_PENDAPATAN_MITRA: { from: string; to: string; outlets: Record<string, PendapatanMitraClosing> }[] = [
   PENDAPATAN_MITRA_CLOSING_SEPT_2026,
   PENDAPATAN_MITRA_CLOSING_OKT_2026,
+  PENDAPATAN_MITRA_CLOSING_NOV_2026,
 ]
 
 function pick(d: { from: string; to: string; total: KomponenLabaKotor }) {
@@ -62,6 +66,7 @@ export function penyesuaianLabaKotorClosing(
  * per outlet mitra. September sengaja tidak termasuk (tab itu tetap data asli). */
 const BULAN_LABA_RUGI_MITRA: { label: string; from: string; to: string; data: Record<string, MitraMonthlyClosingOutlet> }[] = [
   { label: 'Oktober 2026', from: '2026-10-01', to: '2026-10-31', data: MITRA_CLOSING_DATA_OKTOBER_2026 },
+  { label: 'November 2026', from: '2026-11-01', to: '2026-11-30', data: MITRA_CLOSING_DATA_NOVEMBER_2026 },
 ]
 
 export interface ClosingLabaRugiMitra {
@@ -89,6 +94,12 @@ const BULAN_LABA_KOTOR_PER_OUTLET: { label: string; from: string; to: string; ou
     from: LABA_KOTOR_INTERNAL_CLOSING_OKT_2026.from,
     to: LABA_KOTOR_INTERNAL_CLOSING_OKT_2026.to,
     outlets: LABA_KOTOR_INTERNAL_CLOSING_OKT_2026.outlets,
+  },
+  {
+    label: LABA_KOTOR_INTERNAL_CLOSING_NOV_2026.label,
+    from: LABA_KOTOR_INTERNAL_CLOSING_NOV_2026.from,
+    to: LABA_KOTOR_INTERNAL_CLOSING_NOV_2026.to,
+    outlets: LABA_KOTOR_INTERNAL_CLOSING_NOV_2026.outlets,
   },
 ]
 

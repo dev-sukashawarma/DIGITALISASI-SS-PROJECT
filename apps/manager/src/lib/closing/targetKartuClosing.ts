@@ -1,8 +1,15 @@
-import { BARIS_OPEX_OUTLET, CLOSING_OPEX_INTERNAL_SEPT_2026 as C, type BarisOpexOutlet } from './opexClosingInternalSeptember2026'
-import { GUDANG_SS_ONLINE_ID, SS_ONLINE_ID, rentangClosingTepat } from './terapkanClosingOpex'
+import { BARIS_OPEX_OUTLET, CLOSING_OPEX_INTERNAL_SEPT_2026, type BarisOpexOutlet, type ClosingOpexBulan } from './opexClosingInternalSeptember2026'
+import {
+  GUDANG_SS_ONLINE_ID,
+  SS_ONLINE_ID,
+  bulanClosingOpexMemotong,
+  bulanClosingOpexTepat,
+  catatanSebagian,
+  type BulanClosingOpex,
+} from './terapkanClosingOpex'
 
-/* Kartu Buku Kas untuk closing OPEX September 2026: angka kartu = target sheet
- * FIXED untuk cakupan yang dipilih. File ini identik dengan versi app finance. */
+/* Kartu Buku Kas untuk closing OPEX (September & November 2026): angka kartu =
+ * target sheet laporan untuk cakupan yang dipilih. File ini identik dengan versi app finance. */
 
 export type ViewKartuClosing =
   | { jenis: 'outlet'; outletId: string }
@@ -19,10 +26,12 @@ export interface KartuClosing {
   total: number
 }
 
-const CATATAN_SEBAGIAN = 'Closing OPEX September 2026 hanya berlaku untuk rentang 1–30 September; rentang ini memakai data apa adanya.'
-const CATATAN_TAK_DIDUKUNG = 'Closing OPEX September 2026 tampil saat memilih Kantor Pusat atau satu outlet internal (di admin-dashboard juga Outlet Internal dan Kantor Pusat + Outlet Internal).'
+function catatanTakDidukung(b: BulanClosingOpex): string {
+  return `Closing OPEX ${b.label} tampil saat memilih Kantor Pusat atau satu outlet internal (di admin-dashboard juga Outlet Internal dan Kantor Pusat + Outlet Internal).`
+}
 
-export function viewKartuDariTarget(target: string): ViewKartuClosing | null {
+/** `C` bawaan = September 2026 (kompatibel dengan pemanggil lama). */
+export function viewKartuDariTarget(target: string, C: ClosingOpexBulan = CLOSING_OPEX_INTERNAL_SEPT_2026): ViewKartuClosing | null {
   if (target === 'PUSAT') return { jenis: 'pusat' }
   if (target === 'INTERNAL_OUTLETS') return { jenis: 'internal' }
   if (target === 'INTERNAL_PUSAT') return { jenis: 'internal_pusat' }
@@ -46,7 +55,7 @@ function tambahOutlet(k: KartuClosing, target: Record<BarisOpexOutlet, number>) 
   }
 }
 
-function tambahPusat(k: KartuClosing) {
+function tambahPusat(k: KartuClosing, C: ClosingOpexBulan) {
   for (const [b, v] of Object.entries(C.pusat.target)) {
     if (b === 'gaji_staff_kantor' || b === 'crew_backup') k.gajiRutin += v
     else k.nonGaji += v
@@ -54,21 +63,23 @@ function tambahPusat(k: KartuClosing) {
   }
 }
 
-export function targetKartuClosing(view: ViewKartuClosing): KartuClosing {
+export function targetKartuClosing(view: ViewKartuClosing, C: ClosingOpexBulan = CLOSING_OPEX_INTERNAL_SEPT_2026): KartuClosing {
   const k = kosong()
   if (view.jenis === 'outlet') tambahOutlet(k, C.outlets[view.outletId].target)
   if (view.jenis === 'internal' || view.jenis === 'internal_pusat') {
     for (const o of Object.values(C.outlets)) tambahOutlet(k, o.target)
   }
-  if (view.jenis === 'pusat' || view.jenis === 'internal_pusat') tambahPusat(k)
+  if (view.jenis === 'pusat' || view.jenis === 'internal_pusat') tambahPusat(k, C)
   return k
 }
 
 export function kartuClosingUntuk(target: string, from: string, to: string): { kartu: KartuClosing | null; catatan: string | null } {
-  const memotong = from <= C.to && to >= C.from
-  if (!memotong) return { kartu: null, catatan: null }
-  if (!rentangClosingTepat(from, to)) return { kartu: null, catatan: CATATAN_SEBAGIAN }
-  const view = viewKartuDariTarget(target)
-  if (!view) return { kartu: null, catatan: CATATAN_TAK_DIDUKUNG }
-  return { kartu: targetKartuClosing(view), catatan: null }
+  const bulan = bulanClosingOpexTepat(from, to)
+  if (!bulan) {
+    const memotong = bulanClosingOpexMemotong(from, to)
+    return { kartu: null, catatan: memotong ? catatanSebagian(memotong) : null }
+  }
+  const view = viewKartuDariTarget(target, bulan.data)
+  if (!view) return { kartu: null, catatan: catatanTakDidukung(bulan) }
+  return { kartu: targetKartuClosing(view, bulan.data), catatan: null }
 }

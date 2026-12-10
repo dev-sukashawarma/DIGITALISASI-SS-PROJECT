@@ -3,17 +3,19 @@ import { isLemburExpense } from '@/lib/laba-rugi/expenseCategories'
 import {
   BARIS_OPEX_OUTLET,
   BARIS_OPEX_PUSAT,
-  CLOSING_OPEX_INTERNAL_SEPT_2026 as C,
+  CLOSING_OPEX_INTERNAL_SEPT_2026,
   type BarisOpexOutlet,
   type BarisOpexPusat,
+  type ClosingOpexBulan,
 } from './opexClosingInternalSeptember2026'
+import { CLOSING_OPEX_INTERNAL_NOV_2026 } from './opexClosingInternalNovember2026'
 
-/* ── Closing OPEX internal September 2026 ────────────────────────────────────
+/* ── Closing OPEX internal (September & November 2026) ──────────────────────
  *
- * Menyamakan tabel OPEX September 2026 dengan sheet FIXED SEPTEMBER 2026.
+ * Menyamakan tabel OPEX bulan closing dengan sheet laporan resmi.
  * Baris data asli TIDAK diubah; untuk tiap (outlet, baris OPEX) yang berbeda
  * dari target ditambahkan satu baris "Penyesuaian closing" = target − data.
- * Hanya berlaku untuk rentang tepat 1–30 September 2026. Spec:
+ * Hanya berlaku untuk rentang tepat satu bulan closing. Spec September:
  * docs/superpowers/specs/2026-10-14-closing-opex-internal-september-design.md
  *
  * File ini identik dengan apps/finance/src/lib/closing/terapkanClosingOpex.ts.
@@ -21,18 +23,55 @@ import {
 
 export const SS_ONLINE_ID = 'ss-online'
 export const GUDANG_SS_ONLINE_ID = 'd23e11b3-23f1-4f9a-b428-cc73e1aa9b91'
+/** Awalan id baris penyesuaian closing September 2026. */
 export const AWALAN_ID_PENYESUAIAN = 'closing-sep26-'
 
 const KANTOR_PUSAT_ID = 'ffffffff-ffff-ffff-ffff-ffffffffffff'
-const CATATAN_TERAPKAN = 'OPEX September 2026 disesuaikan dengan laporan closing (sheet FIXED SEPTEMBER 2026).'
-const CATATAN_SEBAGIAN = 'Closing OPEX September 2026 hanya berlaku untuk rentang 1–30 September; rentang ini memakai data apa adanya.'
-const ALASAN_DEFAULT = 'Menyamakan dengan laporan closing September 2026'
+
+export interface BulanClosingOpex {
+  /** Nama bulan, mis. 'September 2026'. */
+  label: string
+  /** Rentang hari untuk catatan, mis. '1–30 September'. */
+  rentangTeks: string
+  /** Nama sheet laporan. */
+  sheet: string
+  /** Awalan id baris penyesuaian. */
+  awalan: string
+  data: ClosingOpexBulan
+}
+
+export const BULAN_CLOSING_OPEX: BulanClosingOpex[] = [
+  { label: 'September 2026', rentangTeks: '1–30 September', sheet: 'FIXED SEPTEMBER 2026', awalan: AWALAN_ID_PENYESUAIAN, data: CLOSING_OPEX_INTERNAL_SEPT_2026 },
+  { label: 'November 2026', rentangTeks: '1–30 November', sheet: 'NOVEMBER 2026', awalan: 'closing-nov26-', data: CLOSING_OPEX_INTERNAL_NOV_2026 },
+]
+
+export function catatanTerapkan(b: BulanClosingOpex): string {
+  return `OPEX ${b.label} disesuaikan dengan laporan closing (sheet ${b.sheet}).`
+}
+export function catatanSebagian(b: BulanClosingOpex): string {
+  return `Closing OPEX ${b.label} hanya berlaku untuk rentang ${b.rentangTeks}; rentang ini memakai data apa adanya.`
+}
+function alasanDefault(b: BulanClosingOpex): string {
+  return `Menyamakan dengan laporan closing ${b.label}`
+}
 
 export interface FilterClosing { from: string; to: string; outletId: string }
 export interface HasilClosing { rows: ExpenseRow[]; diterapkan: boolean; catatan: string | null }
 
+/** Bulan closing OPEX yang rentangnya tepat sama dengan from–to. */
+export function bulanClosingOpexTepat(from: string, to: string): BulanClosingOpex | undefined {
+  return BULAN_CLOSING_OPEX.find(b => b.data.from === from && b.data.to === to)
+}
+
+/** Bulan closing OPEX pertama yang beririsan dengan from–to. */
+export function bulanClosingOpexMemotong(from: string, to: string): BulanClosingOpex | undefined {
+  return BULAN_CLOSING_OPEX.find(b => from <= b.data.to && to >= b.data.from)
+}
+
+/** Rentang tepat 1–30 September 2026. Khusus September: closing September juga
+ *  mengabaikan tanggal mulai investasi mitra (abaikanTanggalMulai). */
 export function rentangClosingTepat(from: string, to: string): boolean {
-  return from === C.from && to === C.to
+  return from === CLOSING_OPEX_INTERNAL_SEPT_2026.from && to === CLOSING_OPEX_INTERNAL_SEPT_2026.to
 }
 
 /** Pemetaan sama dengan ekspor Laba Rugi (profitExportService). */
@@ -79,14 +118,14 @@ const KATEGORI_PUSAT: Record<BarisOpexPusat, ExpenseRow['category']> = {
   ads: 'ads',
 }
 
-function cakupan(outletId: string): { outlets: string[]; pusat: boolean } {
+function cakupan(C: ClosingOpexBulan, outletId: string): { outlets: string[]; pusat: boolean } {
   if (outletId === 'all') return { outlets: Object.keys(C.outlets), pusat: true }
   if (outletId === 'PUSAT' || outletId === KANTOR_PUSAT_ID) return { outlets: [], pusat: true }
   const id = outletId === GUDANG_SS_ONLINE_ID ? SS_ONLINE_ID : outletId
   return { outlets: C.outlets[id] ? [id] : [], pusat: false }
 }
 
-function barisPenyesuaian(p: {
+function barisPenyesuaian(b: BulanClosingOpex, p: {
   kunci: string
   outletId: string | null
   outletName: string
@@ -95,17 +134,17 @@ function barisPenyesuaian(p: {
   amount: number
   alasan: string
 }): ExpenseRow {
-  const description = `Penyesuaian closing September 2026 — ${p.alasan}`
+  const description = `Penyesuaian closing ${b.label} — ${p.alasan}`
   return {
-    id: `${AWALAN_ID_PENYESUAIAN}${p.kunci}`,
+    id: `${b.awalan}${p.kunci}`,
     outlet_id: p.outletId,
     outlet_name: p.outletName,
     category: p.category,
     scope: p.scope,
     amount: p.amount,
     description,
-    expense_date: C.to,
-    period_month: C.from,
+    expense_date: b.data.to,
+    period_month: b.data.from,
     source: 'monthly',
     type: 'expense',
     raw_category: p.category,
@@ -114,11 +153,13 @@ function barisPenyesuaian(p: {
 }
 
 export function terapkanClosingOpex(rows: ExpenseRow[], filter: FilterClosing): HasilClosing {
-  if (!rentangClosingTepat(filter.from, filter.to)) {
-    const memotong = filter.from <= C.to && filter.to >= C.from
-    return { rows, diterapkan: false, catatan: memotong ? CATATAN_SEBAGIAN : null }
+  const bulan = bulanClosingOpexTepat(filter.from, filter.to)
+  if (!bulan) {
+    const memotong = bulanClosingOpexMemotong(filter.from, filter.to)
+    return { rows, diterapkan: false, catatan: memotong ? catatanSebagian(memotong) : null }
   }
-  const lingkup = cakupan(filter.outletId)
+  const C = bulan.data
+  const lingkup = cakupan(C, filter.outletId)
   if (lingkup.outlets.length === 0 && !lingkup.pusat) return { rows, diterapkan: false, catatan: null }
 
   const dipetakan = rows.map(r =>
@@ -148,14 +189,14 @@ export function terapkanClosingOpex(rows: ExpenseRow[], filter: FilterClosing): 
     for (const b of BARIS_OPEX_OUTLET) {
       const selisih = o.target[b] - (data[b] ?? 0)
       if (Math.abs(selisih) < 0.005) continue
-      tambahan.push(barisPenyesuaian({
+      tambahan.push(barisPenyesuaian(bulan, {
         kunci: `${id}-${b}`,
         outletId: id,
         outletName: o.nama,
         scope: 'outlet',
         category: b,
         amount: selisih,
-        alasan: o.alasan[b] ?? ALASAN_DEFAULT,
+        alasan: o.alasan[b] ?? alasanDefault(bulan),
       }))
     }
   }
@@ -163,17 +204,17 @@ export function terapkanClosingOpex(rows: ExpenseRow[], filter: FilterClosing): 
     for (const b of BARIS_OPEX_PUSAT) {
       const selisih = C.pusat.target[b] - (dataPusat[b] ?? 0)
       if (Math.abs(selisih) < 0.005) continue
-      tambahan.push(barisPenyesuaian({
+      tambahan.push(barisPenyesuaian(bulan, {
         kunci: `pusat-${b}`,
         outletId: null,
         outletName: 'Kantor Pusat',
         scope: 'pusat',
         category: KATEGORI_PUSAT[b],
         amount: selisih,
-        alasan: C.pusat.alasan[b] ?? ALASAN_DEFAULT,
+        alasan: C.pusat.alasan[b] ?? alasanDefault(bulan),
       }))
     }
   }
 
-  return { rows: [...dipetakan, ...tambahan], diterapkan: true, catatan: CATATAN_TERAPKAN }
+  return { rows: [...dipetakan, ...tambahan], diterapkan: true, catatan: catatanTerapkan(bulan) }
 }

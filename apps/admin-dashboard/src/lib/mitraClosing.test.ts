@@ -23,7 +23,8 @@ describe('getMitraClosingMonth', () => {
     expect(getMitraClosingMonth('2026-08-01', '2026-09-30')).toBeUndefined()
     expect(getMitraClosingMonth('2026-10-01', '2026-10-31')?.label).toBe('Oktober 2026')
     expect(getMitraClosingMonth('2026-10-01', '2026-10-30')).toBeUndefined()
-    expect(getMitraClosingMonth('2026-11-01', '2026-11-30')).toBeUndefined()
+    expect(getMitraClosingMonth('2026-11-01', '2026-11-30')?.label).toBe('November 2026')
+    expect(getMitraClosingMonth('2026-12-01', '2026-12-31')).toBeUndefined()
   })
 
   it('Agustus tetap berperilaku lama, September menggantikan penuh', () => {
@@ -116,7 +117,7 @@ describe('rencanaPeriodeClosing — September selalu disajikan sebulan penuh', (
   }
 
   it('rentang yang tidak menyentuh bulan closing penuh: tidak ada rencana', () => {
-    expect(ringkas('2026-11-01', '2026-11-12')).toBeUndefined()
+    expect(ringkas('2026-12-01', '2026-12-12')).toBeUndefined()
     expect(ringkas('2026-08-01', '2026-08-31')).toBeUndefined()
     expect(ringkas('2026-07-01', '2026-08-31')).toBeUndefined()
   })
@@ -137,9 +138,14 @@ describe('rencanaPeriodeClosing — September selalu disajikan sebulan penuh', (
   it('sebagian Oktober: dilebarkan jadi sebulan penuh', () => {
     expect(ringkas('2026-10-05', '2026-10-20')).toEqual({ from: '2026-10-01', to: '2026-10-31', segmen: ['2026-10-01..2026-10-31*'] })
   })
-  it('lintas Oktober–November: Oktober penuh + hari November apa adanya', () => {
+  it('lintas Oktober–November: keduanya bulan closing penuh', () => {
     expect(ringkas('2026-10-20', '2026-11-05')).toEqual({
-      from: '2026-10-01', to: '2026-11-05', segmen: ['2026-10-01..2026-10-31*', '2026-11-01..2026-11-05'],
+      from: '2026-10-01', to: '2026-11-30', segmen: ['2026-10-01..2026-10-31*', '2026-11-01..2026-11-30*'],
+    })
+  })
+  it('lintas November–Desember: November penuh + hari Desember apa adanya', () => {
+    expect(ringkas('2026-11-20', '2026-12-05')).toEqual({
+      from: '2026-11-01', to: '2026-12-05', segmen: ['2026-11-01..2026-11-30*', '2026-12-01..2026-12-05'],
     })
   })
   it('lintas Agustus–September: hari Agustus apa adanya + September penuh', () => {

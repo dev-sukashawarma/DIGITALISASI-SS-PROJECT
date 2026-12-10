@@ -21,10 +21,16 @@ describe('cekAturanRab', () => {
     expect(cekAturanRab({ kategoriBaru: 'rab', outletId: OUTLET, tanggalBaru: '2026-11-11' })).toBeNull()
   })
 
-  it('ubah pengeluaran November menjadi RAB: boleh', () => {
+  it('ubah pengeluaran Desember menjadi RAB: boleh', () => {
+    expect(
+      cekAturanRab({ kategoriBaru: 'rab', outletId: OUTLET, tanggalBaru: '2026-12-03', tipeLama: 'expense', tanggalLama: '2026-12-03' })
+    ).toBeNull()
+  })
+
+  it('ubah pengeluaran November (closing) menjadi RAB: ditolak', () => {
     expect(
       cekAturanRab({ kategoriBaru: 'rab', outletId: OUTLET, tanggalBaru: '2026-11-03', tipeLama: 'expense', tanggalLama: '2026-11-03' })
-    ).toBeNull()
+    ).toMatch(/closing/)
   })
 
   it('ubah pengeluaran Oktober (closing) menjadi RAB: ditolak', () => {

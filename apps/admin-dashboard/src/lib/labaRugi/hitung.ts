@@ -173,7 +173,7 @@ export function hitungLabaRugi(input: InputLabaRugi) {
   // dari ringkasan payroll HR. Baris gaji/bonus buatan mesin prorata diganti
   // dengan baris HR itu (lihat lib/opexDariHr.ts); kalau HR belum punya slip
   // untuk rentang ini, angka mesin tetap dipakai — sama seperti kartu Buku Kas.
-  // Closing OPEX September 2026 (lib/closing): untuk rentang tepat 1–30 Sep,
+  // Closing OPEX September & November 2026 (lib/closing): untuk rentang tepat sebulan,
   // baris "Penyesuaian closing" menyamakan OPEX internal & HQ dengan sheet FIXED.
   let barisHr = barisPayrollDariHr({ hr: hrPayroll as any, from: effectiveFilter.from, to: effectiveFilter.to })
   if (barisHr && effectiveFilter.outletId !== 'all') {
@@ -184,12 +184,12 @@ export function hitungLabaRugi(input: InputLabaRugi) {
     to: effectiveFilter.to,
     outletId: effectiveFilter.outletId,
   })
-  // Closing Laba Rugi Mitra (Oktober 2026, semua outlet): angka per outlet mitra
+  // Closing Laba Rugi Mitra (Oktober & November 2026, semua outlet): angka per outlet mitra
   // mengikuti laporan closing. OPEX disamakan lewat baris penyesuaian per outlet.
   const closingMitra = scope === 'mitra'
     ? closingLabaRugiMitraUntuk(effectiveFilter.from, effectiveFilter.to, filter.outletId)
     : null
-  // Closing per outlet internal (Oktober 2026): tabel per outlet & filter satu outlet.
+  // Closing per outlet internal (Oktober & November 2026): tabel per outlet & filter satu outlet.
   const closingInternalPerOutlet = scope === 'internal'
     ? labaKotorInternalPerOutletClosing(effectiveFilter.from, effectiveFilter.to)
     : null
@@ -327,7 +327,7 @@ export function hitungLabaRugi(input: InputLabaRugi) {
   const totalHppLive = hppRows.filter(r => !isTestOutlet(r.outlet_id)).reduce((sum, r) => sum + r.hpp, 0)
   const totalWasteLive = wasteRows.filter(r => !isTestOutlet(r.outlet_id)).reduce((sum, r) => sum + r.nilai_waste, 0)
 
-  // Closing bulanan (September & Oktober 2026, Laba Rugi Internal, semua outlet): omzet,
+  // Closing bulanan (September, Oktober & November 2026, Laba Rugi Internal, semua outlet): omzet,
   // potongan, HPP, dan waste mengikuti laporan resmi, termasuk komisi TikTok GO yang di
   // laporan terpotong dua kali. Penyesuaiannya tampil sebagai baris sendiri di rincian.
   const liveLabaKotor = { omzet: actualGrossSalesLive, potongan: totalDeductionsLive, hpp: totalHppLive, waste: totalWasteLive }
@@ -338,7 +338,7 @@ export function hitungLabaRugi(input: InputLabaRugi) {
     : closingMitra
     ? penyesuaianLabaRugiMitraClosing(closingMitra, liveLabaKotor)
     : null
-  // Laporan closing Oktober 2026 tidak memuat pendapatan lain-lain.
+  // Laporan closing Oktober & November 2026 tidak memuat pendapatan lain-lain.
   const pendapatanLain = !tampilPendapatanLain
     ? 0
     : (penyesuaianLabaKotor?.pendapatanLain ?? input.pendapatanLain)

@@ -7,12 +7,13 @@ tangan — jalankan ulang `python scripts/changelog/bangkitkan_changelog.py`.
 Konteks & keputusan di balik perubahan besar ada di [docs/sesi/](docs/sesi/README.md),
 desain di `docs/superpowers/specs/`, keputusan arsitektur di `docs/adr/`.
 
-Total 4238 perubahan.
+Total 4246 perubahan.
 
-## Desember 2026 (63)
+## Desember 2026 (71)
 
 ### stok
 
+- 09 · **Baru** — label "Tidak diterapkan" untuk opname rejected yang dirapikan manual (`cc18df0d6`)
 - 08 · **Perbaikan** — Jurnal Rekonsiliasi pisahkan minuman paket (Aqua, Ice Tea, Orange Juice) (`34b3c3524`)
 - 07 · **Perbaikan** — Laporan Opname HQ pakai skala satuan per baris untuk adjustment (`5466f1f90`)
 - 07 · **Perbaikan** — Siklus Bahan & Mutasi Bulanan HQ pakai skala satuan per baris (`db221a070`)
@@ -27,6 +28,22 @@ Total 4238 perubahan.
 - 03 · **Baru** — halaman Siklus & Audit Bahan end-to-end (4 lensa, PDF/CSV) & rapikan format PDF opname HQ (`87d8de1ba`)
 - 03 · **Baru** — filter waktu riwayat opname, analisa selisih HQ, export PDF & mutasi bulanan HQ (`9056dac2b`)
 
+### admin-dashboard
+
+- 10 · **Baru** — closing laba rugi November 2026 sesuai xlsx owner (`421819428`)
+- 10 · **Perbaikan** — sisa hari crew backup ikut outlet terbanyak hadir (`9b8460678`)
+- 10 · **Perbaikan** — fee manajemen November 2026 juga 0 untuk Pekayon & Kalisari (`9d2d26ddd`)
+- 10 · **Perbaikan** — fee manajemen 0 khusus November 2026 untuk Tole, Sentul, Sawangan (`faf270a93`)
+- 10 · **Perbaikan** — sisa hari gaji ikut kehadiran & outlet belum grand opening tak dibebani (mulai Nov 2026) (`e118e131f`)
+- 05 · **Perbaikan** — ambil ringkasan waste per halaman, tak lagi terpotong 1.000 baris (`6fb9310cd`)
+- 04 · **Perbaikan** — samakan compositeUnit dengan app Stok (`9f1f32e14`)
+- 04 · **Baru** — rumus Laba Rugi satu sumber + alat MCP laba_rugi (`f9d19295c`)
+- 04 · **Perbaikan** — tampilkan nama user di avatar header (`1095aad70`)
+- 04 · **Perbaikan** — tampilkan nama user di avatar header (`5d11b25f7`)
+- 04 · **Perbaikan** — lewati RoleProvider pada /oauth dan pakai TTL 5 menit untuk cache posReport H-1..H-7 (`def83e8c5`)
+- 04 · **Baru** — tambahkan Remote MCP Connector OAuth 2.1 untuk ChatGPT & Claude (`47413bbd7`)
+- 02 · **Perbaikan** — kembalikan import createServiceClient pada prorataAuxiliary (`4e5878785`)
+
 ### hermes
 
 - 04 · **Perbaikan** — meta.kelengkapan tidak salah "sebagian" saat catatan kosong (`84faf1f13`)
@@ -39,16 +56,13 @@ Total 4238 perubahan.
 - 04 · **Baru** — alat MCP gaji_per_outlet (agregat per outlet, izin owner) (`12ceda552`)
 - 04 · **Baru** — alat MCP stok_waste_periode & mitra_management_fee untuk P&L bulanan (`0898c9891`)
 
-### admin-dashboard
+### finance
 
-- 05 · **Perbaikan** — ambil ringkasan waste per halaman, tak lagi terpotong 1.000 baris (`6fb9310cd`)
-- 04 · **Perbaikan** — samakan compositeUnit dengan app Stok (`9f1f32e14`)
-- 04 · **Baru** — rumus Laba Rugi satu sumber + alat MCP laba_rugi (`f9d19295c`)
-- 04 · **Perbaikan** — tampilkan nama user di avatar header (`1095aad70`)
-- 04 · **Perbaikan** — tampilkan nama user di avatar header (`5d11b25f7`)
-- 04 · **Perbaikan** — lewati RoleProvider pada /oauth dan pakai TTL 5 menit untuk cache posReport H-1..H-7 (`def83e8c5`)
-- 04 · **Baru** — tambahkan Remote MCP Connector OAuth 2.1 untuk ChatGPT & Claude (`47413bbd7`)
-- 02 · **Perbaikan** — kembalikan import createServiceClient pada prorataAuxiliary (`4e5878785`)
+- 10 · **Baru** — kirim modal awal petty cash outlet baru tanpa dicatat sebagai pengeluaran (`1385d6d56`)
+- 10 · **Perbaikan** — salin aturan sisa hari gaji & outlet belum grand opening dari admin-dashboard (`fad5f019a`)
+- 04 · **Perbaikan** — samakan Laba Rugi finance dengan refactor admin-dashboard (`4aa025967`)
+- 04 · **Baru** — Perlu Dibeli dihitung di server + banner di dashboard (`18ec1ca3f`)
+- 04 · **Perbaikan** — sinkronkan komentar ReportsView dengan admin-dashboard untuk parity test (`bda701961`)
 
 ### mcp
 
@@ -56,12 +70,6 @@ Total 4238 perubahan.
 - 04 · **Perbaikan** — jadikan termasuk_ss_online default true agar 100% klop dengan Dashboard (`22a977140`)
 - 04 · **Perbaikan** — samakan potongan/admin fee & laba kotor dengan Dashboard + dukung SS Online (`08b484c08`)
 - 04 · **Perbaikan** — perbaiki keamanan OAuth 2.1, grace refresh, bridge Marcom, skema Zod & akurasi data alat MCP (`81424b0d2`)
-
-### finance
-
-- 04 · **Perbaikan** — samakan Laba Rugi finance dengan refactor admin-dashboard (`4aa025967`)
-- 04 · **Baru** — Perlu Dibeli dihitung di server + banner di dashboard (`18ec1ca3f`)
-- 04 · **Perbaikan** — sinkronkan komentar ReportsView dengan admin-dashboard untuk parity test (`bda701961`)
 
 ### payroll
 

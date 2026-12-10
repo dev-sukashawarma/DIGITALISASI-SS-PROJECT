@@ -464,6 +464,53 @@ function gabungRingkasanMultiPeriode(
   }
 }
 
+/**
+ * pilihTargetSisaHari berlaku untuk periode mulai bulan ini. Bulan sebelumnya
+ * (Agustus–Oktober 2026) sudah closing; pembagian lama dipertahankan agar angka
+ * live bulan-bulan itu tidak bergeser.
+ */
+export const SISA_HARI_IKUT_KEHADIRAN_SEJAK = '2026-11-01'
+
+/** True bila outlet punya tanggal grand opening SESUDAH `akhirPeriode` (YYYY-MM-DD). */
+export function grandOpeningSesudah(outlet: { tanggal_grand_opening?: string | null } | null | undefined, akhirPeriode: string): boolean {
+  const go = outlet?.tanggal_grand_opening ? String(outlet.tanggal_grand_opening).slice(0, 10) : ''
+  return Boolean(go && go > akhirPeriode)
+}
+
+/**
+ * Outlet penerima sisa gaji kru lintas cabang (hari kerja yang tidak tercatat hadir).
+ *
+ * Penugasan (`staff_outlets`, `outlet_staff.outlet_id`) hanya menyimpan keadaan TERKINI —
+ * tanpa riwayat. Memakainya untuk bulan lalu membuat mutasi bulan ini menggeser gaji bulan
+ * lalu (kasus Nov 2026: penugasan Rayhan diubah 7 Des → Sukmajaya & Condet kebagian gaji
+ * November padahal 0 hari hadir). Karena itu target dibatasi ke outlet yang dihadiri:
+ * - Kru backup: dibagi rata ke outlet penugasan yang dihadiri; bila tidak ada irisan,
+ *   ke semua outlet yang dihadiri.
+ * - Kru reguler/trainee: outlet utama bila dihadiri; bila tidak, outlet dengan hari hadir
+ *   terbanyak.
+ * Tanpa catatan hadir sama sekali, perilaku lama dipertahankan (`targets`).
+ */
+export function pilihTargetSisaHari(p: {
+  targets: string[]
+  hadir: { outletId: string; attendanceDays: number }[]
+  homeOutletId?: string | null
+  isBackup: boolean
+}): string[] {
+  const dihadiri = p.hadir.filter(h => h.attendanceDays > 0)
+  if (dihadiri.length === 0) return p.targets.length > 0 ? p.targets : p.hadir.map(h => h.outletId)
+  const idHadir = dihadiri.map(h => h.outletId)
+
+  if (p.isBackup) {
+    const irisan = p.targets.filter(t => idHadir.includes(t))
+    return irisan.length > 0 ? irisan : idHadir
+  }
+
+  if (p.homeOutletId && idHadir.includes(p.homeOutletId)) return [p.homeOutletId]
+  let terbanyak = dihadiri[0]
+  for (const h of dihadiri) if (h.attendanceDays > terbanyak.attendanceDays) terbanyak = h
+  return [terbanyak.outletId]
+}
+
 export async function hitungRingkasanPayrollHr(
   filter: {
     from: string
@@ -544,7 +591,7 @@ async function hitungRingkasanPayrollHrInti(
           .select('id, period_month, period_year, outlet_id, basic_salary, allowance_meal, allowance_transport, allowance_communication, allowance_presence, allowance_position, bonus, sales_bonus, deductions, deduction_kasbon, total_salary, status, staff_id, payroll_allocations, outlet_staff:staff_id(id, name, username, outlet_id, role, status, account_category, email, contract_type, sub_role, onboarding_stage)')
           .in('period_year', years)
           .in('period_month', months),
-        supabase.from('outlets').select('id, name, slug, type, is_active, status, created_at'),
+        supabase.from('outlets').select('id, name, slug, type, is_active, status, created_at, tanggal_grand_opening'),
         supabase
           .from('staff_outlets')
           .select('staff_id, outlet_id, outlet_staff!inner(id, role, is_active)')
@@ -704,6 +751,9 @@ async function hitungSatuPeriodePayrollHr(params: {
       // Outlet yang baru dibuat setelah akhir bulan periode ini tidak dianggap aktif di bulan sebelumnya,
       // kecuali terbukti punya transaksi selesai pada cekAktivitas di bawah.
       if (createdStr && createdStr > periodMonthEnd) return
+      // Sama untuk outlet yang grand opening-nya sesudah bulan ini (dibuat lewat wizard sebelum buka,
+      // mis. Mitra Condet: dibuat 25 Nov, buka 5 Des) — belum menanggung gaji manajer bulan ini.
+      if (grandOpeningSesudah(o, periodMonthEnd)) return
       const isOperational = (o.is_active === true || o.is_active !== false) && (o.status === 'active' || !o.status)
       if (isOperational) {
         operationalOutletIds.push(o.id)
@@ -966,7 +1016,7 @@ async function hitungSatuPeriodePayrollHr(params: {
       const meta = outletMetaMap.get(oid)
       const isInactive = meta?.is_active === false || meta?.status === 'inactive'
       const createdStr = toJakartaDateStr(meta?.created_at)
-      const createdAfterPeriod = Boolean(createdStr && createdStr > periodMonthEnd)
+      const createdAfterPeriod = Boolean(createdStr && createdStr > periodMonthEnd) || grandOpeningSesudah(meta, periodMonthEnd)
 
       if (dates.length === 0) {
         if (isInactive || createdAfterPeriod) {
@@ -1672,16 +1722,18 @@ async function hitungSatuPeriodePayrollHr(params: {
         })
 
         // Kebijakan HR: sisa porsi gaji lintas cabang yang belum ditagihkan (< 26 hari kerja)
-        // dialokasikan penuh agar 100% slip terserap ke OPEX cabang:
-        // - Kru Reguler/Trainee: sisa masuk 100% ke Outlet Utama (`targets = [homeOutletId]`).
-        // - Kru Backup: sisa dibagi rata 1/N ke seluruh outlet penugasan terdaftar (`targets`).
+        // dialokasikan penuh agar 100% slip terserap ke OPEX cabang. Target sisa dipilih dari
+        // outlet yang BENAR-BENAR dihadiri di periode ini (lihat pilihTargetSisaHari), karena
+        // penugasan (`staff_outlets`, `outlet_staff.outlet_id`) hanya menyimpan keadaan terkini.
         const remDays = Math.max(0, denom - retailAttDays)
         const remBasic = rawBasic - shares.reduce((s, x) => s + x.basic, 0)
         const remAllow = rawAllowances - shares.reduce((s, x) => s + x.allowances, 0)
         const remDed = rawDeductions - shares.reduce((s, x) => s + x.deductions, 0)
 
         if (remDays > 0 && shares.length > 0) {
-          const remainderTargets = targets.length > 0 ? targets : shares.map(sh => sh.outletId)
+          const remainderTargets = periodMonthStart >= SISA_HARI_IKUT_KEHADIRAN_SEJAK
+            ? pilihTargetSisaHari({ targets, hadir: shares, homeOutletId: staffOutletId, isBackup })
+            : (targets.length > 0 ? targets : shares.map(sh => sh.outletId))
           const bSplit = distributeEqualSplit(remBasic, remainderTargets)
           const aSplit = distributeEqualSplit(remAllow, remainderTargets)
           const dSplit = distributeEqualSplit(remDed, remainderTargets)

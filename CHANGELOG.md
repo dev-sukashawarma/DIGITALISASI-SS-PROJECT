@@ -7,12 +7,15 @@ tangan — jalankan ulang `python scripts/changelog/bangkitkan_changelog.py`.
 Konteks & keputusan di balik perubahan besar ada di [docs/sesi/](docs/sesi/README.md),
 desain di `docs/superpowers/specs/`, keputusan arsitektur di `docs/adr/`.
 
-Total 4248 perubahan.
+Total 4251 perubahan.
 
-## Desember 2026 (73)
+## Desember 2026 (76)
 
 ### admin-dashboard
 
+- 10 · **Perbaikan** — fee manajemen outlet belum BEP ikut tarif kontrak (Condet & Sukmajaya 5%) (`1792f308e`)
+- 10 · **Perbaikan** — closing November 2026 dari xlsx revisi owner (`a066734c9`)
+- 10 · **Perbaikan** — biaya Xendit pesanan website masuk potongan Laba Rugi (`1bdcc1238`)
 - 10 · **Perbaikan** — catatan rugi ditangguhkan hanya untuk owner, tidak tampil di dashboard mitra (`17807b8b5`)
 - 10 · **Baru** — tandai rugi mitra akhir bulan sebagai ditangguhkan (`162b334eb`)
 - 10 · **Baru** — closing laba rugi November 2026 sesuai xlsx owner (`421819428`)

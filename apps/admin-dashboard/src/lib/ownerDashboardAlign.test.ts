@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  barisSettlementTanpaPesanan,
   computeOwnerNetProfit,
   computeSingleMitraManagementFee,
   normalizeRpcHourlyRow,
@@ -163,6 +164,73 @@ describe('reconcilePosKpiRowsWithSettlements — 1:1 dengan useSalesDaily (Tab L
     expect(tiktok21.omzet).toBe(300000)
     expect(tiktok21.total_deductions).toBe(0)
     expect(tiktok21.platform_fee).toBe(0)
+  })
+})
+
+describe('settlement tanpa pesanan POS tetap masuk laporan', () => {
+  const sawangan = '5a4df577-5237-476e-b54c-9eb642a5a516'
+  // Kasus nyata: Sawangan ShopeeFood 30 Sep 2026, 5 trx, tak satu pun pesanan di POS.
+  const settlementSawangan = {
+    outlet_id: sawangan,
+    platform: 'shopeefood',
+    tanggal: '2026-09-30',
+    omzet_kotor: 435000,
+    promo_merchant: 134528,
+    commission: 91530,
+    trx_count: 5,
+  }
+
+  it('membentuk baris dari angka settlement: omzet kotor utuh, promo jadi potongan, komisi jadi platform_fee', () => {
+    const rows = barisSettlementTanpaPesanan([settlementSawangan], new Set())
+    expect(rows).toHaveLength(1)
+    const r = rows[0]
+    expect(r.sales_source).toBe('shopeefood')
+    expect(r.sales_date).toBe('2026-09-30')
+    expect(r.omzet + (r.total_deductions || 0)).toBe(435000)
+    expect(r.omzet).toBe(435000 - 134528)
+    expect(r.total_deductions).toBe(134528)
+    expect(r.platform_fee).toBe(91530)
+    expect(r.jumlah_order_completed).toBe(5)
+  })
+
+  it('tidak menduplikasi settlement yang sudah punya baris POS', () => {
+    const rows = barisSettlementTanpaPesanan(
+      [settlementSawangan],
+      new Set([`${sawangan}__shopeefood__2026-09-30`]),
+    )
+    expect(rows).toHaveLength(0)
+  })
+
+  it('menghormati filter sumber, menyaring outlet tes & platform tak dikenal', () => {
+    expect(barisSettlementTanpaPesanan([settlementSawangan], new Set(), 'gofood')).toHaveLength(0)
+    expect(barisSettlementTanpaPesanan([settlementSawangan], new Set(), 'shopeefood')).toHaveLength(1)
+    expect(barisSettlementTanpaPesanan([{ ...settlementSawangan, outlet_id: TEST_OUTLET_ID }], new Set())).toHaveLength(0)
+    expect(barisSettlementTanpaPesanan([{ ...settlementSawangan, platform: 'lainnya' }], new Set())).toHaveLength(0)
+  })
+
+  it('TikTok Go tanpa promo_merchant: potongan 0, omzet = omzet kotor', () => {
+    const [r] = barisSettlementTanpaPesanan(
+      [{ outlet_id: sawangan, platform: 'TikTok Go', tanggal: '2026-12-01', omzet_kotor: 200000, commission: 30000, promo_merchant: null }],
+      new Set(),
+    )
+    expect(r.sales_source).toBe('tiktok')
+    expect(r.omzet).toBe(200000)
+    expect(r.total_deductions).toBe(0)
+    expect(r.platform_fee).toBe(30000)
+  })
+
+  it('reconcilePosKpiRowsWithSettlements ikut menambahkan baris settlement yatim', () => {
+    const pos: SalesSummaryRow[] = [{
+      outlet_id: sawangan, outlet_name: 'MITRA SAWANGAN DTC', sales_source: 'gofood', sales_date: '2026-09-30',
+      omzet: 625000, total_deductions: 0, jumlah_order_completed: 9, jumlah_order_all: 9,
+    }]
+    const hasil = reconcilePosKpiRowsWithSettlements(pos, [settlementSawangan], {
+      namaOutlet: () => 'MITRA SAWANGAN DTC',
+    })
+    expect(hasil).toHaveLength(2)
+    const sf = hasil.find((r) => r.sales_source === 'shopeefood')!
+    expect(sf.outlet_name).toBe('MITRA SAWANGAN DTC')
+    expect(sf.platform_fee).toBe(91530)
   })
 })
 

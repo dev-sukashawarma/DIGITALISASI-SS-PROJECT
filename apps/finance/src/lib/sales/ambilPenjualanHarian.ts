@@ -3,6 +3,7 @@ import type { SalesSummaryRow, PeriodFilterValue, SalesSource } from '@/lib/type
 import { isTestOutlet, TEST_OUTLET_ID } from '@/lib/outletFilters'
 import { fetchAllPagesParallel } from '@/lib/queryPaging'
 import {
+  barisSettlementTanpaPesanan,
   normalizeSettlementPlatform,
   reconcileRowPromoWithSettlement,
   splitDateRangeChunks,
@@ -66,7 +67,7 @@ export async function ambilPenjualanHarian(supabase: SupabaseClient, filter: Per
       (from, to, withCount) => {
         let b = supabase
           .from('platform_settlements')
-          .select('outlet_id, platform, tanggal, commission, promo_merchant', withCount ? { count: 'exact' } : undefined)
+          .select('outlet_id, platform, tanggal, commission, promo_merchant, omzet_kotor, trx_count', withCount ? { count: 'exact' } : undefined)
           .gte('tanggal', filter.from)
           .lte('tanggal', filter.to)
           .order('tanggal', { ascending: true })
@@ -125,6 +126,13 @@ export async function ambilPenjualanHarian(supabase: SupabaseClient, filter: Per
         platform_fee: platformFee,
       }
     })
+
+  // Settlement tanpa baris POS di outlet × platform × tanggal yang sama tetap masuk
+  // laporan (omzet, promo, komisi) — dulu dibuang diam-diam oleh `.map` di atas.
+  const kunciTerpakai = new Set(
+    posRows.map((r) => `${r.outlet_id}__${normalizeSettlementPlatform(r.sales_source)}__${r.sales_date}`),
+  )
+  posRows.push(...barisSettlementTanpaPesanan(settlementList, kunciTerpakai, filter.source))
 
   // Batas hari Asia/Jakarta untuk query ecommerce (kolom order_date bertipe
   // timestamp, bukan date). Sebelumnya dihitung bersama query `orders` mentah

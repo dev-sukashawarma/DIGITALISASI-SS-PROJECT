@@ -4,6 +4,7 @@ import { isTestOutlet, TEST_OUTLET_ID } from '../outletFilters'
 import { fetchAllPages } from '../fetchAllPages'
 import { fetchAllPagesParallel } from '../queryPaging'
 import {
+  barisSettlementTanpaPesanan,
   normalizeSettlementPlatform,
   reconcileRowPromoWithSettlement,
   splitDateRangeChunks,
@@ -108,7 +109,7 @@ export async function fetchSalesDailyCore(
       (from, to, withCount) => {
         let b = supabase
           .from('platform_settlements')
-          .select('outlet_id, platform, tanggal, commission, promo_merchant', withCount ? { count: 'exact' } : undefined)
+          .select('outlet_id, platform, tanggal, commission, promo_merchant, omzet_kotor, trx_count', withCount ? { count: 'exact' } : undefined)
           .gte('tanggal', filter.from)
           .lte('tanggal', filter.to)
           .order('tanggal', { ascending: true })
@@ -161,6 +162,12 @@ export async function fetchSalesDailyCore(
         platform_fee: platformFee,
       }
     })
+
+  // Settlement tanpa baris POS tetap masuk laporan (salinan admin-dashboard ambilPenjualanHarian).
+  const kunciTerpakai = new Set(
+    posRows.map((r) => `${r.outlet_id}__${normalizeSettlementPlatform(r.sales_source)}__${r.sales_date}`),
+  )
+  posRows.push(...barisSettlementTanpaPesanan(settlementList, kunciTerpakai, filter.source))
 
   const fromIso = new Date(`${filter.from}T00:00:00+07:00`).toISOString()
   const toIso = new Date(`${filter.to}T23:59:59.999+07:00`).toISOString()

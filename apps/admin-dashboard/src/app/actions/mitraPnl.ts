@@ -26,6 +26,7 @@ import {
 import { monthRange } from '@/lib/period'
 import { isTestOrDevStaff, KANTOR_PUSAT_ID } from '@/lib/staffFilters'
 import {
+  barisSettlementTanpaPesanan,
   normalizeSettlementPlatform,
   reconcileRowPromoWithSettlement,
   splitDateRangeChunks,
@@ -285,7 +286,7 @@ async function hitungPnlMitra(
     // untuk komisi platform (platform fee) & rekonsiliasi promo merchant
     fetchAllPages<any>(() => supabase
       .from('platform_settlements')
-      .select('outlet_id, platform, omzet_kotor, promo_merchant, commission, tanggal')
+      .select('outlet_id, platform, omzet_kotor, promo_merchant, commission, tanggal, trx_count')
       .in('outlet_id', targetOutletIds)
       .gte('tanggal', filter.from)
       .lte('tanggal', filter.to)
@@ -534,7 +535,20 @@ async function hitungPnlMitra(
 
   const hasSalesDaily = Array.isArray(salesDailyRows) && salesDailyRows.length > 0
   if (hasSalesDaily) {
-    for (const row of salesDailyRows) {
+    // Settlement tanpa baris POS (outlet × platform × tanggal) tetap dihitung — sama
+    // dengan Laba Rugi & Ringkasan Bisnis. Baris ini sudah direkonsiliasi; melewatkannya
+    // lagi ke reconcileRowPromoWithSettlement di bawah menghasilkan angka yang sama.
+    const kunciTerpakai = new Set<string>(
+      salesDailyRows.map((r: any) => `${r.outlet_id}__${normalizeSettlementPlatform(r.sales_source)}__${r.sales_date}`),
+    )
+    const barisPenjualan = [
+      ...salesDailyRows,
+      ...barisSettlementTanpaPesanan(
+        (settlements || []).filter((s: any) => targetOutletIds.includes(s.outlet_id)),
+        kunciTerpakai,
+      ),
+    ]
+    for (const row of barisPenjualan) {
       const plat = normalizeSettlementPlatform(row.sales_source)
       const key = `${row.outlet_id}__${plat}__${row.sales_date}`
       const platformFee = settlementCommissionMap.get(key) || 0

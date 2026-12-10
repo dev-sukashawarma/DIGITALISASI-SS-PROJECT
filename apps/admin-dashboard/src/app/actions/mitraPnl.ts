@@ -1362,7 +1362,8 @@ async function hitungPnlMitra(
     },
     outletName,
     profitSharingPct: finalProfitSharingPct,
-    rugiDitangguhkan,
+    // Catatan internal manajemen: tidak dikirim ke mitra (dashboard mitra).
+    rugiDitangguhkan: isAdminOrOwner ? rugiDitangguhkan : [],
     summary: {
       grossRevenue: totalGrossRevenue,
       totalDeductions,

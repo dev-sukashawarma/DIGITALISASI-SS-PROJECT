@@ -186,6 +186,8 @@ interface MitraProfitLossSectionProps {
    * tidak ikut terbawa ke bundel halaman mitra.
    */
   labelClosingInternal?: string
+  /** Catatan "Rugi ditangguhkan" hanya untuk sisi owner/admin — JANGAN di dashboard mitra. */
+  tampilkanRugiDitangguhkan?: boolean
   /**
    * Tampilkan pemilih outlet di dalam filter. Dashboard mitra tidak memakainya
    * (pemilih outletnya ada di kepala halaman); Dashboard Kemitraan memerlukannya.
@@ -201,6 +203,7 @@ export function MitraProfitLossSection({
   outlets = [],
   className = 'mt-6',
   labelClosingInternal,
+  tampilkanRugiDitangguhkan = false,
   tampilkanFilterOutlet = false,
 }: MitraProfitLossSectionProps) {
   const [activeDrilldown, setActiveDrilldown] = useState<'pos' | 'foodapps' | 'tiktok' | 'opex' | 'netprofit' | null>(null)
@@ -429,7 +432,7 @@ export function MitraProfitLossSection({
           </div>
 
           {/* RUGI DITANGGUHKAN — aturan owner 10 Des 2026 */}
-          {(pnlData.rugiDitangguhkan?.length ?? 0) > 0 && (
+          {tampilkanRugiDitangguhkan && (pnlData.rugiDitangguhkan?.length ?? 0) > 0 && (
             <div className="mb-6 p-4 rounded-2xl border border-slate-300 bg-slate-50 flex gap-3">
               <PauseCircle className="w-5 h-5 text-slate-600 shrink-0 mt-0.5" />
               <div className="space-y-1.5 min-w-0">

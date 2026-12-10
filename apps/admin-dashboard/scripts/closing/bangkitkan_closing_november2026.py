@@ -27,7 +27,7 @@ import sys
 import openpyxl
 
 SHEET = 'NOVEMBER 2026'
-SUMBER = 'SS LAP. LABA RUGI 2026 nov final.xlsx — NOVEMBER 2026'
+SUMBER = 'SS LAP. LABA RUGI 2026 after revisi november.xlsx — NOVEMBER 2026'
 
 INTERNAL = [  # kolom, header baris 2, kunci outlet, nama sistem
     ('B', 'SS ONLINE', 'ss-online', 'SS Online'),

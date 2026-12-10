@@ -41,3 +41,23 @@
 ## Sisa pekerjaan
 - HR: 97 slip gaji November, 0 ditandai dibayar, 33 masih draft (Rp94.188.321). Uang sudah ditransfer; slip perlu difinalkan.
 - Closing bulan berikut: naikkan `batas_closing_opex()` + `BATAS_CLOSING_RAB` lagi.
+
+## Revisi (10 Des 2026, sore): acuan `SS LAP. LABA RUGI 2026 after revisi november.xlsx`
+Closing dibangkitkan ulang dengan generator yang sama; 10 salinan di finance/manager/marcom ikut diganti. Tanpa migration.
+
+Perubahan xlsx (72 sel, semua di sheet NOVEMBER 2026):
+- Biaya Xendit website asli (Balance History Nov diunggah): Karawaci X24 −9.990, Cileungsi U24 −9.990.
+- Pekayon M10 +49.770: pesanan Grab 27 Nov tercatat channel ShopeeFood (data POS sudah dikoreksi agent lain).
+- Koreksi POS 27 Nov: Cileungsi food apps +74.000 (2 Grab belum diinput, 1 GoFood dobel dibatalkan), TikTok GO +9.000; Sukmajaya −5.000.
+- SS Online B10 = 57.450 (potongan Shopee dari data impor).
+- Owner: internet Karawaci X48 +363.364, PDAM HQ B60 ×90%.
+- O52/P52 Sawangan & Sentul kini rugi apa adanya (sebelumnya 0). **Keputusan user: closing ikut xlsx (bagi hasil minus).**
+
+| Pos | Sebelum | Sesudah |
+|---|---:|---:|
+| Net profit internal (B78) | 22.452.920,16 | **22.514.660,76** (sistem 22.514.660,74) |
+| Fee manajemen (B76) | 20.939.308,56 | 20.941.199,16 |
+| OPEX HQ | 132.804.496 | 132.687.196 |
+| Bagi hasil mitra (Z52) | 66.012.989,94 | 63.268.350,90 |
+
+Komisi TikTok GO internal yang terpotong dua kali (4.484.234) tetap dipertahankan sesuai xlsx (keputusan user "samain dulu kaya di excel").

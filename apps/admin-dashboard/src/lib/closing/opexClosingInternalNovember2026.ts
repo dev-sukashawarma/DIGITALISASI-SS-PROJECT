@@ -6,7 +6,7 @@ import type { ClosingOpexBulan } from './opexClosingInternalSeptember2026'
 export const CLOSING_OPEX_INTERNAL_NOV_2026: ClosingOpexBulan = {
   "from": "2026-11-01",
   "to": "2026-11-30",
-  "sumber": "SS LAP. LABA RUGI 2026 nov final.xlsx — sheet NOVEMBER 2026",
+  "sumber": "SS LAP. LABA RUGI 2026 after revisi november.xlsx — sheet NOVEMBER 2026",
   "outlets": {
     "ss-online": {
       "nama": "SS Online",
@@ -261,7 +261,7 @@ export const CLOSING_OPEX_INTERNAL_NOV_2026: ClosingOpexBulan = {
   },
   "pusat": {
     "target": {
-      "pdam": 1173000,
+      "pdam": 1055700,
       "pln": 11009000,
       "internet": 2289825,
       "pengeluaran_global": 47532862,
@@ -271,7 +271,7 @@ export const CLOSING_OPEX_INTERNAL_NOV_2026: ClosingOpexBulan = {
       "bahan_baku": 0,
       "ads": 0
     },
-    "totalExcel": 132804496,
+    "totalExcel": 132687196,
     "alasan": {
       "gaji_staff_kantor": "Gaji staf kantor mengikuti laporan closing",
       "crew_backup": "Kru cadangan sudah dibebankan ke outlet di laporan closing",

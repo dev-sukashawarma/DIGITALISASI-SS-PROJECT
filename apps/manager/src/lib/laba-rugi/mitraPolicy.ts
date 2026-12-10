@@ -57,6 +57,9 @@ export const FEE_MANAJEMEN_DIBEBASKAN: Record<string, readonly string[]> = {
   ],
 }
 
+/** Tarif fee manajemen outlet belum BEP bila kontrak tidak mengisi tarif sendiri. */
+export const FEE_MANAJEMEN_STANDAR_PCT = 3
+
 export function feeManajemenDibebaskan(outletId: string | null | undefined, periodFrom: string | null | undefined): boolean {
   if (!outletId || !periodFrom) return false
   return FEE_MANAJEMEN_DIBEBASKAN[String(periodFrom).slice(0, 7)]?.includes(outletId) ?? false
@@ -95,11 +98,15 @@ export function resolveMitraPolicy({
         isBep: false
       }
     }
+    // Tarif fee mengikuti kontrak (`mitra_investments.management_fee`, diisi di wizard
+    // pembukaan outlet; mis. Condet & Sukmajaya 5%). Kosong/0 → tarif standar 3%.
+    // Sama dengan get_mitra_roi() di DB.
+    const feeKontrak = Number(legacyManagementFee) > 0 ? Number(legacyManagementFee) : FEE_MANAJEMEN_STANDAR_PCT
     return {
       profitSharingPct: 100,
-      managementFeePct: 3,
+      managementFeePct: feeKontrak,
       isNewPolicyActive: true,
-      statusLabel: 'Belum BEP (100% Mitra, 3% Mgmt Fee)',
+      statusLabel: `Belum BEP (100% Mitra, ${feeKontrak}% Mgmt Fee)`,
       isBep: false
     }
   }

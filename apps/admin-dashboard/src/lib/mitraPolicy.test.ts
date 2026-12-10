@@ -46,6 +46,18 @@ describe('resolveMitraPolicy', () => {
     expect(res.statusLabel).toContain('3% Mgmt Fee')
   })
 
+  it('belum BEP: fee mengikuti tarif kontrak (mitra_investments.management_fee), kosong/0 → 3%', () => {
+    // Condet & Sukmajaya dibuka dengan kontrak 5% (wizard pembukaan outlet).
+    const kontrak5 = resolveMitraPolicy({ periodFrom: '2026-12-01', isBep: false, legacyManagementFee: 5 })
+    expect(kontrak5.managementFeePct).toBe(5)
+    expect(kontrak5.statusLabel).toContain('5% Mgmt Fee')
+    expect(resolveMitraPolicy({ periodFrom: '2026-12-01', isBep: false, legacyManagementFee: 3 }).managementFeePct).toBe(3)
+    expect(resolveMitraPolicy({ periodFrom: '2026-12-01', isBep: false, legacyManagementFee: 0 }).managementFeePct).toBe(3)
+    expect(resolveMitraPolicy({ periodFrom: '2026-12-01', isBep: false }).managementFeePct).toBe(3)
+    // Sudah BEP tetap bebas fee walau kontrak 5%.
+    expect(resolveMitraPolicy({ periodFrom: '2026-12-01', isBep: true, legacyManagementFee: 5 }).managementFeePct).toBe(0)
+  })
+
   it('harus memberikan 50:50 profit sharing dan 0% fee management jika periode >= September 2026 dan SUDAH BEP', () => {
     const res = resolveMitraPolicy({
       periodFrom: '2026-09-01',

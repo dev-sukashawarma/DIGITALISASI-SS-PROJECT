@@ -11,7 +11,8 @@ import {
   TrendingUp, 
   Layers, 
   Receipt,
-  RefreshCw
+  RefreshCw,
+  PauseCircle
 } from 'lucide-react'
 import { PeriodFilter } from '@/components/PeriodFilter'
 import type { ComprehensiveMitraPnl, OpexCategoryDetail } from '@/app/actions/mitraPnl'
@@ -426,6 +427,33 @@ export function MitraProfitLossSection({
               </div>
             </div>
           </div>
+
+          {/* RUGI DITANGGUHKAN — aturan owner 10 Des 2026 */}
+          {(pnlData.rugiDitangguhkan?.length ?? 0) > 0 && (
+            <div className="mb-6 p-4 rounded-2xl border border-slate-300 bg-slate-50 flex gap-3">
+              <PauseCircle className="w-5 h-5 text-slate-600 shrink-0 mt-0.5" />
+              <div className="space-y-1.5 min-w-0">
+                <p className="text-sm font-bold text-slate-800">
+                  Rugi ditangguhkan · menunggu persetujuan manajemen
+                </p>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Outlet yang net profit-nya minus di akhir bulan tidak dibagi hasilkan (bagi hasil mitra Rp 0).
+                  Penyesuaiannya bisa diambil dari pos mana saja setelah disetujui manajemen.
+                </p>
+                <ul className="text-xs text-slate-700 space-y-0.5">
+                  {pnlData.rugiDitangguhkan!.map((r) => (
+                    <li key={`${r.outletId}-${r.from}`} className="flex flex-wrap gap-x-2">
+                      <span className="font-semibold">{r.outletName}</span>
+                      {pnlData.rugiDitangguhkan!.some((x) => x.from !== r.from) && r.from && (
+                        <span className="text-slate-500">{formatDate(r.from)} – {formatDate(r.to)}</span>
+                      )}
+                      <span className="text-rose-600 font-semibold tabular-nums">{formatRp(r.netProfit)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
 
           {/* CHANNEL BREAKDOWN SECTION */}
           <div className="relative z-10 border-t border-amber-100 pt-6 mt-4">

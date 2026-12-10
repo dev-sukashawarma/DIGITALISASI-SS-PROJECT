@@ -94,5 +94,7 @@ export function gabungkanPnlMitra(bagian: ComprehensiveMitraPnl[]): Comprehensiv
     },
     // Statistik investasi tidak bergantung pada rentang tanggal.
     investment: akhir.investment,
+    // Rugi tiap potongan periode ditangguhkan sendiri-sendiri (tidak dinetting antar bulan).
+    rugiDitangguhkan: bagian.flatMap(b => b.rugiDitangguhkan ?? []),
   }
 }

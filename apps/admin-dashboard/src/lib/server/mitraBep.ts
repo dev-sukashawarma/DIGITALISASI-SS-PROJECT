@@ -526,6 +526,7 @@ export async function hitungBepMitraServer(mitraOutletIds: string[]): Promise<Re
       const w = monthlyAgg[idx][oid]
       if (!w) return
       const p = resolveMitraPolicy({
+        outletId: oid,
         periodFrom: m.from,
         isBep: isBepAlready,
         legacyProfitSharingPct: legacyShare,

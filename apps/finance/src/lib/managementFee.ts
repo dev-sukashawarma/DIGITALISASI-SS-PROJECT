@@ -130,6 +130,7 @@ export function computeMitraManagementFees(params: {
 
     const bepInfo = calculateMitraBepStatus(inv, oid, periodFrom, inv?.isBep)
     const policy = resolveMitraPolicy({
+      outletId: oid,
       periodFrom,
       isBep: bepInfo.isBep,
       legacyProfitSharingPct: inv?.persentase_bagi_hasil,
@@ -150,6 +151,7 @@ export function computeMitraManagementFees(params: {
       postCutoffPeriodFrom === periodFrom
         ? policy
         : resolveMitraPolicy({
+          outletId: oid,
             periodFrom: postCutoffPeriodFrom,
             isBep: bepInfoPost.isBep,
             legacyProfitSharingPct: inv?.persentase_bagi_hasil,

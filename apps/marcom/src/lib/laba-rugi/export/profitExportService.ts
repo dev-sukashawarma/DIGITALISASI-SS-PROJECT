@@ -144,6 +144,7 @@ export function buildOutletFinancialCalculations(
   const isBepAlready = bepStatusInfo.isBep
 
   const policy = resolveMitraPolicy({
+    outletId: item.id,
     periodFrom: ctx.effectiveFilter.from,
     isBep: isBepAlready,
     legacyProfitSharingPct: inv?.persentase_bagi_hasil,

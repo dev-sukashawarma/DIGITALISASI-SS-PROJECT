@@ -416,7 +416,7 @@ async function fetchPlatformSettlementsRange(
     while (true) {
       let q = client
         .from('platform_settlements')
-        .select('outlet_id, platform, tanggal, commission, promo_merchant')
+        .select('outlet_id, platform, tanggal, commission, promo_merchant, omzet_kotor, trx_count')
         .gte('tanggal', fromDate)
         .lte('tanggal', toDate)
         .order('tanggal', { ascending: true })
@@ -605,7 +605,10 @@ export async function muatDataRingkasanBisnis(
       total_deductions:       Number(r.total_deductions) || 0,
       total_qty:              Number(r.total_qty || 0),
     }))
-    const posKpiRows = reconcilePosKpiRowsWithSettlements(rawPosKpiRows, settlementRows)
+    const posKpiRows = reconcilePosKpiRowsWithSettlements(rawPosKpiRows, settlementRows, {
+      sumber: source,
+      namaOutlet: (id) => nameById.get(id) ?? 'Outlet Tidak Dikenal',
+    })
 
     const hourMap = new Map<number, SalesHourlyRow>()
     for (let i = 0; i < 24; i++) {

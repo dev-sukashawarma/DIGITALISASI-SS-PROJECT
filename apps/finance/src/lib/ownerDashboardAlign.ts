@@ -10,6 +10,8 @@ export interface PlatformSettlementLite {
   tanggal: string
   commission?: number | null
   promo_merchant?: number | null
+  omzet_kotor?: number | null
+  trx_count?: number | null
 }
 
 export interface MitraInvestmentPolicyInput {
@@ -137,9 +139,77 @@ export function normalizeRpcMenuRow(r: any): { menu_name: string; qty: number; r
  * - GoFood, ShopeeFood, GrabFood, dan TikTok Go diselaraskan ke `promo_merchant` settlement
  *   (dengan TikTok Go default 0 untuk subsidi voucher platform) sambil menjaga Omzet Kotor utuh.
  */
+/** Platform settlement (hasil `normalizeSettlementPlatform`) → `sales_source` baris penjualan. */
+const SUMBER_DARI_PLATFORM: Record<string, SalesSource> = {
+  gofood: 'gofood',
+  grabfood: 'grabfood',
+  shopeefood: 'shopeefood',
+  tiktokgo: 'tiktok',
+}
+
+/**
+ * Settlement resmi yang TIDAK punya baris penjualan POS pada outlet × platform × tanggal
+ * yang sama (pesanan tak diinput kasir, atau diinput di channel lain). Dulu settlement
+ * seperti ini dibuang diam-diam — komisi, promo, DAN omzetnya hilang dari laporan
+ * (contoh: Sawangan ShopeeFood 30 Sep 2026, 5 trx Rp435.000, tanpa satu pun pesanan POS).
+ *
+ * Baris yang dihasilkan memakai angka settlement apa adanya: omzet kotor settlement
+ * diperlakukan seperti omzet POS (lalu promo dipotong lewat aturan yang sama dengan
+ * `reconcileRowPromoWithSettlement`), komisi menjadi `platform_fee`, `trx_count`
+ * menjadi jumlah order.
+ *
+ * @param kunciTerpakai kunci `outlet__platform__tanggal` yang sudah punya baris POS.
+ * @param sumber filter `sales_source` laporan ('all' = semua).
+ */
+export function barisSettlementTanpaPesanan(
+  settlements: PlatformSettlementLite[],
+  kunciTerpakai: Set<string>,
+  sumber: string = 'all',
+  namaOutlet: (outletId: string) => string = () => '',
+): SalesSummaryRow[] {
+  const perKunci = new Map<string, { outlet_id: string; tanggal: string; plat: string; gross: number; komisi: number; promo: number | null; trx: number }>()
+  for (const s of settlements) {
+    if (!s?.outlet_id || !s?.tanggal || isTestOutlet(s.outlet_id)) continue
+    const plat = normalizeSettlementPlatform(s.platform)
+    if (!SUMBER_DARI_PLATFORM[plat]) continue
+    const key = `${s.outlet_id}__${plat}__${s.tanggal}`
+    if (kunciTerpakai.has(key)) continue
+    const cur = perKunci.get(key) ?? { outlet_id: s.outlet_id, tanggal: s.tanggal, plat, gross: 0, komisi: 0, promo: null, trx: 0 }
+    cur.gross += Number(s.omzet_kotor) || 0
+    cur.komisi += Number(s.commission) || 0
+    cur.trx += Number(s.trx_count) || 0
+    if (s.promo_merchant !== null && s.promo_merchant !== undefined) {
+      cur.promo = (cur.promo ?? 0) + Math.max(0, Number(s.promo_merchant) || 0)
+    }
+    perKunci.set(key, cur)
+  }
+
+  const hasil: SalesSummaryRow[] = []
+  for (const [key, v] of perKunci) {
+    const salesSource = SUMBER_DARI_PLATFORM[v.plat]
+    if (sumber !== 'all' && sumber !== salesSource) continue
+    const promoMap = new Map<string, number>()
+    if (v.promo !== null) promoMap.set(key, v.promo)
+    const reconciled = reconcileRowPromoWithSettlement(v.plat, key, v.gross, 0, promoMap)
+    hasil.push({
+      outlet_id: v.outlet_id,
+      outlet_name: namaOutlet(v.outlet_id),
+      sales_source: salesSource,
+      sales_date: v.tanggal,
+      omzet: reconciled.omzet,
+      jumlah_order_completed: v.trx,
+      jumlah_order_all: v.trx,
+      total_deductions: reconciled.total_deductions,
+      platform_fee: v.komisi,
+    })
+  }
+  return hasil
+}
+
 export function reconcilePosKpiRowsWithSettlements(
   posRows: SalesSummaryRow[],
   settlements: PlatformSettlementLite[],
+  opsi: { sumber?: string; namaOutlet?: (outletId: string) => string } = {},
 ): SalesSummaryRow[] {
   const settlementCommissionMap = new Map<string, number>()
   const settlementPromoMap = new Map<string, number>()
@@ -157,8 +227,13 @@ export function reconcilePosKpiRowsWithSettlements(
     }
   }
 
-  return posRows
-    .filter((r) => !isTestOutlet(r.outlet_id) && !isTestOutlet(r.outlet_name))
+  const posBersih = posRows.filter((r) => !isTestOutlet(r.outlet_id) && !isTestOutlet(r.outlet_name))
+  const kunciTerpakai = new Set(
+    posBersih.map((r) => `${r.outlet_id}__${normalizeSettlementPlatform(r.sales_source)}__${r.sales_date}`),
+  )
+  const yatim = barisSettlementTanpaPesanan(settlements, kunciTerpakai, opsi.sumber ?? 'all', opsi.namaOutlet)
+
+  const hasil = posBersih
     .map((r) => {
       const plat = normalizeSettlementPlatform(r.sales_source)
       const key = `${r.outlet_id}__${plat}__${r.sales_date}`
@@ -179,6 +254,7 @@ export function reconcilePosKpiRowsWithSettlements(
         platform_fee: platformFee,
       }
     })
+  return [...hasil, ...yatim]
 }
 
 /**

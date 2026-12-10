@@ -8,6 +8,7 @@ import { fetchHppRows } from '@/hooks/useHpp'
 import { getAllPlatformSettlementSummaries } from '@/app/actions/platformSettlement'
 import { fetchAllPagesParallel } from '@/lib/queryPaging'
 import {
+  barisSettlementTanpaPesanan,
   normalizeSettlementPlatform,
   reconcileRowPromoWithSettlement,
   splitDateRangeChunks,
@@ -83,12 +84,13 @@ export async function fetchProfitExportData({
   // Tarik komisi & promo_merchant resmi platform dari platform_settlements (1:1 dengan useSalesDaily.ts)
   const settlementCommissionMap = new Map<string, number>()
   const settlementPromoMap = new Map<string, number>()
+  const settlementSemua: any[] = []
   try {
     let offset = 0
     while (true) {
       const { data: stlPage, error: stlErr } = await supabase
         .from('platform_settlements')
-        .select('outlet_id, platform, tanggal, commission, promo_merchant')
+        .select('outlet_id, platform, tanggal, commission, promo_merchant, omzet_kotor, trx_count')
         .gte('tanggal', from)
         .lte('tanggal', to)
         .order('tanggal', { ascending: true })
@@ -96,6 +98,7 @@ export async function fetchProfitExportData({
         .range(offset, offset + 999)
       if (stlErr) throw stlErr
       const page = stlPage ?? []
+      settlementSemua.push(...page)
       for (const s of page) {
         const plat = normalizeSettlementPlatform(s.platform)
         const key = `${s.outlet_id}__${plat}__${s.tanggal}`
@@ -111,7 +114,7 @@ export async function fetchProfitExportData({
     console.error('Error fetching settlements in profitExportFetcher:', err)
   }
 
-  const posSalesRows = rawSalesData
+  const posSalesRows: any[] = rawSalesData
     .filter((r: any) => !isTestOutlet(r.outlet_id))
     .map((r: any) => {
       const plat = normalizeSettlementPlatform(r.sales_source)
@@ -204,6 +207,11 @@ export async function fetchProfitExportData({
     allEcommerceRows.push(...Array.from(ecommerceSummaryMap.values()))
   }
 
+  // Settlement tanpa baris POS tetap masuk ekspor (1:1 dengan ambilPenjualanHarian).
+  const kunciTerpakai = new Set(
+    posSalesRows.map((r: any) => `${r.outlet_id}__${normalizeSettlementPlatform(r.sales_source)}__${r.sales_date}`),
+  )
+  posSalesRows.push(...barisSettlementTanpaPesanan(settlementSemua, kunciTerpakai))
   const salesRows = [...posSalesRows, ...allEcommerceRows]
 
   // 2. Ambil Pengeluaran (expenses & petty cash)

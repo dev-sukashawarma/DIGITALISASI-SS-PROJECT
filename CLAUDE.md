@@ -337,7 +337,7 @@ Diringkas dari log sesi (`docs/sesi/`). Tiap butir masih berlaku per 2026-12-09;
 - **Markup HPP mitra = (HPP + OPEX) × 1,12 sejak 1 Nov 2026** (Okt ×1,00 kecuali Cileungsi ×1,10; sebelum Okt ×1,10). Konstanta diduplikasi di ±14 berkas 6 app + 2 fungsi DB (`get_mitra_item_hpp`, `get_owner_dashboard_summary`) — ubah semuanya bersamaan; penjaga `apps/admin-dashboard/src/lib/hpp/markupMitra.parity.test.ts`. ([2026-11-25](docs/sesi/2026-11-25-markup-hpp-mitra-15-12-db-6-app.md))
 - **HPP dibaca per tanggal order** (`menu_hpp_riwayat`, per kunci). Ubah HPP hanya lewat RPC `ubah_hpp_menu`. HPP SS Online (`channel_hpp`) hanya untuk Shopee toko & TikTok Shop — ShopeeFood/TikTok GO memakai `hpp_override`.
 - **Rumus Laba Rugi satu sumber: `apps/admin-dashboard/src/lib/labaRugi/hitung.ts`** — layar & alat MCP memanggilnya; ubah di sana, bukan di layar.
-- **Angka closing (Agustus/September/Oktober 2026) sengaja berbeda dari hitungan live** — jangan "diperbaiki" agar cocok.
+- **Angka closing (Agustus/September/Oktober/November 2026) sengaja berbeda dari hitungan live** — jangan "diperbaiki" agar cocok.
 - **Berkas kembar antar app dijaga tes paritas** — ubah sumbernya lalu salin: Buku Kas OPEX admin↔finance (`opex.parity.test.ts`), Rangkuman Penjualan admin → finance & HR (`rangkumanPenjualan.parity.test.ts`), `statusKasbon.ts` HR↔admin. Belum dijaga tes: `pettyCash/tahap.ts` (finance/admin/manager), salinan `lib/persediaan` & `lib/kas` di admin.
 - **RAB (`type = 'rab'`) tidak pernah dihitung OPEX/laba.** Naikkan `batas_closing_opex()` (DB) dan `BATAS_CLOSING_RAB` (4 salinan: `lib/pengeluaran/rab.ts` admin & finance, `lib/laba-rugi/pengeluaran/rab.ts` manager & marcom) setiap closing bulan baru. Sinkron apa pun ke `expenses` tidak boleh menulis `cash_location_id`.
 - **Jangan DELETE `menu_items` / `outlets` yang punya riwayat** — FK meng-CASCADE riwayat HPP, paket, ledger, order. Nonaktifkan, atau pakai wizard Penutupan/Pembatalan outlet.
@@ -462,8 +462,9 @@ Sebelum mengubah area yang pernah disentuh, baca berkas sesinya — banyak keput
 - [2026-12-04: MCP connector — rumus Laba Rugi satu sumber + alat `laba_rugi`, `stok_waste` = dashboard (apps/admin-dashboard)](docs/sesi/2026-12-04-mcp-connector-rumus-laba-rugi-satu-sumber-alat-laba-rugi-stok-waste-da.md)
 - [2026-12-04 (lanjutan): Penjaga saldo, batal→waste, finalize_opname, pesanan dipulihkan audit (DB + 4 app)](docs/sesi/2026-12-04-lanjutan-penjaga-saldo-batalwaste-finalize-opname-pesanan-dipulihkan-a.md)
 - [2026-12-09: Masa RAB = sampai akhir bulan grand opening (DB + admin-dashboard)](docs/sesi/2026-12-09-masa-rab-sampai-akhir-bulan-grand-opening-db-admin-dashboard.md)
+- [2026-12-10: Closing Laba Rugi November 2026 (DB + admin-dashboard, finance, manager, marcom)](docs/sesi/2026-12-10-closing-laba-rugi-november-2026-db-admin-dashboard-finance-manager-marcom.md)
 
 ---
 
-**Last updated:** 2026-12-09  
+**Last updated:** 2026-12-10  
 **Owner:** Dev Suka Shawarma

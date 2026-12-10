@@ -19,7 +19,7 @@ export const TIPE_RAB = 'rab'
  * Tanggal terakhir bulan yang sudah closing. Naikkan setiap closing bulan baru,
  * bersama fungsi DB `batas_closing_opex()`.
  */
-export const BATAS_CLOSING_RAB = '2026-10-31'
+export const BATAS_CLOSING_RAB = '2026-11-30'
 
 export function adalahKategoriRab(category: string | null | undefined): boolean {
   return category === KATEGORI_RAB

@@ -47,7 +47,7 @@ export const ALAT_PNL: DefinisiAlat[] = [
     nama: 'mitra_management_fee',
     domain: 'finance',
     deskripsi:
-      'Management fee per outlet mitra untuk satu periode: status BEP, persen fee, omzet kotor, dan nominal fee. Angka = kolom fee manajemen di Laba Rugi Mitra (rumus yang sama, termasuk laporan closing audit Agustus–Oktober 2026). Kebijakan sejak September 2026: belum BEP = 3% omzet kotor, sudah BEP = 0%. Outlet internal tidak dikenai fee.',
+      'Management fee per outlet mitra untuk satu periode: status BEP, persen fee, omzet kotor, dan nominal fee. Angka = kolom fee manajemen di Laba Rugi Mitra (rumus yang sama, termasuk laporan closing audit Agustus–November 2026). Kebijakan sejak September 2026: belum BEP = 3% omzet kotor, sudah BEP = 0%. Outlet internal tidak dikenai fee.',
     sumber: 'Laba Rugi Mitra (rumus lib/labaRugi/hitung.ts)',
     catatanMeta: 'Bulan dengan laporan closing audit memakai angka closing, sama dengan layar Laba Rugi Mitra.',
     skema: z.object(zPeriode).strict(),

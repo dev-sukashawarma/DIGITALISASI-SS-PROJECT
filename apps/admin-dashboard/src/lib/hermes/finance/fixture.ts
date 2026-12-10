@@ -35,7 +35,7 @@ export const financePalsu: KonteksFinance = {
     // Disaring per rentang seperti pemuat asli (ambilPenjualanHarian).
     salesRows: [
       { outlet_id: 'o1', outlet_name: '', sales_source: 'pos', sales_date: '2026-08-10', omzet: 1_000_000, total_deductions: 50_000, jumlah_order_completed: 20, jumlah_order_all: 20, platform_fee: 0 } as any,
-      { outlet_id: 'o2', outlet_name: '', sales_source: 'pos', sales_date: '2026-11-10', omzet: 950_000, total_deductions: 50_000, jumlah_order_completed: 20, jumlah_order_all: 20, platform_fee: 0 } as any,
+      { outlet_id: 'o2', outlet_name: '', sales_source: 'pos', sales_date: '2026-12-02', omzet: 950_000, total_deductions: 50_000, jumlah_order_completed: 20, jumlah_order_all: 20, platform_fee: 0 } as any,
     ].filter((r) => r.sales_date >= filter.from && r.sales_date <= filter.to),
     expenseRows: [
       { id: 'e9', outlet_id: 'o1', outlet_name: 'SUKA SHAWARMA EMPANG', category: 'bahan_baku' as any, scope: 'outlet', amount: 100_000, description: 'beli bawang', expense_date: '2026-08-12', period_month: '2026-08-01', source: 'petty_cash' },

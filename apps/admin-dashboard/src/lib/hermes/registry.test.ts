@@ -164,7 +164,7 @@ describe('registry alat Hermes', () => {
     }
   })
   it('mitra_management_fee: hanya outlet mitra, 3% omzet kotor bila belum BEP', async () => {
-    const r = await cariDes('mitra_management_fee').jalankan({ periode: 'rentang', dari: '2026-11-01', sampai: '2026-11-30' })
+    const r = await cariDes('mitra_management_fee').jalankan({ periode: 'rentang', dari: '2026-12-01', sampai: '2026-12-03' })
     expect(r.ok).toBe(true)
     if (r.ok) {
       expect(r.data.per_outlet).toEqual([
@@ -244,7 +244,7 @@ describe('registry alat Hermes', () => {
     expect(g.ok).toBe(false)
   })
   it('laba_rugi cakupan mitra: tanpa Laba Perusahaan/OPEX Head Office, label sesuai', async () => {
-    const r = await cariDes('laba_rugi').jalankan({ periode: 'rentang', dari: '2026-11-01', sampai: '2026-11-30', cakupan: 'mitra' })
+    const r = await cariDes('laba_rugi').jalankan({ periode: 'rentang', dari: '2026-12-01', sampai: '2026-12-03', cakupan: 'mitra' })
     expect(r.ok).toBe(true)
     if (r.ok) {
       const k = r.data.ringkasan as Record<string, unknown>
@@ -283,8 +283,8 @@ describe('registry alat Hermes', () => {
     expect(satu.ok && (satu.data.per_outlet as any[])[0].per_bulan).toHaveLength(2)
   })
   it('mitra_laba_rugi = laba_rugi cakupan mitra', async () => {
-    const a = await cariDes('mitra_laba_rugi').jalankan({ periode: 'rentang', dari: '2026-11-01', sampai: '2026-11-30' })
-    const b = await cariDes('laba_rugi').jalankan({ periode: 'rentang', dari: '2026-11-01', sampai: '2026-11-30', cakupan: 'mitra' })
+    const a = await cariDes('mitra_laba_rugi').jalankan({ periode: 'rentang', dari: '2026-12-01', sampai: '2026-12-03' })
+    const b = await cariDes('laba_rugi').jalankan({ periode: 'rentang', dari: '2026-12-01', sampai: '2026-12-03', cakupan: 'mitra' })
     expect(a.ok && b.ok).toBe(true)
     if (a.ok && b.ok) {
       expect(a.data.ringkasan).toEqual(b.data.ringkasan)
@@ -294,11 +294,11 @@ describe('registry alat Hermes', () => {
     expect(g.ok).toBe(false)
   })
   it('meta.kelengkapan: catatan kosong ([]) = lengkap, catatan berisi = sebagian', async () => {
-    const nov = await cariDes('mitra_laba_rugi').jalankan({ periode: 'rentang', dari: '2026-11-01', sampai: '2026-11-30' })
-    expect(nov.ok).toBe(true)
-    if (nov.ok) {
-      expect(nov.data.catatan).toEqual([])
-      expect((nov.data.meta as any).kelengkapan).toBe('lengkap')
+    const des = await cariDes('mitra_laba_rugi').jalankan({ periode: 'rentang', dari: '2026-12-01', sampai: '2026-12-03' })
+    expect(des.ok).toBe(true)
+    if (des.ok) {
+      expect(des.data.catatan).toEqual([])
+      expect((des.data.meta as any).kelengkapan).toBe('lengkap')
     }
     const okt = await cariDes('mitra_management_fee').jalankan({ periode: 'rentang', dari: '2026-10-01', sampai: '2026-10-31' })
     expect(okt.ok && String(okt.data.catatan)).toContain('closing')
@@ -316,8 +316,8 @@ describe('registry alat Hermes', () => {
     }
     const internal = await cariDes('laba_rugi').jalankan({ periode: 'rentang', dari: '2026-09-01', sampai: '2026-09-30', cakupan: 'internal' })
     expect(JSON.stringify(internal)).not.toContain('mitra_roi_bep')
-    const nov = await cariDes('mitra_laba_rugi').jalankan({ periode: 'rentang', dari: '2026-11-01', sampai: '2026-11-30' })
-    expect(JSON.stringify(nov)).not.toContain('mitra_roi_bep')
+    const des = await cariDes('mitra_laba_rugi').jalankan({ periode: 'rentang', dari: '2026-12-01', sampai: '2026-12-03' })
+    expect(JSON.stringify(des)).not.toContain('mitra_roi_bep')
   })
   it('penjualan_void mengembalikan data pembatalan transaksi POS', async () => {
     const r = await cari('penjualan_void').jalankan({ hari: 1, limit: 10 })

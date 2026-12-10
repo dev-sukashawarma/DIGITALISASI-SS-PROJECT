@@ -3,7 +3,7 @@ import { resolve } from 'path'
 
 // File closing di finance adalah SALINAN admin-dashboard. Kalau salah satu diubah
 // tanpa yang lain, Buku Kas finance tak lagi sama dengan Laba Rugi — tes ini gagal.
-const FILES = ['opexClosingInternalSeptember2026.ts', 'terapkanClosingOpex.ts', 'targetKartuClosing.ts']
+const FILES = ['opexClosingInternalSeptember2026.ts', 'opexClosingInternalNovember2026.ts', 'closingNovember2026.ts', 'closingBulanan.ts', 'terapkanClosingOpex.ts', 'targetKartuClosing.ts']
 
 describe('lib/closing identik dengan admin-dashboard', () => {
   it.each(FILES)('%s', (f) => {

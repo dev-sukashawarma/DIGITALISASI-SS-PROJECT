@@ -109,7 +109,7 @@ export const ALAT_FINANCE: DefinisiAlat[] = [
     nama: 'laba_rugi',
     domain: 'finance',
     deskripsi:
-      'Laba rugi satu periode — angka SAMA PERSIS dengan layar Laba Rugi admin (rumus yang sama dipakai bersama): omzet kotor, potongan & komisi platform, HPP, laba kotor, OPEX outlet (bulanan/lembur/kas kecil), waste, fee manajemen & margin pasokan bahan mitra, bagi hasil mitra BEP, OPEX Head Office, pendapatan lain-lain, laba bersih/laba perusahaan, plus rincian per outlet. Cakupan: global (semua), internal (outlet milik pusat), mitra. Bulan closing (Sep & Okt 2026) otomatis memakai angka laporan closing seperti layarnya.',
+      'Laba rugi satu periode — angka SAMA PERSIS dengan layar Laba Rugi admin (rumus yang sama dipakai bersama): omzet kotor, potongan & komisi platform, HPP, laba kotor, OPEX outlet (bulanan/lembur/kas kecil), waste, fee manajemen & margin pasokan bahan mitra, bagi hasil mitra BEP, OPEX Head Office, pendapatan lain-lain, laba bersih/laba perusahaan, plus rincian per outlet. Cakupan: global (semua), internal (outlet milik pusat), mitra. Bulan closing (Sep, Okt & Nov 2026) otomatis memakai angka laporan closing seperti layarnya.',
     sumber: 'Laba Rugi (admin)',
     catatanMeta: 'Rumus = lib/labaRugi/hitung.ts, satu sumber dengan layar Laba Rugi. Isi "outlet" untuk satu outlet (cakupan otomatis internal/mitra).',
     skema: z

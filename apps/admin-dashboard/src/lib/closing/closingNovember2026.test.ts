@@ -23,18 +23,18 @@ const CIBINONG = '550e8400-e29b-41d4-a716-446655440014'
 const SAWANGAN = '5a4df577-5237-476e-b54c-9eb642a5a516'
 
 describe('closing Laba Rugi Internal November 2026', () => {
-  it('Net Profit Internal sama dengan laporan (B78 = 22.452.920)', () => {
+  it('Net Profit Internal sama dengan laporan (B78 = 22.514.661)', () => {
     const t = L.total
     const labaKotorOutlet = t.omzet - t.potongan - t.komisiTiktokKedua - t.hpp - t.waste
     const p = pendapatanMitraClosingUntuk(FROM, TO)!
     const net = labaKotorOutlet - R.opexOutletInternal + p.feeManajemen + p.marginHpp - R.opexHq
     expect(net).toBeCloseTo(R.netProfitInternal, 0) // promo 88.387,217 dibulatkan 2 desimal per outlet
-    expect(Math.round(net)).toBe(22_452_920)
+    expect(Math.round(net)).toBe(22_514_661)
   })
 
   it('pendapatan pusat dari mitra = fee (B76) + NET PROFIT HPP 12% + overhead COGS 2% (B77)', () => {
     const p = pendapatanMitraClosingUntuk(FROM, TO)!
-    expect(p.feeManajemen).toBeCloseTo(20_939_308.56, 2)
+    expect(p.feeManajemen).toBeCloseTo(20_941_199.16, 2)
     expect(p.marginHpp).toBeCloseTo(78_514_353.96 + 11_429_910.6, 2)
   })
 
@@ -63,7 +63,7 @@ describe('closing OPEX internal November 2026', () => {
   it('total OPEX outlet internal & HQ = laporan', () => {
     const outlet = Object.values(O.outlets).reduce((s, o) => s + o.totalExcel, 0)
     expect(outlet).toBeCloseTo(R.opexOutletInternal, 2)
-    expect(O.pusat.totalExcel).toBe(132_804_496)
+    expect(O.pusat.totalExcel).toBe(132_687_196)
     // Lemburan HQ (850.000) ikut Pengeluaran Global.
     expect(O.pusat.target.pengeluaran_global).toBe(46_682_862 + 850_000)
   })
@@ -92,7 +92,7 @@ describe('closing OPEX internal November 2026', () => {
     const k = kartuClosingUntuk(EMPANG, FROM, TO).kartu!
     expect(k.total).toBeCloseTo(O.outlets[EMPANG].totalExcel, 2)
     expect(k.gajiRutin).toBe(10_798_744)
-    expect(kartuClosingUntuk('PUSAT', FROM, TO).kartu!.total).toBe(132_804_496)
+    expect(kartuClosingUntuk('PUSAT', FROM, TO).kartu!.total).toBe(132_687_196)
     expect(kartuClosingUntuk(EMPANG, FROM, '2026-11-10').catatan).toContain('1–30 November')
   })
 })
@@ -112,18 +112,20 @@ describe('closing Laba Rugi Mitra November 2026', () => {
     }
   })
 
-  it('fee 0 untuk Tole, Sentul, Sawangan, Pekayon, Kalisari; Cibinong bagi hasil 50%; rugi = bagi hasil 0', () => {
+  it('fee 0 untuk Tole, Sentul, Sawangan, Pekayon, Kalisari; Cibinong bagi hasil 50%; rugi Sawangan & Sentul ikut Excel (O52/P52 minus)', () => {
     for (const id of ['efc769ff-2d0e-4dfa-badc-5a6265f0a642', '43b7bbd1-1fd4-44b5-87ca-b07a271151af', SAWANGAN,
       '550e8400-e29b-41d4-a716-446655440018', '550e8400-e29b-41d4-a716-446655440019']) {
       expect(M[id].totals.managementFeeAmount).toBe(0)
     }
     expect(M[CIBINONG].totals.profitSharingPct).toBe(50)
     expect(M[SAWANGAN].totals.netProfit).toBeLessThan(0)
-    expect(M[SAWANGAN].totals.mitraShare).toBe(0)
+    // Excel revisi: O52/P52 = net profit apa adanya (keputusan user 10 Des 2026), bukan 0.
+    expect(M[SAWANGAN].totals.mitraShare).toBeCloseTo(M[SAWANGAN].totals.netProfit, 2)
+    expect(M['43b7bbd1-1fd4-44b5-87ca-b07a271151af'].totals.mitraShare).toBeLessThan(0)
   })
 
   it('terdaftar sebagai bulan closing penuh; fee tab Mitra = B76', () => {
     expect(getMitraClosingMonth(FROM, TO)?.terapkanPenuh).toBe(true)
-    expect(feeManajemenClosingMitra(closingLabaRugiMitraUntuk(FROM, TO)!)).toBeCloseTo(20_939_308.56, 2)
+    expect(feeManajemenClosingMitra(closingLabaRugiMitraUntuk(FROM, TO)!)).toBeCloseTo(20_941_199.16, 2)
   })
 })

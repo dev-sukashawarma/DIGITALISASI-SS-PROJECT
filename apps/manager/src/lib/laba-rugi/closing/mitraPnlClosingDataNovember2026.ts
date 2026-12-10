@@ -1,5 +1,5 @@
 // DIBANGKITKAN oleh scripts/closing/bangkitkan_closing_november2026.py — jangan diedit tangan.
-// Sumber: SS LAP. LABA RUGI 2026 nov final.xlsx — NOVEMBER 2026, kolom L–Y.
+// Sumber: SS LAP. LABA RUGI 2026 after revisi november.xlsx — NOVEMBER 2026, kolom L–Y.
 
 import type { MitraMonthlyClosingOutlet } from './mitraPnlClosingData'
 
@@ -39,20 +39,20 @@ export const MITRA_CLOSING_DATA_NOVEMBER_2026: Record<string, MitraMonthlyClosin
   '550e8400-e29b-41d4-a716-446655440018': {
     name: 'MITRA PEKAYON',
     pos: { revenue: 16562000.0, cogs: 11233562.0, deductions: 0 },
-    foodApps: { revenue: 34615000.0, cogs: 15936439.0, deductions: 16019153.0 },
+    foodApps: { revenue: 34615000.0, cogs: 15936439.0, deductions: 16068923.0 },
     tiktok: { revenue: 5619000.0, cogs: 4145826.0, deductions: 549995.0 },
     totals: {
       grossRevenue: 56796000.0,
-      totalDeductions: 16569148.0,
-      netRevenue: 40226852.0,
+      totalDeductions: 16618918.0,
+      netRevenue: 40177082.0,
       totalCogs: 31315827.0,
-      grossProfit: 8911025.0,
+      grossProfit: 8861255.0,
       totalWaste: 314838.0,
       totalOpex: 7249798.217,
       managementFeePct: 0,
       managementFeeAmount: 0.0,
-      netProfit: 1346388.783,
-      mitraShare: 1346388.783,
+      netProfit: 1296618.783,
+      mitraShare: 1296618.783,
       profitSharingPct: 100
     },
     opexLines: [
@@ -116,7 +116,7 @@ export const MITRA_CLOSING_DATA_NOVEMBER_2026: Record<string, MitraMonthlyClosin
       managementFeePct: 0,
       managementFeeAmount: 0.0,
       netProfit: -787598.2174,
-      mitraShare: 0.0,
+      mitraShare: -787598.2174,
       profitSharingPct: 100
     },
     opexLines: [
@@ -148,7 +148,7 @@ export const MITRA_CLOSING_DATA_NOVEMBER_2026: Record<string, MitraMonthlyClosin
       managementFeePct: 0,
       managementFeeAmount: 0.0,
       netProfit: -1600036.217,
-      mitraShare: 0.0,
+      mitraShare: -1600036.217,
       profitSharingPct: 100
     },
     opexLines: [
@@ -290,21 +290,21 @@ export const MITRA_CLOSING_DATA_NOVEMBER_2026: Record<string, MitraMonthlyClosin
   },
   '62a56103-2085-4dd5-9d25-a3c0cffc88ff': {
     name: 'MITRA CILEUNGSI',
-    pos: { revenue: 110044421.0, cogs: 73312667.0, deductions: 0 },
-    foodApps: { revenue: 20998000.0, cogs: 9467978.0, deductions: 8072717.0 },
-    tiktok: { revenue: 29034000.0, cogs: 21515959.0, deductions: 2865777.0 },
+    pos: { revenue: 110034431.0, cogs: 73312667.0, deductions: 0 },
+    foodApps: { revenue: 21072000.0, cogs: 9467978.0, deductions: 8072717.0 },
+    tiktok: { revenue: 29043000.0, cogs: 21515959.0, deductions: 2865777.0 },
     totals: {
-      grossRevenue: 160076421.0,
+      grossRevenue: 160149431.0,
       totalDeductions: 10938494.0,
-      netRevenue: 149137927.0,
+      netRevenue: 149210937.0,
       totalCogs: 104296604.0,
-      grossProfit: 44841323.0,
+      grossProfit: 44914333.0,
       totalWaste: 346930.0,
       totalOpex: 17454890.22,
       managementFeePct: 3,
-      managementFeeAmount: 4716319.32,
-      netProfit: 22323183.46,
-      mitraShare: 22323183.46,
+      managementFeeAmount: 4718509.62,
+      netProfit: 22394003.16,
+      mitraShare: 22394003.16,
       profitSharingPct: 100
     },
     opexLines: [
@@ -382,21 +382,21 @@ export const MITRA_CLOSING_DATA_NOVEMBER_2026: Record<string, MitraMonthlyClosin
   },
   'a85330a1-c150-4389-9a94-c23b66aaed7c': {
     name: 'MITRA KARAWACI',
-    pos: { revenue: 76215159.0, cogs: 51276051.0, deductions: 0 },
+    pos: { revenue: 76205169.0, cogs: 51276051.0, deductions: 0 },
     foodApps: { revenue: 4401000.0, cogs: 1945827.0, deductions: 977561.0 },
     tiktok: { revenue: 16286000.0, cogs: 11813352.0, deductions: 1608967.0 },
     totals: {
-      grossRevenue: 96902159.0,
+      grossRevenue: 96892169.0,
       totalDeductions: 2586528.0,
-      netRevenue: 94315631.0,
+      netRevenue: 94305641.0,
       totalCogs: 65035230.0,
-      grossProfit: 29280401.0,
+      grossProfit: 29270411.0,
       totalWaste: 456201.0,
-      totalOpex: 7382430.217,
+      totalOpex: 7745794.217,
       managementFeePct: 3,
-      managementFeeAmount: 2858795.76,
-      netProfit: 18582974.02,
-      mitraShare: 18582974.02,
+      managementFeeAmount: 2858496.06,
+      netProfit: 18209919.72,
+      mitraShare: 18209919.72,
       profitSharingPct: 100
     },
     opexLines: [
@@ -407,25 +407,26 @@ export const MITRA_CLOSING_DATA_NOVEMBER_2026: Record<string, MitraMonthlyClosin
       { label: 'Bonus Regional Manager', amount: 147150.0, source: 'monthly' },
       { label: 'Promo', amount: 88387.21739, source: 'monthly' },
       { label: 'PLN', amount: 821500.0, source: 'monthly' },
+      { label: 'Internet', amount: 363364.0, source: 'monthly' },
     ]
   },
   'efc769ff-2d0e-4dfa-badc-5a6265f0a642': {
     name: 'MITRA SUKMAJAYA',
     pos: { revenue: 13471072.0, cogs: 8702451.0, deductions: 0 },
-    foodApps: { revenue: 17596000.0, cogs: 8003179.0, deductions: 8220823.0 },
+    foodApps: { revenue: 17591000.0, cogs: 8003179.0, deductions: 8220823.0 },
     tiktok: { revenue: 1415000.0, cogs: 1049893.0, deductions: 139321.0 },
     totals: {
-      grossRevenue: 32482072.0,
+      grossRevenue: 32477072.0,
       totalDeductions: 8360144.0,
-      netRevenue: 24121928.0,
+      netRevenue: 24116928.0,
       totalCogs: 17755523.0,
-      grossProfit: 6366405.0,
+      grossProfit: 6361405.0,
       totalWaste: 224939.0,
       totalOpex: 5632757.217,
       managementFeePct: 0,
       managementFeeAmount: 0.0,
-      netProfit: 508708.7826,
-      mitraShare: 508708.7826,
+      netProfit: 503708.7826,
+      mitraShare: 503708.7826,
       profitSharingPct: 100
     },
     opexLines: [

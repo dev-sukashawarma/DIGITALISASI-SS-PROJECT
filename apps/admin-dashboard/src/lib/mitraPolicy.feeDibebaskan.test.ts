@@ -22,3 +22,10 @@ describe('pembebasan fee manajemen per bulan', () => {
     expect(feeManajemenDibebaskan(null, '2026-11-01')).toBe(false)
   })
 })
+
+describe('pembebasan fee November 2026 — Pekayon & Kalisari', () => {
+  it.each(['550e8400-e29b-41d4-a716-446655440018', '550e8400-e29b-41d4-a716-446655440019'])('%s fee 0 di Nov, 3% di Des', (id) => {
+    expect(resolveMitraPolicy({ periodFrom: '2026-11-01', isBep: false, outletId: id }).managementFeePct).toBe(0)
+    expect(resolveMitraPolicy({ periodFrom: '2026-12-01', isBep: false, outletId: id }).managementFeePct).toBe(3)
+  })
+})

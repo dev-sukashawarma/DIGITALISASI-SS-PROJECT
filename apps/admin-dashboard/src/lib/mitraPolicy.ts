@@ -42,6 +42,8 @@ export interface ResolveMitraPolicyParams {
  * - 2026-11: Tole Iskandar (MITRA SUKMAJAYA), Sentul, Sawangan DTC —
  *   dikonfirmasi admin 10 Des 2026 ("khusus November"), sesuai file
  *   "SS LAP. LABA RUGI 2026 fixed november.xlsx".
+ * - 2026-11: Pekayon (sewa outlet sudah dibayar mitra 2 tahun) dan Kalisari —
+ *   dikonfirmasi user 10 Des 2026; keduanya juga dibebaskan di closing Oktober.
  *
  * Salinan berkas ini ada di finance, manager, marcom — ubah bersamaan.
  */
@@ -50,6 +52,8 @@ export const FEE_MANAJEMEN_DIBEBASKAN: Record<string, readonly string[]> = {
     'efc769ff-2d0e-4dfa-badc-5a6265f0a642', // MITRA SUKMAJAYA (Tole Iskandar)
     '43b7bbd1-1fd4-44b5-87ca-b07a271151af', // MITRA SENTUL
     '5a4df577-5237-476e-b54c-9eb642a5a516', // MITRA SAWANGAN DTC
+    '550e8400-e29b-41d4-a716-446655440018', // MITRA PEKAYON
+    '550e8400-e29b-41d4-a716-446655440019', // MITRA KALISARI
   ],
 }
 

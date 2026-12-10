@@ -11,6 +11,7 @@
  *   prorata OPEX      ambilDataProrata             (getProrataAuxiliaryDataAction)
  *   payroll HR        hitungRingkasanPayrollHr     (getHRPayrollSummaryAction)
  *   pendapatan lain   ambilPendapatanLain          (usePendapatanLain)
+ *   biaya Xendit      ambilBiayaXenditHarian       (useBiayaXenditLabaRugi)
  *
  * `svc` WAJIB service client dan pemanggil WAJIB sudah lolos autentikasi
  * (route MCP). Untuk peran owner/admin, RLS layar = semua outlet, sama dengan
@@ -28,6 +29,7 @@ import { ambilWastePeriode } from '@/lib/waste/ambilWastePeriode'
 import { ambilDataProrata } from '@/lib/server/dataProrata'
 import { hitungRingkasanPayrollHr } from '@/lib/server/ringkasanPayrollHr'
 import { ambilPendapatanLain } from '@/lib/pendapatanLain'
+import { ambilBiayaXenditHarian } from './biayaXendit'
 import type { ProfitScope } from '@/lib/outletOwnership'
 import { perluPendapatanLain, type FilterLabaRugi, type InputLabaRugi } from './hitung'
 
@@ -38,7 +40,7 @@ export async function muatInputLabaRugiServer(
   const { scope, filter } = p
   const f = { from: filter.from, to: filter.to, outletId: filter.outletId, source: 'all' as const }
 
-  const [rawOutlets, mitraInvestments, salesRows, mentah, hppRows, wasteRows, auxData, hrPayroll, pendapatanLain] =
+  const [rawOutlets, mitraInvestments, salesRows, mentah, hppRows, wasteRows, auxData, hrPayroll, pendapatanLain, biayaXendit] =
     await Promise.all([
       fetchOutletsOperasional(svc),
       ambilInvestasiMitraServer(),
@@ -49,6 +51,7 @@ export async function muatInputLabaRugiServer(
       ambilDataProrata(svc, { from: f.from, to: f.to }),
       hitungRingkasanPayrollHr({ from: f.from, to: f.to, outletId: 'ALL_OUTLETS' }),
       perluPendapatanLain(scope, f.outletId) ? ambilPendapatanLain(svc, f.from, f.to) : Promise.resolve(0),
+      ambilBiayaXenditHarian(svc, f, { layananServer: true }),
     ])
 
   return {
@@ -63,5 +66,6 @@ export async function muatInputLabaRugiServer(
     auxData,
     hrPayroll,
     pendapatanLain,
+    biayaXendit,
   }
 }

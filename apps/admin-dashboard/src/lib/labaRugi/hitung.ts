@@ -101,6 +101,8 @@ export const perluPendapatanLain = (scope: ProfitScope, outletId: string) => out
 
 /* ── Hitung ──────────────────────────────────────────────────────────────── */
 
+export type BiayaXenditHarian = { outlet_id: string; tanggal: string; biaya: number }
+
 export interface InputLabaRugi {
   scope: ProfitScope
   filter: FilterLabaRugi
@@ -116,6 +118,12 @@ export interface InputLabaRugi {
   hrPayroll: HRPayrollSummary | undefined
   /** Σ income_lainnya aktif; hanya dipakai bila perluPendapatanLain(scope, outletId). */
   pendapatanLain: number
+  /**
+   * Biaya Xendit pesanan website per outlet per tanggal order (WIB), dari
+   * lib/labaRugi/biayaXendit.ts. Omzet website di penjualan masih bruto, jadi
+   * biaya ini masuk potongan seperti fee food apps. Kosong/tak diisi = 0.
+   */
+  biayaXendit?: BiayaXenditHarian[]
   sortBy?: 'net' | 'margin' | 'omzet'
 }
 
@@ -133,6 +141,7 @@ export function hitungLabaRugi(input: InputLabaRugi) {
   const salesRows = salesAll.filter(r => inScope(r.outlet_id, (r as any).sales_date || (r as any).date || (r as any).order_date))
   const hppRows = input.hppRows.filter(r => inScope(r.outlet_id, (r as any).date || (r as any).order_date))
   const wasteRows = input.wasteRows.filter(r => inScope(r.outlet_id, (r as any).date || (r as any).created_at))
+  const biayaXenditRows = (input.biayaXendit ?? []).filter(r => inScope(r.outlet_id, r.tanggal) && !isTestOutlet(r.outlet_id))
   // Biaya pusat (`scope === 'pusat'`) tak punya outlet_id: ia beban kantor
   // pusat, jadi ikut di tampilan gabungan & Internal, tapi tidak di Mitra.
   const rawExpenseRows = input.expenseRows.filter(r => (r.scope === 'pusat' ? scope !== 'mitra' : inScope(r.outlet_id, (r as any).expense_date || (r as any).date)))
@@ -280,7 +289,9 @@ export function hitungLabaRugi(input: InputLabaRugi) {
   // bahan ada di blok antar-kantong di bawah "Penjualan Bersih".
   const totalPotongan = salesRows.filter(r => !isTestOutlet(r.outlet_id)).reduce((sum, r) => sum + (Number(r.total_deductions) || 0), 0)
   const totalPlatformFee = salesRows.filter(r => !isTestOutlet(r.outlet_id)).reduce((sum, r) => sum + (Number((r as any).platform_fee) || 0), 0)
-  const totalDeductionsLive = totalPotongan + totalPlatformFee
+  // Biaya Xendit pesanan website (QRIS/VA): omzet website di penjualan masih bruto.
+  const totalBiayaXendit = biayaXenditRows.reduce((sum, r) => sum + (Number(r.biaya) || 0), 0)
+  const totalDeductionsLive = totalPotongan + totalPlatformFee + totalBiayaXendit
 
   const pengeluaranLembur = expenseRows
     .filter(r =>
@@ -376,6 +387,12 @@ export function hitungLabaRugi(input: InputLabaRugi) {
       cur.omzet += gross
       cur.deductions += deductions
       map.set(s.outlet_id, cur)
+    })
+
+    biayaXenditRows.forEach(b => {
+      const cur = map.get(b.outlet_id) ?? { name: 'Outlet Tidak Dikenal', omzet: 0, deductions: 0, expense: 0, hpp: 0, waste: 0 }
+      cur.deductions += Number(b.biaya) || 0
+      map.set(b.outlet_id, cur)
     })
 
     expenseRows.filter(e => !isTestOutlet(e.outlet_id) && !isTestOutlet(e.outlet_name)).forEach(e => {
@@ -544,7 +561,7 @@ export function hitungLabaRugi(input: InputLabaRugi) {
     isAllOutlets, includeCentral, pengeluaranPusatRaw, managementFeeData, actualGrossSalesLive,
     pendapatanMitraClosing, hoFeeOffset, pengeluaranPusat, managementFeeReceived, managementFeeExpense,
     mitraHppTotals, totalMitraHpp, totalMitraBaseHpp, mitraHppMarginReceived,
-    totalPotongan, totalPlatformFee, totalDeductionsLive,
+    totalPotongan, totalPlatformFee, totalBiayaXendit, totalDeductionsLive,
     pengeluaranLembur, pengeluaranOutletPettyCashMurni, pengeluaranOutletBulanan, totalJointExpense,
     pengeluaranOutletBulananMurni, pengeluaranOutlet, tampilPendapatanLain,
     totalHppLive, totalWasteLive, liveLabaKotor, penyesuaianLabaKotor, pendapatanLain,

@@ -19,10 +19,15 @@ export type HasilBiayaXendit = { total: number; estimasi: number; jumlahPesananE
 
 export const BIAYA_XENDIT_NOL: HasilBiayaXendit = { total: 0, estimasi: 0, jumlahPesananEstimasi: 0 }
 
-type PesananBiaya = { sales_source?: string | null; external_order_id?: string | null; total_amount: number | string; created_at: string }
+export type PesananBiaya = { sales_source?: string | null; external_order_id?: string | null; total_amount: number | string; created_at: string }
 
-/** bayar === null = pemanggil tak berhak membaca data Xendit / gagal memuat → semua estimasi. */
-export function hitungBiayaXendit(pesanan: PesananBiaya[], bayar: BiayaPembayaran[] | null): HasilBiayaXendit {
+export type BiayaPerPesanan<P> = { pesanan: P; biaya: number; estimasi: number }
+
+/**
+ * Biaya Xendit tiap pesanan website (pesanan non-website dilewati). bayar === null =
+ * pemanggil tak berhak membaca data Xendit / gagal memuat → semua estimasi.
+ */
+export function biayaXenditPerPesanan<P extends PesananBiaya>(pesanan: P[], bayar: BiayaPembayaran[] | null): BiayaPerPesanan<P>[] {
   const perPesanan = new Map<string, BiayaPembayaran[]>()
   for (const b of bayar ?? []) {
     if (b.bukanPenjualan) continue
@@ -31,24 +36,34 @@ export function hitungBiayaXendit(pesanan: PesananBiaya[], bayar: BiayaPembayara
     perPesanan.set(b.externalOrderId, arr)
   }
 
-  let total = 0
-  let estimasi = 0
-  let jumlahPesananEstimasi = 0
+  const hasil: BiayaPerPesanan<P>[] = []
   for (const o of pesanan) {
     if (!isPesananWebsite(o)) continue
     const daftar = perPesanan.get(o.external_order_id!) ?? []
-    let estimasiPesanan = 0
+    let asli = 0
+    let estimasi = 0
     if (daftar.length === 0) {
-      estimasiPesanan = estimasiBiayaXendit(Number(o.total_amount), null, o.created_at)
+      estimasi = estimasiBiayaXendit(Number(o.total_amount), null, o.created_at)
     } else {
       for (const b of daftar) {
-        if (b.biayaMdr != null && b.biayaProses != null) total += Number(b.biayaMdr) + Number(b.biayaProses)
-        else estimasiPesanan += estimasiBiayaXendit(b.nominal, b.channel, b.dibayarAt)
+        if (b.biayaMdr != null && b.biayaProses != null) asli += Number(b.biayaMdr) + Number(b.biayaProses)
+        else estimasi += estimasiBiayaXendit(b.nominal, b.channel, b.dibayarAt)
       }
     }
-    if (estimasiPesanan > 0) {
-      total += estimasiPesanan
-      estimasi += estimasiPesanan
+    hasil.push({ pesanan: o, biaya: asli + estimasi, estimasi })
+  }
+  return hasil
+}
+
+/** bayar === null = pemanggil tak berhak membaca data Xendit / gagal memuat → semua estimasi. */
+export function hitungBiayaXendit(pesanan: PesananBiaya[], bayar: BiayaPembayaran[] | null): HasilBiayaXendit {
+  let total = 0
+  let estimasi = 0
+  let jumlahPesananEstimasi = 0
+  for (const p of biayaXenditPerPesanan(pesanan, bayar)) {
+    total += p.biaya
+    if (p.estimasi > 0) {
+      estimasi += p.estimasi
       jumlahPesananEstimasi++
     }
   }

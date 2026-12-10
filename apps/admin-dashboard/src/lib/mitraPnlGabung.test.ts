@@ -83,4 +83,12 @@ describe('gabungkanPnlMitra', () => {
     expect(g.summary.policyStatus).toBe('status 2026-10-01')
     expect(g.investment).toBe(okt.investment)
   })
+
+  it('rugi ditangguhkan tiap potongan dipertahankan berdampingan, tidak dinetting', () => {
+    const r1 = { outletId: 'x', outletName: 'MITRA UJI', netProfit: -500, from: '2026-09-01', to: '2026-09-30' }
+    const r2 = { outletId: 'x', outletName: 'MITRA UJI', netProfit: -200, from: '2026-10-01', to: '2026-10-12' }
+    const g = gabungkanPnlMitra([{ ...sep, rugiDitangguhkan: [r1] }, { ...okt, rugiDitangguhkan: [r2] }])
+    expect(g.rugiDitangguhkan).toEqual([r1, r2])
+    expect(gabungkanPnlMitra([sep, okt]).rugiDitangguhkan).toEqual([])
+  })
 })

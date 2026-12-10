@@ -549,6 +549,7 @@ export function KelolaMitraView({
               outlets={mitraOutlets}
               className="mt-0"
               labelClosingInternal="Data Disesuaikan"
+              tampilkanRugiDitangguhkan
               tampilkanFilterOutlet
             />
           ) : (

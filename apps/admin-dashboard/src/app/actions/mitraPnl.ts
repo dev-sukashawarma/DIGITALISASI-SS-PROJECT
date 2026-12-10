@@ -94,6 +94,20 @@ export interface ComprehensiveMitraPnl {
   periodeDisajikan?: { from: string; to: string }
   /** Bulan yang angkanya berasal dari closing penuh. Dipakai tampilan sisi owner saja. */
   bulanClosing?: string[]
+  /**
+   * Outlet yang net profit-nya minus pada periode ini. Aturan owner (10 Des 2026):
+   * rugi akhir bulan DITANGGUHKAN — bagi hasil mitra 0, penyesuaian bisa diambil
+   * dari pos mana saja dan menunggu persetujuan manajemen. Tidak dihitung otomatis.
+   */
+  rugiDitangguhkan?: RugiDitangguhkan[]
+}
+
+export interface RugiDitangguhkan {
+  outletId: string
+  outletName: string
+  netProfit: number
+  from: string
+  to: string
 }
 
 interface HasilHitungPnl {
@@ -1193,6 +1207,7 @@ async function hitungPnlMitra(
   const invMap = new Map((investments || []).map(i => [i.outlet_id, i]))
   let totalManagementFeeAmount = 0
   let totalMitraShare = 0
+  const rugiDitangguhkan: RugiDitangguhkan[] = []
   let singlePolicyStatus = ''
   let singleIsBep = false
   let singleManagementFeePct = 0
@@ -1244,6 +1259,16 @@ async function hitungPnlMitra(
     if (closing) {
       outletNetProfit = Math.round(closing.totals.netProfit)
       outletMitraShare = Math.round(closing.totals.mitraShare)
+    }
+
+    if (outletNetProfit < 0) {
+      rugiDitangguhkan.push({
+        outletId: oid,
+        outletName: (outletList || []).find((o: any) => o.id === oid)?.name || 'Outlet',
+        netProfit: outletNetProfit,
+        from: filter.from || '',
+        to: filter.to || '',
+      })
     }
 
     totalManagementFeeAmount += mgmtFee
@@ -1337,6 +1362,8 @@ async function hitungPnlMitra(
     },
     outletName,
     profitSharingPct: finalProfitSharingPct,
+    // Catatan internal manajemen: tidak dikirim ke mitra (dashboard mitra).
+    rugiDitangguhkan: isAdminOrOwner ? rugiDitangguhkan : [],
     summary: {
       grossRevenue: totalGrossRevenue,
       totalDeductions,

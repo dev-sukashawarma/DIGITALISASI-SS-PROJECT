@@ -7,9 +7,27 @@ tangan — jalankan ulang `python scripts/changelog/bangkitkan_changelog.py`.
 Konteks & keputusan di balik perubahan besar ada di [docs/sesi/](docs/sesi/README.md),
 desain di `docs/superpowers/specs/`, keputusan arsitektur di `docs/adr/`.
 
-Total 4246 perubahan.
+Total 4248 perubahan.
 
-## Desember 2026 (71)
+## Desember 2026 (73)
+
+### admin-dashboard
+
+- 10 · **Perbaikan** — catatan rugi ditangguhkan hanya untuk owner, tidak tampil di dashboard mitra (`17807b8b5`)
+- 10 · **Baru** — tandai rugi mitra akhir bulan sebagai ditangguhkan (`162b334eb`)
+- 10 · **Baru** — closing laba rugi November 2026 sesuai xlsx owner (`421819428`)
+- 10 · **Perbaikan** — sisa hari crew backup ikut outlet terbanyak hadir (`9b8460678`)
+- 10 · **Perbaikan** — fee manajemen November 2026 juga 0 untuk Pekayon & Kalisari (`9d2d26ddd`)
+- 10 · **Perbaikan** — fee manajemen 0 khusus November 2026 untuk Tole, Sentul, Sawangan (`faf270a93`)
+- 10 · **Perbaikan** — sisa hari gaji ikut kehadiran & outlet belum grand opening tak dibebani (mulai Nov 2026) (`e118e131f`)
+- 05 · **Perbaikan** — ambil ringkasan waste per halaman, tak lagi terpotong 1.000 baris (`6fb9310cd`)
+- 04 · **Perbaikan** — samakan compositeUnit dengan app Stok (`9f1f32e14`)
+- 04 · **Baru** — rumus Laba Rugi satu sumber + alat MCP laba_rugi (`f9d19295c`)
+- 04 · **Perbaikan** — tampilkan nama user di avatar header (`1095aad70`)
+- 04 · **Perbaikan** — tampilkan nama user di avatar header (`5d11b25f7`)
+- 04 · **Perbaikan** — lewati RoleProvider pada /oauth dan pakai TTL 5 menit untuk cache posReport H-1..H-7 (`def83e8c5`)
+- 04 · **Baru** — tambahkan Remote MCP Connector OAuth 2.1 untuk ChatGPT & Claude (`47413bbd7`)
+- 02 · **Perbaikan** — kembalikan import createServiceClient pada prorataAuxiliary (`4e5878785`)
 
 ### stok
 
@@ -27,22 +45,6 @@ Total 4246 perubahan.
 - 03 · **Baru** — tabel tenang Mutasi & Detail Opname, status+jam SJ Distribusi & resolusi selisih terima (`6693d6e24`)
 - 03 · **Baru** — halaman Siklus & Audit Bahan end-to-end (4 lensa, PDF/CSV) & rapikan format PDF opname HQ (`87d8de1ba`)
 - 03 · **Baru** — filter waktu riwayat opname, analisa selisih HQ, export PDF & mutasi bulanan HQ (`9056dac2b`)
-
-### admin-dashboard
-
-- 10 · **Baru** — closing laba rugi November 2026 sesuai xlsx owner (`421819428`)
-- 10 · **Perbaikan** — sisa hari crew backup ikut outlet terbanyak hadir (`9b8460678`)
-- 10 · **Perbaikan** — fee manajemen November 2026 juga 0 untuk Pekayon & Kalisari (`9d2d26ddd`)
-- 10 · **Perbaikan** — fee manajemen 0 khusus November 2026 untuk Tole, Sentul, Sawangan (`faf270a93`)
-- 10 · **Perbaikan** — sisa hari gaji ikut kehadiran & outlet belum grand opening tak dibebani (mulai Nov 2026) (`e118e131f`)
-- 05 · **Perbaikan** — ambil ringkasan waste per halaman, tak lagi terpotong 1.000 baris (`6fb9310cd`)
-- 04 · **Perbaikan** — samakan compositeUnit dengan app Stok (`9f1f32e14`)
-- 04 · **Baru** — rumus Laba Rugi satu sumber + alat MCP laba_rugi (`f9d19295c`)
-- 04 · **Perbaikan** — tampilkan nama user di avatar header (`1095aad70`)
-- 04 · **Perbaikan** — tampilkan nama user di avatar header (`5d11b25f7`)
-- 04 · **Perbaikan** — lewati RoleProvider pada /oauth dan pakai TTL 5 menit untuk cache posReport H-1..H-7 (`def83e8c5`)
-- 04 · **Baru** — tambahkan Remote MCP Connector OAuth 2.1 untuk ChatGPT & Claude (`47413bbd7`)
-- 02 · **Perbaikan** — kembalikan import createServiceClient pada prorataAuxiliary (`4e5878785`)
 
 ### hermes
 

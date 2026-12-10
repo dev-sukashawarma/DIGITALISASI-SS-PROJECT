@@ -138,6 +138,51 @@ export async function processPettyCashFinanceCustomAmount(formData: FormData) {
 }
 
 /**
+ * Modal awal petty cash untuk outlet baru (belum pernah punya top-up selain yang ditolak).
+ * Tercatat sebagai top-up yang sudah dicairkan + potong Rekening Petty Cash pusat;
+ * leader tetap mengonfirmasi penerimaan. JANGAN dicatat sebagai pengeluaran pusat
+ * (DB menolaknya: trg_expenses_00_tolak_kiriman_petty_cash).
+ */
+export async function kirimModalAwalPettyCashAction(formData: FormData) {
+  try {
+    await requireRole(FINANCE_STAFF_ROLES)
+
+    const outletId = String(formData.get('outletId') || '').trim()
+    const nominal = Number(formData.get('amount'))
+    const method = (formData.get('method') as DisbursementMethod) || 'transfer'
+    const cashLocationId = String(formData.get('cashLocationId') || '').trim()
+    const proofUrl = String(formData.get('proofUrl') || '').trim()
+    const keterangan = String(formData.get('description') || '').trim()
+
+    if (!outletId) throw new Error('Pilih outlet tujuan')
+    if (!Number.isFinite(nominal) || nominal <= 0) throw new Error('Nominal modal awal tidak valid')
+    if (method !== 'transfer' && method !== 'tunai') throw new Error('Metode pencairan tidak valid')
+    if (!cashLocationId) throw new Error('Pilih sumber dana Rekening Petty Cash')
+    if (!proofUrl || !adalahUrlBuktiPencairan(proofUrl)) throw new Error('Bukti transfer/serah uang wajib dilampirkan')
+
+    const supabase = await getSupabaseClient()
+    const { error } = await supabase.rpc('finance_kirim_modal_awal_petty_cash', {
+      p_outlet_id: outletId,
+      p_amount: nominal,
+      p_method: method,
+      p_cash_location_id: cashLocationId,
+      p_proof_of_transfer_url: proofUrl,
+      p_description: keterangan || null,
+    })
+    if (error) {
+      console.error('RPC finance_kirim_modal_awal_petty_cash error:', error)
+      throw new Error(error.message || 'Gagal mengirim modal awal petty cash')
+    }
+
+    revalidatePath('/petty-cash')
+    return { success: true }
+  } catch (err: any) {
+    console.error('Error in kirimModalAwalPettyCashAction:', err)
+    return { success: false, error: err?.message || 'Gagal mengirim modal awal petty cash' }
+  }
+}
+
+/**
  * Jalur Proses Darurat: buka kembali top-up yang auto-batal sistem pada hari ini
  * agar bisa langsung dicairkan Finance di Hub Approval walau lewat pukul 17:00 WIB.
  */

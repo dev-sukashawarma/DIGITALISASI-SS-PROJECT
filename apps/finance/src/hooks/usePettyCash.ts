@@ -8,6 +8,7 @@ import { unggahLangsung } from '@suka/auth'
 import {
   processPettyCashFinanceCustomAmount,
   mintaLinkUnggahBuktiPencairanAction,
+  kirimModalAwalPettyCashAction,
 } from '@/app/actions/pettyCash'
 import { cekBatasProsesFinanceTopupWib } from '@/lib/pettyCash/jamBatas'
 
@@ -215,6 +216,51 @@ export function useProcessPettyCashFinance() {
       queryClient.invalidateQueries({ queryKey: ['cash_balance'] })
       queryClient.invalidateQueries({ queryKey: ['cash_transaction'] })
     }
+  })
+}
+
+/** Modal awal petty cash outlet baru: unggah bukti langsung ke Storage, lalu cairkan lewat RPC. */
+export function useKirimModalAwalPettyCash() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({
+      outletId,
+      amount,
+      method,
+      cashLocationId,
+      proofFile,
+      description,
+    }: {
+      outletId: string
+      amount: number
+      method: DisbursementMethod
+      cashLocationId: string
+      proofFile: File
+      description?: string
+    }) => {
+      const bukti = await unggahLangsung({
+        supabase: createClient(),
+        bucket: 'finance-proofs',
+        file: proofFile,
+        mintaLink: mintaLinkUnggahBuktiPencairanAction,
+      })
+      const formData = new FormData()
+      formData.append('outletId', outletId)
+      formData.append('amount', String(amount))
+      formData.append('method', method)
+      formData.append('cashLocationId', cashLocationId)
+      formData.append('proofUrl', bukti.url)
+      if (description) formData.append('description', description)
+
+      const result = await kirimModalAwalPettyCashAction(formData)
+      if (!result.success) throw new Error(result.error || 'Gagal mengirim modal awal petty cash')
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['petty_cash_topups'] })
+      queryClient.invalidateQueries({ queryKey: ['cash_balance'] })
+      queryClient.invalidateQueries({ queryKey: ['cash_transaction'] })
+    },
   })
 }
 

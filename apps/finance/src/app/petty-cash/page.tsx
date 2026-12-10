@@ -4,6 +4,7 @@ import { cookies } from 'next/headers'
 import { createSupabaseServerClient } from '@suka/auth'
 import { Wallet } from 'lucide-react'
 import type { PettyCashTopup } from '@/lib/types'
+import type { OutletModalAwal } from '@/lib/pettyCash/modalAwal'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,6 +23,14 @@ export default async function FinancePettyCashPage() {
       outlets!petty_cash_topups_outlet_id_fkey(name)
     `)
     .order('created_at', { ascending: false })
+
+  // Kandidat modal awal (outlet baru) disaring di klien terhadap daftar top-up terkini.
+  const { data: outletRows } = await supabase
+    .from('outlets')
+    .select('id, name, type, status')
+    .in('type', ['internal', 'mitra'])
+    .in('status', ['active', 'pending'])
+  const outlets = (outletRows ?? []) as OutletModalAwal[]
 
   let initialRequests: PettyCashTopup[] = []
   if (data) {
@@ -48,7 +57,7 @@ export default async function FinancePettyCashPage() {
         </div>
       </div>
 
-      <FinancePettyCashList initialRequests={initialRequests} />
+      <FinancePettyCashList initialRequests={initialRequests} outlets={outlets} />
     </div>
   )
 }

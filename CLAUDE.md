@@ -319,6 +319,7 @@ Diringkas dari log sesi (`docs/sesi/`). Tiap butir masih berlaku per 2026-12-09;
 - **`'use server'` = endpoint POST publik.** Guard halaman/middleware tidak melindunginya. Setiap Server Action yang memakai service role WAJIB cek peran + status aktif di dalamnya (pola `requireOpnameApprover`), dan TIDAK boleh menerima cakupan/outlet yang boleh dibaca sebagai argumen. ([2026-07-20](docs/sesi/2026-07-20-bug-hunt-lintas-app-lubang-otorisasi-server-action-apps-stok-apps-admi.md))
 - **Jangan re-export TIPE dari berkas `'use server'`** — Turbopack menjadikannya nilai runtime → `ReferenceError` saat modul dimuat (tsc & build tetap lolos).
 - **`accessible_outlet_ids()` memberi hak TULIS, bukan cuma baca** — menambah role ke sana membuka ±27 policy tulis (insiden driver, [2026-10-27](docs/sesi/2026-10-27-pelacakan-driver-distribusi-db-apps-distribusi-native-superapp.md)). Fungsi ini (dan `has_all_outlets_access()`) juga mengakui `service_role`. Untuk agregasi laporan pakai `outlet_ids_terhitung()`.
+- **Kiriman uang petty cash ke outlet BUKAN pengeluaran.** Modal awal outlet baru lewat RPC `finance_kirim_modal_awal_petty_cash` (tombol "Kirim Modal Awal" di finance); top-up berikutnya lewat pengajuan leader. DB menolak baris `expenses` "petty cash …" ber-rekening (dulu membuat RAB terhitung dua kali). ([2026-12-10](docs/sesi/2026-12-10-modal-awal-petty-cash-outlet-baru-db-finance.md))
 - **Pencatat uang = `kas_pencatat_ok()`**, JANGAN `is_finance()` (memuat spv/leader/area_manager/purchasing).
 - **Policy `USING(true)` masih terbuka** di banyak tabel (`payroll_records`, `bahan_baku`, `menu_outlet_prices`, `cash_advances`, `global_settings`, `ecommerce_*`, …) — jangan mengandalkan RLS tabel-tabel itu. Tutup satu tabel satu migration + kontrol positif. ([2026-09-10](docs/sesi/2026-09-10-sapuan-rls-lintas-tabel-pola-using-true-masih-luas.md))
 
@@ -463,6 +464,7 @@ Sebelum mengubah area yang pernah disentuh, baca berkas sesinya — banyak keput
 - [2026-12-04 (lanjutan): Penjaga saldo, batal→waste, finalize_opname, pesanan dipulihkan audit (DB + 4 app)](docs/sesi/2026-12-04-lanjutan-penjaga-saldo-batalwaste-finalize-opname-pesanan-dipulihkan-a.md)
 - [2026-12-09: Masa RAB = sampai akhir bulan grand opening (DB + admin-dashboard)](docs/sesi/2026-12-09-masa-rab-sampai-akhir-bulan-grand-opening-db-admin-dashboard.md)
 - [2026-12-10: Closing Laba Rugi November 2026 (DB + admin-dashboard, finance, manager, marcom)](docs/sesi/2026-12-10-closing-laba-rugi-november-2026-db-admin-dashboard-finance-manager-marcom.md)
+- [2026-12-10: Modal Awal Petty Cash Outlet Baru (DB + finance)](docs/sesi/2026-12-10-modal-awal-petty-cash-outlet-baru-db-finance.md)
 
 ---
 

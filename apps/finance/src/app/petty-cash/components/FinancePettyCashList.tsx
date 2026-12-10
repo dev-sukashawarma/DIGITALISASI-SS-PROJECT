@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import { Wallet, Clock, History, Filter, Store, CheckCircle2, XCircle, ArrowRight, Loader2, Camera, X, Download, Search, FileSpreadsheet, FileText, RotateCcw } from 'lucide-react'
+import { Wallet, Clock, History, Filter, Store, CheckCircle2, XCircle, ArrowRight, Loader2, Camera, X, Download, Search, FileSpreadsheet, FileText, RotateCcw, Send } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
@@ -13,6 +13,8 @@ import type { PettyCashTopup } from '@/lib/types'
 import { labelStatusPettyCash, sedangBerjalan } from '@/lib/pettyCash/tahap'
 import { bisaProsesDaruratTopup } from '@/lib/pettyCash/jamBatas'
 import { exportPettyCashCSV, exportPettyCashPDF } from '@/lib/exportPettyCash'
+import { outletBisaModalAwal, type OutletModalAwal } from '@/lib/pettyCash/modalAwal'
+import { KirimModalAwalModal } from './KirimModalAwalModal'
 
 const formatRupiah = (val: number) => `Rp ${val.toLocaleString('id-ID')}`
 
@@ -100,8 +102,19 @@ function ProofImageLightbox({ imageUrl, onClose }: { imageUrl: string | null; on
   )
 }
 
-export function FinancePettyCashList({ initialRequests }: { initialRequests?: PettyCashTopup[] }) {
+export function FinancePettyCashList({
+  initialRequests,
+  outlets = [],
+}: {
+  initialRequests?: PettyCashTopup[]
+  outlets?: OutletModalAwal[]
+}) {
   const { data: allRequests, isLoading } = usePettyCashRequests(undefined, initialRequests)
+  const [modalAwalOpen, setModalAwalOpen] = useState(false)
+  const outletModalAwal = React.useMemo(
+    () => outletBisaModalAwal(outlets, allRequests ?? []),
+    [outlets, allRequests],
+  )
   const queryClient = useQueryClient()
   const router = useRouter()
   const [processingDaruratId, setProcessingDaruratId] = useState<string | null>(null)
@@ -221,6 +234,7 @@ export function FinancePettyCashList({ initialRequests }: { initialRequests?: Pe
     <div className="space-y-6 font-sans">
       
       {/* TABS NAVIGATION */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="inline-flex bg-white/60 backdrop-blur-xl rounded-2xl border border-suka-brown/5 p-1.5 shadow-sm">
         <button
           onClick={() => setActiveTab('review')}
@@ -255,6 +269,25 @@ export function FinancePettyCashList({ initialRequests }: { initialRequests?: Pe
           </span>
         </button>
       </div>
+      {outletModalAwal.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setModalAwalOpen(true)}
+          className="inline-flex items-center gap-2 px-4 py-2.5 bg-suka-orange text-white hover:bg-orange-600 rounded-xl font-bold text-sm shadow-sm transition-all cursor-pointer"
+          title="Khusus outlet baru yang belum pernah menerima top-up petty cash"
+        >
+          <Send className="w-4 h-4" />
+          Kirim Modal Awal
+          <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-white/20">{outletModalAwal.length} outlet baru</span>
+        </button>
+      )}
+      </div>
+
+      <KirimModalAwalModal
+        isOpen={modalAwalOpen}
+        onClose={() => setModalAwalOpen(false)}
+        outlets={outletModalAwal}
+      />
 
       {/* MAIN CONTENT CONTAINER */}
       <div className="bg-white/80 backdrop-blur-xl rounded-3xl border border-suka-brown/10 shadow-sm overflow-hidden flex flex-col">

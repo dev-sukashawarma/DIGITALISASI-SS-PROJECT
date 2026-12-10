@@ -1217,6 +1217,7 @@ async function hitungPnlMitra(
     const sharingActive = inv?.is_profit_sharing_active !== false
 
     const policy = resolveMitraPolicy({
+      outletId: oid,
       periodFrom: filter.from,
       isBep: isOutletBep,
       legacyProfitSharingPct: legacyShare,

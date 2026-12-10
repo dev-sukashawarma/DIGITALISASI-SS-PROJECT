@@ -30,13 +30,44 @@ export interface ResolveMitraPolicyParams {
   isBep: boolean
   legacyProfitSharingPct?: number
   legacyManagementFee?: number
+  /** Id outlet — wajib dikirim agar pembebasan fee per bulan berlaku. */
+  outletId?: string | null
+}
+
+/**
+ * Pembebasan Management Fee per bulan (keputusan manajemen, bukan aturan umum).
+ * Kunci = 'YYYY-MM' bulan `periodFrom`; isi = id outlet mitra yang fee-nya 0
+ * KHUSUS bulan itu. Bulan lain tetap 3% sesuai skema BEP.
+ *
+ * - 2026-11: Tole Iskandar (MITRA SUKMAJAYA), Sentul, Sawangan DTC —
+ *   dikonfirmasi admin 10 Des 2026 ("khusus November"), sesuai file
+ *   "SS LAP. LABA RUGI 2026 fixed november.xlsx".
+ * - 2026-11: Pekayon (sewa outlet sudah dibayar mitra 2 tahun) dan Kalisari —
+ *   dikonfirmasi user 10 Des 2026; keduanya juga dibebaskan di closing Oktober.
+ *
+ * Salinan berkas ini ada di finance, manager, marcom — ubah bersamaan.
+ */
+export const FEE_MANAJEMEN_DIBEBASKAN: Record<string, readonly string[]> = {
+  '2026-11': [
+    'efc769ff-2d0e-4dfa-badc-5a6265f0a642', // MITRA SUKMAJAYA (Tole Iskandar)
+    '43b7bbd1-1fd4-44b5-87ca-b07a271151af', // MITRA SENTUL
+    '5a4df577-5237-476e-b54c-9eb642a5a516', // MITRA SAWANGAN DTC
+    '550e8400-e29b-41d4-a716-446655440018', // MITRA PEKAYON
+    '550e8400-e29b-41d4-a716-446655440019', // MITRA KALISARI
+  ],
+}
+
+export function feeManajemenDibebaskan(outletId: string | null | undefined, periodFrom: string | null | undefined): boolean {
+  if (!outletId || !periodFrom) return false
+  return FEE_MANAJEMEN_DIBEBASKAN[String(periodFrom).slice(0, 7)]?.includes(outletId) ?? false
 }
 
 export function resolveMitraPolicy({
   periodFrom,
   isBep,
   legacyProfitSharingPct = 50,
-  legacyManagementFee = 0
+  legacyManagementFee = 0,
+  outletId,
 }: ResolveMitraPolicyParams): MitraPolicyResolution {
   // Ambil format YYYY-MM-DD dari periodFrom jika ada
   const dateStr = (periodFrom || '').slice(0, 10)
@@ -55,6 +86,15 @@ export function resolveMitraPolicy({
 
   // Periode September 2026 Ke Atas (Skema Adaptif BEP)
   if (!isBep) {
+    if (feeManajemenDibebaskan(outletId, dateStr)) {
+      return {
+        profitSharingPct: 100,
+        managementFeePct: 0,
+        isNewPolicyActive: true,
+        statusLabel: 'Belum BEP (100% Mitra, Fee Manajemen dibebaskan bulan ini)',
+        isBep: false
+      }
+    }
     return {
       profitSharingPct: 100,
       managementFeePct: 3,

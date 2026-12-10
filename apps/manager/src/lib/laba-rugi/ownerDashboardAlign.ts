@@ -229,6 +229,7 @@ export function computeSingleMitraManagementFee(params: {
   const inv = investments[outletId]
   const bepInfo = calculateMitraBepStatus(inv as any, outletId, periodFrom, inv?.isBep)
   const policy = resolveMitraPolicy({
+    outletId: outletId,
     periodFrom,
     isBep: bepInfo.isBep,
     legacyProfitSharingPct: inv?.persentase_bagi_hasil ?? undefined,

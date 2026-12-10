@@ -34,8 +34,25 @@ describe('pilihTargetSisaHari', () => {
     expect(pilihTargetSisaHari({ targets: ['A', 'C'], hadir, homeOutletId: null, isBackup: true })).toEqual(['A'])
   })
 
+  it('backup: outlet terbanyak hadir di luar penugasan ikut menerima', () => {
+    expect(pilihTargetSisaHari({ targets: ['B', 'C'], hadir, homeOutletId: 'B', isBackup: true })).toEqual(['B', 'A'])
+  })
+
   it('backup: tak ada irisan → semua outlet yang dihadiri', () => {
     expect(pilihTargetSisaHari({ targets: ['C'], hadir, homeOutletId: null, isBackup: true })).toEqual(['A', 'B'])
+  })
+
+
+  it('backup kasus Rayhan Nov 2026: Beji (11 hari, dicabut dari penugasan 7 Des) ikut menerima', () => {
+    const r = [
+      { outletId: 'SAWANGAN', attendanceDays: 7 },
+      { outletId: 'BEJI', attendanceDays: 11 },
+      { outletId: 'JAGAKARSA', attendanceDays: 1 },
+      { outletId: 'CIRENDEU', attendanceDays: 6 },
+      { outletId: 'SUKMAJAYA', attendanceDays: 0 },
+      { outletId: 'CONDET', attendanceDays: 0 },
+    ]
+    expect(pilihTargetSisaHari({ targets: ['JAGAKARSA', 'SAWANGAN', 'SUKMAJAYA', 'CONDET'], hadir: r, homeOutletId: 'JAGAKARSA', isBackup: true })).toEqual(['JAGAKARSA', 'SAWANGAN', 'BEJI'])
   })
 
   it('tanpa kehadiran sama sekali → perilaku lama (targets)', () => {

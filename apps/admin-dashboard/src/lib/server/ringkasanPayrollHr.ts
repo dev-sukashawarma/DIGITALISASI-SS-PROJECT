@@ -484,10 +484,14 @@ export function grandOpeningSesudah(outlet: { tanggal_grand_opening?: string | n
  * tanpa riwayat. Memakainya untuk bulan lalu membuat mutasi bulan ini menggeser gaji bulan
  * lalu (kasus Nov 2026: penugasan Rayhan diubah 7 Des → Sukmajaya & Condet kebagian gaji
  * November padahal 0 hari hadir). Karena itu target dibatasi ke outlet yang dihadiri:
- * - Kru backup: dibagi rata ke outlet penugasan yang dihadiri; bila tidak ada irisan,
- *   ke semua outlet yang dihadiri.
+ * - Kru backup: dibagi rata ke outlet penugasan yang dihadiri, DITAMBAH outlet dengan hari
+ *   hadir terbanyak bila outlet itu tidak ada di penugasan (tanda penugasan sudah diganti —
+ *   kasus Rayhan: 11 hari di Beji, Beji dicabut dari penugasan 7 Des). Bila tak ada irisan,
+ *   ke semua outlet yang dihadiri. Tanggal `staff_outlets.created_at` TIDAK bisa dipakai
+ *   sebagai penanda perubahan: HR menyimpan ulang penugasan massal (2–7 Des 2026) walau isinya sama.
  * - Kru reguler/trainee: outlet utama bila dihadiri; bila tidak, outlet dengan hari hadir
  *   terbanyak.
+ * Seri hari hadir → outlet yang muncul lebih dulu di `hadir`.
  * Tanpa catatan hadir sama sekali, perilaku lama dipertahankan (`targets`).
  */
 export function pilihTargetSisaHari(p: {
@@ -500,14 +504,16 @@ export function pilihTargetSisaHari(p: {
   if (dihadiri.length === 0) return p.targets.length > 0 ? p.targets : p.hadir.map(h => h.outletId)
   const idHadir = dihadiri.map(h => h.outletId)
 
+  let terbanyak = dihadiri[0]
+  for (const h of dihadiri) if (h.attendanceDays > terbanyak.attendanceDays) terbanyak = h
+
   if (p.isBackup) {
     const irisan = p.targets.filter(t => idHadir.includes(t))
-    return irisan.length > 0 ? irisan : idHadir
+    if (irisan.length === 0) return idHadir
+    return irisan.includes(terbanyak.outletId) ? irisan : [...irisan, terbanyak.outletId]
   }
 
   if (p.homeOutletId && idHadir.includes(p.homeOutletId)) return [p.homeOutletId]
-  let terbanyak = dihadiri[0]
-  for (const h of dihadiri) if (h.attendanceDays > terbanyak.attendanceDays) terbanyak = h
   return [terbanyak.outletId]
 }
 
@@ -1732,7 +1738,12 @@ async function hitungSatuPeriodePayrollHr(params: {
 
         if (remDays > 0 && shares.length > 0) {
           const remainderTargets = periodMonthStart >= SISA_HARI_IKUT_KEHADIRAN_SEJAK
-            ? pilihTargetSisaHari({ targets, hadir: shares, homeOutletId: staffOutletId, isBackup })
+            ? pilihTargetSisaHari({
+                targets,
+                hadir: shares,
+                homeOutletId: staffOutletId,
+                isBackup,
+              })
             : (targets.length > 0 ? targets : shares.map(sh => sh.outletId))
           const bSplit = distributeEqualSplit(remBasic, remainderTargets)
           const aSplit = distributeEqualSplit(remAllow, remainderTargets)

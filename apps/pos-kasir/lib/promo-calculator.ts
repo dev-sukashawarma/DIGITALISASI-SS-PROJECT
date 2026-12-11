@@ -34,6 +34,11 @@ export interface BasePromo {
   apply_to_grabfood?: boolean | null;
   apply_to_shopeefood?: boolean | null;
   apply_to_tiktok_go?: boolean | null;
+  /**
+   * Harga promo dibulatkan KE ATAS ke kelipatan ini (100/500/1000), tidak
+   * pernah melebihi harga acuan. null/undefined = tidak dibulatkan (promo lama).
+   */
+  pembulatan_harga?: number | null;
   buy_quantity?: number;
   get_quantity?: number;
   /**
@@ -47,6 +52,16 @@ export interface BasePromo {
 export function isMenuExcludedFromPromo(promo: Pick<BasePromo, 'excluded_menu_item_ids'>, menuId: string): boolean {
   const list = promo.excluded_menu_item_ids;
   return Array.isArray(list) && list.length > 0 && list.includes(menuId);
+}
+
+/**
+ * Bulatkan harga promo ke atas ke kelipatan `kelipatan`, dibatasi harga acuan.
+ * Sama dengan admin-dashboard lib/hargaPromoPerKanal.ts → bulatkanHargaPromo.
+ */
+export function bulatkanHargaPromo(harga: number, acuan: number, kelipatan?: number | null): number {
+  const k = Number(kelipatan) || 0;
+  if (k <= 0 || harga <= 0) return harga;
+  return Math.min(acuan, Math.ceil(harga / k) * k);
 }
 
 export function isScheduledPromo(promo: BasePromo): boolean {
@@ -219,9 +234,9 @@ export function calculateItemPrice(
       
       if (apply) {
         if (globalPromo.discount_type === 'nominal') {
-          return Math.max(0, Math.round(basePrice - globalPromo.discount_value));
+          return bulatkanHargaPromo(Math.max(0, Math.round(basePrice - globalPromo.discount_value)), basePrice, globalPromo.pembulatan_harga);
         } else {
-          return Math.max(0, Math.round(basePrice * (1 - globalPromo.discount_value / 100)));
+          return bulatkanHargaPromo(Math.max(0, Math.round(basePrice * (1 - globalPromo.discount_value / 100))), basePrice, globalPromo.pembulatan_harga);
         }
       }
     }
@@ -248,9 +263,9 @@ export function calculateItemPrice(
   }
 
   if (promo.discount_type === 'nominal') {
-    return Math.max(0, Math.round(basePrice - promo.discount_value));
+    return bulatkanHargaPromo(Math.max(0, Math.round(basePrice - promo.discount_value)), basePrice, promo.pembulatan_harga);
   } else {
-    return Math.max(0, Math.round(basePrice * (1 - promo.discount_value / 100)));
+    return bulatkanHargaPromo(Math.max(0, Math.round(basePrice * (1 - promo.discount_value / 100))), basePrice, promo.pembulatan_harga);
   }
 }
 

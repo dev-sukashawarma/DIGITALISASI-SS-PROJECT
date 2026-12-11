@@ -7,6 +7,7 @@ import {
   isPromoScheduleRunning,
   isMenuExcludedFromPromo,
   promoBerlakuDiKanal,
+  bulatkanHargaPromo,
   type BasePromo,
 } from './promo-calculator'
 
@@ -266,5 +267,29 @@ describe('promoBerlakuDiKanal — per Food App', () => {
   it('kolom kosong ikut saklar Food Apps lama', () => {
     expect(promoBerlakuDiKanal(itemPromo({ apply_to_food_apps: true, apply_to_shopeefood: null }), 'shopeefood')).toBe(true)
     expect(promoBerlakuDiKanal(itemPromo({ apply_to_food_apps: false }), 'gofood')).toBe(false)
+  })
+})
+
+describe('pembulatan harga promo', () => {
+  it('bulatkanHargaPromo membulatkan ke atas dan tidak melebihi harga acuan', () => {
+    expect(bulatkanHargaPromo(55440, 63000, 500)).toBe(55500)
+    expect(bulatkanHargaPromo(55440, 63000, 1000)).toBe(56000)
+    expect(bulatkanHargaPromo(55440, 63000, 100)).toBe(55500)
+    expect(bulatkanHargaPromo(55500, 63000, 500)).toBe(55500)
+    expect(bulatkanHargaPromo(55440, 63000, null)).toBe(55440)
+    expect(bulatkanHargaPromo(43200, 43250, 1000)).toBe(43250)
+  })
+
+  it('calculateItemPrice memakai pembulatan promo per menu (persen)', () => {
+    const p = itemPromo({ discount_type: 'percentage', discount_value: 12, apply_to_food_apps: true, pembulatan_harga: 1000 })
+    const opsi = { ignoreFoodAppRule: true }
+    expect(calculateItemPrice(63000, 'menu-1', [p], undefined, 'gofood', { gofood: 63000 }, Date.now(), opsi)).toBe(56000)
+    expect(calculateItemPrice(43000, 'menu-1', [p])).toBe(38000)
+  })
+
+  it('promo semua menu (nominal) ikut dibulatkan; promo lama tanpa kolom tidak berubah', () => {
+    const g = globalPromo({ discount_type: 'nominal', discount_value: 3333, pembulatan_harga: 500 })
+    expect(calculateItemPrice(43000, 'menu-1', [g])).toBe(40000)
+    expect(calculateItemPrice(43000, 'menu-1', [globalPromo({ discount_type: 'nominal', discount_value: 3333 })])).toBe(39667)
   })
 })

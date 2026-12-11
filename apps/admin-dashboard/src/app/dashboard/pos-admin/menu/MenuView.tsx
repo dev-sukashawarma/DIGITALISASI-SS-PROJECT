@@ -870,7 +870,7 @@ export default function MenuView({
     e.preventDefault(); setError('')
     const price = parseFloat(form.price)
     if (!form.name.trim()) { setModalTab('basic'); setError('Nama menu wajib diisi'); return }
-    if (isNaN(price) || price < 0) { setModalTab('basic'); setError('Harga offline wajib diisi dan tidak boleh bernilai negatif'); return }
+    if (isNaN(price) || price < 0) { setModalTab('channels'); setError('Harga offline wajib diisi dan tidak boleh bernilai negatif'); return }
 
     if (price === 0) {
       const confirmZero = await showConfirm(`Menu "${form.name.trim()}" diatur dengan harga Rp 0 (Gratis). Apakah Anda yakin ingin menyimpan menu ini?`)

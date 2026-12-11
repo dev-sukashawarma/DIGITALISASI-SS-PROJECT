@@ -7,7 +7,6 @@ import { cekPotonganKasbonSlip, potonganKasbonSlip } from '@/lib/kasbon/potongan
 import { LATE_FEE_PER_MINUTE, dendaTelatBerlaku, getPayrollBreakdown } from '@/lib/payrollBreakdown'
 import { hitungRewardAbsensiStaf } from '@/lib/rewardAbsensi'
 import { isTestOrDevStaff } from '@/lib/staffFilters'
-import { DEFAULT_PAYROLL_ALLOCATION, normalizePayrollAllocations, payrollAllocationError } from '@/lib/payrollAllocation'
 
 import {
   isOjtStaff,
@@ -200,9 +199,6 @@ function buildPayrollRecordRow({
   const allowanceCommunication = Number(fin?.allowance_communication) || 0
   const allowancePosition = Number(fin?.allowance_position) || 0
   const staffSalesBonus = Number(fin?.sales_bonus) || 0
-  const payrollAllocations = normalizePayrollAllocations(fin?.payroll_allocations)
-  const allocationError = payrollAllocationError(payrollAllocations)
-  if (allocationError) throw new Error(`${staff.name}: ${allocationError}`)
 
   const lateMinutes = dendaTelatBerlaku(staff) ? (lateMinutesMap.get(staff.id) || 0) : 0
   const lateDeduction = lateMinutes * LATE_FEE_PER_MINUTE
@@ -254,7 +250,6 @@ function buildPayrollRecordRow({
     deductions: totalDeductions,
     deduction_note: deductionNotes.join(' | ') || null,
     total_salary: totalSalary,
-    payroll_allocations: fin?.payroll_allocations ? payrollAllocations : DEFAULT_PAYROLL_ALLOCATION,
     status: 'draft' as PayrollStatus,
   }
 }
@@ -400,9 +395,6 @@ export function usePayrollMutations() {
         const allowanceCommunication = Number(fin?.allowance_communication) || 0
         const allowancePosition = Number(fin?.allowance_position) || 0
         const staffSalesBonus = Number(fin?.sales_bonus) || 0
-        const payrollAllocations = normalizePayrollAllocations(fin?.payroll_allocations)
-        const allocationError = payrollAllocationError(payrollAllocations)
-        if (allocationError) throw new Error(`${s.name}: ${allocationError}`)
 
         const rawLateMinutes = lateMinutesMap.get(s.id) || 0
         const lateMinutes = dendaTelatBerlaku(s) ? rawLateMinutes : 0
@@ -463,7 +455,6 @@ export function usePayrollMutations() {
           deductions: totalDeductions,
           deduction_note: deductionNotes.join(' | ') || null,
           total_salary: totalSalary,
-          payroll_allocations: fin?.payroll_allocations ? payrollAllocations : DEFAULT_PAYROLL_ALLOCATION,
           status: 'draft' as PayrollStatus,
         }
       })
@@ -1088,9 +1079,6 @@ export function usePayrollMutations() {
             allowancePosition +
             currentBonus
           const totalSalary = Math.max(0, totalEarnings - currentDeductions)
-          const payrollAllocations = normalizePayrollAllocations(fin?.payroll_allocations)
-          const allocationError = payrollAllocationError(payrollAllocations)
-          if (allocationError) throw new Error(`${staffObj?.name || 'Karyawan'}: ${allocationError}`)
 
           const { error: updateErr } = await supabase
             .from('payroll_records')
@@ -1101,7 +1089,6 @@ export function usePayrollMutations() {
               allowance_communication: allowanceCommunication,
               allowance_position: allowancePosition,
               allowance_presence: allowanceMeal,
-              payroll_allocations: payrollAllocations,
               total_salary: totalSalary,
             })
             .eq('id', slip.id)

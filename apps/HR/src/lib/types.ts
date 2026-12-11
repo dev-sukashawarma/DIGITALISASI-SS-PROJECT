@@ -68,6 +68,10 @@ export interface StaffRow {
   join_date?: string | null
   resign_date?: string | null
   leave_quota?: number | null
+  /** PT pemberi kerja (`outlet_staff.entitas_id`). */
+  entitas_id?: string | null
+  /** Izin melihat data gaji (khusus admin_hr). */
+  boleh_lihat_gaji?: boolean | null
   financials?: {
     basic_salary: number
     payroll_allocations?: PayrollAllocation[] | null
@@ -117,6 +121,10 @@ export interface StaffFormValues {
   join_date?: string | null
   resign_date?: string | null
   leave_quota?: number | null
+  /** PT pemberi kerja (`outlet_staff.entitas_id`). */
+  entitas_id?: string | null
+  /** Izin melihat data gaji (khusus admin_hr). */
+  boleh_lihat_gaji?: boolean
   basic_salary?: number
   payroll_allocations?: PayrollAllocation[]
   allowance_meal?: number
@@ -161,6 +169,8 @@ export interface StaffFilterValues {
   onboardingStage?: string
   status: string
   category?: string
+  /** Filter PT pemberi kerja (`entitas.id`); kosong = semua PT. */
+  entitasId?: string
   sortBy?: StaffSortKey
   sortOrder?: SortOrder
 }
@@ -278,6 +288,10 @@ export interface PayrollRecord {
   deduction_note: string | null
   total_salary: number
   payroll_allocations?: PayrollAllocation[] | null
+  /** Snapshot PT pemberi kerja saat slip dibuat. */
+  entitas_id?: string | null
+  /** Relasi `entitas` (bila di-join di query). */
+  entitas?: { kode: string; nama: string } | null
   status: PayrollStatus
   created_at?: string
   updated_at?: string

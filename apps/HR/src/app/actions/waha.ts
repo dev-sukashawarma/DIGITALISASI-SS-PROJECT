@@ -4,6 +4,7 @@ import { sendWahaText, sendWahaFile, checkWahaSessionStatus } from '@/lib/waha'
 import { buildSalarySlipWhatsAppMessage, buildSalarySlipCoverNote } from '@/lib/whatsappSalarySlip'
 import { MONTH_NAMES } from '@/lib/format'
 import type { PayrollRecord } from '@/lib/types'
+import { requireIzinGaji } from '@/lib/authz'
 
 export interface BulkSendItemResult {
   recordId: string
@@ -58,6 +59,8 @@ export async function sendBulkWahaSalarySlips(
     apiKey?: string
   }
 ): Promise<BulkSendSummary> {
+  // 'use server' = endpoint POST publik: slip gaji hanya boleh dikirim pemegang izin gaji.
+  await requireIzinGaji()
   const minDelay = options?.minDelayMs ?? 3500
   const maxDelay = options?.maxDelayMs ?? 7000
   const batchSize = options?.batchSize ?? 8
@@ -219,6 +222,11 @@ export async function sendSingleWahaSalarySlip(
     apiKey?: string
   }
 ): Promise<SingleWahaSendResult> {
+  try {
+    await requireIzinGaji()
+  } catch (e) {
+    return { success: false, textSuccess: false, error: (e as Error).message }
+  }
   const phone = slip.outlet_staff?.phone || ''
   if (!phone) {
     return { success: false, textSuccess: false, error: 'Nomor WhatsApp staf belum terdaftar di database' }
@@ -306,6 +314,7 @@ export async function getWahaStatus(config?: {
   session?: string
   apiKey?: string
 }) {
+  await requireIzinGaji()
   return await checkWahaSessionStatus(config?.baseUrl, config?.session, config?.apiKey)
 }
 
@@ -319,6 +328,7 @@ export async function testSendWahaMessage(params: {
   session?: string
   apiKey?: string
 }) {
+  await requireIzinGaji()
   return await sendWahaText({
     phone: params.phone,
     text: params.text,

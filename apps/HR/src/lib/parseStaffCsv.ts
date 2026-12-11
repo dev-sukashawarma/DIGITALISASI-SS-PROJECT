@@ -27,6 +27,12 @@ export interface ParsedStaffRow {
   bankName?: string
   bankAccountNumber?: string
   bankAccountName?: string
+  /** Kode PT pemberi kerja (kolom `PT`); kosong = SPB. */
+  entitasKode: string
+  /** true bila kolom PT diisi; impor ulang hanya mengganti PT karyawan lama bila diisi. */
+  entitasDiisi: boolean
+  /** Terisi bila kode PT tidak dikenal; baris ini tidak boleh diimpor. */
+  entitasError?: string
 }
 
 function parseCurrency(val: any): number {
@@ -212,6 +218,15 @@ export function matchOutlet(
 /**
  * Parse Raw CSV / Array of rows into structured ParsedStaffRow
  */
+const KODE_ENTITAS_DIKENAL = ['SPB', 'AKBAR', 'BARMEN']
+
+export function parseEntitasKode(raw: unknown): { entitasKode: string; entitasDiisi: boolean; entitasError?: string } {
+  const kode = cleanString(raw ?? '').toUpperCase()
+  if (!kode) return { entitasKode: 'SPB', entitasDiisi: false }
+  if (KODE_ENTITAS_DIKENAL.includes(kode)) return { entitasKode: kode, entitasDiisi: true }
+  return { entitasKode: kode, entitasDiisi: true, entitasError: `PT tidak dikenal: ${kode}` }
+}
+
 export function parseRawStaffRows(rawRows: any[], outlets: Outlet[]): ParsedStaffRow[] {
   const existingUsernames = new Set<string>()
   const results: ParsedStaffRow[] = []
@@ -296,6 +311,7 @@ export function parseRawStaffRows(rawRows: any[], outlets: Outlet[]): ParsedStaf
       bankName: bankName || undefined,
       bankAccountNumber: bankAcc || undefined,
       bankAccountName: bankAccName || undefined,
+      ...parseEntitasKode(normalized['PT'] ?? normalized['PERUSAHAAN']),
     })
   }
 

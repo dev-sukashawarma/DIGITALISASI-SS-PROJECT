@@ -5,7 +5,8 @@ import { usePathname } from 'next/navigation'
 import { useState } from 'react'
 import { Menu, X, LogOut } from 'lucide-react'
 import { useAuth } from '@suka/auth'
-import { NAV_GROUPS, ALL_NAV_ITEMS, isItemActive, resolvePortalUrl } from './navConfig'
+import { NAV_GROUPS, ALL_NAV_ITEMS, isItemActive, resolvePortalUrl, saringNavGroups } from './navConfig'
+import { useRole } from './RoleContext'
 import { useLeaveNotifications } from '@/hooks/useLeaveNotifications'
 import { ConfirmLogoutDialog } from './ConfirmLogoutDialog'
 
@@ -15,6 +16,7 @@ export const BottomNav = () => {
   const [isLogoutOpen, setIsLogoutOpen] = useState(false)
   const { pendingLeavesCount, pendingKasbonCount } = useLeaveNotifications()
 
+  const { bolehLihatGaji } = useRole()
   // Primary 4 items on bottom bar
   const inline = ALL_NAV_ITEMS.slice(0, 4)
   const resolvedPortalUrl = resolvePortalUrl()
@@ -124,7 +126,7 @@ export const BottomNav = () => {
             </div>
 
             <div className="px-5 py-5 space-y-6">
-              {NAV_GROUPS.map((group) => (
+              {saringNavGroups(NAV_GROUPS, bolehLihatGaji).map((group) => (
                 <div key={group.title}>
                   <h3 className="px-2 mb-3 text-[11px] font-black text-suka-gray-400 uppercase tracking-widest">
                     {group.title}

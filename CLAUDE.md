@@ -323,6 +323,7 @@ Diringkas dari log sesi (`docs/sesi/`). Tiap butir masih berlaku per 2026-12-09;
 - **Jangan re-export TIPE dari berkas `'use server'`** — Turbopack menjadikannya nilai runtime → `ReferenceError` saat modul dimuat (tsc & build tetap lolos).
 - **`accessible_outlet_ids()` memberi hak TULIS, bukan cuma baca** — menambah role ke sana membuka ±27 policy tulis (insiden driver, [2026-10-27](docs/sesi/2026-10-27-pelacakan-driver-distribusi-db-apps-distribusi-native-superapp.md)). Fungsi ini (dan `has_all_outlets_access()`) juga mengakui `service_role`. Untuk agregasi laporan pakai `outlet_ids_terhitung()`.
 - **Kiriman uang petty cash ke outlet BUKAN pengeluaran.** Modal awal outlet baru lewat RPC `finance_kirim_modal_awal_petty_cash` (tombol "Kirim Modal Awal" di finance); top-up berikutnya lewat pengajuan leader. DB menolak baris `expenses` "petty cash …" ber-rekening (dulu membuat RAB terhitung dua kali). ([2026-12-10](docs/sesi/2026-12-10-modal-awal-petty-cash-outlet-baru-db-finance.md))
+- **Izin gaji = `can_read_payroll()`/`can_write_payroll()`** + `outlet_staff.boleh_lihat_gaji` untuk `admin_hr` (Indra ya, Gian tidak); jangan menambah role ke daftar gaji tanpa melewati fungsi ini. `staff_financials` ikut dikunci. ([2026-12-11](docs/sesi/2026-12-11-entitas-pt-payroll-db-hr-finance.md))
 - **Pencatat uang = `kas_pencatat_ok()`**, JANGAN `is_finance()` (memuat spv/leader/area_manager/purchasing).
 - **Policy `USING(true)` masih terbuka** di banyak tabel (`payroll_records`, `bahan_baku`, `menu_outlet_prices`, `cash_advances`, `global_settings`, `ecommerce_*`, …) — jangan mengandalkan RLS tabel-tabel itu. Tutup satu tabel satu migration + kontrol positif. ([2026-09-10](docs/sesi/2026-09-10-sapuan-rls-lintas-tabel-pola-using-true-masih-luas.md))
 
@@ -338,6 +339,7 @@ Diringkas dari log sesi (`docs/sesi/`). Tiap butir masih berlaku per 2026-12-09;
 - **Harga bahan untuk HPP = master `bahan_baku_harga`**, bukan `bahan_baku_sku` (harga SKU tidak ikut diperbarui).
 
 ### Laporan & uang
+- **PT pemberi kerja = `outlet_staff.entitas_id`** (SPB/AKBAR/BARMEN; 1 karyawan 1 PT). `payroll_allocations` diisi trigger — jangan ditulis dari app. Nama entitas SPB dikunci (dibaca literal di finance/admin). Pencairan gaji dari rekening SS & kasbon hanya untuk SPB. ([2026-12-11](docs/sesi/2026-12-11-entitas-pt-payroll-db-hr-finance.md))
 - **Outlet tes dikenali `outlets.type = 'test'`**, bukan nama atau `is_active`. Outlet Persiapan: saring `status <> 'pending'` (BUKAN `= 'active'` — laporan lama butuh outlet tutup). `type = 'office'` memuat Gudang Pusat (gudang sungguhan) — jangan disaring per-type. Setiap app punya query outlet sendiri; memperbaiki satu tidak memperbaiki yang lain.
 - **`orders.total_amount` sudah net** — jangan dikurangi diskon lagi.
 - **Markup HPP mitra = (HPP + OPEX) × 1,12 sejak 1 Nov 2026** (Okt ×1,00 kecuali Cileungsi ×1,10; sebelum Okt ×1,10). Konstanta diduplikasi di ±14 berkas 6 app + 2 fungsi DB (`get_mitra_item_hpp`, `get_owner_dashboard_summary`) — ubah semuanya bersamaan; penjaga `apps/admin-dashboard/src/lib/hpp/markupMitra.parity.test.ts`. ([2026-11-25](docs/sesi/2026-11-25-markup-hpp-mitra-15-12-db-6-app.md))
@@ -473,6 +475,7 @@ Sebelum mengubah area yang pernah disentuh, baca berkas sesinya — banyak keput
 - [2026-12-10: Closing Laba Rugi November 2026 (DB + admin-dashboard, finance, manager, marcom)](docs/sesi/2026-12-10-closing-laba-rugi-november-2026-db-admin-dashboard-finance-manager-marcom.md)
 - [2026-12-10: Modal Awal Petty Cash Outlet Baru (DB + finance)](docs/sesi/2026-12-10-modal-awal-petty-cash-outlet-baru-db-finance.md)
 - [2026-12-11: Harga menu per channel, HPP terbaca developer, promo per kanal (DB + admin-dashboard + pos-kasir)](docs/sesi/2026-12-11-harga-menu-per-channel-hpp-developer-promo-per-kanal-db-admin-dashboard-pos-kasir.md)
+- [2026-12-11: Entitas PT & Pemisahan Payroll (DB + HR + finance)](docs/sesi/2026-12-11-entitas-pt-payroll-db-hr-finance.md)
 
 ---
 

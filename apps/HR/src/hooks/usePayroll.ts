@@ -49,6 +49,7 @@ export function usePayroll(month: number, year: number) {
         .from('payroll_records')
         .select(`
           *,
+          entitas:entitas_id(kode, nama),
           outlet_staff!payroll_records_staff_id_fkey(
             name,
             role,

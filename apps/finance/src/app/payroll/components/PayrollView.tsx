@@ -9,6 +9,7 @@ import { useCashOverview } from '@/hooks/useCashData'
 import { usePayrollSlips, usePayrollDisburse, type PayrollSlip } from '@/hooks/usePayrollDisbursement'
 import { useFinanceRole } from '@/hooks/useFinanceRole'
 import { rupiah } from '@/lib/format'
+import { catatanBukanSs, slipBelumCairSs } from '@/lib/payroll/slipPerPt'
 import { StatCard, SectionCard } from '@/components/ui'
 import type { CashLocation, CashBalance } from '@/lib/types'
 
@@ -49,7 +50,8 @@ export function PayrollView({
   const { isFinance } = useFinanceRole()
 
   const totalFinal = slips.reduce((a, s) => a + s.total_salary, 0)
-  const unpaid = slips.filter((s) => s.payment_status === 'unpaid')
+  // Slip PT lain (Akbar, BARMEN) tidak dicairkan dari rekening SS.
+  const unpaid = slipBelumCairSs(slips)
   const totalUnpaid = unpaid.reduce((a, s) => a + s.total_salary, 0)
 
   const handleDisburse = () => {
@@ -124,6 +126,7 @@ export function PayrollView({
               <thead>
                 <tr className="text-left text-suka-gray-500">
                   <th className="py-2">Nama</th>
+                  <th className="py-2">PT</th>
                   <th className="py-2">Rekening Tujuan</th>
                   <th className="py-2 text-right">Total Gaji</th>
                   <th className="py-2">Status Bayar</th>
@@ -133,17 +136,29 @@ export function PayrollView({
                 {slips.map((s) => {
                   const fin = s.outlet_staff?.staff_financials
                   const meta = PAY_META[s.payment_status] ?? PAY_META.unpaid
+                  const bukanSs = catatanBukanSs(s)
                   return (
-                    <tr key={s.id}>
+                    <tr key={s.id} className={bukanSs ? 'opacity-60' : undefined}>
                       <td className="py-3">
                         <p className="font-semibold text-suka-ink">{s.outlet_staff?.name ?? '—'}</p>
                         <p className="text-xs text-suka-gray-400">{s.outlet_staff?.role}</p>
+                      </td>
+                      <td className="py-3">
+                        <span className="rounded-full bg-suka-cream px-2.5 py-1 text-xs font-bold text-suka-brown">
+                          {s.entitas?.kode ?? 'SPB'}
+                        </span>
                       </td>
                       <td className="py-3 text-suka-gray-500">
                         {fin?.bank_name ? `${fin.bank_name} · ${fin.bank_account_number ?? '-'}` : <span className="text-amber-600">rekening belum diisi</span>}
                       </td>
                       <td className="py-3 text-right font-bold text-suka-ink">{rupiah(s.total_salary)}</td>
-                      <td className="py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${meta.cls}`}>{meta.label}</span></td>
+                      <td className="py-3">
+                        {bukanSs ? (
+                          <span className="text-xs font-semibold text-suka-gray-500">{bukanSs}</span>
+                        ) : (
+                          <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${meta.cls}`}>{meta.label}</span>
+                        )}
+                      </td>
                     </tr>
                   )
                 })}

@@ -22,6 +22,7 @@ export default async function PayrollPage() {
       .from('payroll_records')
       .select(`id, staff_id, period_month, period_year, total_salary, status,
         payment_status, paid_at, cash_transaction_id,
+        entitas_id, entitas:entitas_id(kode, nama),
         outlet_staff:staff_id(
           id, name, username, email, account_category, role,
           staff_financials(bank_name, bank_account_number, bank_account_name)

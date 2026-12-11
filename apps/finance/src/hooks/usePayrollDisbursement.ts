@@ -17,6 +17,9 @@ export interface PayrollSlip {
   payment_status: PayrollPaymentStatus
   paid_at: string | null
   cash_transaction_id: string | null
+  /** PT pemberi kerja; null = riwayat lama (dianggap PT Suka Profit Berkah). */
+  entitas_id: string | null
+  entitas: { kode: string; nama: string } | null
   outlet_staff: {
     name: string
     role: string
@@ -40,6 +43,7 @@ export function usePayrollSlips(month: number, year: number, initialData?: Payro
         .select(
           `id, staff_id, period_month, period_year, total_salary, status,
            payment_status, paid_at, cash_transaction_id,
+           entitas_id, entitas:entitas_id(kode, nama),
            outlet_staff:staff_id(
              id, name, username, email, account_category, role,
              staff_financials(bank_name, bank_account_number, bank_account_name)

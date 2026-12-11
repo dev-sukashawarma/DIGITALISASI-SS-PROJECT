@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { getVerifiedUserId } from '@suka/auth'
-import { calculateItemPrice, calculateGlobalDiscount, calculateItemDiscount, resolveBasePrice, isPromoEligible, isMenuExcludedFromPromo, isScheduledPromo, BasePromo } from '@/lib/promo-calculator'
+import { calculateItemPrice, calculateGlobalDiscount, calculateItemDiscount, resolveBasePrice, isPromoEligible, isMenuExcludedFromPromo, isScheduledPromo, promoBerlakuDiKanal, BasePromo } from '@/lib/promo-calculator'
 import { CHANNELS } from '@/lib/channels'
 
 // Endpoint dipanggil dari halaman /kasir/order-manual saat kasir membuat
@@ -136,11 +136,16 @@ export async function POST(request: Request) {
   }
 
   // "?"? Ambil promo aktif "?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?"?
-  const { data: activePromos } = await supabaseService
+  const { data: semuaPromo } = await supabaseService
     .from('outlet_promos')
     .select('*')
     .eq('outlet_id', outlet_id)
     .eq('is_active', true)
+
+  // Hanya promo yang berlaku di kanal order ini: Food Apps → apply_to_food_apps,
+  // selain itu → apply_to_offline. Menyaring di sini juga mencegah promo kanal
+  // lain tercatat "terpakai" (dan memotong kuota) di loop appliedPromoIds.
+  const activePromos = (semuaPromo || []).filter((p) => promoBerlakuDiKanal(p, body.channel))
 
   const globalPromo = activePromos?.find((p) => p.scope === 'global')
   const itemPromos = activePromos?.filter((p) => p.scope === 'item') || []

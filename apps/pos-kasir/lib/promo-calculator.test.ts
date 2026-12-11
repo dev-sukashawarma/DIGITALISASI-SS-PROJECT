@@ -6,6 +6,7 @@ import {
   isPromoEligible,
   isPromoScheduleRunning,
   isMenuExcludedFromPromo,
+  promoBerlakuDiKanal,
   type BasePromo,
 } from './promo-calculator'
 
@@ -181,5 +182,42 @@ describe('calculateItemPrice — menu yang dikecualikan dari promo global', () =
   it('isMenuExcludedFromPromo aman terhadap nilai yang bukan array', () => {
     expect(isMenuExcludedFromPromo({ excluded_menu_item_ids: undefined }, 'menu-1')).toBe(false)
     expect(isMenuExcludedFromPromo({ excluded_menu_item_ids: ['menu-1'] }, 'menu-1')).toBe(true)
+  })
+})
+
+// ── Kanal penjualan (kasir offline vs Food Apps) ─────────────────────────
+describe('promoBerlakuDiKanal', () => {
+  it('promo lama tanpa kolom apply_to_offline tetap berlaku di kasir', () => {
+    expect(promoBerlakuDiKanal(itemPromo())).toBe(true)
+    expect(promoBerlakuDiKanal(itemPromo({ apply_to_offline: null }))).toBe(true)
+  })
+
+  it('promo khusus Food Apps tidak berlaku di kasir offline', () => {
+    expect(promoBerlakuDiKanal(itemPromo({ apply_to_offline: false, apply_to_food_apps: true }))).toBe(false)
+    expect(promoBerlakuDiKanal(itemPromo({ apply_to_offline: false, apply_to_food_apps: true }), 'pos')).toBe(false)
+  })
+
+  it('Food Apps mengikuti apply_to_food_apps, tak peduli apply_to_offline', () => {
+    expect(promoBerlakuDiKanal(itemPromo({ apply_to_food_apps: true, apply_to_offline: false }), 'GoFood')).toBe(true)
+    expect(promoBerlakuDiKanal(itemPromo({ apply_to_food_apps: false }), 'grabfood')).toBe(false)
+  })
+})
+
+describe('calculateItemPrice — kanal penjualan', () => {
+  const khususFoodApps = itemPromo({ apply_to_food_apps: true, apply_to_offline: false })
+
+  it('promo khusus Food Apps tidak memotong harga kasir', () => {
+    expect(calculateItemPrice(40000, 'menu-1', [khususFoodApps])).toBe(40000)
+  })
+
+  it('promo khusus Food Apps memotong harga Food Apps (jalur pencatatan potongan)', () => {
+    expect(
+      calculateItemPrice(40000, 'menu-1', [khususFoodApps], undefined, 'gofood', null, Date.now(), { ignoreFoodAppRule: true })
+    ).toBe(30000)
+  })
+
+  it('global khusus Food Apps tidak menutupi promo per menu yang berlaku di kasir', () => {
+    const promos = [globalPromo({ apply_to_food_apps: true, apply_to_offline: false }), itemPromo()]
+    expect(calculateItemPrice(40000, 'menu-1', promos)).toBe(30000)
   })
 })

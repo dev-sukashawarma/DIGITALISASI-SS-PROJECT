@@ -20,6 +20,12 @@ export interface BasePromo {
   daily_start_time?: string | null;
   daily_end_time?: string | null;
   apply_to_food_apps?: boolean;
+  /**
+   * Berlaku di kasir offline (walk-in, kiosk, order manual non-food-app).
+   * Kolom baru (Des 2026); undefined/null = true agar promo lama & cache
+   * IndexedDB yang belum punya kolom ini tetap berperilaku seperti dulu.
+   */
+  apply_to_offline?: boolean | null;
   buy_quantity?: number;
   get_quantity?: number;
   /**
@@ -40,6 +46,26 @@ export function isScheduledPromo(promo: BasePromo): boolean {
 }
 
 const FOOD_APP_CHANNELS = ['gofood', 'grabfood', 'shopeefood', 'tiktok', 'tiktokgo'];
+
+export function isFoodAppChannel(salesSource?: string | null): boolean {
+  return salesSource ? FOOD_APP_CHANNELS.includes(salesSource.toLowerCase()) : false;
+}
+
+/**
+ * Promo ini boleh dipakai di kanal penjualan tsb?
+ * - Food Apps (GoFood, GrabFood, ShopeeFood, TikTok) → apply_to_food_apps.
+ * - Selain itu (walk-in, kiosk, order manual offline) → apply_to_offline
+ *   (null/undefined dianggap true: perilaku lama, promo selalu berlaku di kasir).
+ * Dipakai kalkulator harga DAN route server yang mencatat promo terpakai,
+ * supaya kuota tidak terpotong oleh promo yang tidak berlaku di kanal itu.
+ */
+export function promoBerlakuDiKanal(
+  promo: Pick<BasePromo, 'apply_to_food_apps' | 'apply_to_offline'>,
+  salesSource?: string | null
+): boolean {
+  if (isFoodAppChannel(salesSource)) return Boolean(promo.apply_to_food_apps);
+  return promo.apply_to_offline !== false;
+}
 
 function parseTimeStr(timeStr: string | null | undefined): number | null {
   if (!timeStr) return null;
@@ -133,7 +159,7 @@ export function calculateItemPrice(
   now: number = Date.now(),
   opts?: { ignoreFoodAppRule?: boolean }
 ): number {
-  const isFoodApp = salesSource ? FOOD_APP_CHANNELS.includes(salesSource.toLowerCase()) : false;
+  const isFoodApp = isFoodAppChannel(salesSource);
 
   const basePrice = resolveBasePrice(originalPrice, salesSource, channelPrices);
 
@@ -141,10 +167,14 @@ export function calculateItemPrice(
     return basePrice;
   }
 
+  // Hanya promo yang berlaku di kanal ini (mis. promo khusus Food Apps tidak
+  // memotong harga di kasir offline).
+  const kanalPromos = promos.filter(p => promoBerlakuDiKanal(p, salesSource));
+
   // Gunakan isPromoEligible (bukan sekadar .is_active) agar jadwal & kuota
   // diperiksa di titik yang sama — mencegah promo aktif sebelum start_date.
-  const globalPromo = promos.find(p => p.scope === 'global' && isPromoEligible(p, now));
-  const itemPromos = promos.filter(p => p.scope === 'item' && isPromoEligible(p, now));
+  const globalPromo = kanalPromos.find(p => p.scope === 'global' && isPromoEligible(p, now));
+  const itemPromos = kanalPromos.filter(p => p.scope === 'item' && isPromoEligible(p, now));
 
   // Global promo berlaku untuk semua item KECUALI yang dikecualikan admin,
   // asalkan di dalam jadwal & kuota. Menu yang dikecualikan jatuh ke promo per item.

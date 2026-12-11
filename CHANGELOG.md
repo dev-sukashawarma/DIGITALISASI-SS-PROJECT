@@ -7,9 +7,9 @@ tangan — jalankan ulang `python scripts/changelog/bangkitkan_changelog.py`.
 Konteks & keputusan di balik perubahan besar ada di [docs/sesi/](docs/sesi/README.md),
 desain di `docs/superpowers/specs/`, keputusan arsitektur di `docs/adr/`.
 
-Total 4282 perubahan.
+Total 4284 perubahan.
 
-## Desember 2026 (107)
+## Desember 2026 (109)
 
 ### admin-dashboard
 
@@ -86,6 +86,17 @@ Total 4282 perubahan.
 - 04 · **Baru** — alat MCP gaji_per_outlet (agregat per outlet, izin owner) (`12ceda552`)
 - 04 · **Baru** — alat MCP stok_waste_periode & mitra_management_fee untuk P&L bulanan (`0898c9891`)
 
+### HR
+
+- 11 · **Baru** — grup Akbar Capital & Barmen di bawah Operasional Outlet dengan garis pemisah (`70d0788f6`)
+- 11 · **Baru** — navbar & halaman per PT — Akbar Capital dan Barmen (`fb6f5ae98`)
+- 11 · **Baru** — payroll per PT — nama PT di slip, daftar PT dari entitas, ekspor per PT (`994454a7a`)
+- 11 · **Baru** — PT pemberi kerja di form, tabel, filter & impor karyawan (`f82d127c6`)
+- 11 · **Baru** — menu & aksi gaji hanya untuk pemegang izin gaji (`f3c616f89`)
+- 11 · **Baru** — master entitas di klien, alokasi payroll jadi sisi-baca (`cfe811ca7`)
+- 04 · **Perbaikan** — tampilkan outlet Persiapan (pending) pada penugasan kru & akses absen (`f7b9fdb29`)
+- 01 · **Baru** — pisahkan kolom Gapok, Gaji Rutin, dan Sales Bonus di Rekap Beban Gaji per PT (`b8c5dcada`)
+
 ### finance
 
 - 11 · **Baru** — pencairan gaji hanya slip PT Suka Profit Berkah (`8ac5037b9`)
@@ -95,15 +106,6 @@ Total 4282 perubahan.
 - 04 · **Perbaikan** — samakan Laba Rugi finance dengan refactor admin-dashboard (`4aa025967`)
 - 04 · **Baru** — Perlu Dibeli dihitung di server + banner di dashboard (`18ec1ca3f`)
 - 04 · **Perbaikan** — sinkronkan komentar ReportsView dengan admin-dashboard untuk parity test (`bda701961`)
-
-### HR
-
-- 11 · **Baru** — payroll per PT — nama PT di slip, daftar PT dari entitas, ekspor per PT (`994454a7a`)
-- 11 · **Baru** — PT pemberi kerja di form, tabel, filter & impor karyawan (`f82d127c6`)
-- 11 · **Baru** — menu & aksi gaji hanya untuk pemegang izin gaji (`f3c616f89`)
-- 11 · **Baru** — master entitas di klien, alokasi payroll jadi sisi-baca (`cfe811ca7`)
-- 04 · **Perbaikan** — tampilkan outlet Persiapan (pending) pada penugasan kru & akses absen (`f7b9fdb29`)
-- 01 · **Baru** — pisahkan kolom Gapok, Gaji Rutin, dan Sales Bonus di Rekap Beban Gaji per PT (`b8c5dcada`)
 
 ### pos-kasir
 

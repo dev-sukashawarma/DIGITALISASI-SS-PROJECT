@@ -1,23 +1,19 @@
 import { describe, it, expect } from 'vitest'
 import {
-  buildPayrollAllocations,
   getComponentAllocationCompany,
   getMainPayrollAllocations,
   normalizePayrollAllocations,
-  payrollAllocationError,
   splitPayrollBreakdown,
 } from './payrollAllocation'
 
 describe('payrollAllocation (per-component PT override)', () => {
   it('validasi menerima alokasi utama 100% + override uang makan & kasbon', () => {
-    const allocs = buildPayrollAllocations(
-      [
-        { company_name: 'PT Suka Profit Berkah', percentage: 50 },
-        { company_name: 'PT Akbar Capital', percentage: 50 },
-      ],
-      { mealCompany: 'PT Suka Profit Berkah', kasbonCompany: 'PT Suka Profit Berkah' },
-    )
-    expect(payrollAllocationError(allocs)).toBeNull()
+    const allocs = normalizePayrollAllocations([
+      { company_name: 'PT Suka Profit Berkah', percentage: 50 },
+      { company_name: 'PT Akbar Capital', percentage: 50 },
+      { company_name: 'PT Suka Profit Berkah', percentage: 100, component: 'meal' },
+      { company_name: 'PT Suka Profit Berkah', percentage: 100, component: 'kasbon' },
+    ])
     expect(getMainPayrollAllocations(allocs)).toHaveLength(2)
     expect(getComponentAllocationCompany(allocs, 'meal')).toBe('PT Suka Profit Berkah')
     expect(getComponentAllocationCompany(allocs, 'kasbon')).toBe('PT Suka Profit Berkah')
@@ -109,11 +105,11 @@ describe('payrollAllocation (per-component PT override)', () => {
   })
 
   it('kasus Yusuf/Fazri: Gapok & Lembur ke PT Akbar Capital, Uang Makan & Reward Absensi ke PT Suka Profit Berkah', () => {
-    const allocs = buildPayrollAllocations(
-      [{ company_name: 'PT Akbar Capital', percentage: 100 }],
-      { mealCompany: 'PT Suka Profit Berkah', bonusCompany: 'PT Suka Profit Berkah' },
-    )
-    expect(payrollAllocationError(allocs)).toBeNull()
+    const allocs = normalizePayrollAllocations([
+      { company_name: 'PT Akbar Capital', percentage: 100 },
+      { company_name: 'PT Suka Profit Berkah', percentage: 100, component: 'meal' },
+      { company_name: 'PT Suka Profit Berkah', percentage: 100, component: 'bonus' },
+    ])
     expect(getComponentAllocationCompany(allocs, 'bonus')).toBe('PT Suka Profit Berkah')
 
     // Gapok 4jt + Lembur 200rb (Akbar) + Makan 390rb (SS) + Reward Absensi 50rb (SS) = THP 4.640.000

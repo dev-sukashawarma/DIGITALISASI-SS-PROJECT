@@ -78,3 +78,48 @@ describe('pdfSalarySlip - Waterfall Format', () => {
   })
 })
 
+
+describe('pdfSalarySlip - nama PT pemberi kerja', () => {
+  const slip: PayrollRecord = {
+    id: 'slip-akbar',
+    staff_id: 'staff-rendy',
+    period_month: 12,
+    period_year: 2026,
+    basic_salary: 3000000,
+    allowance_position: 0,
+    allowance_presence: 0,
+    bonus: 0,
+    bonus_note: null,
+    deductions: 0,
+    deduction_note: null,
+    total_salary: 3000000,
+    status: 'draft',
+    outlet_staff: { name: 'Rendy Irawan', role: 'DEVELOPER', outlet_id: 'kp', outlets: { name: 'KANTOR PUSAT' } } as any,
+  }
+
+  it('mencetak nama PT di bawah judul dan di tanda tangan HRD', async () => {
+    const doc = await generateSalarySlipPdf(slip, { namaPt: 'PT Akbar Capital' })
+    const raw = doc.output()
+    expect(raw).toContain('(PT Akbar Capital)')
+    expect(raw).toContain('(HRD PT Akbar Capital,)')
+    expect(raw).not.toContain('HRD Suka Profit Berkah')
+  })
+
+  it('tanpa namaPt memakai PT Suka Profit Berkah', async () => {
+    const raw = (await generateSalarySlipPdf(slip)).output()
+    expect(raw).toContain('(HRD PT Suka Profit Berkah,)')
+  })
+})
+
+describe('pdfSalarySlip - PT dari relasi entitas pada slip', () => {
+  it('memakai slip.entitas.nama bila namaPt tidak diberikan', async () => {
+    const slip = {
+      id: 's', staff_id: 's', period_month: 12, period_year: 2026, basic_salary: 1, allowance_position: 0,
+      allowance_presence: 0, bonus: 0, bonus_note: null, deductions: 0, deduction_note: null, total_salary: 1,
+      status: 'draft', entitas: { kode: 'BARMEN', nama: 'BARMEN' },
+      outlet_staff: { name: 'Ahmad Darin', role: 'STAFF_PUSAT' },
+    } as unknown as PayrollRecord
+    const raw = (await generateSalarySlipPdf(slip)).output()
+    expect(raw).toContain('(HRD BARMEN,)')
+  })
+})

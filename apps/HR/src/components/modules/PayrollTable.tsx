@@ -24,7 +24,8 @@ import { SalarySlipModal } from './SalarySlipModal'
 import { getPayrollBreakdown } from '@/lib/payrollBreakdown'
 import { isRendyOrDeveloperStaff } from '@/lib/staffFilters'
 import { isOjtStaff } from '@/lib/ojtPayrollValidation'
-import { DEFAULT_PAYROLL_ALLOCATION, normalizePayrollAllocations, splitPayrollBreakdown, PAYROLL_COMPANIES } from '@/lib/payrollAllocation'
+import { DEFAULT_PAYROLL_ALLOCATION, normalizePayrollAllocations, splitPayrollBreakdown } from '@/lib/payrollAllocation'
+import { useEntitas } from '@/hooks/useEntitas'
 
 const MONTHS = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -161,11 +162,12 @@ export function PayrollTable({
   const [sortField, setSortField] = useState<SortField | null>(null)
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
 
+  const { data: daftarEntitas } = useEntitas()
   const activeCompany = propsSelectedCompany !== undefined ? propsSelectedCompany : internalCompany
   const setActiveCompany = onSelectCompany || setInternalCompany
 
   const companyOptions = useMemo(() => {
-    const set = new Set<string>(PAYROLL_COMPANIES)
+    const set = new Set<string>(daftarEntitas.map((e) => e.nama))
     rows.forEach((r) => {
       const allocs = normalizePayrollAllocations(r.payroll_allocations || DEFAULT_PAYROLL_ALLOCATION)
       allocs.forEach((a) => {
@@ -176,14 +178,14 @@ export function PayrollTable({
     })
 
     return [
-      { label: 'Semua Alokasi PT', value: '' },
+      { label: 'Semua PT', value: '' },
       ...Array.from(set).map((name) => ({
         label: name,
         value: name,
         icon: <Building2 size={14} className="text-amber-800" />,
       })),
     ]
-  }, [rows])
+  }, [rows, daftarEntitas])
 
   // Pre-calculate breakdown & searchable values
   const processedRows = useMemo(() => {

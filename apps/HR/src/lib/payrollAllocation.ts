@@ -1,7 +1,5 @@
 import type { PayrollAllocation, PayrollAllocationComponent } from '@/lib/types'
 
-/** @deprecated dihapus di Task 7 (entitas PT) */
-export const PAYROLL_COMPANIES = ['PT Suka Profit Berkah', 'PT Akbar Capital'] as const
 
 export const DEFAULT_PAYROLL_ALLOCATION: PayrollAllocation[] = [
   { company_name: 'PT Suka Profit Berkah', percentage: 100 },
@@ -42,66 +40,6 @@ export function getComponentAllocationCompany(
     (item) => item.component === component && item.company_name.trim() && item.percentage > 0,
   )
   return found ? found.company_name.trim() : ''
-}
-
-/** Menggabungkan alokasi utama + override komponen opsional menjadi array `payroll_allocations` bersih. */
-/** @deprecated dihapus di Task 7 (entitas PT) */
-export function buildPayrollAllocations(
-  mainAllocations: PayrollAllocation[],
-  overrides?: { mealCompany?: string; kasbonCompany?: string; bonusCompany?: string },
-): PayrollAllocation[] {
-  const result: PayrollAllocation[] = mainAllocations
-    .filter((item) => !item.component || item.component === 'all')
-    .map((item) => ({
-      company_name: item.company_name.trim(),
-      percentage: Number(item.percentage) || 0,
-    }))
-
-  const mealCompany = (overrides?.mealCompany || '').trim()
-  if (mealCompany) {
-    result.push({ company_name: mealCompany, percentage: 100, component: 'meal' })
-  }
-
-  const kasbonCompany = (overrides?.kasbonCompany || '').trim()
-  if (kasbonCompany) {
-    result.push({ company_name: kasbonCompany, percentage: 100, component: 'kasbon' })
-  }
-
-  const bonusCompany = (overrides?.bonusCompany || '').trim()
-  if (bonusCompany) {
-    result.push({ company_name: bonusCompany, percentage: 100, component: 'bonus' })
-  }
-
-  return result
-}
-
-/** @deprecated dihapus di Task 7 (entitas PT) */
-export function payrollAllocationError(allocations: PayrollAllocation[]): string | null {
-  const main = allocations.filter((item) => !item.component || item.component === 'all')
-  const active = main.filter((item) => item.company_name.trim() || item.percentage > 0)
-  if (active.length === 0) return 'Tambahkan minimal satu PT penanggung.'
-  if (active.some((item) => !item.company_name.trim())) return 'Nama PT wajib diisi untuk setiap persentase.'
-  if (active.some((item) => item.percentage <= 0 || item.percentage > 100)) {
-    return 'Persentase setiap PT harus lebih dari 0% dan maksimal 100%.'
-  }
-  const uniqueNames = new Set(active.map((item) => item.company_name.toLocaleLowerCase('id-ID')))
-  if (uniqueNames.size !== active.length) return 'Nama PT tidak boleh duplikat.'
-  if (active.some((item) => !PAYROLL_COMPANIES.includes(item.company_name as typeof PAYROLL_COMPANIES[number]))) {
-    return `PT harus dipilih dari: ${PAYROLL_COMPANIES.join(' atau ')}.`
-  }
-  const total = active.reduce((sum, item) => sum + item.percentage, 0)
-  if (Math.abs(total - 100) > 0.0001) return `Total alokasi harus tepat 100% (saat ini ${total}%).`
-
-  const componentOverrides = allocations.filter(
-    (item) => item.component === 'meal' || item.component === 'kasbon' || item.component === 'bonus',
-  )
-  for (const ov of componentOverrides) {
-    if (!PAYROLL_COMPANIES.includes(ov.company_name.trim() as typeof PAYROLL_COMPANIES[number])) {
-      const label = ov.component === 'meal' ? 'uang makan' : ov.component === 'kasbon' ? 'kasbon' : 'bonus/reward'
-      return `PT penanggung ${label} harus dipilih dari: ${PAYROLL_COMPANIES.join(' atau ')}.`
-    }
-  }
-  return null
 }
 
 export function splitPayrollAmount(amount: number, allocations: PayrollAllocation[]) {

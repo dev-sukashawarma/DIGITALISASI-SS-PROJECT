@@ -35,8 +35,9 @@ function textFit(
 
 export async function generateSalarySlipPdf(
   slip: PayrollRecord,
-  options?: { autoSave?: boolean; hrdSignatureBase64?: string }
+  options?: { autoSave?: boolean; hrdSignatureBase64?: string; namaPt?: string }
 ) {
+  const namaPt = options?.namaPt?.trim() || slip.entitas?.nama?.trim() || 'PT Suka Profit Berkah'
   const { jsPDF } = await import('jspdf')
   const autoTable = (await import('jspdf-autotable')).default
 
@@ -101,11 +102,13 @@ export async function generateSalarySlipPdf(
   doc.setFontSize(7.5)
   doc.setFont('helvetica', 'normal')
   doc.setTextColor(254, 240, 225)
-  doc.text('SLIP GAJI RESMI KARYAWAN', 33, 15.5)
+  doc.text('SLIP GAJI RESMI KARYAWAN', 33, 14.8)
+  // PT pemberi kerja (entitas) — satu karyawan satu PT.
+  doc.text(namaPt, 33, 19.3)
 
   doc.setFont('helvetica', 'bold')
   doc.setTextColor(251, 191, 36) // Warm Gold
-  doc.text(`Periode: ${periodText}`, 33, 20.5)
+  doc.text(`Periode: ${periodText}`, 33, 23.8)
 
   // Status Badge (Top-Right)
   if (isFinal) {
@@ -415,7 +418,7 @@ export async function generateSalarySlipPdf(
   doc.setTextColor(70, 70, 70)
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(7.5)
-  doc.text('HRD Suka Profit Berkah,', hrdCenterX, signY, { align: 'center' })
+  doc.text(`HRD ${namaPt},`, hrdCenterX, signY, { align: 'center' })
 
   // Ruang tanda tangan: gambar TTD bila disediakan, selain itu keterangan
   // tanda tangan elektronik (slip final) atau penanda draft.
@@ -487,7 +490,7 @@ export async function generateSalarySlipPdf(
 
 export async function generateSalarySlipPdfBase64(
   slip: PayrollRecord,
-  options?: { hrdSignatureBase64?: string }
+  options?: { hrdSignatureBase64?: string; namaPt?: string }
 ): Promise<{
   base64: string
   filename: string
@@ -495,6 +498,7 @@ export async function generateSalarySlipPdfBase64(
   const doc = await generateSalarySlipPdf(slip, {
     autoSave: false,
     hrdSignatureBase64: options?.hrdSignatureBase64,
+    namaPt: options?.namaPt,
   })
   const arrayBuf = doc.output('arraybuffer')
   const base64 = Buffer.from(arrayBuf).toString('base64')

@@ -290,6 +290,8 @@ export interface PayrollRecord {
   payroll_allocations?: PayrollAllocation[] | null
   /** Snapshot PT pemberi kerja saat slip dibuat. */
   entitas_id?: string | null
+  /** Relasi `entitas` (bila di-join di query). */
+  entitas?: { kode: string; nama: string } | null
   status: PayrollStatus
   created_at?: string
   updated_at?: string

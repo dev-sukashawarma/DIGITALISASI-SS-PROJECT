@@ -39,6 +39,9 @@ import { isRendyOrDeveloperStaff, KANTOR_PUSAT_ID } from '@/lib/staffFilters'
 import { todayWib } from '@/lib/dateIso'
 import type { PayrollRecord } from '@/lib/types'
 import { DEFAULT_PAYROLL_ALLOCATION, normalizePayrollAllocations, splitPayrollBreakdown } from '@/lib/payrollAllocation'
+import { useEntitas } from '@/hooks/useEntitas'
+import { labelEntitas } from '@/lib/entitas'
+import { barisEksporPerPt } from '@/lib/exportPayrollPerPt'
 
 const MONTHS = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -65,6 +68,7 @@ export default function PayrollPage() {
   const [year, setYear] = useState(initialYear)
   const [selectedOutlet, setSelectedOutlet] = useState('')
   const [selectedCompany, setSelectedCompany] = useState('')
+  const { data: daftarEntitas } = useEntitas()
   const [editingSlip, setEditingSlip] = useState<PayrollRecord | null>(null)
   const [showBulkWAModal, setShowBulkWAModal] = useState(false)
 
@@ -472,8 +476,7 @@ export default function PayrollPage() {
         'Total Penerimaan': b.totalEarnings,
         'Total Potongan': b.totalDeductions,
         'Total Gaji Bersih (THP)': b.takeHomePay,
-        'Alokasi Beban per PT': splitPayrollBreakdown(b, normalizePayrollAllocations(r.payroll_allocations || DEFAULT_PAYROLL_ALLOCATION))
-          .map((item) => `${item.company_name} (${item.label}): ${formatRupiah(item.amount)}`).join(' | '),
+        PT: r.entitas?.nama || labelEntitas(r.entitas_id, daftarEntitas),
         Status: r.status,
       }
     })
@@ -488,6 +491,25 @@ export default function PayrollPage() {
       `Payroll_SukaHR${outletLabel}_${MONTHS[month - 1]}_${year}`
     )
     toast.success('Data payroll berhasil diexport ke CSV')
+  }
+
+  /** Excel untuk transfer bank: satu sheet per PT + RINGKASAN. */
+  const handleExportPerPt = async () => {
+    if (!filteredPayrollData.length) {
+      toast.error('Tidak ada data payroll untuk diexport')
+      return
+    }
+    try {
+      const XLSX = await import('xlsx')
+      const wb = XLSX.utils.book_new()
+      barisEksporPerPt(filteredPayrollData, daftarEntitas).forEach(({ sheet, rows }) => {
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), sheet)
+      })
+      XLSX.writeFile(wb, `Payroll_per_PT_${MONTHS[month - 1]}_${year}.xlsx`)
+      toast.success('Payroll per PT berhasil diexport')
+    } catch (e: any) {
+      toast.error(e?.message || 'Gagal export payroll per PT')
+    }
   }
 
   return (
@@ -719,6 +741,15 @@ export default function PayrollPage() {
                 className="border border-suka-gray-200 font-bold rounded-xl text-xs flex items-center gap-1.5"
               >
                 <Download size={14} /> Export CSV
+              </Button>
+
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={handleExportPerPt}
+                className="border border-suka-gray-200 font-bold rounded-xl text-xs flex items-center gap-1.5"
+              >
+                <Download size={14} /> Ekspor per PT
               </Button>
             </div>
           </div>

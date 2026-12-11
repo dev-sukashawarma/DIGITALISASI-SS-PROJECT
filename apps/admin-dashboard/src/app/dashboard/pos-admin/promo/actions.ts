@@ -6,7 +6,7 @@ import { getPromoStatus, validateSchedule } from '@/lib/promoSchedule'
 import { findPromoOutletOverlaps, isRowAssigned, normalizeQuotaLimit, promoOutletKey, resolveOutletUsageLimit, resolvePromoOutletIds } from '@/lib/promoOutlets'
 import { resolveRewardMenuForOutlet, LEGACY_REWARD_MENU_NAME } from '@/lib/promoReward'
 import { enforceGlobalPromoExclusions } from '@/lib/promoEligibility'
-import { FOOD_APPS, adaFoodAppAktif, foodAppAktif } from '@/lib/hargaPromoPerKanal'
+import { FOOD_APPS, PILIHAN_PEMBULATAN, adaFoodAppAktif, foodAppAktif, hitungHargaPromo } from '@/lib/hargaPromoPerKanal'
 import crypto from 'crypto'
 
 /**
@@ -52,6 +52,7 @@ export async function savePromosAction(
 
   const promoKey = (p: any) => promoOutletKey(p)
   const menuNameById = new Map<string, string>((availableMenuItems || []).map((m: any) => [String(m.id), String(m.name)]))
+  const menuPriceById = new Map<string, number>((availableMenuItems || []).map((m: any) => [String(m.id), Number(m.price) || 0]))
   const labelOf = (p: any) => {
     const name = String(p.promo_name || '').trim()
     const base = p.scope === 'global' ? 'Promo semua menu' : `Promo menu ${menuNameById.get(String(p.menu_item_id)) || p.menu_item_id}`
@@ -168,6 +169,11 @@ export async function savePromosAction(
           }
         }
       }
+    // Pembulatan harga promo: hanya kelipatan yang ada di pilihan; BxGy tidak dibulatkan.
+    p.pembulatan_harga = p.discount_type === 'buy_one_get_one' || !(Number(p.pembulatan_harga) > 0) ? null : Number(p.pembulatan_harga)
+    if (p.pembulatan_harga !== null && !(PILIHAN_PEMBULATAN as readonly number[]).includes(p.pembulatan_harga)) {
+      return { success: false, error: `${labelOf(p)}: pembulatan harga hanya boleh Rp 100, Rp 500, atau Rp 1.000.` }
+    }
     if (p.discount_type !== 'buy_one_get_one') {
       const diKasir = p.apply_to_offline !== false
       if (!diKasir && !adaFoodAppAktif(p) && !p.sync_to_order_online) {
@@ -307,6 +313,7 @@ export async function savePromosAction(
         // apply_to_food_apps = minimal satu Food App menyala (dibaca marcom & bot CS).
         apply_to_food_apps: p.discount_type === 'buy_one_get_one' ? false : adaFoodAppAktif(p),
         apply_to_offline: p.discount_type === 'buy_one_get_one' ? true : p.apply_to_offline !== false,
+        pembulatan_harga: p.pembulatan_harga ?? null,
         // Selalu ditulis eksplisit dari editor ini; kosong hanya untuk promo lama / editor marcom.
         apply_to_gofood: p.discount_type === 'buy_one_get_one' ? false : foodAppAktif(p, 'apply_to_gofood'),
         apply_to_grabfood: p.discount_type === 'buy_one_get_one' ? false : foodAppAktif(p, 'apply_to_grabfood'),
@@ -409,11 +416,20 @@ export async function savePromosAction(
         const existingOOId = match?.id || null
         if (existingOOId) claimedOOIds.add(existingOOId)
 
+        // Order Online belum mengenal pembulatan. Untuk promo per menu, harga
+        // acuannya pasti (base_price = harga menu), jadi kirim potongan nominal
+        // yang setara harga promo yang sudah dibulatkan. Promo semua menu
+        // dikirim apa adanya (tidak dibulatkan di website).
+        const hargaMenuWebsite = p.scope === 'item' ? menuPriceById.get(String(p.menu_item_id)) : undefined
+        const potonganBulat =
+          p.pembulatan_harga && hargaMenuWebsite
+            ? hargaMenuWebsite - hitungHargaPromo(hargaMenuWebsite, p)
+            : null
         ooUpserts.push({
           id: existingOOId || crypto.randomUUID(),
           name: String(p.promo_name || '').trim() || (p.scope === 'global' ? 'Global Discount' : 'Menu Discount'),
-          discount_type: p.discount_type === 'percentage' ? 'percent' : 'fixed',
-          discount_value: Math.max(0.01, Number(p.discount_value) || 0),
+          discount_type: potonganBulat !== null ? 'fixed' : p.discount_type === 'percentage' ? 'percent' : 'fixed',
+          discount_value: Math.max(0.01, potonganBulat ?? (Number(p.discount_value) || 0)),
           min_purchase: p.min_purchase || 0,
           end_at: p.end_date || null,
           // Order Online belum punya kolom jadwal mulai, jadi promo yang masih

@@ -7,7 +7,7 @@ import { DateTimeField, Segmented, Stepper, Switch, TimeInput } from '@/componen
 import { formatWib, fromWibInputValue, toWibInputValue, WIB_LABEL } from '@/lib/timezone'
 import { getPromoStatus } from '@/lib/promoSchedule'
 import { nonMainShawarmaMenuIds } from '@/lib/promoEligibility'
-import { FOOD_APPS, adaFoodAppAktif, foodAppAktif, hargaPromoPerKanal } from '@/lib/hargaPromoPerKanal'
+import { FOOD_APPS, PILIHAN_PEMBULATAN, adaFoodAppAktif, foodAppAktif, hargaPromoPerKanal } from '@/lib/hargaPromoPerKanal'
 import PromoDailyScheduleEditor from './PromoDailyScheduleEditor'
 import { MenuExclusionPicker, MenuThumb, OutletQuotaEditor, OutletScopeBadge, OutletScopePicker, RewardMenuPicker, StatusBadge, promoRule, rupiah } from './promoParts'
 import type { MenuItem, Outlet, OutletPromo, PromoField } from './promoTypes'
@@ -307,6 +307,26 @@ export default function PromoEditor({
                 <CurrencyInput aria-label="Besar potongan" value={promo.discount_value || 0} onChange={v => onChange('discount_value', v)} className={`${INPUT} pl-10 text-base`} />
               </div>
               {menu && promo.discount_value > 0 && <PratinjauHargaKanal menu={menu} promo={promo} />}
+            </div>
+          )}
+
+          {!isBxgy && (
+            <div className="space-y-1.5">
+              <span className="text-xs font-bold text-slate-600">Bulatkan harga promo ke atas</span>
+              <Segmented
+                label="Bulatkan harga promo ke atas"
+                value={String(Number(promo.pembulatan_harga) || 0)}
+                onChange={v => onChange('pembulatan_harga', Number(v) > 0 ? Number(v) : null)}
+                options={PILIHAN_PEMBULATAN.map(k => ({
+                  value: String(k),
+                  label: k === 0 ? 'Tidak' : rupiah(k),
+                }))}
+              />
+              <p className="text-xs text-slate-500">
+                {Number(promo.pembulatan_harga) > 0
+                  ? `Contoh: Rp 55.440 jadi ${rupiah(Math.ceil(55440 / Number(promo.pembulatan_harga)) * Number(promo.pembulatan_harga))}. Tidak pernah melebihi harga normal.`
+                  : 'Harga sesudah diskon dipakai apa adanya, mis. Rp 55.440.'}
+              </p>
             </div>
           )}
 

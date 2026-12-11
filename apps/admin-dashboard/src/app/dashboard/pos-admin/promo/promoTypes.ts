@@ -52,6 +52,8 @@ export type OutletPromo = {
   apply_to_food_apps?: boolean
   /** Berlaku di kasir offline (walk-in, kiosk). null/undefined = true (promo lama). */
   apply_to_offline?: boolean | null
+  /** Harga promo dibulatkan ke atas ke kelipatan ini (100/500/1000). null = tidak dibulatkan. */
+  pembulatan_harga?: number | null
   /** Saklar per Food App. null/undefined = ikut apply_to_food_apps (promo lama / editor marcom). */
   apply_to_gofood?: boolean | null
   apply_to_grabfood?: boolean | null

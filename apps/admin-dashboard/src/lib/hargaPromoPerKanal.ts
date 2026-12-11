@@ -4,7 +4,9 @@
  * WAJIB sama dengan cara POS menghitung (apps/pos-kasir/lib/promo-calculator.ts):
  *  - harga acuan = channel_prices[kanal] bila ada, selain itu harga menu (resolveBasePrice);
  *  - persen  → max(0, round(acuan × (1 − v/100)));
- *  - nominal → max(0, round(acuan − v)).
+ *  - nominal → max(0, round(acuan − v));
+ *  - pembulatan_harga (100/500/1000) → dibulatkan KE ATAS ke kelipatannya,
+ *    tidak pernah melebihi harga acuan (bulatkanHargaPromo).
  * Order Website memakai harga menu (sinkron base_price = menu_items.price).
  */
 
@@ -22,6 +24,21 @@ export type KanalPromo = {
   sync_to_order_online?: boolean
   discount_type: 'percentage' | 'nominal' | 'buy_one_get_one'
   discount_value: number
+  /** Harga promo dibulatkan ke atas ke kelipatan ini (100/500/1000). Kosong = tidak dibulatkan. */
+  pembulatan_harga?: number | null
+}
+
+/** Pilihan pembulatan di editor promo (0 = tidak dibulatkan). */
+export const PILIHAN_PEMBULATAN = [0, 100, 500, 1000] as const
+
+/**
+ * Bulatkan harga promo ke atas ke kelipatan `kelipatan`, tapi tidak melebihi
+ * harga acuan (promo tidak boleh membuat harga lebih mahal). Sama dengan POS.
+ */
+export function bulatkanHargaPromo(harga: number, acuan: number, kelipatan?: number | null): number {
+  const k = Number(kelipatan) || 0
+  if (k <= 0 || harga <= 0) return harga
+  return Math.min(acuan, Math.ceil(harga / k) * k)
 }
 
 export type MenuHarga = {
@@ -97,10 +114,10 @@ export function hargaAcuanKanal(menu: MenuHarga, slug: string, alias: string[] =
   return angka(menu.price) ?? 0
 }
 
-export function hitungHargaPromo(acuan: number, promo: Pick<KanalPromo, 'discount_type' | 'discount_value'>): number {
+export function hitungHargaPromo(acuan: number, promo: Pick<KanalPromo, 'discount_type' | 'discount_value' | 'pembulatan_harga'>): number {
   const v = Number(promo.discount_value) || 0
-  if (promo.discount_type === 'nominal') return Math.max(0, Math.round(acuan - v))
-  if (promo.discount_type === 'percentage') return Math.max(0, Math.round(acuan * (1 - v / 100)))
+  if (promo.discount_type === 'nominal') return bulatkanHargaPromo(Math.max(0, Math.round(acuan - v)), acuan, promo.pembulatan_harga)
+  if (promo.discount_type === 'percentage') return bulatkanHargaPromo(Math.max(0, Math.round(acuan * (1 - v / 100))), acuan, promo.pembulatan_harga)
   return acuan
 }
 

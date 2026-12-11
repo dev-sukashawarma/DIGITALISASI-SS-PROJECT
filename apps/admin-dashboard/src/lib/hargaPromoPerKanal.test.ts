@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { hargaNormalPerKanal, hargaPromoPerKanal, hargaAcuanKanal, hitungHargaPromo, tiktokGoAktif } from './hargaPromoPerKanal'
+import { adaFoodAppAktif, foodAppAktif, hargaNormalPerKanal, hargaPromoPerKanal, hargaAcuanKanal, hitungHargaPromo, tiktokGoAktif } from './hargaPromoPerKanal'
 
 // Data nyata Original Ayam Jumbo (11 Des 2026).
 const ayamJumbo = {
@@ -69,10 +69,10 @@ describe('hargaNormalPerKanal', () => {
       channel_prices: { pos_kasir: 43000, gofood: 63000, grabfood: 63000, shopeefood: 63000, tiktokgo: 58000, tiktok_go: 58000 },
     }
     expect(hargaNormalPerKanal(sapiJumbo)).toEqual([
-      { kanal: 'offline', label: 'Kasir Toko', harga: 43000 },
-      { kanal: 'food_apps', label: 'GoFood, GrabFood, ShopeeFood', harga: 63000 },
-      { kanal: 'tiktok_go', label: 'TikTok Go', harga: 58000 },
-      { kanal: 'website', label: 'Order Website', harga: 43000 },
+      { kanal: 'offline', label: 'Kasir Toko', harga: 43000, aktif: true },
+      { kanal: 'food_apps', label: 'GoFood, GrabFood, ShopeeFood', harga: 63000, aktif: true },
+      { kanal: 'tiktok_go', label: 'TikTok Go', harga: 58000, aktif: true },
+      { kanal: 'website', label: 'Order Website', harga: 43000, aktif: true },
     ])
   })
 })
@@ -124,5 +124,38 @@ describe('saklar TikTok Go', () => {
 
   it('panel harga normal menandai baris TikTok Go', () => {
     expect(hargaNormalPerKanal(sapiJumbo).map(b => b.kanal)).toEqual(['offline', 'food_apps', 'tiktok_go', 'website'])
+  })
+})
+
+describe('saklar per Food App', () => {
+  const sapiJumbo = {
+    price: 43000,
+    channel_prices: { gofood: 63000, grabfood: 63000, shopeefood: 63000, tiktokgo: 58000 },
+  }
+  const promo = (over: Record<string, unknown>) => ({
+    apply_to_offline: false, discount_type: 'percentage' as const, discount_value: 12, ...over,
+  })
+
+  it('kolom kosong ikut saklar Food Apps lama', () => {
+    expect(foodAppAktif({ apply_to_food_apps: true }, 'apply_to_grabfood')).toBe(true)
+    expect(foodAppAktif({ apply_to_food_apps: true, apply_to_grabfood: false }, 'apply_to_grabfood')).toBe(false)
+    expect(adaFoodAppAktif({ apply_to_food_apps: false, apply_to_shopeefood: true })).toBe(true)
+    expect(adaFoodAppAktif({ apply_to_food_apps: false })).toBe(false)
+  })
+
+  it('GrabFood saja', () => {
+    const p = promo({ apply_to_food_apps: true, apply_to_gofood: false, apply_to_grabfood: true, apply_to_shopeefood: false, apply_to_tiktok_go: false })
+    expect(hargaPromoPerKanal(sapiJumbo, p)).toEqual([{ label: 'GrabFood', hargaAwal: 63000, hargaPromo: 55440 }])
+  })
+
+  it('panel harga normal memisah aplikasi yang statusnya beda walau harganya sama', () => {
+    const p = promo({ apply_to_food_apps: true, apply_to_gofood: true, apply_to_grabfood: false, apply_to_shopeefood: true, apply_to_tiktok_go: false })
+    expect(hargaNormalPerKanal(sapiJumbo, p)).toEqual([
+      { kanal: 'offline', label: 'Kasir Toko', harga: 43000, aktif: false },
+      { kanal: 'food_apps', label: 'GoFood, ShopeeFood', harga: 63000, aktif: true },
+      { kanal: 'food_apps', label: 'GrabFood', harga: 63000, aktif: false },
+      { kanal: 'tiktok_go', label: 'TikTok Go', harga: 58000, aktif: false },
+      { kanal: 'website', label: 'Order Website', harga: 43000, aktif: false },
+    ])
   })
 })

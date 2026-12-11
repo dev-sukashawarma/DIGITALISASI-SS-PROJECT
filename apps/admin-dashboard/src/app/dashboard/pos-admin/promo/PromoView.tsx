@@ -11,7 +11,7 @@ import { getPromoStatus, validateSchedule } from '@/lib/promoSchedule'
 import { findPromoOutletOverlaps, promoOutletKey, resolvePromoOutletIds } from '@/lib/promoOutlets'
 import { enforceGlobalPromoExclusions } from '@/lib/promoEligibility'
 import { legacyRewardMenuId } from '@/lib/promoReward'
-import { hargaNormalPerKanal, hargaPromoPerKanal, tiktokGoAktif } from '@/lib/hargaPromoPerKanal'
+import { FOOD_APPS, adaFoodAppAktif, foodAppAktif, hargaNormalPerKanal, hargaPromoPerKanal } from '@/lib/hargaPromoPerKanal'
 import { savePromosAction } from './actions'
 import PromoEditor, { PromoTicket } from './PromoEditor'
 import PromoRiwayat from './PromoRiwayat'
@@ -129,6 +129,9 @@ export default function PromoView({ initialMenuItems, initialOutlets, initialPro
     daily_schedule: [],
     apply_to_food_apps: false,
     apply_to_offline: true,
+    apply_to_gofood: false,
+    apply_to_grabfood: false,
+    apply_to_shopeefood: false,
     apply_to_tiktok_go: false,
     sync_to_order_online: false,
     promo_name: '',
@@ -160,6 +163,9 @@ export default function PromoView({ initialMenuItems, initialOutlets, initialPro
             discount_value: 0.01,
             min_purchase: null,
             apply_to_food_apps: false,
+            apply_to_gofood: false,
+            apply_to_grabfood: false,
+            apply_to_shopeefood: false,
             apply_to_tiktok_go: false,
             // Beli X Gratis Y hanya bisa di kasir POS.
             apply_to_offline: true,
@@ -169,6 +175,19 @@ export default function PromoView({ initialMenuItems, initialOutlets, initialPro
             quota_scope: base.quota_scope ?? 'per_outlet',
           }
         : {}),
+    }
+
+    // Saklar Food Apps: "semua" menyalakan/mematikan keempat aplikasi; saklar per
+    // aplikasi mengisi semua kolom secara eksplisit lalu menurunkan apply_to_food_apps
+    // (= minimal satu menyala) agar pembaca lama (marcom, bot CS) tetap benar.
+    const kolomFoodApp = FOOD_APPS.map(app => app.kolom) as string[]
+    if (field === 'apply_to_food_apps') {
+      for (const app of FOOD_APPS) draft[app.kolom] = Boolean(value)
+    } else if (kolomFoodApp.includes(field as string)) {
+      for (const app of FOOD_APPS) {
+        if (app.kolom !== field) draft[app.kolom] = foodAppAktif(base, app.kolom)
+      }
+      draft.apply_to_food_apps = adaFoodAppAktif(draft)
     }
 
     if (
@@ -857,17 +876,9 @@ function PromoModal({
             <div className="space-y-1.5">
               <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Harga normal per kanal</p>
               <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
-                {hargaNormalPerKanal(menu).map(b => {
-                  const ikut =
-                    b.kanal === 'offline'
-                      ? promo.apply_to_offline !== false
-                      : b.kanal === 'food_apps'
-                        ? Boolean(promo.apply_to_food_apps)
-                        : b.kanal === 'tiktok_go'
-                          ? tiktokGoAktif(promo)
-                          : Boolean(promo.sync_to_order_online)
+                {hargaNormalPerKanal(menu, promo).map(b => {
                   return (
-                    <li key={b.label} className={`flex items-baseline justify-between gap-3 px-3 py-2 ${ikut ? '' : 'opacity-50'}`}>
+                    <li key={b.label} className={`flex items-baseline justify-between gap-3 px-3 py-2 ${b.aktif ? '' : 'opacity-50'}`}>
                       <span className="min-w-0 text-xs font-semibold leading-snug text-slate-700">{b.label}</span>
                       <span className="shrink-0 text-sm font-bold tabular-nums text-slate-900">{rupiah(b.harga)}</span>
                     </li>

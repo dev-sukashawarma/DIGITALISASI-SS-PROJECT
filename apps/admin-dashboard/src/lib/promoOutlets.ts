@@ -99,6 +99,7 @@ export const PROMO_CONFIG_FIELDS = [
   'daily_schedule',
   'apply_to_food_apps',
   'apply_to_offline',
+  'pembulatan_harga',
   'apply_to_gofood',
   'apply_to_grabfood',
   'apply_to_shopeefood',
@@ -118,6 +119,8 @@ const normalizeConfigValue = (field: string, value: unknown): unknown => {
   if (field === 'apply_to_offline') return value !== false
   if (value === undefined || value === '') return null
   if (field === 'promo_name') return String(value ?? '').trim() || null
+  // Pembulatan: kosong / 0 sama-sama berarti tidak dibulatkan.
+  if (field === 'pembulatan_harga') return Number(value) > 0 ? Number(value) : null
   if (field === 'discount_value' || field === 'min_purchase' || field === 'usage_limit' || field === 'buy_quantity' || field === 'get_quantity') {
     return value === null ? null : Number(value)
   }

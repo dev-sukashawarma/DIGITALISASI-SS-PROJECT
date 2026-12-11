@@ -159,3 +159,23 @@ describe('saklar per Food App', () => {
     ])
   })
 })
+
+describe('pembulatan harga promo', () => {
+  const sapiJumbo = {
+    price: 43000,
+    channel_prices: { gofood: 63000, grabfood: 63000, shopeefood: 63000, tiktokgo: 58000 },
+  }
+  it('dibulatkan ke atas per kanal, sama dengan POS', () => {
+    const baris = hargaPromoPerKanal(sapiJumbo, {
+      apply_to_offline: true, apply_to_food_apps: true, discount_type: 'percentage', discount_value: 12, pembulatan_harga: 500,
+    })
+    expect(baris).toEqual([
+      { label: 'Kasir Toko', hargaAwal: 43000, hargaPromo: 38000 },
+      { label: 'GoFood, GrabFood, ShopeeFood', hargaAwal: 63000, hargaPromo: 55500 },
+      { label: 'TikTok Go', hargaAwal: 58000, hargaPromo: 51500 },
+    ])
+  })
+  it('tanpa pembulatan tetap apa adanya', () => {
+    expect(hitungHargaPromo(63000, { discount_type: 'percentage', discount_value: 12, pembulatan_harga: null })).toBe(55440)
+  })
+})

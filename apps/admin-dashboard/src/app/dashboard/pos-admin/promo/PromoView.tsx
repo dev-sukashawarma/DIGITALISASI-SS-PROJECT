@@ -129,6 +129,7 @@ export default function PromoView({ initialMenuItems, initialOutlets, initialPro
     daily_schedule: [],
     apply_to_food_apps: false,
     apply_to_offline: true,
+    pembulatan_harga: null,
     apply_to_gofood: false,
     apply_to_grabfood: false,
     apply_to_shopeefood: false,
@@ -167,6 +168,7 @@ export default function PromoView({ initialMenuItems, initialOutlets, initialPro
             apply_to_grabfood: false,
             apply_to_shopeefood: false,
             apply_to_tiktok_go: false,
+            pembulatan_harga: null,
             // Beli X Gratis Y hanya bisa di kasir POS.
             apply_to_offline: true,
             sync_to_order_online: false,

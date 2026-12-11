@@ -137,6 +137,7 @@ export async function savePromosAction(
       }
       // Fitur ini hanya untuk transaksi POS kasir; jangan percaya state form saja.
       p.apply_to_food_apps = false
+      p.apply_to_offline = true
       p.sync_to_order_online = false
       p.min_purchase = null
       p.discount_value = 0.01
@@ -165,6 +166,12 @@ export async function savePromosAction(
           }
         }
       }
+    if (p.discount_type !== 'buy_one_get_one') {
+      const diKasir = p.apply_to_offline !== false
+      if (!diKasir && !p.apply_to_food_apps && !p.sync_to_order_online) {
+        return { success: false, error: `${labelOf(p)}: pilih minimal satu kanal penjualan (Kasir Toko, Food Apps, atau Order Website).` }
+      }
+    }
     const scheduleError = validateSchedule(p)
     if (scheduleError) return { success: false, error: `${labelOf(p)}: ${scheduleError}` }
     const hasDailySchedule = Array.isArray(p.daily_schedule) && p.daily_schedule.length > 0
@@ -295,8 +302,9 @@ export async function savePromosAction(
               end_time: String(row?.end_time || ''),
             }))
           : [],
-        apply_to_food_apps: p.discount_type === 'buy_one_get_one' ? false : (p.apply_to_food_apps || false)
-        ,promo_name: String(p.promo_name || '').trim() || null,
+        apply_to_food_apps: p.discount_type === 'buy_one_get_one' ? false : (p.apply_to_food_apps || false),
+        apply_to_offline: p.discount_type === 'buy_one_get_one' ? true : p.apply_to_offline !== false,
+        promo_name: String(p.promo_name || '').trim() || null,
         buy_quantity: p.discount_type === 'buy_one_get_one' ? Number(p.buy_quantity) : 1,
         get_quantity: p.discount_type === 'buy_one_get_one' ? Number(p.get_quantity) : 1,
         is_accumulative: p.discount_type === 'buy_one_get_one' ? Boolean(p.is_accumulative) : false,

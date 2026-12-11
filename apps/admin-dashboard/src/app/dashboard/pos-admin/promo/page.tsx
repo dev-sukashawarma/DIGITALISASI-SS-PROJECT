@@ -27,7 +27,7 @@ export default async function AdminPromoPage() {
   const [menuRes, outletsRes, ooPromosRes] = await Promise.all([
     supabase
       .from('menu_items')
-      .select('id, name, price, image_url, outlet_id, is_package, category_id, categories(name)')
+      .select('id, name, price, channel_prices, image_url, outlet_id, is_package, category_id, categories(name)')
       .eq('is_available', true)
       .order('sort_order'),
     supabase
@@ -52,6 +52,7 @@ export default async function AdminPromoPage() {
     id: item.id,
     name: item.name,
     price: item.price,
+    channel_prices: item.channel_prices ?? null,
     image_url: item.image_url,
     outlet_id: item.outlet_id,
     is_package: item.is_package,
@@ -67,7 +68,7 @@ export default async function AdminPromoPage() {
     const promoRes = await supabase
       .from('outlet_promos')
       .select(
-        'id, outlet_id, scope, menu_item_id, discount_type, discount_value, is_active, is_assigned, min_purchase, usage_limit, current_usage, quota_scope, quota_pool_id, start_date, end_date, daily_start_time, daily_end_time, daily_schedule, apply_to_food_apps, promo_name, buy_quantity, get_quantity, is_accumulative, reward_menu_item_id, excluded_menu_item_ids',
+        'id, outlet_id, scope, menu_item_id, discount_type, discount_value, is_active, is_assigned, min_purchase, usage_limit, current_usage, quota_scope, quota_pool_id, start_date, end_date, daily_start_time, daily_end_time, daily_schedule, apply_to_food_apps, apply_to_offline, promo_name, buy_quantity, get_quantity, is_accumulative, reward_menu_item_id, excluded_menu_item_ids',
       )
       .in('outlet_id', outletIds)
 

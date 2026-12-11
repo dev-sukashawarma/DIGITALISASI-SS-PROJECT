@@ -11,6 +11,7 @@ import { getPromoStatus, validateSchedule } from '@/lib/promoSchedule'
 import { findPromoOutletOverlaps, promoOutletKey, resolvePromoOutletIds } from '@/lib/promoOutlets'
 import { enforceGlobalPromoExclusions } from '@/lib/promoEligibility'
 import { legacyRewardMenuId } from '@/lib/promoReward'
+import { hargaPromoPerKanal } from '@/lib/hargaPromoPerKanal'
 import { savePromosAction } from './actions'
 import PromoEditor, { PromoTicket } from './PromoEditor'
 import PromoRiwayat from './PromoRiwayat'
@@ -127,6 +128,7 @@ export default function PromoView({ initialMenuItems, initialOutlets, initialPro
     end_date: null,
     daily_schedule: [],
     apply_to_food_apps: false,
+    apply_to_offline: true,
     sync_to_order_online: false,
     promo_name: '',
     buy_quantity: 1,
@@ -157,6 +159,8 @@ export default function PromoView({ initialMenuItems, initialOutlets, initialPro
             discount_value: 0.01,
             min_purchase: null,
             apply_to_food_apps: false,
+            // Beli X Gratis Y hanya bisa di kasir POS.
+            apply_to_offline: true,
             sync_to_order_online: false,
             buy_quantity: base.buy_quantity ?? 1,
             get_quantity: base.get_quantity ?? 1,
@@ -670,10 +674,10 @@ function MenuPromoCard({
   const isBxgy = promo.discount_type === 'buy_one_get_one'
   // Status bergantung jam browser, jadi pratinjau harga baru dihitung setelah mount.
   const showDiscount = mounted && !isBxgy && promo.is_active && promo.discount_value > 0 && status === 'berjalan'
-  const discounted =
-    promo.discount_type === 'nominal'
-      ? Math.max(0, menu.price - promo.discount_value)
-      : Math.max(0, menu.price - (menu.price * promo.discount_value) / 100)
+  // Kanal pertama yang menyala (Kasir Toko bila aktif, selain itu Food Apps…),
+  // dihitung dari harga kanal itu sendiri — sama dengan POS.
+  const kanalUtama = hargaPromoPerKanal(menu, promo)[0]
+  const discounted = kanalUtama?.hargaPromo ?? menu.price
 
   return (
     <article
@@ -692,8 +696,11 @@ function MenuPromoCard({
           <p className="line-clamp-2 min-h-[2.5rem] text-sm font-bold leading-tight text-slate-900">{menu.name}</p>
           {showDiscount ? (
             <p className="text-xs font-semibold">
-              <span className="text-slate-400 line-through">{rupiah(menu.price)}</span>{' '}
+              <span className="text-slate-400 line-through">{rupiah(kanalUtama?.hargaAwal ?? menu.price)}</span>{' '}
               <span className="text-emerald-700">{rupiah(discounted)}</span>
+              {kanalUtama && kanalUtama.label !== 'Kasir Toko' && (
+                <span className="block text-[11px] font-medium text-slate-600">{kanalUtama.label}</span>
+              )}
             </p>
           ) : (
             <p className="text-xs font-semibold text-slate-500">{rupiah(menu.price)}</p>

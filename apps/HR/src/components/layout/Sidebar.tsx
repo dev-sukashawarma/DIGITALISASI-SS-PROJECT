@@ -5,7 +5,8 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { ChevronDown, LogOut } from 'lucide-react'
 import { useAuth } from '@suka/auth'
-import { NAV_GROUPS, isItemActive, resolvePortalUrl } from './navConfig'
+import { NAV_GROUPS, isItemActive, resolvePortalUrl, saringNavGroups } from './navConfig'
+import { useRole } from './RoleContext'
 import { useLeaveNotifications } from '@/hooks/useLeaveNotifications'
 import { usePengingatAset } from '@/hooks/usePengingatAset'
 import { ConfirmLogoutDialog } from './ConfirmLogoutDialog'
@@ -23,7 +24,8 @@ export const Sidebar = () => {
   }
 
   const isDeveloper = outletStaff?.role?.toLowerCase() === 'developer'
-  const filteredNavGroups = NAV_GROUPS.map((g) => ({
+  const { bolehLihatGaji } = useRole()
+  const filteredNavGroups = saringNavGroups(NAV_GROUPS, bolehLihatGaji).map((g) => ({
     ...g,
     items: g.items.filter((item) => {
       if (item.href === '/eom-closing' && !isDeveloper) {

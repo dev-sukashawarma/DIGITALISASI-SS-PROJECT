@@ -1,7 +1,7 @@
 'use server'
 
 import { createClient } from '@supabase/supabase-js'
-import { requireRole } from '@/lib/authz'
+import { requireIzinGaji } from '@/lib/authz'
 import type { ParsedStaffRow } from '@/lib/parseStaffCsv'
 
 function getAdminSupabase() {
@@ -22,7 +22,7 @@ export async function bulkImportStaffAction(
   rows: ParsedStaffRow[],
   options?: { updateExisting?: boolean; defaultPassword?: string; syncPayrollMonth?: number; syncPayrollYear?: number }
 ): Promise<BulkImportSummary> {
-  await requireRole(['admin', 'owner', 'admin_hr'])
+  await requireIzinGaji() // impor memuat gaji, rekening & status bayar
 
   const admin = getAdminSupabase()
   const updateExisting = options?.updateExisting ?? true

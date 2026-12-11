@@ -2,6 +2,8 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react'
 import { useAuth } from '@suka/auth'
+import { createClient } from '@/lib/supabase'
+import { punyaIzinGaji } from '@/lib/izinGaji'
 
 type Role = 'ADMIN_HR' | 'OWNER' | 'ADMIN' | 'DEVELOPER'
 
@@ -9,6 +11,10 @@ interface RoleContextType {
   role: Role
   outletId: string | null
   staffName: string
+  /** Boleh melihat & mengubah data gaji (payroll, kasbon, staff_financials). */
+  bolehLihatGaji: boolean
+  /** false selama izin gaji masih dimuat dari DB. */
+  izinGajiSiap: boolean
 }
 
 const RoleContext = createContext<RoleContextType | undefined>(undefined)
@@ -17,6 +23,33 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
   const { outletStaff, loading } = useAuth()
   const [role, setRole] = useState<Role | null>(null)
   const [outletId, setOutletId] = useState<string | null>(null)
+  const [bolehLihatGaji, setBolehLihatGaji] = useState(false)
+  const [izinGajiSiap, setIzinGajiSiap] = useState(false)
+
+  useEffect(() => {
+    if (!outletStaff?.id || !outletStaff.role) return
+    let batal = false
+    const supabase = createClient()
+    supabase
+      .from('outlet_staff')
+      .select('boleh_lihat_gaji')
+      .eq('id', outletStaff.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (batal) return
+        setIzinGajiSiap(true)
+        setBolehLihatGaji(
+          punyaIzinGaji({
+            role: outletStaff.role,
+            status: outletStaff.status,
+            boleh_lihat_gaji: (data as { boleh_lihat_gaji?: boolean } | null)?.boleh_lihat_gaji ?? false,
+          }),
+        )
+      })
+    return () => {
+      batal = true
+    }
+  }, [outletStaff?.id, outletStaff?.role, outletStaff?.status])
 
   useEffect(() => {
     if (loading) return
@@ -58,7 +91,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <RoleContext.Provider value={{ role, outletId, staffName: outletStaff?.name || 'Staff' }}>
+    <RoleContext.Provider value={{ role, outletId, staffName: outletStaff?.name || 'Staff', bolehLihatGaji, izinGajiSiap }}>
       {children}
     </RoleContext.Provider>
   )

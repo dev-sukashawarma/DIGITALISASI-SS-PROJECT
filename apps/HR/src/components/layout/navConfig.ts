@@ -26,6 +26,8 @@ export type NavItem = {
   label: string
   shortLabel?: string
   icon: LucideIcon
+  /** Halaman berisi data gaji: hanya tampil bila `bolehLihatGaji`. */
+  butuhIzinGaji?: true
 }
 
 export type NavGroup = {
@@ -66,16 +68,16 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: FileCheck,
     items: [
       { href: '/perizinan/izin', label: 'Izin & Cuti', shortLabel: 'Izin', icon: CalendarHeart },
-      { href: '/perizinan/kasbon', label: 'Kasbon & Pinjaman', shortLabel: 'Kasbon', icon: CreditCard },
+      { href: '/perizinan/kasbon', label: 'Kasbon & Pinjaman', shortLabel: 'Kasbon', icon: CreditCard, butuhIzinGaji: true },
     ],
   },
   {
     title: 'Kompensasi',
     icon: Banknote,
     items: [
-      { href: '/eom-closing', label: 'EOM Closing HUB', shortLabel: 'EOM Closing', icon: FileCheck },
-      { href: '/payroll', label: 'Payroll & Slip Gaji', shortLabel: 'Payroll', icon: Banknote },
-      { href: '/crew-bonus', label: 'Bonus & Insentif Penjualan', shortLabel: 'Bonus Insentif', icon: Sparkles },
+      { href: '/eom-closing', label: 'EOM Closing HUB', shortLabel: 'EOM Closing', icon: FileCheck, butuhIzinGaji: true },
+      { href: '/payroll', label: 'Payroll & Slip Gaji', shortLabel: 'Payroll', icon: Banknote, butuhIzinGaji: true },
+      { href: '/crew-bonus', label: 'Bonus & Insentif Penjualan', shortLabel: 'Bonus Insentif', icon: Sparkles, butuhIzinGaji: true },
     ],
   },
 
@@ -104,6 +106,13 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
 ]
+
+/** Membuang item yang butuh izin gaji bila pengguna tidak punya izin, lalu grup yang kosong. */
+export function saringNavGroups(groups: NavGroup[], bolehLihatGaji: boolean): NavGroup[] {
+  return groups
+    .map((g) => ({ ...g, items: g.items.filter((item) => bolehLihatGaji || !item.butuhIzinGaji) }))
+    .filter((g) => g.items.length > 0)
+}
 
 export const ALL_NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items)
 

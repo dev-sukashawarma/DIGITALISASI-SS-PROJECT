@@ -1,7 +1,7 @@
 'use server'
 
 import { createClient } from '@supabase/supabase-js'
-import { requireRole } from '@/lib/authz'
+import { requireIzinGaji, requireRole } from '@/lib/authz'
 import { sendWahaFile, sendWahaText } from '@/lib/waha'
 import { mimeTypeFromProofPath, pesanBuktiTransferKasbon } from '@/lib/whatsappKasbon'
 
@@ -25,7 +25,8 @@ export async function getKasbonProofSignedUrls(
   paths: string[],
 ): Promise<{ ok: true; urls: Record<string, string> } | { ok: false; error: string }> {
   try {
-    await requireRole(KASBON_PROOF_ROLES)
+    const { role: perannya } = await requireRole(KASBON_PROOF_ROLES)
+    if (perannya === 'admin_hr') await requireIzinGaji()
 
     const cleanPaths = [...new Set(
       paths
@@ -81,7 +82,8 @@ export async function sendKasbonProofWaha(
   customNote?: string,
 ): Promise<{ ok: true; messageId?: string } | { ok: false; error: string }> {
   try {
-    await requireRole(KASBON_PROOF_ROLES)
+    const { role: perannya } = await requireRole(KASBON_PROOF_ROLES)
+    if (perannya === 'admin_hr') await requireIzinGaji()
 
     const db = adminDb()
     const { data: row, error: rowErr } = await db

@@ -1,7 +1,8 @@
 'use server'
 
 import { createClient } from '@supabase/supabase-js'
-import { requireRole } from '@/lib/authz'
+import { requireIzinGaji, requireRole } from '@/lib/authz'
+import { adaFieldGaji } from '@/lib/izinGaji'
 import type { StaffFormValues } from '@/lib/types'
 import { DEFAULT_PAYROLL_ALLOCATION, normalizePayrollAllocations, payrollAllocationError } from '@/lib/payrollAllocation'
 
@@ -25,6 +26,7 @@ function getAdminSupabase() {
 export async function createStaffSync(values: StaffFormValues): Promise<{ ok: boolean; staff_id?: string; error?: string }> {
   try {
     const authUser = await requireRole(['admin', 'owner', 'admin_hr'])
+    if (adaFieldGaji(values as unknown as Record<string, unknown>)) await requireIzinGaji()
 
     const admin = getAdminSupabase()
   
@@ -233,6 +235,7 @@ export async function updateStaffSync(vars: { staff_id: string } & Partial<Staff
     const admin = getAdminSupabase()
     const { staff_id, ...values } = vars
     if (!staff_id) return { ok: false, error: 'ID staf tidak valid' }
+    if (adaFieldGaji(values as unknown as Record<string, unknown>)) await requireIzinGaji()
 
     const KANTOR_PUSAT_ID = 'ffffffff-ffff-ffff-ffff-ffffffffffff'
 
@@ -520,7 +523,7 @@ export async function updateStaffSync(vars: { staff_id: string } & Partial<Staff
 
 export async function toggleStaffBonusEligibility(staffId: string, isBonusEligible: boolean): Promise<{ ok: boolean; error?: string }> {
   try {
-    await requireRole(['admin', 'owner', 'admin_hr'])
+    await requireIzinGaji()
     const admin = getAdminSupabase()
     const { error } = await admin
       .from('outlet_staff')
@@ -790,7 +793,7 @@ export async function getStaffSettlementPreview(
   resignDate: string
 ): Promise<{ ok: boolean; data?: SettlementCalculationPreview; error?: string }> {
   try {
-    await requireRole(['admin', 'owner', 'admin_hr'])
+    await requireIzinGaji()
     if (!staffId) return { ok: false, error: 'ID staf tidak valid' }
 
     const admin = getAdminSupabase()
@@ -919,6 +922,7 @@ export async function deactivateStaffWithSettlementAction(params: {
 }): Promise<{ ok: boolean; message: string; error?: string }> {
   try {
     const authUser = await requireRole(['admin', 'owner', 'admin_hr'])
+    if (params.createDraftSlip || params.settlementDraft) await requireIzinGaji()
     if (!params.staffId) return { ok: false, message: 'ID staf tidak valid', error: 'ID staf tidak valid' }
 
     const admin = getAdminSupabase()

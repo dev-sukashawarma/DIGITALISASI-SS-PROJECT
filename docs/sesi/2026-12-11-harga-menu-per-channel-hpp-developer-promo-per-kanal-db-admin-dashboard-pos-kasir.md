@@ -1,0 +1,35 @@
+# Session 2026-12-11: Harga menu per channel, HPP terbaca developer, promo per kanal (DB + admin-dashboard + pos-kasir)
+
+## Masalah
+1. Modal Edit Menu (admin) menaruh Harga Offline (POS) & Harga Coret di tab Info Dasar, terpisah dari harga channel lain.
+2. Tab Resep & HPP menampilkan HPP ±Rp 74 dan margin "99,8% SEHAT" untuk Original Sapi Jumbo.
+3. Editor promo POS tidak bisa membuat promo "Food Apps saja": promo selalu berlaku di kasir offline, Food Apps & Order Website hanya bisa ditambahkan.
+
+## Keputusan user
+- Harga Kasir + Harga Coret pindah ke tab Channel & Outlet (baris Kasir Toko). Harga Coret **disembunyikan default** (tautan "+ Tambah harga coret"), bukan dihapus — masih dipakai POS, website (`compare_price`), dan marcom.
+- Tombol "± Ubah %" di tiap kolom harga, hasil dibulatkan ke Rp 500, baru berubah setelah "Terapkan".
+- Promo: kanal Kasir Toko / Food Apps / Order Website dipilih mandiri. Diskon mengikuti harga tiap channel.
+
+## Yang diubah
+- `20261211100000_bbh_read_developer.sql` (**applied** lewat `ALTER POLICY` + distempel): `bbh_read` di `bahan_baku_harga` menambah peran `developer`. Akar masalah #2: developer dipetakan ke ADMIN di app (`RoleContext`), tapi RLS hanya admin/owner/kitchen/purchasing/admin_finance → 0 baris harga. Diverifikasi: developer 71 baris, leader tetap 0.
+- `20261211110000_promo_kanal_kasir_offline.sql` (**applied** + distempel): kolom `outlet_promos.apply_to_offline boolean NOT NULL DEFAULT true` (370/370 promo lama = true), CHECK `outlet_promos_bxgy_wajib_kasir`, dan `CREATE OR REPLACE TRIGGER` untuk `trg_riwayat_promo_ubah` + `kb_cs_promo_ubah` (kolom baru ikut daftar WHEN). Diuji rollback: riwayat mencatat perubahan kanal; BxGy dengan kasir mati ditolak.
+- admin-dashboard menu: `MenuFormModal.tsx` (harga di tab Channel, harga coret tersembunyi, peringatan **BELUM AKURAT** bila ada bahan Rp 0), `UbahHargaPersen.tsx` (baru), `MenuView.tsx` (galat harga → tab Channel), `menu/page.tsx` (harga **master** `bahan_baku_harga` diutamakan; SKU hanya cadangan — SKU SAOS CABE/SAOS TOMAT Rp 35.000 jauh di bawah master).
+- pos-kasir: `promoBerlakuDiKanal()` + `isFoodAppChannel()` di `lib/promo-calculator.ts`; kalkulator menyaring promo per kanal; route `walk-in`, `checkout` (kiosk), `orders/manual` menyaring promo **sebelum** menghitung harga & mencatat `appliedPromoIds` (kuota); `usePromos` menyaring lencana/label untuk konteks offline; order-manual mengirim kanal aktif ke `getPromoForMenu`.
+- admin-dashboard promo: toggle Kasir Toko (Walk-in & Kiosk), validasi minimal satu kanal, ringkasan "Berlaku di: …", `apply_to_offline` di `PROMO_CONFIG_FIELDS`, pratinjau harga per kanal (`lib/hargaPromoPerKanal.ts`, meniru `resolveBasePrice` + pembulatan POS; Order Website = harga menu karena sinkron `base_price = price`).
+
+## Gotcha
+- **Konektor Supabase MCP menolak SQL ber-`DROP`** (juga `apply_migration`), walau user setuju. Ganti policy dengan `ALTER POLICY`, trigger dengan `CREATE OR REPLACE TRIGGER`.
+- **POS sudah menghitung diskon dari harga channel** (`resolveBasePrice`): yang dulu salah hanya pratinjau admin.
+- `MenuFormModal` punya `if (!open) return null` — hook (`useState`) wajib di atasnya (pola crash React #310).
+- `kb_cs_ambil` menyaring menu ber-`strike_price` dari pengetahuan bot CS ("harga coret = deal TikTok").
+
+## Verifikasi
+- pos-kasir `promo-calculator.test.ts` 31/31 (6 uji kanal baru); tsc bersih kecuali 2 galat `.next/dev/types` basi.
+- admin-dashboard: uji promo 66/66, `hargaPromoPerKanal.test.ts` baru; tsc bersih.
+- Belum dicoba di browser / mesin kasir.
+
+## Sisa pekerjaan
+- Editor promo **marcom** (`apps/marcom/.../menu/promo`) belum punya toggle kanal kasir (aman: tidak menulis kolomnya, insert baru default true).
+- `kb_cs_ambil` belum tahu `apply_to_offline` — bot CS bisa menyebut promo khusus Food Apps berlaku di toko.
+- Migration rendydev404 `20300244000000_bbh_allow_manager_read.sql` & `20300251000000_allow_developer_marcom_edit_menu_prices.sql` belum pernah di-apply — perlu konfirmasi pemiliknya (perluasan baca harga beli ke RM/AM adalah keputusan terpisah).
+- Data SKU SAOS CABE & SAOS TOMAT (Rp 35.000) tidak sesuai master; 12 menu punya harga coret ≤ harga jual (coretan tak tampil).

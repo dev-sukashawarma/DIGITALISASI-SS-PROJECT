@@ -13,14 +13,14 @@ Branch `feat/entitas-payroll`. Rencana: `docs/plans/2026-12-11-entitas-pt-payrol
 8. Slip menyebut nama PT; ada ekspor per PT; finalisasi tetap sekali sebulan untuk semua PT.
 9. **Kasbon (sementara):** karyawan non-SPB tidak bisa mengajukan kasbon baru. Pencairan gaji dari rekening SS hanya slip SPB.
 
-## Migration (BELUM di-apply — tunggu persetujuan user)
+## Migration (APPLIED ke produksi 11 Des 2026, disetujui user; terstempel di schema_migrations)
 | Berkas | Isi |
 |---|---|
 | `20261211150000_entitas_pt.sql` | tabel `entitas` + kunci nama SPB, `outlet_staff.entitas_id`, `payroll_records.entitas_id`, trigger pengisi `payroll_allocations` (100% PT) di `staff_financials` & slip draft, penugasan per nama, backfill riwayat, Gian → KANTOR PUSAT |
 | `20261211150100_akses_gaji_per_orang.sql` | `boleh_lihat_gaji`, patch `can_read_payroll`/`can_write_payroll`, RLS `staff_financials`, penjaga kolom PT/izin, `outlet_staff_riwayat` |
 | `20261211150200_kasbon_cair_hanya_spb.sql` | tolak kasbon non-SPB, `disburse_payroll` hanya slip SPB |
 
-Uji: `supabase/verifikasi/entitas_pt/t1_entitas.sql`, `t2_akses_gaji.sql`, `t3_kasbon_cair.sql` — jalankan di SQL editor **setelah** migration; harapan: error `Tn LULUS` (transaksi dibatalkan, tidak ada yang tersimpan). Konektor Supabase sesi ini read-only, jadi belum teruji di DB.
+Uji: `supabase/verifikasi/entitas_pt/t1_entitas.sql`, `t2_akses_gaji.sql`, `t3_kasbon_cair.sql` — **ketiganya LULUS di produksi** setelah apply (error `Tn LULUS`, transaksi dibatalkan). Apply lewat `supabase db query --linked -f` dari repo utama (worktree tidak ter-link), tiap berkas dibungkus `BEGIN/COMMIT`.
 
 **Urutan deploy:** migration dulu → merge ke `main` (auto-deploy HR & finance) → baru HR men-generate payroll Desember. Kalau app ter-deploy sebelum migration, halaman `/staff` dan `/payroll` HR error (kolom/relasi `entitas` belum ada).
 

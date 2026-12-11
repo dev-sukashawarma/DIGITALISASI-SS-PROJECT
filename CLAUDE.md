@@ -99,6 +99,9 @@ Automated: outlet A surplus + outlet B kritis pada item sama → suggest transfe
 ### 3. Waste & Shrinkage Dashboard
 Laporan waste/rejected/opname negatif per outlet, per kategori, trends.
 
+### 4. Promo POS di Aplikasi Pelanggan (kanal "Aplikasi")
+Promo `outlet_promos` belum menjangkau aplikasi pelanggan: `retail-gateway` (katalog, `checkout/validate`, `orders`) hanya memakai `channel_prices.aplikasi` + voucher. Butuh: saklar kanal Aplikasi di editor promo; gateway menghitung harga promo dengan rumus kanal + `bulatkanHargaPromo` dan mencatat kuota; harga coret di Android & iOS (satu PR, rilis build). Keputusan owner dulu: promo boleh digabung voucher atau tidak. ([2026-12-11](docs/sesi/2026-12-11-harga-menu-per-channel-hpp-developer-promo-per-kanal-db-admin-dashboard-pos-kasir.md))
+
 ---
 
 ## Common Commands

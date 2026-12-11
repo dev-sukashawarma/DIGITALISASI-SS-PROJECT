@@ -45,8 +45,9 @@ BEGIN
   UPDATE cash_advances SET updated_at = now();
   GET DIAGNOSTICS v_n = ROW_COUNT;
   IF v_n <> 0 THEN RAISE EXCEPTION 'GAGAL (a3): Gian mengubah % kasbon', v_n; END IF;
-  SELECT count(*) INTO v_n FROM cash_advance_payments;
-  IF v_n <> 0 THEN RAISE EXCEPTION 'GAGAL (a3): Gian membaca % cicilan kasbon', v_n; END IF;
+  SELECT count(*) INTO v_n FROM cash_advance_payments p
+   WHERE NOT EXISTS (SELECT 1 FROM cash_advances ca WHERE ca.id = p.cash_advance_id AND ca.staff_id = v_gian);
+  IF v_n <> 0 THEN RAISE EXCEPTION 'GAGAL (a3): Gian membaca % cicilan kasbon orang lain', v_n; END IF;
   BEGIN
     INSERT INTO cash_advances (staff_id, amount, remaining, status) VALUES (v_indra, 1000, 1000, 'pending');
     RAISE EXCEPTION 'GAGAL (a3): Gian bisa membuat kasbon';

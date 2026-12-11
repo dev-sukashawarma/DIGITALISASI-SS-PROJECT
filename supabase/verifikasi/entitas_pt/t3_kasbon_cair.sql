@@ -10,7 +10,7 @@ BEGIN
   SELECT s.id INTO v_spb_staf FROM outlet_staff s JOIN entitas e ON e.id = s.entitas_id
    WHERE e.kode = 'SPB' AND s.role = 'crew' AND s.status = 'active' ORDER BY s.name LIMIT 1;
   SELECT id INTO v_admin FROM outlet_staff WHERE role = 'admin' AND status = 'active' LIMIT 1;
-  SELECT id INTO v_loc FROM cash_locations ORDER BY id LIMIT 1;
+  SELECT id INTO v_loc FROM cash_location ORDER BY id LIMIT 1;
   IF v_darin IS NULL OR v_rendy IS NULL OR v_spb_staf IS NULL OR v_admin IS NULL OR v_loc IS NULL THEN
     RAISE EXCEPTION 'GAGAL: fixture';
   END IF;

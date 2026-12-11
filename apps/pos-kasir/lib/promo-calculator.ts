@@ -26,6 +26,11 @@ export interface BasePromo {
    * IndexedDB yang belum punya kolom ini tetap berperilaku seperti dulu.
    */
   apply_to_offline?: boolean | null;
+  /**
+   * Berlaku di TikTok Go. Kolom baru (Des 2026); null/undefined = ikut
+   * apply_to_food_apps (perilaku lama, saat TikTok Go masih bagian Food Apps).
+   */
+  apply_to_tiktok_go?: boolean | null;
   buy_quantity?: number;
   get_quantity?: number;
   /**
@@ -45,24 +50,34 @@ export function isScheduledPromo(promo: BasePromo): boolean {
   return Boolean(promo.start_date || promo.end_date || promo.daily_start_time || promo.daily_end_time);
 }
 
-const FOOD_APP_CHANNELS = ['gofood', 'grabfood', 'shopeefood', 'tiktok', 'tiktokgo'];
+const FOOD_APP_CHANNELS = ['gofood', 'grabfood', 'shopeefood', 'tiktok', 'tiktokgo', 'tiktok_go'];
+const TIKTOK_GO_CHANNELS = ['tiktok', 'tiktokgo', 'tiktok_go'];
 
 export function isFoodAppChannel(salesSource?: string | null): boolean {
   return salesSource ? FOOD_APP_CHANNELS.includes(salesSource.toLowerCase()) : false;
 }
 
+export function isTiktokGoChannel(salesSource?: string | null): boolean {
+  return salesSource ? TIKTOK_GO_CHANNELS.includes(salesSource.toLowerCase()) : false;
+}
+
 /**
  * Promo ini boleh dipakai di kanal penjualan tsb?
- * - Food Apps (GoFood, GrabFood, ShopeeFood, TikTok) → apply_to_food_apps.
+ * - TikTok Go → apply_to_tiktok_go (null/undefined = ikut apply_to_food_apps).
+ * - Food Apps lain (GoFood, GrabFood, ShopeeFood) → apply_to_food_apps.
  * - Selain itu (walk-in, kiosk, order manual offline) → apply_to_offline
  *   (null/undefined dianggap true: perilaku lama, promo selalu berlaku di kasir).
  * Dipakai kalkulator harga DAN route server yang mencatat promo terpakai,
  * supaya kuota tidak terpotong oleh promo yang tidak berlaku di kanal itu.
  */
 export function promoBerlakuDiKanal(
-  promo: Pick<BasePromo, 'apply_to_food_apps' | 'apply_to_offline'>,
+  promo: Pick<BasePromo, 'apply_to_food_apps' | 'apply_to_offline' | 'apply_to_tiktok_go'>,
   salesSource?: string | null
 ): boolean {
+  if (isTiktokGoChannel(salesSource)) {
+    const tiktok = promo.apply_to_tiktok_go;
+    return tiktok === null || tiktok === undefined ? Boolean(promo.apply_to_food_apps) : tiktok;
+  }
   if (isFoodAppChannel(salesSource)) return Boolean(promo.apply_to_food_apps);
   return promo.apply_to_offline !== false;
 }
@@ -178,7 +193,7 @@ export function calculateItemPrice(
 
   // Global promo berlaku untuk semua item KECUALI yang dikecualikan admin,
   // asalkan di dalam jadwal & kuota. Menu yang dikecualikan jatuh ke promo per item.
-  if (globalPromo && !isMenuExcludedFromPromo(globalPromo, menuId) && (!isFoodApp || globalPromo.apply_to_food_apps)) {
+  if (globalPromo && !isMenuExcludedFromPromo(globalPromo, menuId)) {
     if (!isPromoEligible(globalPromo, now)) {
       // Belum mulai / sudah lewat / kuota habis → jatuh ke promo per item.
     } else {
@@ -204,7 +219,7 @@ export function calculateItemPrice(
   // Buy X Get Y menambahkan line hadiah di jalur checkout/POS; harga unit
   // berbayar tidak pernah didiskon oleh kalkulator harga.
   if (promo.discount_type === 'buy_one_get_one') return basePrice;
-  if (isFoodApp && !promo.apply_to_food_apps) return basePrice;
+  // Kanal (Food Apps / TikTok Go / kasir) sudah disaring lewat kanalPromos.
 
   // isPromoEligible sudah dipanggil saat membangun itemPromos di atas,
   // sehingga promo di sini pasti sudah lolos jadwal & kuota.

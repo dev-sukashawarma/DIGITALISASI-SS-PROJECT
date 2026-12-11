@@ -58,6 +58,29 @@ export function hitungHargaPromo(acuan: number, promo: Pick<KanalPromo, 'discoun
   return acuan
 }
 
+export type BarisHargaNormal = {
+  kanal: 'offline' | 'food_apps' | 'website'
+  label: string
+  harga: number
+}
+
+/**
+ * Harga normal (sebelum promo) di semua kanal, untuk panel info menu.
+ * Food Apps berharga sama digabung satu baris.
+ */
+export function hargaNormalPerKanal(menu: MenuHarga): BarisHargaNormal[] {
+  const hargaMenu = angka(menu.price) ?? 0
+  const baris: BarisHargaNormal[] = [{ kanal: 'offline', label: 'Kasir Toko', harga: hargaMenu }]
+  const grup = new Map<number, string[]>()
+  for (const app of FOOD_APPS) {
+    const acuan = hargaAcuanKanal(menu, app.slug, app.alias)
+    grup.set(acuan, [...(grup.get(acuan) || []), app.nama])
+  }
+  for (const [harga, nama] of grup) baris.push({ kanal: 'food_apps', label: nama.join(', '), harga })
+  baris.push({ kanal: 'website', label: 'Order Website', harga: hargaMenu })
+  return baris
+}
+
 /**
  * Baris pratinjau untuk kanal yang menyala. Food Apps berharga sama digabung
  * jadi satu baris ("GoFood, GrabFood, ShopeeFood"), yang berbeda dipisah.

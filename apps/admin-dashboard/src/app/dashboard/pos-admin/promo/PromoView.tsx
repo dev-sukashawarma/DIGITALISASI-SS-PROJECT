@@ -11,7 +11,7 @@ import { getPromoStatus, validateSchedule } from '@/lib/promoSchedule'
 import { findPromoOutletOverlaps, promoOutletKey, resolvePromoOutletIds } from '@/lib/promoOutlets'
 import { enforceGlobalPromoExclusions } from '@/lib/promoEligibility'
 import { legacyRewardMenuId } from '@/lib/promoReward'
-import { hargaPromoPerKanal } from '@/lib/hargaPromoPerKanal'
+import { hargaNormalPerKanal, hargaPromoPerKanal } from '@/lib/hargaPromoPerKanal'
 import { savePromosAction } from './actions'
 import PromoEditor, { PromoTicket } from './PromoEditor'
 import PromoRiwayat from './PromoRiwayat'
@@ -848,8 +848,28 @@ function PromoModal({
               <div className="min-w-0 md:mt-4">
                 <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Promo per menu</p>
                 <h2 className="font-display text-2xl leading-tight tracking-wide text-suka-brown">{menu.name}</h2>
-                <p className="mt-0.5 text-sm font-semibold text-slate-500">{rupiah(menu.price)}</p>
               </div>
+            </div>
+
+            {/* Harga normal per kanal; kanal yang tidak ikut promo diredupkan. */}
+            <div className="space-y-1.5">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Harga normal per kanal</p>
+              <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+                {hargaNormalPerKanal(menu).map(b => {
+                  const ikut =
+                    b.kanal === 'offline'
+                      ? promo.apply_to_offline !== false
+                      : b.kanal === 'food_apps'
+                        ? Boolean(promo.apply_to_food_apps)
+                        : Boolean(promo.sync_to_order_online)
+                  return (
+                    <li key={b.label} className={`flex items-baseline justify-between gap-3 px-3 py-2 ${ikut ? '' : 'opacity-50'}`}>
+                      <span className="min-w-0 text-xs font-semibold leading-snug text-slate-700">{b.label}</span>
+                      <span className="shrink-0 text-sm font-bold tabular-nums text-slate-900">{rupiah(b.harga)}</span>
+                    </li>
+                  )
+                })}
+              </ul>
             </div>
 
             {/* Daftar varian: satu baris per kelompok outlet. */}

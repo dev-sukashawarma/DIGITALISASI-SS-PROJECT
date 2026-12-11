@@ -7,12 +7,23 @@ tangan — jalankan ulang `python scripts/changelog/bangkitkan_changelog.py`.
 Konteks & keputusan di balik perubahan besar ada di [docs/sesi/](docs/sesi/README.md),
 desain di `docs/superpowers/specs/`, keputusan arsitektur di `docs/adr/`.
 
-Total 4251 perubahan.
+Total 4282 perubahan.
 
-## Desember 2026 (76)
+## Desember 2026 (107)
 
 ### admin-dashboard
 
+- 11 · **Perbaikan** — bilah simpan promo menutup sendiri sesudah tersimpan (`09144ea14`)
+- 11 · **Perbaikan** — kartu promo menampilkan harga per kanal, kanal, nama, dan jadwal promo (`74a3bfad8`)
+- 11 · **Baru** — opsi bulatkan harga promo ke atas (Rp 100/500/1.000) (`ec9270ac2`)
+- 11 · **Baru** — kanal promo Food Apps dipilih per aplikasi (`966d93a55`)
+- 11 · **Baru** — saklar kanal TikTok Go terpisah dari Food Apps di editor promo (`d8fe65455`)
+- 11 · **Baru** — TikTok Go selalu baris tersendiri di harga per kanal promo (`6793b5b91`)
+- 11 · **Baru** — editor promo menampilkan harga normal tiap kanal (`ffba68346`)
+- 11 · **Baru** — kanal promo dipilih mandiri dan pratinjau harga promo per channel (`99e8400ce`)
+- 11 · **Baru** — harga kasir di tab Channel & Outlet, harga coret tersembunyi, ubah harga persen, peringatan HPP belum akurat (`c2d10f665`)
+- 11 · **Perbaikan** — HPP menu memakai harga master bahan, SKU hanya cadangan (`ade58b061`)
+- 10 · **Perbaikan** — settlement platform tanpa pesanan POS tetap masuk laporan (`17536d4aa`)
 - 10 · **Perbaikan** — fee manajemen outlet belum BEP ikut tarif kontrak (Condet & Sukmajaya 5%) (`1792f308e`)
 - 10 · **Perbaikan** — closing November 2026 dari xlsx revisi owner (`a066734c9`)
 - 10 · **Perbaikan** — biaya Xendit pesanan website masuk potongan Laba Rugi (`1bdcc1238`)
@@ -49,6 +60,20 @@ Total 4251 perubahan.
 - 03 · **Baru** — halaman Siklus & Audit Bahan end-to-end (4 lensa, PDF/CSV) & rapikan format PDF opname HQ (`87d8de1ba`)
 - 03 · **Baru** — filter waktu riwayat opname, analisa selisih HQ, export PDF & mutasi bulanan HQ (`9056dac2b`)
 
+### db
+
+- 11 · **Perbaikan** — skrip uji entitas PT — cicilan kasbon milik sendiri & nama tabel cash_location (`d7764229d`)
+- 11 · **Perbaikan** — tutup celah izin gaji dari review akhir entitas PT (`da976a09b`)
+- 11 · **Baru** — kasbon & pencairan gaji hanya untuk karyawan PT Suka Profit Berkah (`53650fc7a`)
+- 11 · **Baru** — izin gaji per orang (boleh_lihat_gaji) + riwayat perubahan outlet_staff (`7f5736889`)
+- 11 · **Baru** — master entitas PT, 1 karyawan 1 PT, alokasi payroll ikut entitas (`04c8b45a5`)
+- 11 · **Baru** — kolom outlet_promos.pembulatan_harga (`0b5982b30`)
+- 11 · **Baru** — saklar promo per Food App (GoFood, GrabFood, ShopeeFood) (`3d7f7b29d`)
+- 11 · **Baru** — kolom outlet_promos.apply_to_tiktok_go, TikTok Go terpisah dari Food Apps (`e7d4d7956`)
+- 11 · **Baru** — kolom outlet_promos.apply_to_offline untuk kanal kasir toko (`7aedb2862`)
+- 11 · **Perbaikan** — peran developer boleh membaca harga bahan baku (bbh_read) (`d5506eb8a`)
+- 08 · **Perbaikan** — potong stok BOM paket ikut pilihan minuman dari catatan "Paket: ..." (`a2260b74d`)
+
 ### hermes
 
 - 04 · **Perbaikan** — meta.kelengkapan tidak salah "sebagian" saat catatan kosong (`84faf1f13`)
@@ -63,11 +88,30 @@ Total 4251 perubahan.
 
 ### finance
 
+- 11 · **Baru** — pencairan gaji hanya slip PT Suka Profit Berkah (`8ac5037b9`)
+- 10 · **Perbaikan** — biaya Xendit pesanan website masuk potongan Laba Rugi (`31b8bc1b1`)
 - 10 · **Baru** — kirim modal awal petty cash outlet baru tanpa dicatat sebagai pengeluaran (`1385d6d56`)
 - 10 · **Perbaikan** — salin aturan sisa hari gaji & outlet belum grand opening dari admin-dashboard (`fad5f019a`)
 - 04 · **Perbaikan** — samakan Laba Rugi finance dengan refactor admin-dashboard (`4aa025967`)
 - 04 · **Baru** — Perlu Dibeli dihitung di server + banner di dashboard (`18ec1ca3f`)
 - 04 · **Perbaikan** — sinkronkan komentar ReportsView dengan admin-dashboard untuk parity test (`bda701961`)
+
+### HR
+
+- 11 · **Baru** — payroll per PT — nama PT di slip, daftar PT dari entitas, ekspor per PT (`994454a7a`)
+- 11 · **Baru** — PT pemberi kerja di form, tabel, filter & impor karyawan (`f82d127c6`)
+- 11 · **Baru** — menu & aksi gaji hanya untuk pemegang izin gaji (`f3c616f89`)
+- 11 · **Baru** — master entitas di klien, alokasi payroll jadi sisi-baca (`cfe811ca7`)
+- 04 · **Perbaikan** — tampilkan outlet Persiapan (pending) pada penugasan kru & akses absen (`f7b9fdb29`)
+- 01 · **Baru** — pisahkan kolom Gapok, Gaji Rutin, dan Sales Bonus di Rekap Beban Gaji per PT (`b8c5dcada`)
+
+### pos-kasir
+
+- 11 · **Baru** — harga promo dibulatkan ke atas sesuai pembulatan promo (`b4d04bec0`)
+- 11 · **Baru** — promo Food Apps mengikuti saklar tiap aplikasi (`732865fdd`)
+- 11 · **Baru** — promo TikTok Go mengikuti saklar TikTok Go sendiri (`00ca3a971`)
+- 11 · **Baru** — promo hanya berlaku di kanal yang dipilih (`d6d2f79d9`)
+- 07 · **Perbaikan** — isi cashier_name order website dari akun login & perjelas label historis (`05ad6406e`)
 
 ### mcp
 
@@ -87,11 +131,6 @@ Total 4251 perubahan.
 - 08 · **Perbaikan** — pengeluaran outlet tutup 20:00, approval Finance tanpa batas waktu (`d82f4df59`)
 - 02 · **Baru** — tampilkan posisi saldo akhir Tutup Kasir di laporan petty cash (`17000f05c`)
 - 02 · **Perbaikan** — gunakan waktu efektif top up pada laporan petty cash (`1f23ed4fc`)
-
-### HR
-
-- 04 · **Perbaikan** — tampilkan outlet Persiapan (pending) pada penugasan kru & akses absen (`f7b9fdb29`)
-- 01 · **Baru** — pisahkan kolom Gapok, Gaji Rutin, dan Sales Bonus di Rekap Beban Gaji per PT (`b8c5dcada`)
 
 ### ci
 
@@ -118,10 +157,6 @@ Total 4251 perubahan.
 - 04 · **Baru** — fase 3 arsipkan halaman import e-commerce & kunci endpoint 410 Gone (`da71f9d91`)
 - 01 · **Baru** — implementasi penutupan permanen SS Online Fase 1 & 2 (efektif 1 Des 2026) (`8f3e9248c`)
 
-### db
-
-- 08 · **Perbaikan** — potong stok BOM paket ikut pilihan minuman dari catatan "Paket: ..." (`a2260b74d`)
-
 ### mcp-connector
 
 - 04 · **Baru** — scope mitra untuk Claude/ChatGPT (`fecc6f8c8`)
@@ -133,10 +168,6 @@ Total 4251 perubahan.
 ### pembelian
 
 - 05 · **Baru** — gabung Harga & Bahan Baku ke Laporan Pembelian, tampilan interaktif (`de503c6df`)
-
-### pos-kasir
-
-- 07 · **Perbaikan** — isi cashier_name order website dari akun login & perjelas label historis (`05ad6406e`)
 
 ### rab
 

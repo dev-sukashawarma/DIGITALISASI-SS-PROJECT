@@ -11,6 +11,8 @@
 export type KanalPromo = {
   apply_to_offline?: boolean | null
   apply_to_food_apps?: boolean
+  /** null/undefined = ikut apply_to_food_apps (promo lama). */
+  apply_to_tiktok_go?: boolean | null
   sync_to_order_online?: boolean
   discount_type: 'percentage' | 'nominal' | 'buy_one_get_one'
   discount_value: number
@@ -40,16 +42,22 @@ const FOOD_APPS: { slug: string; nama: string; alias?: string[]; kelompok: strin
  * Baris Food Apps: dalam satu kelompok, yang berharga sama digabung
  * ("GoFood, GrabFood, ShopeeFood"); TikTok Go selalu baris tersendiri.
  */
-function barisFoodApps(menu: MenuHarga): { label: string; harga: number }[] {
-  const grup = new Map<string, { harga: number; nama: string[] }>()
+function barisFoodApps(menu: MenuHarga): { kelompok: string; label: string; harga: number }[] {
+  const grup = new Map<string, { kelompok: string; harga: number; nama: string[] }>()
   for (const app of FOOD_APPS) {
     const harga = hargaAcuanKanal(menu, app.slug, app.alias)
     const kunci = `${app.kelompok}|${harga}`
-    const g = grup.get(kunci) || { harga, nama: [] }
+    const g = grup.get(kunci) || { kelompok: app.kelompok, harga, nama: [] }
     g.nama.push(app.nama)
     grup.set(kunci, g)
   }
-  return [...grup.values()].map(g => ({ label: g.nama.join(', '), harga: g.harga }))
+  return [...grup.values()].map(g => ({ kelompok: g.kelompok, label: g.nama.join(', '), harga: g.harga }))
+}
+
+/** Promo berlaku di TikTok Go? Kosong = ikut saklar Food Apps (sama dengan POS). */
+export function tiktokGoAktif(promo: Pick<KanalPromo, 'apply_to_food_apps' | 'apply_to_tiktok_go'>): boolean {
+  const v = promo.apply_to_tiktok_go
+  return v === null || v === undefined ? Boolean(promo.apply_to_food_apps) : v
 }
 
 function angka(v: unknown): number | null {
@@ -76,7 +84,7 @@ export function hitungHargaPromo(acuan: number, promo: Pick<KanalPromo, 'discoun
 }
 
 export type BarisHargaNormal = {
-  kanal: 'offline' | 'food_apps' | 'website'
+  kanal: 'offline' | 'food_apps' | 'tiktok_go' | 'website'
   label: string
   harga: number
 }
@@ -88,7 +96,9 @@ export type BarisHargaNormal = {
 export function hargaNormalPerKanal(menu: MenuHarga): BarisHargaNormal[] {
   const hargaMenu = angka(menu.price) ?? 0
   const baris: BarisHargaNormal[] = [{ kanal: 'offline', label: 'Kasir Toko', harga: hargaMenu }]
-  for (const b of barisFoodApps(menu)) baris.push({ kanal: 'food_apps', ...b })
+  for (const b of barisFoodApps(menu)) {
+    baris.push({ kanal: b.kelompok === 'tiktok_go' ? 'tiktok_go' : 'food_apps', label: b.label, harga: b.harga })
+  }
   baris.push({ kanal: 'website', label: 'Order Website', harga: hargaMenu })
   return baris
 }
@@ -105,10 +115,10 @@ export function hargaPromoPerKanal(menu: MenuHarga, promo: KanalPromo): BarisHar
     baris.push({ label: 'Kasir Toko', hargaAwal: hargaMenu, hargaPromo: hitungHargaPromo(hargaMenu, promo) })
   }
 
-  if (promo.apply_to_food_apps) {
-    for (const b of barisFoodApps(menu)) {
-      baris.push({ label: b.label, hargaAwal: b.harga, hargaPromo: hitungHargaPromo(b.harga, promo) })
-    }
+  const tiktok = tiktokGoAktif(promo)
+  for (const b of barisFoodApps(menu)) {
+    const ikut = b.kelompok === 'tiktok_go' ? tiktok : Boolean(promo.apply_to_food_apps)
+    if (ikut) baris.push({ label: b.label, hargaAwal: b.harga, hargaPromo: hitungHargaPromo(b.harga, promo) })
   }
 
   if (promo.sync_to_order_online) {

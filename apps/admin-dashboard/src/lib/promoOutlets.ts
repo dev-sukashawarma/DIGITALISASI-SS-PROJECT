@@ -99,6 +99,7 @@ export const PROMO_CONFIG_FIELDS = [
   'daily_schedule',
   'apply_to_food_apps',
   'apply_to_offline',
+  'apply_to_tiktok_go',
   'buy_quantity',
   'get_quantity',
   'is_accumulative',

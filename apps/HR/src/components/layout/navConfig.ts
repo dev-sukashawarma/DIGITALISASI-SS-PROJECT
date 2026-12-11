@@ -18,6 +18,8 @@ import {
   ListChecks,
   ArrowRightLeft,
   PieChart,
+  Building2,
+  ShoppingBag,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -48,7 +50,7 @@ export const NAV_GROUPS: NavGroup[] = [
     title: 'Personalia',
     icon: Users,
     items: [
-      { href: '/staff', label: 'Database Karyawan', shortLabel: 'Karyawan', icon: Users },
+      { href: '/staff', label: 'Database Karyawan Suka Shawarma', shortLabel: 'Karyawan', icon: Users },
       { href: '/onboarding', label: 'Onboarding & Training', shortLabel: 'Training', icon: GraduationCap },
       { href: '/contracts', label: 'Monitoring Kontrak', shortLabel: 'Kontrak', icon: FileText },
     ],
@@ -76,11 +78,27 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: Banknote,
     items: [
       { href: '/eom-closing', label: 'EOM Closing HUB', shortLabel: 'EOM Closing', icon: FileCheck, butuhIzinGaji: true },
-      { href: '/payroll', label: 'Payroll & Slip Gaji', shortLabel: 'Payroll', icon: Banknote, butuhIzinGaji: true },
+      { href: '/payroll', label: 'Payroll & Slip Gaji Suka Shawarma', shortLabel: 'Payroll', icon: Banknote, butuhIzinGaji: true },
       { href: '/crew-bonus', label: 'Bonus & Insentif Penjualan', shortLabel: 'Bonus Insentif', icon: Sparkles, butuhIzinGaji: true },
     ],
   },
-
+  // PT lain (keputusan owner 11 Des 2026): database karyawan & payroll masing-masing.
+  {
+    title: 'Akbar Capital',
+    icon: Building2,
+    items: [
+      { href: '/pt/akbar/karyawan', label: 'Database Karyawan Akbar Capital', shortLabel: 'Karyawan Akbar', icon: Users },
+      { href: '/pt/akbar/payroll', label: 'Payroll Akbar Capital', shortLabel: 'Payroll Akbar', icon: Banknote, butuhIzinGaji: true },
+    ],
+  },
+  {
+    title: 'Barmen',
+    icon: ShoppingBag,
+    items: [
+      { href: '/pt/barmen/karyawan', label: 'Database Karyawan Barmen', shortLabel: 'Karyawan Barmen', icon: Users },
+      { href: '/pt/barmen/payroll', label: 'Payroll Barmen', shortLabel: 'Payroll Barmen', icon: Banknote, butuhIzinGaji: true },
+    ],
+  },
   {
     title: 'Laporan',
     icon: PieChart,

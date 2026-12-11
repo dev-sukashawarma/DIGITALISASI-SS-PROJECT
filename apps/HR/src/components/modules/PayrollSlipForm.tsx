@@ -1,5 +1,6 @@
 'use client'
 
+import { hrefKaryawanPt } from '@/lib/entitas'
 import { useState, useEffect } from 'react'
 import { Button } from '@suka/design-system'
 import { formatRupiah } from '@/lib/format'
@@ -431,7 +432,7 @@ export function PayrollSlipForm({ record, onSubmit, submitting, onCancel }: Payr
 
             <div className="flex items-center gap-1.5">
               <a
-                href="/staff"
+                href={hrefKaryawanPt(record.entitas?.kode)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-[11px] font-bold text-stone-600 hover:text-stone-900 bg-white hover:bg-stone-100 px-2.5 py-1 rounded-lg border border-stone-300 flex items-center gap-1 transition-all shadow-2xs"

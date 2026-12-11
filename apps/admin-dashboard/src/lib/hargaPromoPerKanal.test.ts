@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { hargaPromoPerKanal, hargaAcuanKanal, hitungHargaPromo } from './hargaPromoPerKanal'
+import { hargaNormalPerKanal, hargaPromoPerKanal, hargaAcuanKanal, hitungHargaPromo } from './hargaPromoPerKanal'
 
 // Data nyata Original Ayam Jumbo (11 Des 2026).
 const ayamJumbo = {
@@ -59,5 +59,20 @@ describe('hargaPromoPerKanal', () => {
   it('promo lama tanpa kolom kanal kasir tetap menampilkan kasir', () => {
     const baris = hargaPromoPerKanal(ayamJumbo, { discount_type: 'percentage', discount_value: 10 })
     expect(baris).toEqual([{ label: 'Kasir Toko', hargaAwal: 36000, hargaPromo: 32400 }])
+  })
+})
+
+describe('hargaNormalPerKanal', () => {
+  it('Original Sapi Jumbo: kasir 43rb, food apps 63rb, TikTok Go 58rb', () => {
+    const sapiJumbo = {
+      price: '43000',
+      channel_prices: { pos_kasir: 43000, gofood: 63000, grabfood: 63000, shopeefood: 63000, tiktokgo: 58000, tiktok_go: 58000 },
+    }
+    expect(hargaNormalPerKanal(sapiJumbo)).toEqual([
+      { kanal: 'offline', label: 'Kasir Toko', harga: 43000 },
+      { kanal: 'food_apps', label: 'GoFood, GrabFood, ShopeeFood', harga: 63000 },
+      { kanal: 'food_apps', label: 'TikTok Go', harga: 58000 },
+      { kanal: 'website', label: 'Order Website', harga: 43000 },
+    ])
   })
 })

@@ -32,6 +32,7 @@ export function filterStaff(rows: StaffRow[], f: StaffFilterValues): StaffRow[] 
         return false
       }
     }
+    if (f.entitasId && r.entitas_id !== f.entitasId) return false
     if (f.role && r.role !== f.role) return false
     if (f.subRole && r.sub_role !== f.subRole) return false
     if (f.onboardingStage && r.onboarding_stage !== f.onboardingStage) return false

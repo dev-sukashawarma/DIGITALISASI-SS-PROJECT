@@ -4,7 +4,6 @@ import { createClient } from '@supabase/supabase-js'
 import { requireIzinGaji, requireRole } from '@/lib/authz'
 import { adaFieldGaji } from '@/lib/izinGaji'
 import type { StaffFormValues } from '@/lib/types'
-import { DEFAULT_PAYROLL_ALLOCATION, normalizePayrollAllocations, payrollAllocationError } from '@/lib/payrollAllocation'
 
 
 async function getActorInfo(admin: any, userId?: string) {
@@ -42,13 +41,11 @@ export async function createStaffSync(values: StaffFormValues): Promise<{ ok: bo
     basic_salary, allowance_position, allowance_presence,
     allowance_meal, allowance_transport, allowance_communication,
     sales_bonus, deduction_kasbon, deduction_bpjs,
-    payroll_allocations,
+    entitas_id, boleh_lihat_gaji,
     bank_name, bank_account_number, bank_account_name,
     npwp, bpjs_ketenagakerjaan, bpjs_kesehatan
   } = values as any
 
-  const allocationError = payrollAllocationError(normalizePayrollAllocations(payroll_allocations ?? DEFAULT_PAYROLL_ALLOCATION))
-  if (allocationError) return { ok: false, error: allocationError }
 
   const isPusatRole = role === 'regional_manager' || role === 'area_manager'
   let finalOutletId = isPusatRole ? KANTOR_PUSAT_ID : (outlet_id || null)
@@ -104,6 +101,8 @@ export async function createStaffSync(values: StaffFormValues): Promise<{ ok: bo
   const { error: insertError } = await admin.from('outlet_staff').insert({
     id: staffId,
     outlet_id: finalOutletId,
+    ...(entitas_id ? { entitas_id } : {}),
+    ...(boleh_lihat_gaji !== undefined ? { boleh_lihat_gaji: Boolean(boleh_lihat_gaji) } : {}),
     name,
     role,
     sub_role: role === 'crew' ? (sub_role || 'crew_regular') : null,
@@ -152,7 +151,6 @@ export async function createStaffSync(values: StaffFormValues): Promise<{ ok: bo
     bank_name ||
     bank_account_number ||
     bank_account_name ||
-    payroll_allocations !== undefined ||
     basic_salary !== undefined ||
     allowance_meal !== undefined ||
     allowance_transport !== undefined ||
@@ -164,7 +162,6 @@ export async function createStaffSync(values: StaffFormValues): Promise<{ ok: bo
     await admin.from('staff_financials').insert({
       staff_id: staffId,
       basic_salary: basic_salary || 0,
-      payroll_allocations: payroll_allocations || DEFAULT_PAYROLL_ALLOCATION,
       allowance_meal: allowance_meal || 0,
       allowance_transport: allowance_transport || 0,
       allowance_communication: allowance_communication || 0,
@@ -249,15 +246,11 @@ export async function updateStaffSync(vars: { staff_id: string } & Partial<Staff
       basic_salary, allowance_position, allowance_presence,
       allowance_meal, allowance_transport, allowance_communication,
       sales_bonus, deduction_kasbon, deduction_bpjs,
-      payroll_allocations,
+      entitas_id, boleh_lihat_gaji,
       bank_name, bank_account_number, bank_account_name,
       npwp, bpjs_ketenagakerjaan, bpjs_kesehatan
     } = values as any
 
-    if (payroll_allocations !== undefined) {
-      const allocationError = payrollAllocationError(normalizePayrollAllocations(payroll_allocations))
-      if (allocationError) return { ok: false, error: allocationError }
-    }
 
     const cleanNik = typeof nik === 'string' && nik.trim() ? nik.trim() : null
     const cleanNip = typeof nip === 'string' && nip.trim() ? nip.trim() : null
@@ -327,6 +320,8 @@ export async function updateStaffSync(vars: { staff_id: string } & Partial<Staff
     if (join_date !== undefined) patch.join_date = join_date || null
     if (resign_date !== undefined) patch.resign_date = resign_date || null
     if (leave_quota !== undefined) patch.leave_quota = leave_quota !== null ? Number(leave_quota) : 12
+    if (entitas_id) patch.entitas_id = entitas_id
+    if (boleh_lihat_gaji !== undefined) patch.boleh_lihat_gaji = Boolean(boleh_lihat_gaji)
 
     if (Object.keys(patch).length > 0) {
       const { error: updateError } = await admin.from('outlet_staff').update(patch).eq('id', staff_id)
@@ -347,7 +342,6 @@ export async function updateStaffSync(vars: { staff_id: string } & Partial<Staff
     // 4. Update / Upsert staff_financials
     const hasFinancialsInput =
       basic_salary !== undefined ||
-      payroll_allocations !== undefined ||
       allowance_meal !== undefined ||
       allowance_transport !== undefined ||
       allowance_communication !== undefined ||
@@ -373,7 +367,6 @@ export async function updateStaffSync(vars: { staff_id: string } & Partial<Staff
       const finPayload = {
         staff_id,
         basic_salary: basic_salary ?? existingFinancialsResult?.data?.basic_salary ?? 0,
-        payroll_allocations: payroll_allocations || DEFAULT_PAYROLL_ALLOCATION,
         allowance_meal: allowance_meal || 0,
         allowance_transport: allowance_transport || 0,
         allowance_communication: allowance_communication || 0,

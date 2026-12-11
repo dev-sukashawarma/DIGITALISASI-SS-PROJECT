@@ -47,6 +47,9 @@ export async function bulkImportStaffAction(
     if (s.username) existingMapByUsername.set(s.username.toLowerCase().trim(), s)
   })
 
+  const { data: daftarEntitas } = await admin.from('entitas').select('id, kode')
+  const entitasIdPerKode = new Map<string, string>((daftarEntitas ?? []).map((e) => [e.kode, e.id]))
+
   let insertedCount = 0
   let updatedCount = 0
   let failedCount = 0
@@ -54,6 +57,9 @@ export async function bulkImportStaffAction(
 
   for (const row of rows) {
     try {
+      if (row.entitasError) throw new Error(row.entitasError)
+      const entitasId = entitasIdPerKode.get(row.entitasKode)
+      if (!entitasId) throw new Error(`PT tidak dikenal: ${row.entitasKode}`)
       const cleanNameKey = row.name.toLowerCase().trim()
       const cleanUsernameKey = row.username.toLowerCase().trim()
 
@@ -75,6 +81,7 @@ export async function bulkImportStaffAction(
               status: row.status,
               contract_type: row.contractType,
               phone: row.phone || undefined,
+              ...(row.entitasDiisi ? { entitas_id: entitasId } : {}),
             })
             .eq('id', existing.id)
 
@@ -152,6 +159,7 @@ export async function bulkImportStaffAction(
         // 2. Insert into outlet_staff
         const { error: insertStaffErr } = await admin.from('outlet_staff').insert({
           id: staffId,
+          entitas_id: entitasId,
           outlet_id: targetOutletId,
           name: row.name,
           username: row.username,

@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
+import { useEntitas } from '@/hooks/useEntitas'
 import { ArrowUpDown } from 'lucide-react'
 import { Select } from '@/components/ui/Select'
 import type { Outlet, StaffFilterValues, StaffSortKey, SortOrder } from '@/lib/types'
@@ -43,6 +44,7 @@ export function StaffFilters({
   outlets: Outlet[]
 }) {
   const set = (patch: Partial<StaffFilterValues>) => onChange({ ...value, ...patch })
+  const { data: daftarEntitas } = useEntitas()
   const inputCls =
     'rounded-xl border border-suka-gray-200 px-3 py-2 text-xs sm:text-sm font-medium outline-none focus:border-suka-orange bg-white text-suka-ink shadow-xs'
 
@@ -130,6 +132,15 @@ export function StaffFilters({
         value={value.outletId}
         onChange={(val) => set({ outletId: val })}
         placeholder="Semua Outlet"
+        className="min-w-[140px]"
+      />
+
+      {/* Filter PT */}
+      <Select
+        options={[{ value: '', label: 'Semua PT' }, ...daftarEntitas.map((e) => ({ value: e.id, label: e.nama }))]}
+        value={value.entitasId ?? ''}
+        onChange={(val) => set({ entitasId: val })}
+        placeholder="Semua PT"
         className="min-w-[140px]"
       />
 

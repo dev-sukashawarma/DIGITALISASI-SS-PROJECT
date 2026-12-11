@@ -34,7 +34,8 @@ import type { StaffRow, StaffStatus, StaffSortKey, SortOrder, AccountCategory, O
 import { ACCOUNT_CATEGORY_LABELS } from '@/lib/types'
 import { formatRupiah } from '@/lib/format'
 import { isRendyOrDeveloperStaff, KANTOR_PUSAT_ID } from '@/lib/staffFilters'
-import { DEFAULT_PAYROLL_ALLOCATION, getComponentAllocationCompany, getMainPayrollAllocations, normalizePayrollAllocations } from '@/lib/payrollAllocation'
+import { labelEntitas } from '@/lib/entitas'
+import { useEntitas } from '@/hooks/useEntitas'
 
 function statusBadge(status: StaffStatus) {
   const map: Record<StaffStatus, string> = {
@@ -165,6 +166,7 @@ export function StaffTable({
   sortOrder?: SortOrder
   onSort?: (key: StaffSortKey) => void
 }) {
+  const { data: daftarEntitas } = useEntitas()
   const [selectedStaff, setSelectedStaff] = useState<StaffRow | null>(null)
   const [activityLogs, setActivityLogs] = useState<StaffActivityLogRecord[]>([])
   const [loadingLogs, setLoadingLogs] = useState<boolean>(false)
@@ -401,7 +403,7 @@ export function StaffTable({
                     {renderSortIcon('outlet')}
                   </div>
                 </th>
-                <th className="px-4 py-3.5 whitespace-nowrap">PT Penanggung</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">PT</th>
                 <th className="px-4 py-3.5 text-right whitespace-nowrap min-w-[190px] hidden sm:table-cell">
                   <span title="Estimasi THP dari komponen gaji dan potongan di profil">THP</span>
                 </th>
@@ -474,38 +476,7 @@ export function StaffTable({
                     {renderOutletCell(s)}
                   </td>
                   <td className="px-4 py-3 text-xs text-suka-ink">
-                    {(() => {
-                      const allAlloc = normalizePayrollAllocations(s.financials?.payroll_allocations || DEFAULT_PAYROLL_ALLOCATION)
-                      const mainAlloc = getMainPayrollAllocations(allAlloc)
-                      const mealCo = getComponentAllocationCompany(allAlloc, 'meal')
-                      const kasbonCo = getComponentAllocationCompany(allAlloc, 'kasbon')
-                      const bonusCo = getComponentAllocationCompany(allAlloc, 'bonus')
-                      return (
-                        <div className="space-y-1">
-                          {mainAlloc.map((allocation) => (
-                            <div key={allocation.company_name} className="whitespace-nowrap">
-                              <span className="font-semibold">{allocation.company_name}</span>
-                              <span className="ml-1 text-suka-gray-500">{allocation.percentage}%</span>
-                            </div>
-                          ))}
-                          {mealCo && (
-                            <div className="whitespace-nowrap text-[11px] text-amber-800">
-                              Makan: <span className="font-semibold">{mealCo}</span>
-                            </div>
-                          )}
-                          {bonusCo && (
-                            <div className="whitespace-nowrap text-[11px] text-amber-800">
-                              Reward/Bonus: <span className="font-semibold">{bonusCo}</span>
-                            </div>
-                          )}
-                          {kasbonCo && (
-                            <div className="whitespace-nowrap text-[11px] text-amber-800">
-                              Kasbon: <span className="font-semibold">{kasbonCo}</span>
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })()}
+                    <span className="whitespace-nowrap font-semibold">{labelEntitas(s.entitas_id, daftarEntitas)}</span>
                   </td>
                   <td className="px-4 py-3 text-right font-mono text-[10px] text-stone-600 hidden sm:table-cell" title="Estimasi dari komponen profil; bonus/lembur periode berjalan belum termasuk">
                     {(() => {

@@ -22,6 +22,7 @@ import { BulkImportStaffModal } from '@/components/modules/BulkImportStaffModal'
 import { filterStaff } from '@/lib/filterStaff'
 import { isRendyOrDeveloperStaff, KANTOR_PUSAT_ID } from '@/lib/staffFilters'
 import { exportCsv } from '@/lib/exportCsv'
+import { useRole } from '@/components/layout/RoleContext'
 import type { StaffRow, StaffFilterValues, StaffFormValues, StaffStatus, StaffSortKey } from '@/lib/types'
 
 export default function StaffPage() {
@@ -41,6 +42,7 @@ export default function StaffPage() {
   const [activeTab, setActiveTab] = useState<'database' | 'audit_logs'>('database')
   const [formOpen, setFormOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  const { bolehLihatGaji } = useRole()
   const [editingStaff, setEditingStaff] = useState<StaffRow | null>(null)
   const [resetPwStaff, setResetPwStaff] = useState<StaffRow | null>(null)
   const [deactivatingStaff, setDeactivatingStaff] = useState<StaffRow | null>(null)
@@ -248,14 +250,14 @@ export default function StaffPage() {
           >
             <Briefcase size={15} className="text-indigo-600" /> Rotasi Binaan AM
           </Button>
-          <Button
+          {bolehLihatGaji && <Button
             type="button"
             variant="ghost"
             onClick={() => setImportOpen(true)}
             className="rounded-xl border border-suka-orange/30 text-suka-brown hover:bg-suka-orange/10 gap-1.5 font-bold"
           >
             <Upload size={15} className="text-suka-orange" /> Import CSV / Excel
-          </Button>
+          </Button>}
           <Button
             type="button"
             variant="ghost"
@@ -418,7 +420,8 @@ export default function StaffPage() {
                       emergency_relationship: editingStaff.emergency_relationship || '',
                       emergency_phone: editingStaff.emergency_phone || '',
                       basic_salary: editingStaff.financials?.basic_salary || 0,
-                      payroll_allocations: editingStaff.financials?.payroll_allocations || [{ company_name: 'PT Suka Profit Berkah', percentage: 100 }],
+                      entitas_id: editingStaff.entitas_id || '',
+                      boleh_lihat_gaji: editingStaff.boleh_lihat_gaji ?? false,
                       allowance_meal: editingStaff.financials?.allowance_meal ?? editingStaff.financials?.allowance_presence ?? 0,
                       allowance_transport: editingStaff.financials?.allowance_transport || 0,
                       allowance_communication: editingStaff.financials?.allowance_communication || 0,

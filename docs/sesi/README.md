@@ -3,6 +3,7 @@
 Catatan per sesi kerja: apa yang diubah, migration, gotcha, dan sisa pekerjaan.
 Dipindah dari `CLAUDE.md` pada 2026-12-09. Log per commit ada di [CHANGELOG.md](../../CHANGELOG.md).
 
+- [2026-12-11: Entitas PT & Pemisahan Payroll (DB + HR + finance)](2026-12-11-entitas-pt-payroll-db-hr-finance.md)
 - [2026-12-11: Harga menu per channel, HPP terbaca developer, promo per kanal (DB + admin-dashboard + pos-kasir)](2026-12-11-harga-menu-per-channel-hpp-developer-promo-per-kanal-db-admin-dashboard-pos-kasir.md)
 - [2026-12-10: Modal Awal Petty Cash Outlet Baru (DB + finance)](2026-12-10-modal-awal-petty-cash-outlet-baru-db-finance.md)
 - [2026-12-10: Closing Laba Rugi November 2026 (DB + admin-dashboard, finance, manager, marcom)](2026-12-10-closing-laba-rugi-november-2026-db-admin-dashboard-finance-manager-marcom.md)

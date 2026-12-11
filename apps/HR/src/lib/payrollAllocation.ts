@@ -1,5 +1,6 @@
 import type { PayrollAllocation, PayrollAllocationComponent } from '@/lib/types'
 
+/** @deprecated dihapus di Task 7 (entitas PT) */
 export const PAYROLL_COMPANIES = ['PT Suka Profit Berkah', 'PT Akbar Capital'] as const
 
 export const DEFAULT_PAYROLL_ALLOCATION: PayrollAllocation[] = [
@@ -44,6 +45,7 @@ export function getComponentAllocationCompany(
 }
 
 /** Menggabungkan alokasi utama + override komponen opsional menjadi array `payroll_allocations` bersih. */
+/** @deprecated dihapus di Task 7 (entitas PT) */
 export function buildPayrollAllocations(
   mainAllocations: PayrollAllocation[],
   overrides?: { mealCompany?: string; kasbonCompany?: string; bonusCompany?: string },
@@ -73,6 +75,7 @@ export function buildPayrollAllocations(
   return result
 }
 
+/** @deprecated dihapus di Task 7 (entitas PT) */
 export function payrollAllocationError(allocations: PayrollAllocation[]): string | null {
   const main = allocations.filter((item) => !item.component || item.component === 'all')
   const active = main.filter((item) => item.company_name.trim() || item.percentage > 0)

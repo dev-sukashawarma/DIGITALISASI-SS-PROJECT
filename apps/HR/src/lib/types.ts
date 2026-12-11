@@ -68,6 +68,8 @@ export interface StaffRow {
   join_date?: string | null
   resign_date?: string | null
   leave_quota?: number | null
+  /** PT pemberi kerja (`outlet_staff.entitas_id`). */
+  entitas_id?: string | null
   financials?: {
     basic_salary: number
     payroll_allocations?: PayrollAllocation[] | null
@@ -117,6 +119,8 @@ export interface StaffFormValues {
   join_date?: string | null
   resign_date?: string | null
   leave_quota?: number | null
+  /** PT pemberi kerja (`outlet_staff.entitas_id`). */
+  entitas_id?: string | null
   basic_salary?: number
   payroll_allocations?: PayrollAllocation[]
   allowance_meal?: number
@@ -278,6 +282,8 @@ export interface PayrollRecord {
   deduction_note: string | null
   total_salary: number
   payroll_allocations?: PayrollAllocation[] | null
+  /** Snapshot PT pemberi kerja saat slip dibuat. */
+  entitas_id?: string | null
   status: PayrollStatus
   created_at?: string
   updated_at?: string

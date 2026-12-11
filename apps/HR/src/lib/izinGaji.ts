@@ -27,3 +27,19 @@ export const FIELD_GAJI = [
 export function adaFieldGaji(values: Record<string, unknown>): boolean {
   return FIELD_GAJI.some((k) => values[k] !== undefined)
 }
+
+/** Peran yang otomatis bisa membaca gaji (`can_read_payroll()` tanpa syarat flag). */
+export const PERAN_PEMBACA_GAJI = ['owner', 'admin', 'developer', 'admin_finance', 'finance'] as const
+
+/**
+ * Memberi atau mencabut peran pembaca gaji sama dengan memberi izin gaji —
+ * tanpa ini admin_hr tanpa izin bisa menaikkan perannya sendiri.
+ */
+export function perubahanPeranButuhIzinGaji(
+  peranLama: string | null | undefined,
+  peranBaru: string | null | undefined,
+): boolean {
+  if (!peranBaru || peranBaru === peranLama) return false
+  const pembaca = (r: string | null | undefined) => !!r && (PERAN_PEMBACA_GAJI as readonly string[]).includes(r)
+  return pembaca(peranLama) || pembaca(peranBaru)
+}

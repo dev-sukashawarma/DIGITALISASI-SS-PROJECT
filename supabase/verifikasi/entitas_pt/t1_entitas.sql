@@ -4,7 +4,7 @@ BEGIN;
 DO $$
 DECLARE
   v_spb uuid; v_akbar uuid; v_barmen uuid;
-  v_n int; v_kode text; v_alok jsonb; v_rendy uuid;
+  v_n int; v_kode text; v_alok jsonb; v_rendy uuid; v_lama uuid; v_staf_lama uuid; v_alok_lama jsonb;
   r record;
 BEGIN
   SELECT count(*) INTO v_n FROM entitas;
@@ -72,6 +72,16 @@ BEGIN
   UPDATE outlet_staff SET entitas_id = v_barmen WHERE id = v_rendy;
   SELECT payroll_allocations INTO v_alok FROM staff_financials WHERE staff_id = v_rendy;
   IF v_alok <> '[{"company_name":"BARMEN","percentage":100}]'::jsonb THEN RAISE EXCEPTION 'GAGAL (h): sinkron %', v_alok; END IF;
+
+  -- (j) draft lama (< Desember 2026) tidak ditulis ulang saat PT karyawan berganti
+  SELECT p.id, p.staff_id, p.payroll_allocations INTO v_lama, v_staf_lama, v_alok_lama
+    FROM payroll_records p WHERE p.status = 'draft' AND p.period_year * 100 + p.period_month < 202612 LIMIT 1;
+  IF v_lama IS NOT NULL THEN
+    UPDATE outlet_staff SET entitas_id = v_akbar WHERE id = v_staf_lama;
+    UPDATE payroll_records SET status = status WHERE id = v_lama;
+    SELECT payroll_allocations INTO v_alok FROM payroll_records WHERE id = v_lama;
+    IF v_alok IS DISTINCT FROM v_alok_lama THEN RAISE EXCEPTION 'GAGAL (j): draft lama berubah % → %', v_alok_lama, v_alok; END IF;
+  END IF;
 
   -- (i) nama SPB dikunci
   BEGIN

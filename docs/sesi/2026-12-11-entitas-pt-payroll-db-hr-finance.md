@@ -24,6 +24,12 @@ Uji: `supabase/verifikasi/entitas_pt/t1_entitas.sql`, `t2_akses_gaji.sql`, `t3_k
 
 **Urutan deploy:** migration dulu → merge ke `main` (auto-deploy HR & finance) → baru HR men-generate payroll Desember. Kalau app ter-deploy sebelum migration, halaman `/staff` dan `/payroll` HR error (kolom/relasi `entitas` belum ada).
 
+## Temuan review akhir (diperbaiki sebelum merge)
+- **admin_hr tanpa izin bisa menaikkan perannya sendiri** (policy `outlet_staff_admin_all` = `is_admin()` memuat admin_hr) → trigger `trg_outlet_staff_00_jaga_kolom_gaji` kini `BEFORE INSERT OR UPDATE` dan menolak memberi/mencabut peran owner/admin/developer/admin_finance/finance tanpa izin gaji; `createStaffSync`/`updateStaffSync` ikut memeriksa.
+- **Kasbon & cicilan masih ditulis/dibaca lewat `is_hr_pusat()`** → policy tulis `cash_advances` & `cash_advance_payments` dipindah ke `can_write_payroll()`.
+- **Draft lama (256 slip Jul–Nov) akan ditulis ulang trigger** → trigger draft & sinkron PT hanya untuk periode ≥ Desember 2026.
+- **Aksi WhatsApp slip gaji (`apps/HR/src/app/actions/waha.ts`) tanpa cek login** (sudah ada sebelum branch ini) → kini `requireIzinGaji()`.
+
 ## Dampak Laba Rugi SS
 Mulai Desember 2026, gaji Darin & Idrus (BARMEN) serta uang makan/bonus Rendy, Yusuf, Fazri (dulu ditanggung SPB lewat override komponen) keluar dari beban gaji SS. Pembaca finance/admin (`getSukaShawarmaPayrollShare` dkk.) tidak diubah: mereka membaca `payroll_allocations`, yang kini diisi trigger.
 

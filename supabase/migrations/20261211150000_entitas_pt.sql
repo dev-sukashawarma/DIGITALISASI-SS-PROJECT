@@ -89,14 +89,18 @@ BEGIN
 END $$;
 
 DROP TRIGGER IF EXISTS trg_payroll_records_entitas ON public.payroll_records;
+-- Hanya draft periode Desember 2026 ke atas: draft lama (Jul–Nov) & slip yang dikembalikan
+-- ke draft tetap memakai alokasi riwayatnya.
 CREATE TRIGGER trg_payroll_records_entitas BEFORE INSERT OR UPDATE ON public.payroll_records
-  FOR EACH ROW WHEN (NEW.status = 'draft') EXECUTE FUNCTION public.payroll_records_entitas();
+  FOR EACH ROW WHEN (NEW.status = 'draft' AND NEW.period_year * 100 + NEW.period_month >= 202612)
+  EXECUTE FUNCTION public.payroll_records_entitas();
 
 CREATE OR REPLACE FUNCTION public.outlet_staff_sinkron_entitas()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
   UPDATE public.staff_financials SET payroll_allocations = payroll_allocations WHERE staff_id = NEW.id;
-  UPDATE public.payroll_records SET entitas_id = NEW.entitas_id WHERE staff_id = NEW.id AND status = 'draft';
+  UPDATE public.payroll_records SET entitas_id = NEW.entitas_id
+   WHERE staff_id = NEW.id AND status = 'draft' AND period_year * 100 + period_month >= 202612;
   RETURN NEW;
 END $$;
 
@@ -124,14 +128,17 @@ UPDATE public.staff_financials SET payroll_allocations = payroll_allocations;
 UPDATE public.payroll_records SET status = status
  WHERE status = 'draft' AND period_year * 100 + period_month >= 202612;
 
--- Riwayat non-draft: isi entitas_id saja dari entri utama berporsi terbesar.
+-- Riwayat (finalized & draft < Desember): isi entitas_id saja dari entri utama berporsi terbesar;
+-- payroll_allocations-nya tidak disentuh (trigger draft hanya untuk periode >= 202612).
 UPDATE public.payroll_records p
    SET entitas_id = COALESCE((
      SELECT e.id
-       FROM jsonb_array_elements(p.payroll_allocations) a
+       FROM jsonb_array_elements(
+              CASE WHEN jsonb_typeof(p.payroll_allocations) = 'array' THEN p.payroll_allocations ELSE '[]'::jsonb END) a
        JOIN public.entitas e ON lower(e.nama) = lower(trim(a ->> 'company_name'))
       WHERE COALESCE(a ->> 'component', 'all') = 'all'
-      ORDER BY (a ->> 'percentage')::numeric DESC, e.urutan
+      ORDER BY CASE WHEN (a ->> 'percentage') ~ '^[0-9]+(\.[0-9]+)?$' THEN (a ->> 'percentage')::numeric ELSE 0 END DESC,
+               e.urutan
       LIMIT 1), public.entitas_spb_id())
  WHERE p.entitas_id IS NULL;
 

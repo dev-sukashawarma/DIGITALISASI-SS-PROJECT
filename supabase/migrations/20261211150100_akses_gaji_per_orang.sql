@@ -61,25 +61,50 @@ CREATE POLICY staff_financials_read_gaji ON public.staff_financials FOR SELECT T
 
 REVOKE ALL ON public.staff_financials FROM anon;
 
--- 4. Penjaga kolom PT & izin gaji di outlet_staff ----------------------------
--- Policy UPDATE outlet_staff (supervisor/AM, is_admin) tidak tahu kolom; trigger ini yang
--- memastikan hanya pemegang izin gaji yang bisa mengganti PT atau memberi izin.
+-- 4. Penjaga kolom PT, izin gaji, & peran pembaca gaji di outlet_staff -------
+-- Policy outlet_staff_admin_all (is_admin(), termasuk admin_hr) & outlet_staff_update_own_outlet
+-- (supervisor/AM) tidak tahu kolom; trigger ini yang memastikan hanya pemegang izin gaji yang
+-- bisa mengganti PT, memberi izin, atau memberi/mencabut peran yang otomatis membaca gaji
+-- (tanpa itu admin_hr tanpa izin bisa menaikkan perannya sendiri ke admin/admin_finance).
 -- Service role (auth.uid() NULL) lolos: aksi server HR menjaga sendiri (requireIzinGaji).
 CREATE OR REPLACE FUNCTION public.outlet_staff_jaga_kolom_gaji()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  c_peran_gaji CONSTANT text[] := ARRAY['owner', 'admin', 'developer', 'admin_finance', 'finance'];
+  v_lama_entitas uuid; v_lama_izin boolean; v_lama_role text;
 BEGIN
-  IF auth.uid() IS NOT NULL
-     AND (NEW.entitas_id IS DISTINCT FROM OLD.entitas_id
-          OR NEW.boleh_lihat_gaji IS DISTINCT FROM OLD.boleh_lihat_gaji)
-     AND NOT public.can_write_payroll() THEN
+  IF auth.uid() IS NULL OR public.can_write_payroll() THEN RETURN NEW; END IF;
+  IF TG_OP = 'UPDATE' THEN
+    v_lama_entitas := OLD.entitas_id; v_lama_izin := OLD.boleh_lihat_gaji; v_lama_role := OLD.role;
+  ELSE
+    v_lama_entitas := NEW.entitas_id; v_lama_izin := false; v_lama_role := NULL;
+  END IF;
+  IF NEW.entitas_id IS DISTINCT FROM v_lama_entitas
+     OR COALESCE(NEW.boleh_lihat_gaji, false) IS DISTINCT FROM COALESCE(v_lama_izin, false) THEN
     RAISE EXCEPTION 'Hanya pemegang izin gaji yang boleh mengubah PT atau izin gaji karyawan.';
+  END IF;
+  IF NEW.role IS DISTINCT FROM v_lama_role
+     AND (NEW.role = ANY (c_peran_gaji) OR v_lama_role = ANY (c_peran_gaji)) THEN
+    RAISE EXCEPTION 'Hanya pemegang izin gaji yang boleh memberi atau mencabut peran %.',
+      COALESCE(NULLIF(NEW.role, ''), v_lama_role);
   END IF;
   RETURN NEW;
 END $$;
 
 DROP TRIGGER IF EXISTS trg_outlet_staff_00_jaga_kolom_gaji ON public.outlet_staff;
-CREATE TRIGGER trg_outlet_staff_00_jaga_kolom_gaji BEFORE UPDATE ON public.outlet_staff
+CREATE TRIGGER trg_outlet_staff_00_jaga_kolom_gaji BEFORE INSERT OR UPDATE ON public.outlet_staff
   FOR EACH ROW EXECUTE FUNCTION public.outlet_staff_jaga_kolom_gaji();
+
+-- 4b. Tulis kasbon & cicilan: pemegang izin gaji saja (sebelumnya is_hr_pusat(), termasuk
+-- admin_hr tanpa izin). Policy FOR ALL cicilan juga memberi SELECT, jadi ikut dipersempit.
+ALTER POLICY cash_advances_insert_hr ON public.cash_advances
+  WITH CHECK ((SELECT public.can_write_payroll()));
+ALTER POLICY cash_advances_update_hr ON public.cash_advances
+  USING ((SELECT public.can_write_payroll())) WITH CHECK ((SELECT public.can_write_payroll()));
+ALTER POLICY cash_advances_delete_hr ON public.cash_advances
+  USING ((SELECT public.can_write_payroll()));
+ALTER POLICY cash_advance_payments_write_hr ON public.cash_advance_payments
+  USING ((SELECT public.can_write_payroll())) WITH CHECK ((SELECT public.can_write_payroll()));
 
 -- 5. Jejak perubahan --------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.outlet_staff_riwayat (

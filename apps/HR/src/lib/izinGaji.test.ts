@@ -42,3 +42,20 @@ describe('adaFieldGaji', () => {
     expect(adaFieldGaji({ name: 'A', basic_salary: undefined, bank_name: undefined })).toBe(false)
   })
 })
+
+describe('perubahanPeranButuhIzinGaji', () => {
+  it('memberi atau mencabut peran pembaca gaji butuh izin gaji', async () => {
+    const { perubahanPeranButuhIzinGaji } = await import('./izinGaji')
+    expect(perubahanPeranButuhIzinGaji('crew', 'admin')).toBe(true)
+    expect(perubahanPeranButuhIzinGaji('admin_hr', 'admin_finance')).toBe(true)
+    expect(perubahanPeranButuhIzinGaji('finance', 'crew')).toBe(true)
+    expect(perubahanPeranButuhIzinGaji(null, 'owner')).toBe(true)
+  })
+  it('peran biasa atau peran tak berubah tidak butuh izin gaji', async () => {
+    const { perubahanPeranButuhIzinGaji } = await import('./izinGaji')
+    expect(perubahanPeranButuhIzinGaji('crew', 'leader')).toBe(false)
+    expect(perubahanPeranButuhIzinGaji('crew', 'admin_hr')).toBe(false)
+    expect(perubahanPeranButuhIzinGaji('admin', 'admin')).toBe(false)
+    expect(perubahanPeranButuhIzinGaji('admin', undefined)).toBe(false)
+  })
+})

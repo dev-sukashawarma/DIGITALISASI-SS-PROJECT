@@ -2,7 +2,7 @@
 
 import { createClient } from '@supabase/supabase-js'
 import { requireIzinGaji, requireRole } from '@/lib/authz'
-import { adaFieldGaji } from '@/lib/izinGaji'
+import { adaFieldGaji, perubahanPeranButuhIzinGaji } from '@/lib/izinGaji'
 import type { StaffFormValues } from '@/lib/types'
 
 
@@ -25,7 +25,10 @@ function getAdminSupabase() {
 export async function createStaffSync(values: StaffFormValues): Promise<{ ok: boolean; staff_id?: string; error?: string }> {
   try {
     const authUser = await requireRole(['admin', 'owner', 'admin_hr'])
-    if (adaFieldGaji(values as unknown as Record<string, unknown>)) await requireIzinGaji()
+    if (
+      adaFieldGaji(values as unknown as Record<string, unknown>) ||
+      perubahanPeranButuhIzinGaji(null, values.role)
+    ) await requireIzinGaji()
 
     const admin = getAdminSupabase()
   
@@ -233,6 +236,10 @@ export async function updateStaffSync(vars: { staff_id: string } & Partial<Staff
     const { staff_id, ...values } = vars
     if (!staff_id) return { ok: false, error: 'ID staf tidak valid' }
     if (adaFieldGaji(values as unknown as Record<string, unknown>)) await requireIzinGaji()
+    if (values.role !== undefined) {
+      const { data: lama } = await admin.from('outlet_staff').select('role').eq('id', staff_id).maybeSingle()
+      if (perubahanPeranButuhIzinGaji(lama?.role, values.role)) await requireIzinGaji()
+    }
 
     const KANTOR_PUSAT_ID = 'ffffffff-ffff-ffff-ffff-ffffffffffff'
 

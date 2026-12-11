@@ -33,6 +33,25 @@ BEGIN
   UPDATE staff_financials SET basic_salary = basic_salary WHERE staff_id = v_darin;
   GET DIAGNOSTICS v_n = ROW_COUNT;
   IF v_n <> 0 THEN RAISE EXCEPTION 'GAGAL (a): Gian mengubah staff_financials'; END IF;
+  -- (a2) Gian tidak bisa menaikkan perannya sendiri ke peran pembaca gaji (policy outlet_staff_admin_all)
+  BEGIN
+    UPDATE outlet_staff SET role = 'admin_finance' WHERE id = v_gian;
+    RAISE EXCEPTION 'GAGAL (a2): Gian bisa menaikkan peran';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE 'Hanya pemegang izin gaji%' THEN RAISE; END IF;
+  END;
+  -- (a3) Gian tidak bisa menulis kasbon / cicilan
+  -- Tanpa WHERE / tanpa membaca kolom: hanya policy UPDATE yang menentukan baris terkena.
+  UPDATE cash_advances SET updated_at = now();
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  IF v_n <> 0 THEN RAISE EXCEPTION 'GAGAL (a3): Gian mengubah % kasbon', v_n; END IF;
+  SELECT count(*) INTO v_n FROM cash_advance_payments;
+  IF v_n <> 0 THEN RAISE EXCEPTION 'GAGAL (a3): Gian membaca % cicilan kasbon', v_n; END IF;
+  BEGIN
+    INSERT INTO cash_advances (staff_id, amount, remaining, status) VALUES (v_indra, 1000, 1000, 'pending');
+    RAISE EXCEPTION 'GAGAL (a3): Gian bisa membuat kasbon';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
   EXECUTE 'RESET ROLE';
 
   -- (b) Indra: bisa baca & tulis, perubahan PT tercatat di riwayat
@@ -42,7 +61,7 @@ BEGIN
   SELECT count(*) INTO v_n FROM staff_financials;
   IF v_n <= 80 THEN RAISE EXCEPTION 'GAGAL (b): Indra hanya membaca % staff_financials', v_n; END IF;
   EXECUTE 'RESET ROLE';
-  -- outlet_staff tidak punya policy UPDATE untuk admin_hr (HR menulis lewat service role):
+  -- HR menulis outlet_staff lewat service role (auth.uid() kosong di sana):
   -- uji trigger riwayat dengan klaim Indra tapi sebagai postgres.
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_indra, 'role', 'authenticated')::text, true);
   UPDATE outlet_staff SET entitas_id = v_akbar WHERE id = v_darin;

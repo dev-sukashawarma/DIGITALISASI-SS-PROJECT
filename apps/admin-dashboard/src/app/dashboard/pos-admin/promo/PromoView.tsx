@@ -68,6 +68,24 @@ export default function PromoView({ initialMenuItems, initialOutlets, initialPro
 
   const dirty = JSON.stringify(promos) !== savedSnapshot
 
+  // Bilah simpan hanya tampil saat ada perubahan / sedang menyimpan. Sesudah
+  // tersimpan, konfirmasi "Semua perubahan tersimpan" tampil sebentar lalu
+  // bilah menutup sendiri agar tidak menutupi kartu promo.
+  const [baruTersimpan, setBaruTersimpan] = useState(false)
+  const dirtySebelumnya = useRef(dirty)
+  useEffect(() => {
+    if (dirtySebelumnya.current && !dirty) {
+      setBaruTersimpan(true)
+      const t = window.setTimeout(() => setBaruTersimpan(false), 2500)
+      dirtySebelumnya.current = dirty
+      return () => window.clearTimeout(t)
+    }
+    if (dirty) setBaruTersimpan(false)
+    dirtySebelumnya.current = dirty
+    return undefined
+  }, [dirty])
+  const tampilkanBilahSimpan = dirty || saving || baruTersimpan
+
   // Cegah perubahan hilang karena tab ditutup sebelum disimpan.
   useEffect(() => {
     if (!dirty) return
@@ -643,10 +661,11 @@ export default function PromoView({ initialMenuItems, initialOutlets, initialPro
 
       {mounted &&
         !editingMenu &&
+        tampilkanBilahSimpan &&
         createPortal(
           /* Portal mencegah wrapper swipe/scroll ikut memindahkan bilah fixed. */
           <div className="pointer-events-none fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom)+1.5rem)] z-40 flex justify-end sm:inset-x-5 lg:inset-x-auto lg:bottom-6 lg:left-1/2 lg:w-[min(calc(100%-3rem),56rem)] lg:-translate-x-1/2">
-            <div className="pointer-events-auto flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white/95 p-2.5 pl-4 shadow-[0_12px_32px_-12px_rgba(64,10,7,0.35)] backdrop-blur-md sm:p-3 sm:pl-5">
+            <div className="pointer-events-auto flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white/95 p-2.5 pl-4 shadow-[0_12px_32px_-12px_rgba(64,10,7,0.35)] backdrop-blur-md animate-fade-in motion-reduce:animate-none sm:p-3 sm:pl-5">
               <p className="min-w-0 flex-1 text-xs font-semibold text-slate-500">
                 {dirty ? (
                   <span className="inline-flex items-center gap-2 text-amber-700">

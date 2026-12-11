@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Globe2, History, Info, LayoutGrid, Loader2, Plus, Search, Trash2, X } from 'lucide-react'
+import { AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, ChevronRight, Globe2, History, Info, LayoutGrid, Loader2, Plus, Search, Smartphone, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Switch } from '@/components/ui/controls'
 import { WIB_LABEL } from '@/lib/timezone'
@@ -13,7 +13,7 @@ import { enforceGlobalPromoExclusions } from '@/lib/promoEligibility'
 import { legacyRewardMenuId } from '@/lib/promoReward'
 import { FOOD_APPS, adaFoodAppAktif, foodAppAktif, hargaNormalPerKanal, hargaPromoPerKanal } from '@/lib/hargaPromoPerKanal'
 import { savePromosAction } from './actions'
-import PromoEditor, { PromoTicket } from './PromoEditor'
+import PromoEditor, { PromoTicket, kanalAktifLabel } from './PromoEditor'
 import PromoRiwayat from './PromoRiwayat'
 import { MenuThumb, OutletScopeBadge, StatusBadge, promoRule, rupiah } from './promoParts'
 import type { MenuItem, Outlet, OutletPromo, PromoField, RiwayatData } from './promoTypes'
@@ -669,6 +669,18 @@ export default function PromoView({ initialMenuItems, initialOutlets, initialPro
 
 /* ───────────────────────── Kartu menu ───────────────────────── */
 
+/** Jadwal singkat untuk kartu, mis. "11 Des 14.00 – 13 Des 21.00 WIB". Null bila tanpa tanggal. */
+function ringkasJadwal(promo: OutletPromo): string | null {
+  if (!promo.start_date && !promo.end_date) return null
+  const fmt = (iso: string) =>
+    new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+      .format(new Date(iso))
+      .replace(',', '')
+  const mulai = promo.start_date ? fmt(promo.start_date) : 'sejak dinyalakan'
+  const selesai = promo.end_date ? fmt(promo.end_date) : 'tanpa batas'
+  return `${mulai} – ${selesai} ${WIB_LABEL}`
+}
+
 function MenuPromoCard({
   menu,
   promo,
@@ -696,11 +708,14 @@ function MenuPromoCard({
   const status = getPromoStatus(promo, now)
   const isBxgy = promo.discount_type === 'buy_one_get_one'
   // Status bergantung jam browser, jadi pratinjau harga baru dihitung setelah mount.
-  const showDiscount = mounted && !isBxgy && promo.is_active && promo.discount_value > 0 && status === 'berjalan'
-  // Kanal pertama yang menyala (Kasir Toko bila aktif, selain itu Food Apps…),
-  // dihitung dari harga kanal itu sendiri — sama dengan POS.
-  const kanalUtama = hargaPromoPerKanal(menu, promo)[0]
-  const discounted = kanalUtama?.hargaPromo ?? menu.price
+  // Harga promo tampil selama promo menyala dan belum berakhir (berjalan maupun
+  // terjadwal), per kanal yang dipilih, dari harga kanal itu sendiri — sama dengan POS.
+  const tampilkanHargaPromo =
+    mounted && !isBxgy && promo.is_active && promo.discount_value > 0 && (status === 'berjalan' || status === 'terjadwal')
+  const barisHarga = tampilkanHargaPromo ? hargaPromoPerKanal(menu, promo) : []
+  const terjadwal = status === 'terjadwal'
+  const jadwal = ringkasJadwal(promo)
+  const namaPromo = String(promo.promo_name || '').trim()
 
   return (
     <article
@@ -715,32 +730,51 @@ function MenuPromoCard({
             <StatusBadge status={status} />
           </span>
         )}
-        <div className="space-y-1 p-3">
+        <div className="space-y-2 p-3">
           <p className="line-clamp-2 min-h-[2.5rem] text-sm font-bold leading-tight text-slate-900">{menu.name}</p>
-          {showDiscount ? (
-            <p className="text-xs font-semibold">
-              <span className="text-slate-400 line-through">{rupiah(kanalUtama?.hargaAwal ?? menu.price)}</span>{' '}
-              <span className="text-emerald-700">{rupiah(discounted)}</span>
-              {kanalUtama && kanalUtama.label !== 'Kasir Toko' && (
-                <span className="block text-[11px] font-medium text-slate-600">{kanalUtama.label}</span>
-              )}
-            </p>
+          {barisHarga.length > 0 ? (
+            <dl className="space-y-1">
+              {barisHarga.map(b => (
+                <div key={b.label} className="flex items-baseline justify-between gap-2 text-xs">
+                  <dt className="min-w-0 truncate font-medium text-slate-600" title={b.label}>{b.label}</dt>
+                  <dd className="shrink-0 tabular-nums">
+                    <span className="text-slate-500 line-through">{rupiah(b.hargaAwal)}</span>{' '}
+                    <span className={`font-bold ${terjadwal ? 'text-slate-800' : 'text-emerald-700'}`}>{rupiah(b.hargaPromo)}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : tampilkanHargaPromo ? (
+            <p className="text-xs font-semibold text-red-700">Belum ada kanal penjualan yang dipilih.</p>
           ) : (
-            <p className="text-xs font-semibold text-slate-500">{rupiah(menu.price)}</p>
+            <p className="text-xs font-semibold text-slate-500">Kasir {rupiah(menu.price)}</p>
           )}
         </div>
       </button>
       <div className="mt-auto flex items-center gap-2 border-t border-slate-100 px-3 py-2.5">
-        <button type="button" onClick={onOpen} className="min-w-0 flex-1 cursor-pointer text-left">
+        <button type="button" onClick={onOpen} className="min-w-0 flex-1 cursor-pointer space-y-1 text-left">
           {promo.is_active ? (
             <>
               <span className="line-clamp-2 text-xs font-extrabold leading-snug text-suka-brown">
-                {rule}
+                {namaPromo ? `${namaPromo} · ${rule}` : rule}
+                {Number(promo.pembulatan_harga) > 0 && (
+                  <span className="font-bold text-slate-500"> · dibulatkan {rupiah(promo.pembulatan_harga)}</span>
+                )}
                 {variantCount > 1 && <span className="font-bold text-slate-500"> +{variantCount - 1} varian</span>}
               </span>
-              <span className="mt-0.5 block">
+              <span className="flex flex-wrap gap-1">
                 <OutletScopeBadge outlets={outlets} selectedIds={outletIds} />
+                <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                  <Smartphone className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{kanalAktifLabel(promo)}</span>
+                </span>
               </span>
+              {jadwal && (
+                <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-600">
+                  <CalendarClock className="h-3 w-3 shrink-0" />
+                  <span className="min-w-0">{jadwal}</span>
+                </span>
+              )}
             </>
           ) : (
             <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 group-hover:text-suka-brown">

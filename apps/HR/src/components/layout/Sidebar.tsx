@@ -67,6 +67,9 @@ export const Sidebar = () => {
 
           return (
             <div key={group.title}>
+              {group.pemisahSebelum && (
+                <div role="separator" className="mx-2 my-3 border-t border-suka-gray-200" />
+              )}
               {/* Group Header */}
               <button
                 type="button"

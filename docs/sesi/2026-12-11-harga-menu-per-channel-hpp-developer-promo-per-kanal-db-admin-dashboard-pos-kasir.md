@@ -32,6 +32,8 @@
 - Belum dicoba di browser / mesin kasir.
 
 ## Sisa pekerjaan
+- **Backlog (keputusan user 11 Des):** promo POS belum berlaku di aplikasi pelanggan — `retail-gateway` & app Android/iOS tidak membaca `outlet_promos` (hanya voucher). Native POS/superapp tidak menghitung harga sama sekali. Detail di CLAUDE.md Backlog #4.
+- Kartu promo admin kini menampilkan harga per kanal, kanal, nama, dan jadwal (dulu hanya harga kasir saat promo berjalan).
 - Editor promo **marcom** (`apps/marcom/.../menu/promo`) belum punya toggle kanal kasir (aman: tidak menulis kolomnya, insert baru default true).
 - `kb_cs_ambil` belum tahu `apply_to_offline` — bot CS bisa menyebut promo khusus Food Apps berlaku di toko.
 - Migration rendydev404 `20300244000000_bbh_allow_manager_read.sql` & `20300251000000_allow_developer_marcom_edit_menu_prices.sql` belum pernah di-apply — perlu konfirmasi pemiliknya (perluasan baca harga beli ke RM/AM adalah keputusan terpisah).

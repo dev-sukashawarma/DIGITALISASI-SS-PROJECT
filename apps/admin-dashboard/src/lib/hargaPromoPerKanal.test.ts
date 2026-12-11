@@ -76,3 +76,20 @@ describe('hargaNormalPerKanal', () => {
     ])
   })
 })
+
+describe('TikTok Go selalu terpisah', () => {
+  it('walau harganya sama dengan food apps lain', () => {
+    const sama = { price: 40000, channel_prices: { gofood: 55000, grabfood: 55000, shopeefood: 55000, tiktokgo: 55000 } }
+    expect(hargaNormalPerKanal(sama).map(b => b.label)).toEqual([
+      'Kasir Toko',
+      'GoFood, GrabFood, ShopeeFood',
+      'TikTok Go',
+      'Order Website',
+    ])
+    const promo = hargaPromoPerKanal(sama, { apply_to_offline: false, apply_to_food_apps: true, discount_type: 'percentage', discount_value: 10 })
+    expect(promo).toEqual([
+      { label: 'GoFood, GrabFood, ShopeeFood', hargaAwal: 55000, hargaPromo: 49500 },
+      { label: 'TikTok Go', hargaAwal: 55000, hargaPromo: 49500 },
+    ])
+  })
+})

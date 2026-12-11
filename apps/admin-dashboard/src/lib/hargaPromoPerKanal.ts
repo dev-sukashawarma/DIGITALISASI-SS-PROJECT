@@ -28,12 +28,29 @@ export type BarisHargaKanal = {
   hargaPromo: number
 }
 
-const FOOD_APPS: { slug: string; nama: string; alias?: string[] }[] = [
-  { slug: 'gofood', nama: 'GoFood' },
-  { slug: 'grabfood', nama: 'GrabFood' },
-  { slug: 'shopeefood', nama: 'ShopeeFood' },
-  { slug: 'tiktokgo', nama: 'TikTok Go', alias: ['tiktok_go', 'tiktok'] },
+/** Kelompok baris: GoFood/GrabFood/ShopeeFood boleh digabung, TikTok Go selalu sendiri. */
+const FOOD_APPS: { slug: string; nama: string; alias?: string[]; kelompok: string }[] = [
+  { slug: 'gofood', nama: 'GoFood', kelompok: 'food_apps' },
+  { slug: 'grabfood', nama: 'GrabFood', kelompok: 'food_apps' },
+  { slug: 'shopeefood', nama: 'ShopeeFood', kelompok: 'food_apps' },
+  { slug: 'tiktokgo', nama: 'TikTok Go', alias: ['tiktok_go', 'tiktok'], kelompok: 'tiktok_go' },
 ]
+
+/**
+ * Baris Food Apps: dalam satu kelompok, yang berharga sama digabung
+ * ("GoFood, GrabFood, ShopeeFood"); TikTok Go selalu baris tersendiri.
+ */
+function barisFoodApps(menu: MenuHarga): { label: string; harga: number }[] {
+  const grup = new Map<string, { harga: number; nama: string[] }>()
+  for (const app of FOOD_APPS) {
+    const harga = hargaAcuanKanal(menu, app.slug, app.alias)
+    const kunci = `${app.kelompok}|${harga}`
+    const g = grup.get(kunci) || { harga, nama: [] }
+    g.nama.push(app.nama)
+    grup.set(kunci, g)
+  }
+  return [...grup.values()].map(g => ({ label: g.nama.join(', '), harga: g.harga }))
+}
 
 function angka(v: unknown): number | null {
   if (v === null || v === undefined || v === '') return null
@@ -66,24 +83,19 @@ export type BarisHargaNormal = {
 
 /**
  * Harga normal (sebelum promo) di semua kanal, untuk panel info menu.
- * Food Apps berharga sama digabung satu baris.
+ * GoFood/GrabFood/ShopeeFood berharga sama digabung; TikTok Go selalu terpisah.
  */
 export function hargaNormalPerKanal(menu: MenuHarga): BarisHargaNormal[] {
   const hargaMenu = angka(menu.price) ?? 0
   const baris: BarisHargaNormal[] = [{ kanal: 'offline', label: 'Kasir Toko', harga: hargaMenu }]
-  const grup = new Map<number, string[]>()
-  for (const app of FOOD_APPS) {
-    const acuan = hargaAcuanKanal(menu, app.slug, app.alias)
-    grup.set(acuan, [...(grup.get(acuan) || []), app.nama])
-  }
-  for (const [harga, nama] of grup) baris.push({ kanal: 'food_apps', label: nama.join(', '), harga })
+  for (const b of barisFoodApps(menu)) baris.push({ kanal: 'food_apps', ...b })
   baris.push({ kanal: 'website', label: 'Order Website', harga: hargaMenu })
   return baris
 }
 
 /**
- * Baris pratinjau untuk kanal yang menyala. Food Apps berharga sama digabung
- * jadi satu baris ("GoFood, GrabFood, ShopeeFood"), yang berbeda dipisah.
+ * Baris pratinjau untuk kanal yang menyala. GoFood/GrabFood/ShopeeFood
+ * berharga sama digabung satu baris; TikTok Go selalu baris tersendiri.
  */
 export function hargaPromoPerKanal(menu: MenuHarga, promo: KanalPromo): BarisHargaKanal[] {
   const hargaMenu = angka(menu.price) ?? 0
@@ -94,13 +106,8 @@ export function hargaPromoPerKanal(menu: MenuHarga, promo: KanalPromo): BarisHar
   }
 
   if (promo.apply_to_food_apps) {
-    const grup = new Map<number, string[]>()
-    for (const app of FOOD_APPS) {
-      const acuan = hargaAcuanKanal(menu, app.slug, app.alias)
-      grup.set(acuan, [...(grup.get(acuan) || []), app.nama])
-    }
-    for (const [acuan, nama] of grup) {
-      baris.push({ label: nama.join(', '), hargaAwal: acuan, hargaPromo: hitungHargaPromo(acuan, promo) })
+    for (const b of barisFoodApps(menu)) {
+      baris.push({ label: b.label, hargaAwal: b.harga, hargaPromo: hitungHargaPromo(b.harga, promo) })
     }
   }
 

@@ -13,6 +13,7 @@ import { CurrencyInput } from '@suka/design-system'
 import { formatRupiah } from '@/lib/validations'
 import type { MenuItem, Category, Outlet } from '@/pos-types'
 import { MenuPicker } from './MenuPicker'
+import { UbahHargaPersen, UbahHargaPersenToggle } from './UbahHargaPersen'
 
 export type ModalTab = 'basic' | 'channels' | 'composition'
 
@@ -51,6 +52,7 @@ interface BahanOption {
   nama: string
   satuan: string
   satuan_kecil?: string
+  harga_beli?: number
 }
 
 interface HppSummary {
@@ -155,7 +157,48 @@ export function MenuFormModal({
   onOpenQuickBahan,
   renderChannelIcon,
 }: MenuFormModalProps) {
+  // Harga Coret disembunyikan secara default; dibuka lewat tautan "+ Tambah harga coret".
+  // Dicatat per menu (form.id) agar membuka menu lain tidak ikut terbuka.
+  // Hook WAJIB sebelum early-return di bawah (lihat insiden React #310).
+  const [strikeOpenFor, setStrikeOpenFor] = React.useState<string | null>(null)
+  // Panel "± Ubah %" yang sedang terbuka: `${menu}:${kolom}` (satu panel sekaligus).
+  const [persenOpen, setPersenOpen] = React.useState<string | null>(null)
+
   if (!open) return null
+
+  const strikeKey = form.id ?? '__baru__'
+  const showStrike = strikeOpenFor === strikeKey || form.strike_price !== ''
+  const persenKey = (kolom: string) => `${strikeKey}:${kolom}`
+  const isPersenOpen = (kolom: string) => persenOpen === persenKey(kolom)
+  const togglePersen = (kolom: string) =>
+    setPersenOpen(prev => (prev === persenKey(kolom) ? null : persenKey(kolom)))
+
+  // Setter harga per kolom — dipakai input langsung DAN panel persen, agar
+  // sinkronisasi antar-slug (pos_kasir, all_food_apps, online, tiktok_go) tetap sama.
+  const setHargaKasir = (valStr: string) =>
+    setForm(prev => ({
+      ...prev,
+      price: valStr,
+      channel_prices: { ...prev.channel_prices, pos_kasir: valStr },
+    }))
+  const setHargaFoodApps = (valStr: string) =>
+    setForm(prev => {
+      const newPrices = { ...prev.channel_prices }
+      ;['gofood', 'grabfood', 'shopeefood'].forEach(s => { newPrices[s] = valStr })
+      newPrices['all_food_apps'] = valStr
+      newPrices['online'] = valStr
+      return { ...prev, channel_prices: newPrices }
+    })
+  const setHargaTiktok = (valStr: string) =>
+    setForm(prev => ({
+      ...prev,
+      channel_prices: { ...prev.channel_prices, tiktokgo: valStr, tiktok_go: valStr },
+    }))
+  const setHargaAplikasi = (valStr: string) =>
+    setForm(prev => ({
+      ...prev,
+      channel_prices: { ...prev.channel_prices, [slugAplikasi]: valStr },
+    }))
 
   const DELIVERY_APP_SLUGS = ['gofood', 'grabfood', 'shopeefood']
   const normChannels = Array.isArray(form.available_online_channels)
@@ -210,6 +253,13 @@ export function MenuFormModal({
   const parsedPrice = parseFloat(form.price)
   const hasValidPrice = form.price !== '' && !isNaN(parsedPrice) && parsedPrice >= 0
   const compositionCount = form.is_package ? form.package_items.length : recipeItems.length
+
+  // Bahan resep yang harganya tidak terbaca (Rp 0) — HPP & margin jadi tidak bisa dipercaya.
+  const bahanTanpaHarga = recipeItems
+    .filter(r => r.bahan_baku_id)
+    .map(r => bahanList.find(b => b.id === r.bahan_baku_id))
+    .filter((b): b is BahanOption => !!b && !(Number(b.harga_beli) > 0))
+  const hppTidakLengkap = bahanTanpaHarga.length > 0
 
   const recalculatePackagePrice = (items: MenuFormState['package_items']) => {
     let total = 0
@@ -542,48 +592,6 @@ export function MenuFormModal({
                   </div>
                 </div>
 
-                {/* Harga Offline & Harga Coret */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-xs font-bold text-slate-700">
-                        Harga Offline (POS) <span className="text-red-500">*</span>
-                      </label>
-                      {hasValidPrice && parsedPrice === 0 && (
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                          GRATIS / Rp 0
-                        </span>
-                      )}
-                    </div>
-                    <CurrencyInput
-                      value={form.price}
-                      onChange={(v) => {
-                        const valStr = String(v)
-                        setForm(prev => ({
-                          ...prev,
-                          price: valStr,
-                          channel_prices: {
-                            ...prev.channel_prices,
-                            pos_kasir: valStr,
-                          },
-                        }))
-                      }}
-                      className="input bg-white border-slate-200 focus:border-amber-500 font-bold text-slate-900 text-sm py-2.5"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-xs font-bold text-slate-700 mb-1.5 block">
-                      Harga Coret <span className="text-slate-400 font-normal">(opsional)</span>
-                    </label>
-                    <CurrencyInput
-                      value={form.strike_price}
-                      onChange={(v) => setForm({ ...form, strike_price: String(v) })}
-                      className="input bg-white border-slate-200 focus:border-amber-500 text-slate-900 text-sm py-2.5"
-                    />
-                  </div>
-                </div>
-
                 {/* Tipe Menu */}
                 <div className="space-y-2.5">
                   <label className="text-xs font-bold text-slate-700 block">Tipe Menu</label>
@@ -852,7 +860,8 @@ export function MenuFormModal({
                   </div>
 
                   <div className="rounded-2xl border border-slate-200/90 divide-y divide-slate-100 overflow-hidden bg-white">
-                    {/* 1. Kasir Toko (Walk-in / Offline) */}
+                    {/* 1. Kasir Toko (Walk-in / Offline) + Harga Kasir & Harga Coret */}
+                    <div>
                     <button
                       type="button"
                       role="switch"
@@ -889,6 +898,89 @@ export function MenuFormModal({
                       </div>
                       <ToggleSwitch checked={isWalkinEnabled} activeColor="bg-amber-500" />
                     </button>
+
+                      {/* Harga kasir selalu tampil: wajib diisi dan jadi harga dasar
+                          (fallback) channel lain, walau menu ini khusus online. */}
+                      <div className="px-4 py-3.5 bg-amber-50/35 border-t border-amber-100 animate-in fade-in duration-150">
+                        <div className={`grid grid-cols-1 gap-3 ${showStrike ? 'sm:grid-cols-2' : ''}`}>
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between">
+                              <label className="text-xs font-bold text-slate-800">
+                                Harga Kasir (POS) <span className="text-red-500">*</span>
+                              </label>
+                              <div className="flex items-center gap-2">
+                                {hasValidPrice && parsedPrice === 0 && (
+                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                    GRATIS / Rp 0
+                                  </span>
+                                )}
+                                <UbahHargaPersenToggle onClick={() => togglePersen('kasir')} />
+                              </div>
+                            </div>
+                            <CurrencyInput
+                              value={form.price}
+                              onChange={(v) => setHargaKasir(String(v))}
+                              className="input bg-white border-slate-200 focus:border-amber-500 font-bold text-slate-900 text-sm py-2"
+                            />
+                            {isPersenOpen('kasir') && (
+                              <UbahHargaPersen
+                                basis={parsedPrice}
+                                onApply={setHargaKasir}
+                                onClose={() => setPersenOpen(null)}
+                              />
+                            )}
+                          </div>
+                          {showStrike && (
+                            <div className="space-y-1.5 animate-in fade-in duration-150">
+                              <div className="flex items-center justify-between">
+                                <label className="text-xs font-bold text-slate-800">
+                                  Harga Coret <span className="text-slate-500 font-normal">(opsional)</span>
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setForm(prev => ({ ...prev, strike_price: '' }))
+                                    setStrikeOpenFor(null)
+                                  }}
+                                  className="text-[11px] font-bold text-slate-600 hover:text-red-600 cursor-pointer"
+                                >
+                                  Hapus
+                                </button>
+                              </div>
+                              <CurrencyInput
+                                value={form.strike_price}
+                                onChange={(v) => setForm({ ...form, strike_price: String(v) })}
+                                className="input bg-white border-slate-200 focus:border-amber-500 text-slate-900 text-sm py-2"
+                              />
+                            </div>
+                          )}
+                        </div>
+                        {showStrike &&
+                          form.strike_price !== '' &&
+                          hasValidPrice &&
+                          parseFloat(form.strike_price) <= parsedPrice && (
+                            <p className="text-[11px] font-semibold text-amber-800 mt-1.5">
+                              Harga coret harus lebih tinggi dari harga kasir, kalau tidak coretannya tidak tampil.
+                            </p>
+                          )}
+                        <div className="flex items-start justify-between gap-3 mt-1.5">
+                          <p className="text-[11px] text-slate-600">
+                            {isWalkinEnabled
+                              ? 'Harga dasar menu. Channel lain yang dikosongkan ikut harga ini.'
+                              : 'Tetap wajib diisi: jadi harga dasar untuk channel lain yang dikosongkan.'}
+                          </p>
+                          {!showStrike && (
+                            <button
+                              type="button"
+                              onClick={() => setStrikeOpenFor(strikeKey)}
+                              className="text-[11px] font-bold text-amber-800 hover:text-amber-950 inline-flex items-center gap-0.5 shrink-0 cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3" /> Tambah harga coret
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
 
                     {/* 2. Food Apps (GoFood, GrabFood & ShopeeFood) — 1 toggle, 1 harga */}
                     <div>
@@ -953,24 +1045,25 @@ export function MenuFormModal({
 
                       {isDeliveryEnabled && (
                         <div className="px-4 py-3.5 bg-slate-50/80 border-t border-slate-100 space-y-1.5 animate-in fade-in duration-150">
-                          <label className="text-xs font-bold text-slate-800 block">
-                            Harga Food Apps
-                          </label>
+                          <div className="flex items-center justify-between">
+                            <label className="text-xs font-bold text-slate-800">
+                              Harga Food Apps
+                            </label>
+                            <UbahHargaPersenToggle onClick={() => togglePersen('foodapps')} />
+                          </div>
                           <CurrencyInput
                             value={deliveryUnifiedValue}
-                            onChange={(v) => {
-                              const valStr = String(v)
-                              setForm(prev => {
-                                const newPrices = { ...prev.channel_prices }
-                                DELIVERY_APP_SLUGS.forEach(s => { newPrices[s] = valStr })
-                                newPrices['all_food_apps'] = valStr
-                                newPrices['online'] = valStr
-                                return { ...prev, channel_prices: newPrices }
-                              })
-                            }}
+                            onChange={(v) => setHargaFoodApps(String(v))}
                             placeholder={form.price || '0'}
                             className="input bg-white font-bold text-slate-900 text-sm py-2"
                           />
+                          {isPersenOpen('foodapps') && (
+                            <UbahHargaPersen
+                              basis={parseFloat(deliveryUnifiedValue)}
+                              onApply={setHargaFoodApps}
+                              onClose={() => setPersenOpen(null)}
+                            />
+                          )}
                           <p className="text-[11px] text-slate-500">
                             Berlaku seragam untuk GoFood, GrabFood, dan ShopeeFood.
                           </p>
@@ -1023,25 +1116,25 @@ export function MenuFormModal({
                       {isTiktokEnabled && (
                         <div className="px-4 py-3.5 bg-slate-50/80 border-t border-slate-100 space-y-3.5 animate-in fade-in duration-150">
                           <div className="space-y-1.5">
-                            <label className="text-xs font-bold text-slate-800 block">
-                              Harga TikTok Go
-                            </label>
+                            <div className="flex items-center justify-between">
+                              <label className="text-xs font-bold text-slate-800">
+                                Harga TikTok Go
+                              </label>
+                              <UbahHargaPersenToggle onClick={() => togglePersen('tiktok')} />
+                            </div>
                             <CurrencyInput
                               value={tiktokPriceValue}
-                              onChange={(v) => {
-                                const valStr = String(v)
-                                setForm(prev => ({
-                                  ...prev,
-                                  channel_prices: {
-                                    ...prev.channel_prices,
-                                    tiktokgo: valStr,
-                                    tiktok_go: valStr,
-                                  },
-                                }))
-                              }}
+                              onChange={(v) => setHargaTiktok(String(v))}
                               placeholder={form.price || '0'}
                               className="input bg-white font-bold text-slate-900 text-sm py-2"
                             />
+                            {isPersenOpen('tiktok') && (
+                              <UbahHargaPersen
+                                basis={parseFloat(tiktokPriceValue)}
+                                onApply={setHargaTiktok}
+                                onClose={() => setPersenOpen(null)}
+                              />
+                            )}
                           </div>
 
                           {/* Sub-opsi Harga Campaign di dalam TikTok Go */}
@@ -1123,24 +1216,28 @@ export function MenuFormModal({
                             <label className="text-xs font-bold text-slate-800">
                               Harga di Aplikasi <span className="text-slate-400 font-normal">(opsional)</span>
                             </label>
-                            {form.channel_prices[slugAplikasi] === '0' && (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                GRATIS / Rp 0
-                              </span>
-                            )}
+                            <div className="flex items-center gap-2">
+                              {form.channel_prices[slugAplikasi] === '0' && (
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                  GRATIS / Rp 0
+                                </span>
+                              )}
+                              <UbahHargaPersenToggle onClick={() => togglePersen('aplikasi')} />
+                            </div>
                           </div>
                           <CurrencyInput
                             value={form.channel_prices[slugAplikasi] || ''}
-                            onChange={(v) => {
-                              const valStr = String(v)
-                              setForm(prev => ({
-                                ...prev,
-                                channel_prices: { ...prev.channel_prices, [slugAplikasi]: valStr },
-                              }))
-                            }}
+                            onChange={(v) => setHargaAplikasi(String(v))}
                             placeholder={form.price || '0'}
                             className="input bg-white font-bold text-slate-900 text-sm py-2"
                           />
+                          {isPersenOpen('aplikasi') && (
+                            <UbahHargaPersen
+                              basis={parseFloat(form.channel_prices[slugAplikasi] || form.price)}
+                              onApply={setHargaAplikasi}
+                              onClose={() => setPersenOpen(null)}
+                            />
+                          )}
                           <p className="text-[11px] text-slate-500">
                             Kosongkan untuk memakai harga kasir. Terpisah dari pengaturan harga Food Apps.
                           </p>
@@ -1198,7 +1295,7 @@ export function MenuFormModal({
                       <div>
                         <h3 className="text-sm font-extrabold text-slate-900">Komposisi Paket Combo</h3>
                         <p className="text-xs text-slate-500">
-                          Harga offline otomatis menyesuaikan total item paket (tetap bisa diedit di Info Dasar).
+                          Harga offline otomatis menyesuaikan total item paket (tetap bisa diedit di tab Channel &amp; Outlet).
                         </p>
                       </div>
                       <span className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg shrink-0">
@@ -1380,7 +1477,7 @@ export function MenuFormModal({
                           <span className="text-xs sm:text-sm font-extrabold text-slate-900">
                             {hppResult.marginPct !== null ? `${hppResult.marginPct.toFixed(1)}%` : '—'}
                           </span>
-                          {hppResult.marginPct !== null && (
+                          {hppResult.marginPct !== null && !hppTidakLengkap && (
                             <span
                               className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-md ${
                                 hppResult.marginPct >= 35
@@ -1397,9 +1494,28 @@ export function MenuFormModal({
                                   : 'TIPIS'}
                             </span>
                           )}
+                          {hppTidakLengkap && (
+                            <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-slate-200 text-slate-800">
+                              BELUM AKURAT
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
+
+                    {hppTidakLengkap && (
+                      <div role="alert" className="flex items-start gap-2 px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                        <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <p>
+                          <span className="font-bold">
+                            Harga {bahanTanpaHarga.length} bahan tidak terbaca (Rp 0), jadi HPP &amp; margin di atas terlalu rendah.
+                          </span>{' '}
+                          {bahanTanpaHarga.slice(0, 4).map(b => b.nama).join(', ')}
+                          {bahanTanpaHarga.length > 4 ? `, +${bahanTanpaHarga.length - 4} lainnya` : ''}.
+                          {' '}Cek harga di Master Bahan Baku, atau akun Anda belum diberi akses membaca harga bahan.
+                        </p>
+                      </div>
+                    )}
 
                     {recipeItems.length === 0 ? (
                       <div className="text-center py-9 px-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50/50">

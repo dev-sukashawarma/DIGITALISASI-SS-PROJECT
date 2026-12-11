@@ -1,0 +1,63 @@
+import { describe, it, expect } from 'vitest'
+import { hargaPromoPerKanal, hargaAcuanKanal, hitungHargaPromo } from './hargaPromoPerKanal'
+
+// Data nyata Original Ayam Jumbo (11 Des 2026).
+const ayamJumbo = {
+  price: '36000',
+  channel_prices: {
+    gofood: 52000, grabfood: 52000, shopeefood: 52000,
+    tiktokgo: 47000, tiktok_go: 47000, pos_kasir: 36000, online: 44000,
+  },
+}
+
+describe('hargaAcuanKanal', () => {
+  it('pakai harga channel bila ada', () => {
+    expect(hargaAcuanKanal(ayamJumbo, 'gofood')).toBe(52000)
+  })
+  it('jatuh ke harga menu bila channel kosong', () => {
+    expect(hargaAcuanKanal({ price: 30000, channel_prices: {} }, 'gofood')).toBe(30000)
+    expect(hargaAcuanKanal({ price: 30000, channel_prices: null }, 'gofood')).toBe(30000)
+  })
+  it('TikTok Go membaca alias lama', () => {
+    expect(hargaAcuanKanal({ price: 30000, channel_prices: { tiktok_go: 41000 } }, 'tiktokgo', ['tiktok_go'])).toBe(41000)
+  })
+})
+
+describe('hitungHargaPromo — sama dengan POS', () => {
+  it('persen dibulatkan', () => {
+    expect(hitungHargaPromo(52000, { discount_type: 'percentage', discount_value: 80 })).toBe(10400)
+    expect(hitungHargaPromo(47000, { discount_type: 'percentage', discount_value: 15 })).toBe(39950)
+  })
+  it('nominal tidak di bawah nol', () => {
+    expect(hitungHargaPromo(5000, { discount_type: 'nominal', discount_value: 10000 })).toBe(0)
+  })
+})
+
+describe('hargaPromoPerKanal', () => {
+  it('diskon 80% mengikuti harga tiap kanal', () => {
+    const baris = hargaPromoPerKanal(ayamJumbo, {
+      discount_type: 'percentage', discount_value: 80,
+      apply_to_offline: true, apply_to_food_apps: true, sync_to_order_online: true,
+    })
+    expect(baris).toEqual([
+      { label: 'Kasir Toko', hargaAwal: 36000, hargaPromo: 7200 },
+      { label: 'GoFood, GrabFood, ShopeeFood', hargaAwal: 52000, hargaPromo: 10400 },
+      { label: 'TikTok Go', hargaAwal: 47000, hargaPromo: 9400 },
+      { label: 'Order Website', hargaAwal: 36000, hargaPromo: 7200 },
+    ])
+  })
+
+  it('Food Apps saja tidak menampilkan kasir', () => {
+    const baris = hargaPromoPerKanal(ayamJumbo, {
+      discount_type: 'nominal', discount_value: 5000,
+      apply_to_offline: false, apply_to_food_apps: true,
+    })
+    expect(baris.map(b => b.label)).toEqual(['GoFood, GrabFood, ShopeeFood', 'TikTok Go'])
+    expect(baris[0].hargaPromo).toBe(47000)
+  })
+
+  it('promo lama tanpa kolom kanal kasir tetap menampilkan kasir', () => {
+    const baris = hargaPromoPerKanal(ayamJumbo, { discount_type: 'percentage', discount_value: 10 })
+    expect(baris).toEqual([{ label: 'Kasir Toko', hargaAwal: 36000, hargaPromo: 32400 }])
+  })
+})

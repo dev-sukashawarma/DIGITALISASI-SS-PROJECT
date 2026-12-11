@@ -313,7 +313,7 @@ Diringkas dari log sesi (`docs/sesi/`). Tiap butir masih berlaku per 2026-12-09;
 - **Di dalam `SECURITY DEFINER`, `current_user` = pemilik fungsi** — cek peran lewat `auth.uid()`. `array_agg(x ORDER BY 1)` tidak mengurutkan (1 = konstanta). `NOT IN (subquery)` rapuh terhadap NULL → `NOT EXISTS`.
 - **PostgREST membatasi 1.000 baris** — `.limit()` klien tak bisa melewatinya. Paginasi `.range()` + `ORDER BY` unik, atau tandai hasil "terpotong". Hook omzet: pakai `useSalesDaily` (berpaginasi), bukan `useSalesHourlyRaw`.
 - **Menguji fungsi ber-scope sebagai `postgres` tanpa `request.jwt.claims` mengembalikan 0** → asersi baseline gagal palsu. Pasang klaim sebelum mengukur "sebelum".
-- Konektor `mcp__supabase__execute_sql` menolak otomatis SQL ber-`DELETE`/DDL tertentu; konektor `5f2e798c` jalan setelah user menyetujui.
+- Konektor `mcp__supabase__execute_sql` menolak otomatis SQL ber-`DELETE`/`DROP` (juga `apply_migration`); konektor `5f2e798c` jalan setelah user menyetujui. Tanpa konektor itu: `ALTER POLICY` dan `CREATE OR REPLACE TRIGGER` lolos.
 
 ### Akses & keamanan
 - **`'use server'` = endpoint POST publik.** Guard halaman/middleware tidak melindunginya. Setiap Server Action yang memakai service role WAJIB cek peran + status aktif di dalamnya (pola `requireOpnameApprover`), dan TIDAK boleh menerima cakupan/outlet yang boleh dibaca sebagai argumen. ([2026-07-20](docs/sesi/2026-07-20-bug-hunt-lintas-app-lubang-otorisasi-server-action-apps-stok-apps-admi.md))
@@ -331,6 +331,8 @@ Diringkas dari log sesi (`docs/sesi/`). Tiap butir masih berlaku per 2026-12-09;
 - **Harga master per satuan besar; pembagi kanonik `kemasan_qty`.** Harga master diturunkan dari katalog vendor (tulis hanya lewat RPC `simpan_*`), tidak diketik.
 - **Vendor bukan identitas barang** — pecah bahan hanya bila isi satuan-beli antar vendor berbeda; nama pecahan ikut spesifikasi, bukan merek.
 - **Order impor (`external_order_id IS NOT NULL`) tidak boleh memotong BOM.**
+- **Promo POS punya kanal:** `outlet_promos.apply_to_offline` (kasir/kiosk) + `apply_to_food_apps`. Jalur baru yang menghitung harga atau mencatat promo terpakai WAJIB menyaring dengan `promoBerlakuDiKanal()` (pos-kasir `lib/promo-calculator.ts`) sebelum menghitung kuota. Diskon dihitung dari harga channel (`resolveBasePrice`). ([2026-12-11](docs/sesi/2026-12-11-harga-menu-per-channel-hpp-developer-promo-per-kanal-db-admin-dashboard-pos-kasir.md))
+- **Harga bahan untuk HPP = master `bahan_baku_harga`**, bukan `bahan_baku_sku` (harga SKU tidak ikut diperbarui).
 
 ### Laporan & uang
 - **Outlet tes dikenali `outlets.type = 'test'`**, bukan nama atau `is_active`. Outlet Persiapan: saring `status <> 'pending'` (BUKAN `= 'active'` — laporan lama butuh outlet tutup). `type = 'office'` memuat Gudang Pusat (gudang sungguhan) — jangan disaring per-type. Setiap app punya query outlet sendiri; memperbaiki satu tidak memperbaiki yang lain.
@@ -467,6 +469,7 @@ Sebelum mengubah area yang pernah disentuh, baca berkas sesinya — banyak keput
 - [2026-12-09: Masa RAB = sampai akhir bulan grand opening (DB + admin-dashboard)](docs/sesi/2026-12-09-masa-rab-sampai-akhir-bulan-grand-opening-db-admin-dashboard.md)
 - [2026-12-10: Closing Laba Rugi November 2026 (DB + admin-dashboard, finance, manager, marcom)](docs/sesi/2026-12-10-closing-laba-rugi-november-2026-db-admin-dashboard-finance-manager-marcom.md)
 - [2026-12-10: Modal Awal Petty Cash Outlet Baru (DB + finance)](docs/sesi/2026-12-10-modal-awal-petty-cash-outlet-baru-db-finance.md)
+- [2026-12-11: Harga menu per channel, HPP terbaca developer, promo per kanal (DB + admin-dashboard + pos-kasir)](docs/sesi/2026-12-11-harga-menu-per-channel-hpp-developer-promo-per-kanal-db-admin-dashboard-pos-kasir.md)
 
 ---
 

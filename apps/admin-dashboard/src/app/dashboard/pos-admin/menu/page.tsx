@@ -87,8 +87,14 @@ export default async function AdminMenuPage(props: {
         (curr.qty_isi > 0 && curr.harga_beli / curr.qty_isi < (min.qty_isi > 0 ? min.harga_beli / min.qty_isi : Infinity)) ? curr : min
       , activeSkus[0])
     }
-    const hargaBeli = defaultSku ? Number(defaultSku.harga_beli) || 0 : Number(h?.harga_beli) || 0
-    const kemasanQty = defaultSku ? Number(defaultSku.qty_isi) || 0 : Number(h?.kemasan_qty) || 0
+    // Harga master (bahan_baku_harga, per satuan besar ÷ kemasan_qty) adalah kanonik —
+    // diturunkan dari katalog vendor. SKU hanya cadangan bila master kosong: harga SKU
+    // tidak ikut diperbarui (mis. SAOS CABE SKU Rp35.000 vs master Rp265.000 per dus).
+    const masterHarga = Number(h?.harga_beli) || 0
+    const masterIsi = Number(h?.kemasan_qty) || 0
+    const pakaiMaster = masterHarga > 0 && masterIsi > 0
+    const hargaBeli = pakaiMaster ? masterHarga : defaultSku ? Number(defaultSku.harga_beli) || 0 : 0
+    const kemasanQty = pakaiMaster ? masterIsi : defaultSku ? Number(defaultSku.qty_isi) || 0 : 0
     const kemasanSatuan = bb.satuan_kecil || h?.kemasan_satuan || bb.satuan || ''
 
     return {

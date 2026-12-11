@@ -7,6 +7,7 @@ import { DateTimeField, Segmented, Stepper, Switch, TimeInput } from '@/componen
 import { formatWib, fromWibInputValue, toWibInputValue, WIB_LABEL } from '@/lib/timezone'
 import { getPromoStatus } from '@/lib/promoSchedule'
 import { nonMainShawarmaMenuIds } from '@/lib/promoEligibility'
+import { hargaPromoPerKanal } from '@/lib/hargaPromoPerKanal'
 import PromoDailyScheduleEditor from './PromoDailyScheduleEditor'
 import { MenuExclusionPicker, MenuThumb, OutletQuotaEditor, OutletScopeBadge, OutletScopePicker, RewardMenuPicker, StatusBadge, promoRule, rupiah } from './promoParts'
 import type { MenuItem, Outlet, OutletPromo, PromoField } from './promoTypes'
@@ -39,6 +40,42 @@ function SwitchRow({ title, hint, checked, onChange }: { title: string; hint: st
       <Switch size="sm" checked={checked} onChange={onChange} label={title} />
     </div>
   )
+}
+
+/**
+ * Harga sebelum → sesudah promo untuk tiap kanal yang menyala. Tiap kanal
+ * dihitung dari harganya sendiri (kasir, GoFood, TikTok Go, …), sama seperti POS.
+ */
+function PratinjauHargaKanal({ menu, promo }: { menu: MenuItem; promo: OutletPromo }) {
+  const baris = hargaPromoPerKanal(menu, promo)
+  if (baris.length === 0) {
+    return <p className="text-xs font-semibold text-slate-600">Nyalakan kanal penjualan di bawah untuk melihat harga promonya.</p>
+  }
+  return (
+    <dl className="w-full max-w-md divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white text-xs">
+      {baris.map(b => (
+        <div key={b.label} className="flex items-center justify-between gap-3 px-3 py-2">
+          <dt className="min-w-0 truncate font-semibold text-slate-700">{b.label}</dt>
+          <dd className="shrink-0 tabular-nums">
+            <span className="text-slate-500 line-through">{rupiah(b.hargaAwal)}</span>{' '}
+            <span className="font-bold text-emerald-700">{rupiah(b.hargaPromo)}</span>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/** Daftar kanal aktif untuk ringkasan, mis. "Food Apps saja" atau "Kasir Toko, Food Apps". */
+export function kanalAktifLabel(promo: OutletPromo): string {
+  if (promo.discount_type === 'buy_one_get_one') return 'Kasir Toko saja'
+  const kanal = [
+    promo.apply_to_offline !== false ? 'Kasir Toko' : null,
+    promo.apply_to_food_apps ? 'Food Apps' : null,
+    promo.sync_to_order_online ? 'Order Website' : null,
+  ].filter(Boolean) as string[]
+  if (kanal.length === 0) return 'belum ada kanal'
+  return kanal.length === 1 ? `${kanal[0]} saja` : kanal.join(', ')
 }
 
 /** Kartu ringkasan berbentuk tiket: aturan promo dalam satu kalimat. */
@@ -92,9 +129,13 @@ export function PromoTicket({
       <div className="flex flex-wrap items-center gap-1.5 px-4 py-3">
         {mounted && <StatusBadge status={getPromoStatus(promo, now)} />}
         <OutletScopeBadge outlets={outlets} selectedIds={outletIds} />
-        {isBxgy && (
+        {isBxgy ? (
           <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">
             <Store className="h-3 w-3" /> Hanya kasir offline
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700">
+            <Smartphone className="h-3 w-3" /> {kanalAktifLabel(promo)}
           </span>
         )}
       </div>
@@ -210,11 +251,7 @@ export default function PromoEditor({
             <div className="space-y-1.5">
               <span className="text-xs font-bold text-slate-600">Besar diskon</span>
               <PercentInput value={promo.discount_value || 0} onChange={v => onChange('discount_value', v)} />
-              {menu && promo.discount_value > 0 && (
-                <p className="text-xs font-semibold text-emerald-700">
-                  {rupiah(menu.price)} → {rupiah(Math.max(0, menu.price - (menu.price * promo.discount_value) / 100))}
-                </p>
-              )}
+              {menu && promo.discount_value > 0 && <PratinjauHargaKanal menu={menu} promo={promo} />}
             </div>
           )}
 
@@ -224,11 +261,7 @@ export default function PromoEditor({
               <div className="w-full sm:w-56">
                 <CurrencyInput aria-label="Besar potongan" value={promo.discount_value || 0} onChange={v => onChange('discount_value', v)} className={`${INPUT} pl-10 text-base`} />
               </div>
-              {menu && promo.discount_value > 0 && (
-                <p className="text-xs font-semibold text-emerald-700">
-                  {rupiah(menu.price)} → {rupiah(Math.max(0, menu.price - promo.discount_value))}
-                </p>
-              )}
+              {menu && promo.discount_value > 0 && <PratinjauHargaKanal menu={menu} promo={promo} />}
             </div>
           )}
 
@@ -486,9 +519,18 @@ export default function PromoEditor({
           </p>
         ) : (
           <div className="space-y-2">
+            <p className="text-xs text-slate-600">
+              Nyalakan kanal tempat promo ini berlaku. Masing-masing bisa dipilih sendiri, misalnya Food Apps saja.
+            </p>
+            <SwitchRow
+              title="Kasir Toko (Walk-in & Kiosk)"
+              hint="Pembeli yang datang langsung ke outlet, lewat kasir maupun kiosk."
+              checked={promo.apply_to_offline !== false}
+              onChange={v => onChange('apply_to_offline', v)}
+            />
             <SwitchRow
               title="Food Apps"
-              hint="Ikut berlaku di GoFood, GrabFood, ShopeeFood, dll."
+              hint="GoFood, GrabFood, ShopeeFood, dan TikTok Go."
               checked={promo.apply_to_food_apps || false}
               onChange={v => onChange('apply_to_food_apps', v)}
             />
@@ -498,6 +540,15 @@ export default function PromoEditor({
               checked={promo.sync_to_order_online || false}
               onChange={v => onChange('sync_to_order_online', v)}
             />
+            {promo.apply_to_offline === false && !promo.apply_to_food_apps && !promo.sync_to_order_online ? (
+              <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-800">
+                Belum ada kanal yang dipilih — promo ini tidak akan berlaku di mana pun. Nyalakan minimal satu.
+              </p>
+            ) : (
+              <p className="text-xs font-semibold text-slate-700">
+                Berlaku di: {kanalAktifLabel(promo)}
+              </p>
+            )}
           </div>
         )}
       </Section>

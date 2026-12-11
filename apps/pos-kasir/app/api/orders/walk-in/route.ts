@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { getVerifiedUserId } from '@suka/auth'
-import { calculateItemPrice, calculateGlobalDiscount, calculateItemDiscount, isPromoEligible, isMenuExcludedFromPromo, isScheduledPromo, BasePromo } from '@/lib/promo-calculator'
+import { calculateItemPrice, calculateGlobalDiscount, calculateItemDiscount, isPromoEligible, isMenuExcludedFromPromo, isScheduledPromo, promoBerlakuDiKanal, BasePromo } from '@/lib/promo-calculator'
 
 // Endpoint dipanggil dari halaman /kasir/order-manual (tab "Kasir Langsung")
 // saat kasir mencatat pesanan pelanggan yang datang LANGSUNG ke kasir.
@@ -117,11 +117,15 @@ export async function POST(request: Request) {
   }
 
   // ── Ambil promo aktif outlet ────────────────────────────────────────────
-  const { data: activePromos } = await supabaseService
+  const { data: semuaPromo } = await supabaseService
     .from('outlet_promos')
     .select('*')
     .eq('outlet_id', outlet_id)
     .eq('is_active', true)
+
+  // Walk-in = kasir offline: promo khusus Food Apps (apply_to_offline = false)
+  // tidak boleh memotong harga maupun kuota di sini.
+  const activePromos = (semuaPromo || []).filter((p) => promoBerlakuDiKanal(p))
 
   const globalPromo = activePromos?.find((p) => p.scope === 'global')
   const itemPromos = activePromos?.filter((p) => p.scope === 'item') || []

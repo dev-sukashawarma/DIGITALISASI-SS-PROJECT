@@ -1336,7 +1336,7 @@ export default function OrderManualPage() {
               {visibleItems.map((it) => {
                 const qty = lineList.filter(l => l.item.id === it.id).reduce((sum, l) => sum + l.quantity, 0)
                 const disabled = it.isDisabled
-                const activePromo = getPromoForMenu(it.id)
+                const activePromo = getPromoForMenu(it.id, channel || (mode === 'online' ? 'gofood' : undefined))
                 const scheduledPromo = !activePromo ? getScheduledPromoForMenu(it.id) : null
                 const promoPrice = activePromo
                   ? wrappedCalculateItemPrice(it.price, it.id, it.channel_prices)

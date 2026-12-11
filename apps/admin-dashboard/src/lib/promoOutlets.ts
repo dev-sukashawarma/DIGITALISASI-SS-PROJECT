@@ -98,6 +98,7 @@ export const PROMO_CONFIG_FIELDS = [
   'daily_end_time',
   'daily_schedule',
   'apply_to_food_apps',
+  'apply_to_offline',
   'buy_quantity',
   'get_quantity',
   'is_accumulative',
@@ -109,6 +110,8 @@ const normalizeConfigValue = (field: string, value: unknown): unknown => {
   if (field === 'daily_schedule') return Array.isArray(value) ? value : []
   if (field === 'excluded_menu_item_ids') return Array.isArray(value) ? [...value].map(String).sort() : []
   if (field === 'is_accumulative') return Boolean(value)
+  // Kolom baru: null/undefined (baris lama) = berlaku di kasir.
+  if (field === 'apply_to_offline') return value !== false
   if (value === undefined || value === '') return null
   if (field === 'promo_name') return String(value ?? '').trim() || null
   if (field === 'discount_value' || field === 'min_purchase' || field === 'usage_limit' || field === 'buy_quantity' || field === 'get_quantity') {

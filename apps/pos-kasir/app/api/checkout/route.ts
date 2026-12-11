@@ -3,7 +3,7 @@ import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { getVerifiedUserId } from '@suka/auth'
 import { validateCheckoutPayload } from '@/lib/validations'
 import type { CheckoutPayload } from '@/types'
-import { calculateItemPrice, calculateGlobalDiscount, calculateItemDiscount, isPromoEligible, isMenuExcludedFromPromo, isScheduledPromo, BasePromo } from '@/lib/promo-calculator'
+import { calculateItemPrice, calculateGlobalDiscount, calculateItemDiscount, isPromoEligible, isMenuExcludedFromPromo, isScheduledPromo, promoBerlakuDiKanal, BasePromo } from '@/lib/promo-calculator'
 
 const PUSAT_OUTLET_ID = '550e8400-e29b-41d4-a716-446655440001'
 
@@ -100,11 +100,14 @@ export async function POST(request: Request) {
   }
 
   // Fetch active promos for this outlet
-  const { data: activePromos, error: promosError } = await supabaseService
+  const { data: semuaPromo, error: promosError } = await supabaseService
     .from('outlet_promos')
     .select('*')
     .eq('outlet_id', outlet_id)
     .eq('is_active', true)
+
+  // Kiosk/kasir = offline: promo khusus Food Apps tidak berlaku di sini.
+  const activePromos = (semuaPromo || []).filter(p => promoBerlakuDiKanal(p))
 
   const globalPromo = activePromos?.find(p => p.scope === 'global')
   const itemPromos = activePromos?.filter(p => p.scope === 'item') || []

@@ -5,6 +5,8 @@ export type MenuItem = {
   id: string
   name: string
   price: number
+  /** Harga per channel (gofood, grabfood, shopeefood, tiktokgo, …). Kosong = ikut `price`. */
+  channel_prices?: Record<string, number | string> | null
   image_url?: string | null
   outlet_id?: string | null
   is_package?: boolean | null
@@ -48,6 +50,8 @@ export type OutletPromo = {
   daily_end_time?: string | null
   daily_schedule?: PromoDaySchedule[] | null
   apply_to_food_apps?: boolean
+  /** Berlaku di kasir offline (walk-in, kiosk). null/undefined = true (promo lama). */
+  apply_to_offline?: boolean | null
   sync_to_order_online?: boolean
   promo_name?: string | null
   buy_quantity?: number

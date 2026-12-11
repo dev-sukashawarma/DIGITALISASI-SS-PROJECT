@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { calculateItemPrice, calculateGlobalDiscount, isPromoEligible, isMenuExcludedFromPromo } from './promo-calculator'
+import { calculateItemPrice, calculateGlobalDiscount, isPromoEligible, isMenuExcludedFromPromo, promoBerlakuDiKanal } from './promo-calculator'
 import { db } from '@/lib/db'
 
 export type OutletPromo = {
@@ -22,6 +22,8 @@ export type OutletPromo = {
   start_date?: string | null
   end_date?: string | null
   apply_to_food_apps?: boolean
+  /** Berlaku di kasir offline. null/undefined = true (promo lama). */
+  apply_to_offline?: boolean | null
   buy_quantity?: number
   get_quantity?: number
   /** Menu yang dikecualikan dari promo global. Kosong = semua menu ikut. */
@@ -107,8 +109,12 @@ export function usePromos(outletId: string | undefined) {
   // ─── Derived: hanya promo yang BENAR-BENAR sedang berjalan ─────────────────
   // Menggunakan `now` dari state sehingga komponen konsumen re-render
   // secara otomatis setiap 5 detik — bukan hanya saat data baru datang.
-  const activeGlobalPromo = promos.find(p => p.scope === 'global' && isPromoEligible(p, now)) ?? null
-  const activeItemPromos  = promos.filter(p => p.scope === 'item' && isPromoEligible(p, now))
+  // globalPromo/itemPromos dipakai label "Diskon (…)", ajakan min. belanja, dan
+  // lencana di kasir/kiosk — semuanya konteks offline, jadi promo khusus
+  // Food Apps disaring di sini. Harga tetap dihitung per kanal di calcItemPrice.
+  const offlinePromos = promos.filter(p => promoBerlakuDiKanal(p))
+  const activeGlobalPromo = offlinePromos.find(p => p.scope === 'global' && isPromoEligible(p, now)) ?? null
+  const activeItemPromos  = offlinePromos.filter(p => p.scope === 'item' && isPromoEligible(p, now))
 
   const calcItemPrice = (
     originalPrice: number,
@@ -125,10 +131,15 @@ export function usePromos(outletId: string | undefined) {
     return calculateGlobalDiscount(subtotal, promos)
   }
 
-  /** Promo yang sedang AKTIF dan berada di dalam jendela jadwal. */
-  const getPromoForMenu = (menuId: string): OutletPromo | null => {
-    if (activeGlobalPromo && !isMenuExcludedFromPromo(activeGlobalPromo, menuId)) return activeGlobalPromo
-    return activeItemPromos.find(p => p.menu_item_id === menuId) ?? null
+  /**
+   * Promo yang sedang AKTIF, di dalam jendela jadwal, dan berlaku di kanal
+   * `salesSource` (kosong = kasir offline).
+   */
+  const getPromoForMenu = (menuId: string, salesSource?: string | null): OutletPromo | null => {
+    const kanal = promos.filter(p => promoBerlakuDiKanal(p, salesSource) && isPromoEligible(p, now))
+    const global = kanal.find(p => p.scope === 'global')
+    if (global && !isMenuExcludedFromPromo(global, menuId)) return global
+    return kanal.find(p => p.scope === 'item' && p.menu_item_id === menuId) ?? null
   }
 
   /**
@@ -148,10 +159,10 @@ export function usePromos(outletId: string | undefined) {
       return !isNaN(start) && start > now
     }
 
-    const globalSched = promos.find(p => p.scope === 'global' && isScheduled(p) && !isMenuExcludedFromPromo(p, menuId))
+    const globalSched = offlinePromos.find(p => p.scope === 'global' && isScheduled(p) && !isMenuExcludedFromPromo(p, menuId))
     if (globalSched) return globalSched
 
-    return promos.find(p => p.scope === 'item' && p.menu_item_id === menuId && isScheduled(p)) ?? null
+    return offlinePromos.find(p => p.scope === 'item' && p.menu_item_id === menuId && isScheduled(p)) ?? null
   }
 
   return {

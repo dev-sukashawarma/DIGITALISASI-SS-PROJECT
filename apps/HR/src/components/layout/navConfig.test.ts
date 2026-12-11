@@ -34,3 +34,12 @@ describe('grup navigasi per PT', () => {
     expect(g?.items.map((i) => i.href)).toEqual(['/pt/akbar/karyawan'])
   })
 })
+
+describe('posisi grup PT', () => {
+  it('Akbar Capital & Barmen paling bawah, sesudah Operasional Outlet, dengan pemisah', () => {
+    const judul = NAV_GROUPS.map((g) => g.title)
+    expect(judul.slice(-3)).toEqual(['Operasional Outlet', 'Akbar Capital', 'Barmen'])
+    expect(NAV_GROUPS.find((g) => g.title === 'Akbar Capital')?.pemisahSebelum).toBe(true)
+    expect(NAV_GROUPS.filter((g) => g.pemisahSebelum).length).toBe(1)
+  })
+})

@@ -128,6 +128,9 @@ export const BottomNav = () => {
             <div className="px-5 py-5 space-y-6">
               {saringNavGroups(NAV_GROUPS, bolehLihatGaji).map((group) => (
                 <div key={group.title}>
+                  {group.pemisahSebelum && (
+                    <div role="separator" className="mx-2 mb-6 border-t border-suka-gray-200" />
+                  )}
                   <h3 className="px-2 mb-3 text-[11px] font-black text-suka-gray-400 uppercase tracking-widest">
                     {group.title}
                   </h3>

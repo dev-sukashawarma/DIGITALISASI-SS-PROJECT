@@ -36,6 +36,8 @@ export type NavGroup = {
   title: string
   icon: LucideIcon
   items: NavItem[]
+  /** Garis pemisah di atas grup ini (memisahkan grup PT lain dari menu Suka Shawarma). */
+  pemisahSebelum?: true
 }
 
 export const NAV_GROUPS: NavGroup[] = [
@@ -82,23 +84,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: '/crew-bonus', label: 'Bonus & Insentif Penjualan', shortLabel: 'Bonus Insentif', icon: Sparkles, butuhIzinGaji: true },
     ],
   },
-  // PT lain (keputusan owner 11 Des 2026): database karyawan & payroll masing-masing.
-  {
-    title: 'Akbar Capital',
-    icon: Building2,
-    items: [
-      { href: '/pt/akbar/karyawan', label: 'Database Karyawan Akbar Capital', shortLabel: 'Karyawan Akbar', icon: Users },
-      { href: '/pt/akbar/payroll', label: 'Payroll Akbar Capital', shortLabel: 'Payroll Akbar', icon: Banknote, butuhIzinGaji: true },
-    ],
-  },
-  {
-    title: 'Barmen',
-    icon: ShoppingBag,
-    items: [
-      { href: '/pt/barmen/karyawan', label: 'Database Karyawan Barmen', shortLabel: 'Karyawan Barmen', icon: Users },
-      { href: '/pt/barmen/payroll', label: 'Payroll Barmen', shortLabel: 'Payroll Barmen', icon: Banknote, butuhIzinGaji: true },
-    ],
-  },
   {
     title: 'Laporan',
     icon: PieChart,
@@ -121,6 +106,24 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: '/inventaris', label: 'Laporan Inventaris', shortLabel: 'Inventaris', icon: ClipboardCheck },
       { href: '/inventaris/pengingat', label: 'Pengingat Aset', shortLabel: 'Pengingat', icon: Wrench },
       { href: '/ceklist-harian', label: 'Ceklist Harian AM', shortLabel: 'Ceklist', icon: ListChecks },
+    ],
+  },
+  // PT lain (keputusan owner 11 Des 2026): database karyawan & payroll masing-masing.
+  {
+    title: 'Akbar Capital',
+    pemisahSebelum: true,
+    icon: Building2,
+    items: [
+      { href: '/pt/akbar/karyawan', label: 'Database Karyawan Akbar Capital', shortLabel: 'Karyawan Akbar', icon: Users },
+      { href: '/pt/akbar/payroll', label: 'Payroll Akbar Capital', shortLabel: 'Payroll Akbar', icon: Banknote, butuhIzinGaji: true },
+    ],
+  },
+  {
+    title: 'Barmen',
+    icon: ShoppingBag,
+    items: [
+      { href: '/pt/barmen/karyawan', label: 'Database Karyawan Barmen', shortLabel: 'Karyawan Barmen', icon: Users },
+      { href: '/pt/barmen/payroll', label: 'Payroll Barmen', shortLabel: 'Payroll Barmen', icon: Banknote, butuhIzinGaji: true },
     ],
   },
 ]

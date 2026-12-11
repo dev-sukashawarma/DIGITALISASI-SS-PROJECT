@@ -12,6 +12,7 @@ import { formatRupiah } from '@/lib/validations'
 import { CHANNELS, getChannel } from '@/lib/channels'
 import { FOOD_APP_IDS } from '@/lib/channel-filter'
 import { usePromos } from '@/lib/usePromos'
+import { resolveBasePrice } from '@/lib/promo-calculator'
 import type { MenuItem, Category } from '@/types'
 import { postToNative } from '@suka/design-system'
 import { WalkInCartPanel, type Payment as WalkInPayment } from '@/components/kasir/WalkInCartPanel'
@@ -551,14 +552,16 @@ export default function OrderManualPage() {
   const subtotalAmount = lineList.reduce((s, l) => s + wrappedCalculateItemPrice(l.item.price, l.item.id, l.item.channel_prices, l.isEndorseItem) * l.quantity, 0)
   const globalDiscount = calculateGlobalDiscount(subtotalAmount)
   
+  // Potongan promo POS di Food Apps. Sudah termasuk di harga item (subtotalAmount),
+  // jadi TIDAK dikurangkan lagi dari total — hanya dicatat di discount_amount & struk.
   const posPromoDiscount = lineList.reduce((sum, l) => {
     if (mode === 'endorse' || l.isEndorseItem) return sum;
     const activeChannel = channel || (mode === 'online' ? 'gofood' : undefined);
     const isFoodApp = activeChannel ? ['gofood', 'grabfood', 'shopeefood', 'tiktok', 'tiktokgo'].includes(activeChannel.toLowerCase()) : false;
     if (!isFoodApp) return sum;
-    const baseP = wrappedCalculateItemPrice(l.item.price, l.item.id, l.item.channel_prices, l.isEndorseItem);
-    const cutP = calculateItemPrice(l.item.price, l.item.id, baseSubtotal, activeChannel, l.item.channel_prices, { ignoreFoodAppRule: true });
-    return sum + (baseP - cutP) * l.quantity;
+    const baseP = resolveBasePrice(l.item.price, activeChannel, l.item.channel_prices);
+    const cutP = wrappedCalculateItemPrice(l.item.price, l.item.id, l.item.channel_prices, l.isEndorseItem);
+    return sum + Math.max(0, baseP - cutP) * l.quantity;
   }, 0);
 
   const handleClaimEndorsement = useCallback((end: PosEndorsement) => {
@@ -596,11 +599,10 @@ export default function OrderManualPage() {
 
   const isFoodAppChannel = channel ? FOOD_APP_IDS.includes(channel.toLowerCase()) : false
   const parsedPromoSubsidy = isFoodAppChannel ? (Number(promoSubsidy) || 0) : 0
-  // Food apps: total yang ditampilkan/dibayar kasir = harga menu ASLI (subtotalAmount
-  // sudah tidak terpengaruh promo untuk channel ini, lihat wrappedCalculateItemPrice).
-  // posPromoDiscount & parsedPromoSubsidy murni info ("Diskon Item (POS)" / "Potongan
-  // App"), TIDAK memotong total — samakan dengan aturan server di
-  // app/api/orders/manual/route.ts (`finalTotal = isFoodApp ? total : ...`).
+  // Food apps: total_amount = harga item SETELAH promo POS (subtotalAmount sudah memuat
+  // promo, posPromoDiscount hanya catatan potongannya). Subsidi aplikasi TIDAK memotong
+  // total_amount — samakan dengan server (app/api/orders/manual/route.ts). Layar
+  // menampilkan "Total Pembayaran" = total_amount − subsidi agar sama dengan aplikasi.
   const totalPrice = isFoodAppChannel
     ? subtotalAmount
     : Math.max(0, subtotalAmount - globalDiscount - parsedPromoSubsidy - posPromoDiscount)
@@ -680,7 +682,8 @@ export default function OrderManualPage() {
           isChild: !!l.parentId,
         }
       }),
-      subtotal: subtotalAmount,
+      // Harga normal; baris "Diskon Item (POS)" di struk menurunkannya ke total.
+      subtotal: subtotalAmount + posPromoDiscount,
         discount: globalDiscount,
         posPromoDiscount,
         total: totalPrice,
@@ -1844,7 +1847,11 @@ function CartPanel(props: {
 
   const ch = getChannel(channel)
   const [cashInput, setCashInput] = useState<string>('')
-  
+  const isFoodAppPanel = FOOD_APP_IDS.includes((channel || '').toLowerCase())
+  const subsidiApp = isFoodAppPanel ? (Number(promoSubsidy) || 0) : 0
+  // Food Apps: sama dengan "Total" di aplikasi = harga setelah promo − subsidi.
+  const totalTampil = isFoodAppPanel ? Math.max(0, totalPrice - subsidiApp) : totalPrice
+
   const QUICK_CASH = [20000, 50000, 100000, 150000, 200000]
   const amountReceived = cashInput ? parseInt(cashInput.replace(/\D/g, ''), 10) || 0 : 0
   const change = amountReceived - totalPrice
@@ -2092,12 +2099,22 @@ function CartPanel(props: {
               <span>Tambah <b>{formatRupiah(missingAmount)}</b> lagi untuk dapat diskon promo!</span>
             </div>
           ) : null}
+          {isFoodAppPanel && posPromoDiscount > 0 && (
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-gray-500 font-medium">Subtotal (harga normal)</span>
+              <span className="text-gray-700 font-bold">{formatRupiah(totalPrice + posPromoDiscount)}</span>
+            </div>
+          )}
           {posPromoDiscount > 0 && (
             <div className="flex items-center justify-between text-sm">
-              <span className="text-gray-500 font-medium">
-                Diskon Item (POS){FOOD_APP_IDS.includes((channel || '').toLowerCase()) ? ' (info, tidak memotong total)' : ''}
-              </span>
+              <span className="text-gray-500 font-medium">Diskon Promo</span>
               <span className="text-red-500 font-bold">-{formatRupiah(posPromoDiscount)}</span>
+            </div>
+          )}
+          {subsidiApp > 0 && (
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-gray-500 font-medium">Subsidi Promo Apps</span>
+              <span className="text-red-500 font-bold">-{formatRupiah(subsidiApp)}</span>
             </div>
           )}
           {globalDiscount > 0 && (
@@ -2110,7 +2127,7 @@ function CartPanel(props: {
           )}
           <div className="flex items-center justify-between pt-2 border-t border-gray-100">
             <span className="text-gray-500 font-bold">Total Pembayaran</span>
-            <span className="text-2xl font-black text-gray-900">{formatRupiah(totalPrice)}</span>
+            <span className="text-2xl font-black text-gray-900">{formatRupiah(totalTampil)}</span>
           </div>
         </div>
 

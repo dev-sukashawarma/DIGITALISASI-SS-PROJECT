@@ -191,8 +191,10 @@ export async function POST(request: Request) {
       )
     }
     
-    let unitPrice = calculateItemPrice(menuItem.price, menuItem.id, activePromos as BasePromo[], baseSubtotal, body.channel, menuItem.channel_prices)
-    const discountedPrice = calculateItemPrice(menuItem.price, menuItem.id, activePromos as BasePromo[], baseSubtotal, body.channel, menuItem.channel_prices, Date.now(), { ignoreFoodAppRule: true })
+    // Food Apps ikut terpotong promo POS yang menyala untuk app tsb (sama seperti
+    // offline): harga promo masuk unit_price, potongan masuk discount_amount.
+    const unitPrice = calculateItemPrice(menuItem.price, menuItem.id, activePromos as BasePromo[], baseSubtotal, body.channel, menuItem.channel_prices)
+    const discountedPrice = unitPrice
 
     const subtotal = unitPrice * quantity
     total += subtotal
@@ -229,12 +231,12 @@ export async function POST(request: Request) {
   let globalDiscount = calculateGlobalDiscount(total, activePromos as BasePromo[])
 
   const isFoodApp = body.channel ? ['gofood', 'grabfood', 'shopeefood', 'tiktok', 'tiktokgo'].includes(body.channel.toLowerCase()) : false;
-  const posPromoDeduction = isFoodApp ? itemDiscountTotal : 0;
 
   const promoSubsidy = body.promo_subsidy || 0
-  
-  // Solusi: Untuk Food Apps, total_amount (finalTotal) HARUS utuh (harga asli), tidak boleh dipotong subsidi
-  // Untuk selain Food Apps (misal manual offline yang pakai diskon), berlaku potongan normal.
+
+  // Food Apps: total_amount = harga item SETELAH promo POS (sudah di unit_price),
+  // TIDAK dipotong subsidi aplikasi (promo_subsidy = info "Potongan App").
+  // Selain Food Apps (misal manual offline yang pakai diskon), berlaku potongan normal.
   const finalTotal = isFoodApp 
     ? total 
     : (total - globalDiscount - promoSubsidy)
@@ -247,7 +249,7 @@ export async function POST(request: Request) {
     const menuItem = menuItems?.find(m => m.id === item.menu_item_id)
     if (menuItem) {
       const baseUnitPrice = resolveBasePrice(menuItem.price, body.channel, menuItem.channel_prices);
-      const discountedPrice = calculateItemPrice(menuItem.price, menuItem.id, activePromos as BasePromo[], baseSubtotal, body.channel, menuItem.channel_prices, Date.now(), { ignoreFoodAppRule: true });
+      const discountedPrice = calculateItemPrice(menuItem.price, menuItem.id, activePromos as BasePromo[], baseSubtotal, body.channel, menuItem.channel_prices);
       if (discountedPrice < baseUnitPrice) {
         // Find if it was global or item promo. In calculateItemPrice, global promo has priority.
       let globalApplied = false

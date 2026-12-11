@@ -217,6 +217,15 @@ describe('calculateItemPrice — kanal penjualan', () => {
     ).toBe(30000)
   })
 
+  it('harga Food Apps ikut terpotong promo tanpa opsi apa pun (keputusan 11 Des 2026)', () => {
+    // ShopeeFood: Sapi Jumbo 63.000, promo nominal 7.500 → 55.500 (total_amount ikut harga promo)
+    const p = itemPromo({ discount_value: 7500, apply_to_food_apps: true, apply_to_offline: false })
+    expect(calculateItemPrice(43000, 'menu-1', [p], undefined, 'shopeefood', { shopeefood: 63000 })).toBe(55500)
+    // promo yang saklar ShopeeFood-nya mati tidak memotong
+    const mati = itemPromo({ discount_value: 7500, apply_to_food_apps: true, apply_to_shopeefood: false })
+    expect(calculateItemPrice(43000, 'menu-1', [mati], undefined, 'shopeefood', { shopeefood: 63000 })).toBe(63000)
+  })
+
   it('global khusus Food Apps tidak menutupi promo per menu yang berlaku di kasir', () => {
     const promos = [globalPromo({ apply_to_food_apps: true, apply_to_offline: false }), itemPromo()]
     expect(calculateItemPrice(40000, 'menu-1', promos)).toBe(30000)

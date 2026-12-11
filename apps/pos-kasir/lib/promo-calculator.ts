@@ -200,15 +200,14 @@ export function calculateItemPrice(
   salesSource?: string,
   channelPrices?: Record<string, number> | null,
   now: number = Date.now(),
-  opts?: { ignoreFoodAppRule?: boolean }
+  // Tidak dipakai lagi (dipertahankan agar pemanggil lama tetap kompatibel).
+  // Sejak 11 Des 2026 (keputusan owner) promo POS yang menyala untuk sebuah Food
+  // App memotong harga item Food Apps seperti di kasir offline: harga promo masuk
+  // unit_price/total_amount, potongannya dicatat di discount_amount. Subsidi
+  // aplikasi (promo_subsidy) tetap terpisah dan tidak memotong total_amount.
+  _opts?: { ignoreFoodAppRule?: boolean }
 ): number {
-  const isFoodApp = isFoodAppChannel(salesSource);
-
   const basePrice = resolveBasePrice(originalPrice, salesSource, channelPrices);
-
-  if (isFoodApp && !opts?.ignoreFoodAppRule) {
-    return basePrice;
-  }
 
   // Hanya promo yang berlaku di kanal ini (mis. promo khusus Food Apps tidak
   // memotong harga di kasir offline).

@@ -98,7 +98,8 @@ export function isFoodAppOrder(order: { channel?: string | null; sales_source?: 
  *   `total_amount` = harga SETELAH diskon. Diskon harus MENGURANGI omzet, maka cukup
  *   pakai total_amount. `discount_amount` cuma catatan berapa yang sudah dipotong —
  *   menambahkannya balik justru bikin promo menaikkan omzet.
- * - Food apps (GoFood/GrabFood/ShopeeFood/TikTok): `total_amount` = harga menu ASLI;
+ * - Food apps (GoFood/GrabFood/ShopeeFood/TikTok): `total_amount` = harga menu setelah
+ *   promo POS yang menyala untuk app tsb (sejak 11 Des 2026; sebelumnya harga ASLI);
  *   subsidi promo app sengaja tidak dipotong (lihat app/api/orders/manual/route.ts,
  *   `finalTotal = isFoodApp ? total : ...`). `promo_subsidy` murni info "Potongan App"
  *   dan ditampilkan terpisah, bukan bagian dari omzet.

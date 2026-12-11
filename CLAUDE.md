@@ -331,7 +331,7 @@ Diringkas dari log sesi (`docs/sesi/`). Tiap butir masih berlaku per 2026-12-09;
 - **Harga master per satuan besar; pembagi kanonik `kemasan_qty`.** Harga master diturunkan dari katalog vendor (tulis hanya lewat RPC `simpan_*`), tidak diketik.
 - **Vendor bukan identitas barang** — pecah bahan hanya bila isi satuan-beli antar vendor berbeda; nama pecahan ikut spesifikasi, bukan merek.
 - **Order impor (`external_order_id IS NOT NULL`) tidak boleh memotong BOM.**
-- **Promo POS punya kanal:** `outlet_promos.apply_to_offline` (kasir/kiosk) + `apply_to_food_apps`. Jalur baru yang menghitung harga atau mencatat promo terpakai WAJIB menyaring dengan `promoBerlakuDiKanal()` (pos-kasir `lib/promo-calculator.ts`) sebelum menghitung kuota. Diskon dihitung dari harga channel (`resolveBasePrice`). ([2026-12-11](docs/sesi/2026-12-11-harga-menu-per-channel-hpp-developer-promo-per-kanal-db-admin-dashboard-pos-kasir.md))
+- **Promo POS punya kanal:** `outlet_promos.apply_to_offline` (kasir/kiosk) + `apply_to_food_apps` (GoFood/GrabFood/ShopeeFood) + `apply_to_tiktok_go` (NULL = ikut Food Apps). Jalur baru yang menghitung harga atau mencatat promo terpakai WAJIB menyaring dengan `promoBerlakuDiKanal()` (pos-kasir `lib/promo-calculator.ts`) sebelum menghitung kuota. Diskon dihitung dari harga channel (`resolveBasePrice`). ([2026-12-11](docs/sesi/2026-12-11-harga-menu-per-channel-hpp-developer-promo-per-kanal-db-admin-dashboard-pos-kasir.md))
 - **Harga bahan untuk HPP = master `bahan_baku_harga`**, bukan `bahan_baku_sku` (harga SKU tidak ikut diperbarui).
 
 ### Laporan & uang

@@ -221,3 +221,34 @@ describe('calculateItemPrice — kanal penjualan', () => {
     expect(calculateItemPrice(40000, 'menu-1', promos)).toBe(30000)
   })
 })
+
+// ── TikTok Go terpisah dari Food Apps lain ───────────────────────────────
+describe('promoBerlakuDiKanal — TikTok Go', () => {
+  it('promo lama (apply_to_tiktok_go kosong) ikut saklar Food Apps', () => {
+    expect(promoBerlakuDiKanal(itemPromo({ apply_to_food_apps: true }), 'tiktokgo')).toBe(true)
+    expect(promoBerlakuDiKanal(itemPromo({ apply_to_food_apps: true, apply_to_tiktok_go: null }), 'tiktok')).toBe(true)
+    expect(promoBerlakuDiKanal(itemPromo({ apply_to_food_apps: false }), 'tiktok_go')).toBe(false)
+  })
+
+  it('Food Apps nyala, TikTok Go mati', () => {
+    const p = itemPromo({ apply_to_food_apps: true, apply_to_tiktok_go: false, apply_to_offline: false })
+    expect(promoBerlakuDiKanal(p, 'gofood')).toBe(true)
+    expect(promoBerlakuDiKanal(p, 'tiktokgo')).toBe(false)
+    expect(promoBerlakuDiKanal(p, 'tiktok_go')).toBe(false)
+  })
+
+  it('TikTok Go saja', () => {
+    const p = itemPromo({ apply_to_food_apps: false, apply_to_tiktok_go: true, apply_to_offline: false })
+    expect(promoBerlakuDiKanal(p, 'tiktokgo')).toBe(true)
+    expect(promoBerlakuDiKanal(p, 'shopeefood')).toBe(false)
+    expect(promoBerlakuDiKanal(p)).toBe(false)
+  })
+
+  it('harga TikTok Go dipotong dari harga channel TikTok Go', () => {
+    const p = itemPromo({ apply_to_food_apps: false, apply_to_tiktok_go: true, apply_to_offline: false })
+    const harga = { tiktokgo: 58000, gofood: 63000 }
+    const opsi = { ignoreFoodAppRule: true }
+    expect(calculateItemPrice(43000, 'menu-1', [p], undefined, 'tiktokgo', harga, Date.now(), opsi)).toBe(48000)
+    expect(calculateItemPrice(43000, 'menu-1', [p], undefined, 'gofood', harga, Date.now(), opsi)).toBe(63000)
+  })
+})

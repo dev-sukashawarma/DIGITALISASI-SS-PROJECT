@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { hargaNormalPerKanal, hargaPromoPerKanal, hargaAcuanKanal, hitungHargaPromo } from './hargaPromoPerKanal'
+import { hargaNormalPerKanal, hargaPromoPerKanal, hargaAcuanKanal, hitungHargaPromo, tiktokGoAktif } from './hargaPromoPerKanal'
 
 // Data nyata Original Ayam Jumbo (11 Des 2026).
 const ayamJumbo = {
@@ -71,7 +71,7 @@ describe('hargaNormalPerKanal', () => {
     expect(hargaNormalPerKanal(sapiJumbo)).toEqual([
       { kanal: 'offline', label: 'Kasir Toko', harga: 43000 },
       { kanal: 'food_apps', label: 'GoFood, GrabFood, ShopeeFood', harga: 63000 },
-      { kanal: 'food_apps', label: 'TikTok Go', harga: 58000 },
+      { kanal: 'tiktok_go', label: 'TikTok Go', harga: 58000 },
       { kanal: 'website', label: 'Order Website', harga: 43000 },
     ])
   })
@@ -91,5 +91,38 @@ describe('TikTok Go selalu terpisah', () => {
       { label: 'GoFood, GrabFood, ShopeeFood', hargaAwal: 55000, hargaPromo: 49500 },
       { label: 'TikTok Go', hargaAwal: 55000, hargaPromo: 49500 },
     ])
+  })
+})
+
+describe('saklar TikTok Go', () => {
+  const sapiJumbo = {
+    price: 43000,
+    channel_prices: { gofood: 63000, grabfood: 63000, shopeefood: 63000, tiktokgo: 58000 },
+  }
+
+  it('kosong = ikut Food Apps (promo lama)', () => {
+    expect(tiktokGoAktif({ apply_to_food_apps: true })).toBe(true)
+    expect(tiktokGoAktif({ apply_to_food_apps: false, apply_to_tiktok_go: null })).toBe(false)
+    expect(tiktokGoAktif({ apply_to_food_apps: true, apply_to_tiktok_go: false })).toBe(false)
+  })
+
+  it('Food Apps nyala, TikTok Go mati', () => {
+    const baris = hargaPromoPerKanal(sapiJumbo, {
+      apply_to_offline: false, apply_to_food_apps: true, apply_to_tiktok_go: false,
+      discount_type: 'percentage', discount_value: 12,
+    })
+    expect(baris).toEqual([{ label: 'GoFood, GrabFood, ShopeeFood', hargaAwal: 63000, hargaPromo: 55440 }])
+  })
+
+  it('TikTok Go saja', () => {
+    const baris = hargaPromoPerKanal(sapiJumbo, {
+      apply_to_offline: false, apply_to_food_apps: false, apply_to_tiktok_go: true,
+      discount_type: 'percentage', discount_value: 12,
+    })
+    expect(baris).toEqual([{ label: 'TikTok Go', hargaAwal: 58000, hargaPromo: 51040 }])
+  })
+
+  it('panel harga normal menandai baris TikTok Go', () => {
+    expect(hargaNormalPerKanal(sapiJumbo).map(b => b.kanal)).toEqual(['offline', 'food_apps', 'tiktok_go', 'website'])
   })
 })

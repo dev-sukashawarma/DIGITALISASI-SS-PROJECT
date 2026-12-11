@@ -11,7 +11,7 @@ import { getPromoStatus, validateSchedule } from '@/lib/promoSchedule'
 import { findPromoOutletOverlaps, promoOutletKey, resolvePromoOutletIds } from '@/lib/promoOutlets'
 import { enforceGlobalPromoExclusions } from '@/lib/promoEligibility'
 import { legacyRewardMenuId } from '@/lib/promoReward'
-import { hargaNormalPerKanal, hargaPromoPerKanal } from '@/lib/hargaPromoPerKanal'
+import { hargaNormalPerKanal, hargaPromoPerKanal, tiktokGoAktif } from '@/lib/hargaPromoPerKanal'
 import { savePromosAction } from './actions'
 import PromoEditor, { PromoTicket } from './PromoEditor'
 import PromoRiwayat from './PromoRiwayat'
@@ -129,6 +129,7 @@ export default function PromoView({ initialMenuItems, initialOutlets, initialPro
     daily_schedule: [],
     apply_to_food_apps: false,
     apply_to_offline: true,
+    apply_to_tiktok_go: false,
     sync_to_order_online: false,
     promo_name: '',
     buy_quantity: 1,
@@ -159,6 +160,7 @@ export default function PromoView({ initialMenuItems, initialOutlets, initialPro
             discount_value: 0.01,
             min_purchase: null,
             apply_to_food_apps: false,
+            apply_to_tiktok_go: false,
             // Beli X Gratis Y hanya bisa di kasir POS.
             apply_to_offline: true,
             sync_to_order_online: false,
@@ -861,7 +863,9 @@ function PromoModal({
                       ? promo.apply_to_offline !== false
                       : b.kanal === 'food_apps'
                         ? Boolean(promo.apply_to_food_apps)
-                        : Boolean(promo.sync_to_order_online)
+                        : b.kanal === 'tiktok_go'
+                          ? tiktokGoAktif(promo)
+                          : Boolean(promo.sync_to_order_online)
                   return (
                     <li key={b.label} className={`flex items-baseline justify-between gap-3 px-3 py-2 ${ikut ? '' : 'opacity-50'}`}>
                       <span className="min-w-0 text-xs font-semibold leading-snug text-slate-700">{b.label}</span>

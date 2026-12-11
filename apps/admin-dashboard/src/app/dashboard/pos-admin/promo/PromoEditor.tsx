@@ -7,7 +7,7 @@ import { DateTimeField, Segmented, Stepper, Switch, TimeInput } from '@/componen
 import { formatWib, fromWibInputValue, toWibInputValue, WIB_LABEL } from '@/lib/timezone'
 import { getPromoStatus } from '@/lib/promoSchedule'
 import { nonMainShawarmaMenuIds } from '@/lib/promoEligibility'
-import { hargaPromoPerKanal } from '@/lib/hargaPromoPerKanal'
+import { hargaPromoPerKanal, tiktokGoAktif } from '@/lib/hargaPromoPerKanal'
 import PromoDailyScheduleEditor from './PromoDailyScheduleEditor'
 import { MenuExclusionPicker, MenuThumb, OutletQuotaEditor, OutletScopeBadge, OutletScopePicker, RewardMenuPicker, StatusBadge, promoRule, rupiah } from './promoParts'
 import type { MenuItem, Outlet, OutletPromo, PromoField } from './promoTypes'
@@ -72,6 +72,7 @@ export function kanalAktifLabel(promo: OutletPromo): string {
   const kanal = [
     promo.apply_to_offline !== false ? 'Kasir Toko' : null,
     promo.apply_to_food_apps ? 'Food Apps' : null,
+    tiktokGoAktif(promo) ? 'TikTok Go' : null,
     promo.sync_to_order_online ? 'Order Website' : null,
   ].filter(Boolean) as string[]
   if (kanal.length === 0) return 'belum ada kanal'
@@ -515,7 +516,7 @@ export default function PromoEditor({
       <Section icon={<Smartphone className="h-4 w-4" />} title="Kanal penjualan">
         {isBxgy ? (
           <p className="rounded-xl bg-slate-50 px-3.5 py-3 text-xs font-medium text-slate-600">
-            Beli X Gratis Y hanya berlaku di kasir POS (offline & endorse). Food Apps dan Order Website otomatis tidak ikut.
+            Beli X Gratis Y hanya berlaku di kasir POS (offline & endorse). Food Apps, TikTok Go, dan Order Website otomatis tidak ikut.
           </p>
         ) : (
           <div className="space-y-2">
@@ -530,9 +531,15 @@ export default function PromoEditor({
             />
             <SwitchRow
               title="Food Apps"
-              hint="GoFood, GrabFood, ShopeeFood, dan TikTok Go."
+              hint="GoFood, GrabFood, dan ShopeeFood."
               checked={promo.apply_to_food_apps || false}
               onChange={v => onChange('apply_to_food_apps', v)}
+            />
+            <SwitchRow
+              title="TikTok Go"
+              hint="Pesanan TikTok Go, dihitung dari harga channel TikTok Go."
+              checked={tiktokGoAktif(promo)}
+              onChange={v => onChange('apply_to_tiktok_go', v)}
             />
             <SwitchRow
               title="Order Website"
@@ -540,7 +547,7 @@ export default function PromoEditor({
               checked={promo.sync_to_order_online || false}
               onChange={v => onChange('sync_to_order_online', v)}
             />
-            {promo.apply_to_offline === false && !promo.apply_to_food_apps && !promo.sync_to_order_online ? (
+            {promo.apply_to_offline === false && !promo.apply_to_food_apps && !tiktokGoAktif(promo) && !promo.sync_to_order_online ? (
               <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-800">
                 Belum ada kanal yang dipilih — promo ini tidak akan berlaku di mana pun. Nyalakan minimal satu.
               </p>

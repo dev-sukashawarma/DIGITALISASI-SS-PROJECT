@@ -24,7 +24,10 @@ export type OutletPromo = {
   apply_to_food_apps?: boolean
   /** Berlaku di kasir offline. null/undefined = true (promo lama). */
   apply_to_offline?: boolean | null
-  /** Berlaku di TikTok Go. null/undefined = ikut apply_to_food_apps (promo lama). */
+  /** Saklar per Food App. null/undefined = ikut apply_to_food_apps (promo lama). */
+  apply_to_gofood?: boolean | null
+  apply_to_grabfood?: boolean | null
+  apply_to_shopeefood?: boolean | null
   apply_to_tiktok_go?: boolean | null
   buy_quantity?: number
   get_quantity?: number

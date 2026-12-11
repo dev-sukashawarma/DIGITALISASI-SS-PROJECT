@@ -27,9 +27,12 @@ export interface BasePromo {
    */
   apply_to_offline?: boolean | null;
   /**
-   * Berlaku di TikTok Go. Kolom baru (Des 2026); null/undefined = ikut
-   * apply_to_food_apps (perilaku lama, saat TikTok Go masih bagian Food Apps).
+   * Saklar per Food App (Des 2026). null/undefined = ikut apply_to_food_apps
+   * (perilaku lama, promo dari editor marcom, cache IndexedDB lama).
    */
+  apply_to_gofood?: boolean | null;
+  apply_to_grabfood?: boolean | null;
+  apply_to_shopeefood?: boolean | null;
   apply_to_tiktok_go?: boolean | null;
   buy_quantity?: number;
   get_quantity?: number;
@@ -53,30 +56,40 @@ export function isScheduledPromo(promo: BasePromo): boolean {
 const FOOD_APP_CHANNELS = ['gofood', 'grabfood', 'shopeefood', 'tiktok', 'tiktokgo', 'tiktok_go'];
 const TIKTOK_GO_CHANNELS = ['tiktok', 'tiktokgo', 'tiktok_go'];
 
+type KolomFoodApp = 'apply_to_gofood' | 'apply_to_grabfood' | 'apply_to_shopeefood' | 'apply_to_tiktok_go';
+
+/** Kolom saklar promo untuk kanal Food App tsb (null bila bukan Food App). */
+function kolomFoodApp(salesSource?: string | null): KolomFoodApp | null {
+  const ch = (salesSource || '').toLowerCase();
+  if (ch === 'gofood') return 'apply_to_gofood';
+  if (ch === 'grabfood') return 'apply_to_grabfood';
+  if (ch === 'shopeefood') return 'apply_to_shopeefood';
+  if (TIKTOK_GO_CHANNELS.includes(ch)) return 'apply_to_tiktok_go';
+  return null;
+}
+
 export function isFoodAppChannel(salesSource?: string | null): boolean {
   return salesSource ? FOOD_APP_CHANNELS.includes(salesSource.toLowerCase()) : false;
 }
 
-export function isTiktokGoChannel(salesSource?: string | null): boolean {
-  return salesSource ? TIKTOK_GO_CHANNELS.includes(salesSource.toLowerCase()) : false;
-}
 
 /**
  * Promo ini boleh dipakai di kanal penjualan tsb?
- * - TikTok Go → apply_to_tiktok_go (null/undefined = ikut apply_to_food_apps).
- * - Food Apps lain (GoFood, GrabFood, ShopeeFood) → apply_to_food_apps.
+ * - Food App (GoFood, GrabFood, ShopeeFood, TikTok Go) → kolom saklarnya
+ *   sendiri (apply_to_gofood, …); null/undefined = ikut apply_to_food_apps.
  * - Selain itu (walk-in, kiosk, order manual offline) → apply_to_offline
  *   (null/undefined dianggap true: perilaku lama, promo selalu berlaku di kasir).
  * Dipakai kalkulator harga DAN route server yang mencatat promo terpakai,
  * supaya kuota tidak terpotong oleh promo yang tidak berlaku di kanal itu.
  */
 export function promoBerlakuDiKanal(
-  promo: Pick<BasePromo, 'apply_to_food_apps' | 'apply_to_offline' | 'apply_to_tiktok_go'>,
+  promo: Pick<BasePromo, 'apply_to_food_apps' | 'apply_to_offline' | KolomFoodApp>,
   salesSource?: string | null
 ): boolean {
-  if (isTiktokGoChannel(salesSource)) {
-    const tiktok = promo.apply_to_tiktok_go;
-    return tiktok === null || tiktok === undefined ? Boolean(promo.apply_to_food_apps) : tiktok;
+  const kolom = kolomFoodApp(salesSource);
+  if (kolom) {
+    const v = promo[kolom];
+    return v === null || v === undefined ? Boolean(promo.apply_to_food_apps) : v;
   }
   if (isFoodAppChannel(salesSource)) return Boolean(promo.apply_to_food_apps);
   return promo.apply_to_offline !== false;

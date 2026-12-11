@@ -142,8 +142,8 @@ export async function POST(request: Request) {
     .eq('outlet_id', outlet_id)
     .eq('is_active', true)
 
-  // Hanya promo yang berlaku di kanal order ini: TikTok Go → apply_to_tiktok_go
-  // (kosong = ikut Food Apps), Food Apps lain → apply_to_food_apps,
+  // Hanya promo yang berlaku di kanal order ini: tiap Food App → kolom
+  // saklarnya sendiri (apply_to_gofood, …; kosong = ikut apply_to_food_apps),
   // selain itu → apply_to_offline. Menyaring di sini juga mencegah promo kanal
   // lain tercatat "terpakai" (dan memotong kuota) di loop appliedPromoIds.
   const activePromos = (semuaPromo || []).filter((p) => promoBerlakuDiKanal(p, body.channel))

@@ -6,7 +6,7 @@ import { getPromoStatus, validateSchedule } from '@/lib/promoSchedule'
 import { findPromoOutletOverlaps, isRowAssigned, normalizeQuotaLimit, promoOutletKey, resolveOutletUsageLimit, resolvePromoOutletIds } from '@/lib/promoOutlets'
 import { resolveRewardMenuForOutlet, LEGACY_REWARD_MENU_NAME } from '@/lib/promoReward'
 import { enforceGlobalPromoExclusions } from '@/lib/promoEligibility'
-import { tiktokGoAktif } from '@/lib/hargaPromoPerKanal'
+import { FOOD_APPS, adaFoodAppAktif, foodAppAktif } from '@/lib/hargaPromoPerKanal'
 import crypto from 'crypto'
 
 /**
@@ -138,7 +138,7 @@ export async function savePromosAction(
       }
       // Fitur ini hanya untuk transaksi POS kasir; jangan percaya state form saja.
       p.apply_to_food_apps = false
-      p.apply_to_tiktok_go = false
+      for (const app of FOOD_APPS) p[app.kolom] = false
       p.apply_to_offline = true
       p.sync_to_order_online = false
       p.min_purchase = null
@@ -170,8 +170,8 @@ export async function savePromosAction(
       }
     if (p.discount_type !== 'buy_one_get_one') {
       const diKasir = p.apply_to_offline !== false
-      if (!diKasir && !p.apply_to_food_apps && !tiktokGoAktif(p) && !p.sync_to_order_online) {
-        return { success: false, error: `${labelOf(p)}: pilih minimal satu kanal penjualan (Kasir Toko, Food Apps, TikTok Go, atau Order Website).` }
+      if (!diKasir && !adaFoodAppAktif(p) && !p.sync_to_order_online) {
+        return { success: false, error: `${labelOf(p)}: pilih minimal satu kanal penjualan (Kasir Toko, GoFood, GrabFood, ShopeeFood, TikTok Go, atau Order Website).` }
       }
     }
     const scheduleError = validateSchedule(p)
@@ -304,10 +304,14 @@ export async function savePromosAction(
               end_time: String(row?.end_time || ''),
             }))
           : [],
-        apply_to_food_apps: p.discount_type === 'buy_one_get_one' ? false : (p.apply_to_food_apps || false),
+        // apply_to_food_apps = minimal satu Food App menyala (dibaca marcom & bot CS).
+        apply_to_food_apps: p.discount_type === 'buy_one_get_one' ? false : adaFoodAppAktif(p),
         apply_to_offline: p.discount_type === 'buy_one_get_one' ? true : p.apply_to_offline !== false,
         // Selalu ditulis eksplisit dari editor ini; kosong hanya untuk promo lama / editor marcom.
-        apply_to_tiktok_go: p.discount_type === 'buy_one_get_one' ? false : tiktokGoAktif(p),
+        apply_to_gofood: p.discount_type === 'buy_one_get_one' ? false : foodAppAktif(p, 'apply_to_gofood'),
+        apply_to_grabfood: p.discount_type === 'buy_one_get_one' ? false : foodAppAktif(p, 'apply_to_grabfood'),
+        apply_to_shopeefood: p.discount_type === 'buy_one_get_one' ? false : foodAppAktif(p, 'apply_to_shopeefood'),
+        apply_to_tiktok_go: p.discount_type === 'buy_one_get_one' ? false : foodAppAktif(p, 'apply_to_tiktok_go'),
         promo_name: String(p.promo_name || '').trim() || null,
         buy_quantity: p.discount_type === 'buy_one_get_one' ? Number(p.buy_quantity) : 1,
         get_quantity: p.discount_type === 'buy_one_get_one' ? Number(p.get_quantity) : 1,

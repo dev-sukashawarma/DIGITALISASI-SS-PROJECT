@@ -7,7 +7,7 @@ import { DateTimeField, Segmented, Stepper, Switch, TimeInput } from '@/componen
 import { formatWib, fromWibInputValue, toWibInputValue, WIB_LABEL } from '@/lib/timezone'
 import { getPromoStatus } from '@/lib/promoSchedule'
 import { nonMainShawarmaMenuIds } from '@/lib/promoEligibility'
-import { hargaPromoPerKanal, tiktokGoAktif } from '@/lib/hargaPromoPerKanal'
+import { FOOD_APPS, adaFoodAppAktif, foodAppAktif, hargaPromoPerKanal } from '@/lib/hargaPromoPerKanal'
 import PromoDailyScheduleEditor from './PromoDailyScheduleEditor'
 import { MenuExclusionPicker, MenuThumb, OutletQuotaEditor, OutletScopeBadge, OutletScopePicker, RewardMenuPicker, StatusBadge, promoRule, rupiah } from './promoParts'
 import type { MenuItem, Outlet, OutletPromo, PromoField } from './promoTypes'
@@ -43,6 +43,47 @@ function SwitchRow({ title, hint, checked, onChange }: { title: string; hint: st
 }
 
 /**
+ * Saklar Food Apps per aplikasi. Tiap aplikasi dihitung dari harga channel-nya
+ * sendiri; tombol di judul menyalakan/mematikan keempatnya sekaligus.
+ */
+function FoodAppsSwitches({ promo, onChange }: { promo: OutletPromo; onChange: (field: PromoField, value: any) => void }) {
+  const jumlahAktif = FOOD_APPS.filter(app => foodAppAktif(promo, app.kolom)).length
+  const semua = jumlahAktif === FOOD_APPS.length
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-3.5 py-3">
+        <div className="min-w-0">
+          <p className="text-sm font-bold text-slate-800">Food Apps</p>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {jumlahAktif === 0 ? 'Belum ada aplikasi yang dipilih.' : `${jumlahAktif} dari ${FOOD_APPS.length} aplikasi menyala.`}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onChange('apply_to_food_apps', !semua)}
+          className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-bold text-suka-brown hover:bg-suka-orange/10"
+        >
+          {semua ? 'Matikan semua' : 'Nyalakan semua'}
+        </button>
+      </div>
+      <ul className="divide-y divide-slate-100">
+        {FOOD_APPS.map(app => (
+          <li key={app.kolom} className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+            <span className="text-sm font-semibold text-slate-700">{app.nama}</span>
+            <Switch
+              size="sm"
+              checked={foodAppAktif(promo, app.kolom)}
+              onChange={v => onChange(app.kolom, v)}
+              label={`Promo di ${app.nama}`}
+            />
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/**
  * Harga sebelum → sesudah promo untuk tiap kanal yang menyala. Tiap kanal
  * dihitung dari harganya sendiri (kasir, GoFood, TikTok Go, …), sama seperti POS.
  */
@@ -66,13 +107,16 @@ function PratinjauHargaKanal({ menu, promo }: { menu: MenuItem; promo: OutletPro
   )
 }
 
-/** Daftar kanal aktif untuk ringkasan, mis. "Food Apps saja" atau "Kasir Toko, Food Apps". */
+/**
+ * Daftar kanal aktif untuk ringkasan, mis. "Food Apps saja", "GoFood, GrabFood"
+ * atau "Kasir Toko, Food Apps". Keempat Food App menyala → disingkat "Food Apps".
+ */
 export function kanalAktifLabel(promo: OutletPromo): string {
   if (promo.discount_type === 'buy_one_get_one') return 'Kasir Toko saja'
+  const apps = FOOD_APPS.filter(app => foodAppAktif(promo, app.kolom)).map(app => app.nama)
   const kanal = [
     promo.apply_to_offline !== false ? 'Kasir Toko' : null,
-    promo.apply_to_food_apps ? 'Food Apps' : null,
-    tiktokGoAktif(promo) ? 'TikTok Go' : null,
+    ...(apps.length === FOOD_APPS.length ? ['Food Apps'] : apps),
     promo.sync_to_order_online ? 'Order Website' : null,
   ].filter(Boolean) as string[]
   if (kanal.length === 0) return 'belum ada kanal'
@@ -529,25 +573,14 @@ export default function PromoEditor({
               checked={promo.apply_to_offline !== false}
               onChange={v => onChange('apply_to_offline', v)}
             />
-            <SwitchRow
-              title="Food Apps"
-              hint="GoFood, GrabFood, dan ShopeeFood."
-              checked={promo.apply_to_food_apps || false}
-              onChange={v => onChange('apply_to_food_apps', v)}
-            />
-            <SwitchRow
-              title="TikTok Go"
-              hint="Pesanan TikTok Go, dihitung dari harga channel TikTok Go."
-              checked={tiktokGoAktif(promo)}
-              onChange={v => onChange('apply_to_tiktok_go', v)}
-            />
+            <FoodAppsSwitches promo={promo} onChange={onChange} />
             <SwitchRow
               title="Order Website"
               hint="Sinkron ke Order Online. Promo terjadwal dikirim nonaktif — simpan ulang saat jadwalnya tiba."
               checked={promo.sync_to_order_online || false}
               onChange={v => onChange('sync_to_order_online', v)}
             />
-            {promo.apply_to_offline === false && !promo.apply_to_food_apps && !tiktokGoAktif(promo) && !promo.sync_to_order_online ? (
+            {promo.apply_to_offline === false && !adaFoodAppAktif(promo) && !promo.sync_to_order_online ? (
               <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-800">
                 Belum ada kanal yang dipilih — promo ini tidak akan berlaku di mana pun. Nyalakan minimal satu.
               </p>

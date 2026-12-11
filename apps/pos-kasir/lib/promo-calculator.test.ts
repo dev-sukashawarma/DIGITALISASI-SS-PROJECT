@@ -252,3 +252,19 @@ describe('promoBerlakuDiKanal — TikTok Go', () => {
     expect(calculateItemPrice(43000, 'menu-1', [p], undefined, 'gofood', harga, Date.now(), opsi)).toBe(63000)
   })
 })
+
+describe('promoBerlakuDiKanal — per Food App', () => {
+  it('GrabFood saja', () => {
+    const p = itemPromo({ apply_to_offline: false, apply_to_food_apps: true, apply_to_gofood: false, apply_to_grabfood: true, apply_to_shopeefood: false, apply_to_tiktok_go: false })
+    expect(promoBerlakuDiKanal(p, 'grabfood')).toBe(true)
+    expect(promoBerlakuDiKanal(p, 'GoFood')).toBe(false)
+    expect(promoBerlakuDiKanal(p, 'shopeefood')).toBe(false)
+    expect(promoBerlakuDiKanal(p, 'tiktokgo')).toBe(false)
+    expect(promoBerlakuDiKanal(p)).toBe(false)
+  })
+
+  it('kolom kosong ikut saklar Food Apps lama', () => {
+    expect(promoBerlakuDiKanal(itemPromo({ apply_to_food_apps: true, apply_to_shopeefood: null }), 'shopeefood')).toBe(true)
+    expect(promoBerlakuDiKanal(itemPromo({ apply_to_food_apps: false }), 'gofood')).toBe(false)
+  })
+})

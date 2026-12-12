@@ -5,6 +5,7 @@ import type { SPVMonitoringData, CrewMonitoringData } from '@/lib/types/monitori
 import { fetchSPVMonitoringData, fetchLeaderMonitoringData, fetchCrewMonitoringData, fetchRecentLedger, fetchWasteToday } from '@/lib/queries/monitoring';
 import { useAutoRefresh } from './useAutoRefresh';
 import { useRealtimeInvalidate } from '@suka/realtime';
+import { useTabTerlihat } from './useTabTerlihat';
 
 /**
  * Live activity feed (cross-outlet stock movements) for the SPV monitoring board.
@@ -38,6 +39,8 @@ export function useWasteToday() {
 
 export function useSPVMonitoringData(enabled = true) {
   const [isError, setIsError] = useState(false);
+  // View semua outlet (±2.000 baris, ±1,5 dtk DB) — jangan ditarik saat tab di latar.
+  const terlihat = useTabTerlihat();
   const cachedDataRef = useRef<SPVMonitoringData | null>(null);
 
   const { data, isLoading, error, refetch } = useQuery({
@@ -57,7 +60,7 @@ export function useSPVMonitoringData(enabled = true) {
         throw err;
       }
     },
-    enabled,
+    enabled: enabled && terlihat,
     staleTime: 25000, // Consider stale after 25s (refresh at 30s)
     gcTime: 60000, // Keep in cache for 1 min
     retry: 2,
@@ -96,6 +99,7 @@ export function useSPVMonitoringData(enabled = true) {
  */
 export function useLeaderMonitoringData(enabled = true) {
   const [isError, setIsError] = useState(false);
+  const terlihat = useTabTerlihat();
   const cachedDataRef = useRef<SPVMonitoringData | null>(null);
 
   const { data, isLoading, error, refetch } = useQuery({
@@ -114,7 +118,7 @@ export function useLeaderMonitoringData(enabled = true) {
         throw err;
       }
     },
-    enabled,
+    enabled: enabled && terlihat,
     staleTime: 25000,
     gcTime: 60000,
     retry: 2,
@@ -208,11 +212,15 @@ export function useMonitoringRealtime() {
   const instanceId = useId();
   useRealtimeInvalidate({
     channelName: `monitoring_realtime_${instanceId}`,
-    // 5 dtk (dulu 2,5 dtk): saat jam ramai stok_balance bergerak tiap order,
-    // dan tiap invalidasi menarik ulang view monitoring yang berat.
-    debounceMs: 5000,
-    // Jamin refresh paling lambat 15 dtk walau event stok_balance terus mengalir.
-    maxWaitMs: 15_000,
+    // 30 dtk (dulu 5 dtk, sebelumnya 2,5 dtk): saat jam buka stok_balance
+    // bergerak di tiap order, dan tiap invalidasi menarik ulang view monitoring
+    // semua outlet (±2.000 baris, ±1,5 dtk DB). Insiden DB beku 12 Des 2026.
+    debounceMs: 30_000,
+    // Refresh paling lambat 2 menit walau event terus mengalir (dulu 15 dtk →
+    // ±200 tarikan/jam dari satu tab). Papan TV punya poll cadangan 2 menit.
+    maxWaitMs: 120_000,
+    // Join ulang channel tak perlu menarik semua data lebih sering dari ini.
+    resubscribeMinIntervalMs: 120_000,
     subs: [
       {
         table: 'stok_balance',

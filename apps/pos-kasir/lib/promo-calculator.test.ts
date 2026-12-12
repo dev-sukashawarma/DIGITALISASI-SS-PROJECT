@@ -8,6 +8,7 @@ import {
   isMenuExcludedFromPromo,
   promoBerlakuDiKanal,
   bulatkanHargaPromo,
+  pembulatanUntukKanal,
   type BasePromo,
 } from './promo-calculator'
 
@@ -300,5 +301,30 @@ describe('pembulatan harga promo', () => {
     const g = globalPromo({ discount_type: 'nominal', discount_value: 3333, pembulatan_harga: 500 })
     expect(calculateItemPrice(43000, 'menu-1', [g])).toBe(40000)
     expect(calculateItemPrice(43000, 'menu-1', [globalPromo({ discount_type: 'nominal', discount_value: 3333 })])).toBe(39667)
+  })
+
+  it('pembulatan per Food App: Grab tidak dibulatkan, GoFood Rp 100, ShopeeFood Rp 500 (contoh 12 Des 2026)', () => {
+    const p = itemPromo({
+      discount_type: 'percentage',
+      discount_value: 12,
+      apply_to_food_apps: true,
+      pembulatan_harga: null,
+      pembulatan_per_kanal: { gofood: 100, grabfood: 0, shopeefood: 500 },
+    })
+    const harga = { gofood: 52000, grabfood: 52000, shopeefood: 52000 }
+    expect(calculateItemPrice(44000, 'menu-1', [p], undefined, 'grabfood', harga)).toBe(45760)
+    expect(calculateItemPrice(44000, 'menu-1', [p], undefined, 'gofood', harga)).toBe(45800)
+    expect(calculateItemPrice(44000, 'menu-1', [p], undefined, 'shopeefood', harga)).toBe(46000)
+    expect(calculateItemPrice(63000, 'menu-1', [p], undefined, 'shopeefood', { shopeefood: 63000 })).toBe(55500)
+  })
+
+  it('kunci kanal yang tidak ada / kasir toko memakai pembulatan_harga', () => {
+    const p = itemPromo({ pembulatan_harga: 1000, pembulatan_per_kanal: { grabfood: 0 } })
+    expect(pembulatanUntukKanal(p, 'grabfood')).toBe(0)
+    expect(pembulatanUntukKanal(p, 'gofood')).toBe(1000)
+    expect(pembulatanUntukKanal(p, 'tiktokgo')).toBe(1000)
+    expect(pembulatanUntukKanal(p, null)).toBe(1000)
+    expect(pembulatanUntukKanal(itemPromo({ pembulatan_per_kanal: { tiktok_go: 500 } }), 'tiktok')).toBe(500)
+    expect(pembulatanUntukKanal(itemPromo({}), 'gofood')).toBeNull()
   })
 })

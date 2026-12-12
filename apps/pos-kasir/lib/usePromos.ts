@@ -26,6 +26,8 @@ export type OutletPromo = {
   apply_to_offline?: boolean | null
   /** Harga promo dibulatkan ke atas ke kelipatan ini. null = tidak dibulatkan. */
   pembulatan_harga?: number | null
+  /** Pembulatan per Food App ({"gofood":100,"grabfood":0,…}); kunci tidak ada = ikut pembulatan_harga. */
+  pembulatan_per_kanal?: Partial<Record<'gofood' | 'grabfood' | 'shopeefood' | 'tiktok_go', number | null>> | null
   /** Saklar per Food App. null/undefined = ikut apply_to_food_apps (promo lama). */
   apply_to_gofood?: boolean | null
   apply_to_grabfood?: boolean | null

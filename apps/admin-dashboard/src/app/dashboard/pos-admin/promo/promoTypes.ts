@@ -1,3 +1,4 @@
+import type { PembulatanPerKanal } from '@/lib/hargaPromoPerKanal'
 import type { PromoDaySchedule } from '@/lib/promoSchedule'
 import type { PemakaianMap, RiwayatRow } from '@/lib/promoRiwayat'
 
@@ -54,6 +55,8 @@ export type OutletPromo = {
   apply_to_offline?: boolean | null
   /** Harga promo dibulatkan ke atas ke kelipatan ini (100/500/1000). null = tidak dibulatkan. */
   pembulatan_harga?: number | null
+  /** Pembulatan per Food App ({"gofood":100,"grabfood":0,…}). Kunci tidak ada / null = ikut pembulatan_harga. */
+  pembulatan_per_kanal?: PembulatanPerKanal | null
   /** Saklar per Food App. null/undefined = ikut apply_to_food_apps (promo lama / editor marcom). */
   apply_to_gofood?: boolean | null
   apply_to_grabfood?: boolean | null

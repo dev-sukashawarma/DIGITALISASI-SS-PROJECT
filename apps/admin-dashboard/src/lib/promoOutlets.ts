@@ -100,6 +100,7 @@ export const PROMO_CONFIG_FIELDS = [
   'apply_to_food_apps',
   'apply_to_offline',
   'pembulatan_harga',
+  'pembulatan_per_kanal',
   'apply_to_gofood',
   'apply_to_grabfood',
   'apply_to_shopeefood',
@@ -121,6 +122,15 @@ const normalizeConfigValue = (field: string, value: unknown): unknown => {
   if (field === 'promo_name') return String(value ?? '').trim() || null
   // Pembulatan: kosong / 0 sama-sama berarti tidak dibulatkan.
   if (field === 'pembulatan_harga') return Number(value) > 0 ? Number(value) : null
+  // Peta per aplikasi: kunci diurutkan & nilai angka supaya baris yang sama tidak terpecah.
+  if (field === 'pembulatan_per_kanal') {
+    if (!value || typeof value !== 'object') return null
+    const entri = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== null && v !== undefined && v !== '')
+      .map(([k, v]) => [k, Number(v)] as const)
+      .sort(([a], [b]) => a.localeCompare(b))
+    return entri.length ? JSON.stringify(entri) : null
+  }
   if (field === 'discount_value' || field === 'min_purchase' || field === 'usage_limit' || field === 'buy_quantity' || field === 'get_quantity') {
     return value === null ? null : Number(value)
   }

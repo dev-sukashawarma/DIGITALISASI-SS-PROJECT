@@ -7,7 +7,7 @@ import { DateTimeField, Segmented, Stepper, Switch, TimeInput } from '@/componen
 import { formatWib, fromWibInputValue, toWibInputValue, WIB_LABEL } from '@/lib/timezone'
 import { getPromoStatus } from '@/lib/promoSchedule'
 import { nonMainShawarmaMenuIds } from '@/lib/promoEligibility'
-import { FOOD_APPS, PILIHAN_PEMBULATAN, adaFoodAppAktif, foodAppAktif, hargaPromoPerKanal } from '@/lib/hargaPromoPerKanal'
+import { FOOD_APPS, PILIHAN_PEMBULATAN, adaFoodAppAktif, foodAppAktif, hargaPromoPerKanal, kunciPembulatan, pembulatanKanal, petaPembulatanEfektif } from '@/lib/hargaPromoPerKanal'
 import PromoDailyScheduleEditor from './PromoDailyScheduleEditor'
 import { MenuExclusionPicker, MenuThumb, OutletQuotaEditor, OutletScopeBadge, OutletScopePicker, RewardMenuPicker, StatusBadge, promoRule, rupiah } from './promoParts'
 import type { MenuItem, Outlet, OutletPromo, PromoField } from './promoTypes'
@@ -104,6 +104,65 @@ function PratinjauHargaKanal({ menu, promo }: { menu: MenuItem; promo: OutletPro
         </div>
       ))}
     </dl>
+  )
+}
+
+const OPSI_PEMBULATAN = PILIHAN_PEMBULATAN.map(k => ({ value: String(k), label: k === 0 ? 'Tidak' : rupiah(k) }))
+
+/**
+ * Pembulatan harga promo per kanal yang menyala. Kasir Toko & Order Website
+ * memakai pembulatan_harga; tiap Food App punya pilihannya sendiri
+ * (pembulatan_per_kanal), karena GoFood, GrabFood, dan ShopeeFood membulatkan
+ * harga promo dengan cara berbeda (mis. 12%: Grab 45.760, GoFood 45.800,
+ * ShopeeFood 46.000).
+ */
+function PembulatanHarga({ promo, onChange }: { promo: OutletPromo; onChange: (field: PromoField, value: any) => void }) {
+  const diKasir = promo.apply_to_offline !== false
+  const diWebsite = Boolean(promo.sync_to_order_online)
+  const baris: { kunci: string; label: string; nilai: number; ubah: (v: number) => void }[] = []
+  if (diKasir || diWebsite) {
+    baris.push({
+      kunci: 'kasir',
+      label: diKasir && diWebsite ? 'Kasir Toko & Website' : diKasir ? 'Kasir Toko' : 'Order Website',
+      nilai: pembulatanKanal(promo, null),
+      ubah: v => onChange('pembulatan_harga', v > 0 ? v : null),
+    })
+  }
+  for (const app of FOOD_APPS) {
+    if (!foodAppAktif(promo, app.kolom)) continue
+    baris.push({
+      kunci: app.kolom,
+      label: app.nama,
+      nilai: pembulatanKanal(promo, app.kolom),
+      ubah: v => onChange('pembulatan_per_kanal', { ...petaPembulatanEfektif(promo), [kunciPembulatan(app.kolom)]: v }),
+    })
+  }
+  if (baris.length === 0) return null
+  const tunggal = baris.length === 1
+
+  return (
+    <div className="space-y-1.5">
+      <span className="text-xs font-bold text-slate-600">Bulatkan harga promo ke atas</span>
+      {tunggal ? (
+        <Segmented label="Bulatkan harga promo ke atas" value={String(baris[0].nilai)} onChange={v => baris[0].ubah(Number(v))} options={OPSI_PEMBULATAN} />
+      ) : (
+        <div className="space-y-2">
+          {baris.map(b => (
+            <div key={b.kunci} className="grid items-center gap-1.5 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-3">
+              <span className="text-xs font-bold text-slate-700">{b.label}</span>
+              <Segmented label={`Pembulatan ${b.label}`} value={String(b.nilai)} onChange={v => b.ubah(Number(v))} options={OPSI_PEMBULATAN} />
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="text-xs text-slate-500">
+        {!tunggal
+          ? 'Samakan dengan harga promo di masing-masing aplikasi. Hasilnya terlihat di pratinjau harga di atas; tidak pernah melebihi harga normal.'
+          : baris[0].nilai > 0
+            ? `Contoh: Rp 55.440 jadi ${rupiah(Math.ceil(55440 / baris[0].nilai) * baris[0].nilai)}. Tidak pernah melebihi harga normal.`
+            : 'Harga sesudah diskon dipakai apa adanya, mis. Rp 55.440.'}
+      </p>
+    </div>
   )
 }
 
@@ -310,25 +369,7 @@ export default function PromoEditor({
             </div>
           )}
 
-          {!isBxgy && (
-            <div className="space-y-1.5">
-              <span className="text-xs font-bold text-slate-600">Bulatkan harga promo ke atas</span>
-              <Segmented
-                label="Bulatkan harga promo ke atas"
-                value={String(Number(promo.pembulatan_harga) || 0)}
-                onChange={v => onChange('pembulatan_harga', Number(v) > 0 ? Number(v) : null)}
-                options={PILIHAN_PEMBULATAN.map(k => ({
-                  value: String(k),
-                  label: k === 0 ? 'Tidak' : rupiah(k),
-                }))}
-              />
-              <p className="text-xs text-slate-500">
-                {Number(promo.pembulatan_harga) > 0
-                  ? `Contoh: Rp 55.440 jadi ${rupiah(Math.ceil(55440 / Number(promo.pembulatan_harga)) * Number(promo.pembulatan_harga))}. Tidak pernah melebihi harga normal.`
-                  : 'Harga sesudah diskon dipakai apa adanya, mis. Rp 55.440.'}
-              </p>
-            </div>
-          )}
+          {!isBxgy && <PembulatanHarga promo={promo} onChange={onChange} />}
 
           {isBxgy && (
             <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5">

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { adaFoodAppAktif, foodAppAktif, hargaNormalPerKanal, hargaPromoPerKanal, hargaAcuanKanal, hitungHargaPromo, tiktokGoAktif } from './hargaPromoPerKanal'
+import { adaFoodAppAktif, foodAppAktif, hargaNormalPerKanal, hargaPromoPerKanal, hargaAcuanKanal, hitungHargaPromo, pembulatanKanal, tiktokGoAktif } from './hargaPromoPerKanal'
 
 // Data nyata Original Ayam Jumbo (11 Des 2026).
 const ayamJumbo = {
@@ -177,5 +177,50 @@ describe('pembulatan harga promo', () => {
   })
   it('tanpa pembulatan tetap apa adanya', () => {
     expect(hitungHargaPromo(63000, { discount_type: 'percentage', discount_value: 12, pembulatan_harga: null })).toBe(55440)
+  })
+})
+
+describe('pembulatan per Food App (12 Des 2026)', () => {
+  const promo = {
+    apply_to_offline: false, apply_to_food_apps: true, apply_to_tiktok_go: false,
+    discount_type: 'percentage' as const, discount_value: 12, pembulatan_harga: null,
+    pembulatan_per_kanal: { gofood: 100, grabfood: 0, shopeefood: 500 },
+  }
+  it('tiap aplikasi dibulatkan sendiri, sama dengan harga di aplikasinya', () => {
+    expect(hargaPromoPerKanal(ayamJumbo, promo)).toEqual([
+      { label: 'GoFood', hargaAwal: 52000, hargaPromo: 45800 },
+      { label: 'GrabFood', hargaAwal: 52000, hargaPromo: 45760 },
+      { label: 'ShopeeFood', hargaAwal: 52000, hargaPromo: 46000 },
+    ])
+  })
+  it('aplikasi berpembulatan sama tetap digabung satu baris', () => {
+    const baris = hargaPromoPerKanal(ayamJumbo, { ...promo, pembulatan_per_kanal: { gofood: 500, grabfood: 0, shopeefood: 500 } })
+    expect(baris.map(b => b.label)).toEqual(['GoFood, ShopeeFood', 'GrabFood'])
+  })
+  it('panel harga normal tidak terpecah oleh pembulatan', () => {
+    const baris = hargaNormalPerKanal(ayamJumbo, promo).filter(b => b.kanal === 'food_apps')
+    expect(baris.map(b => b.label)).toEqual(['GoFood, GrabFood, ShopeeFood'])
+  })
+  it('kunci yang tidak ada ikut pembulatan_harga; kasir toko selalu pembulatan_harga', () => {
+    const p = { pembulatan_harga: 1000, pembulatan_per_kanal: { grabfood: 0 } }
+    expect(pembulatanKanal(p, 'apply_to_grabfood')).toBe(0)
+    expect(pembulatanKanal(p, 'apply_to_gofood')).toBe(1000)
+    expect(pembulatanKanal(p, null)).toBe(1000)
+    expect(pembulatanKanal({ pembulatan_harga: null }, 'apply_to_gofood')).toBe(0)
+  })
+})
+
+describe('ringkasan & peta pembulatan', () => {
+  it('peta efektif lengkap untuk keempat Food App', async () => {
+    const { petaPembulatanEfektif } = await import('./hargaPromoPerKanal')
+    expect(petaPembulatanEfektif({ pembulatan_harga: 500, pembulatan_per_kanal: { grabfood: 0 } }))
+      .toEqual({ gofood: 500, grabfood: 0, shopeefood: 500, tiktok_go: 500 })
+  })
+  it('sama semua → satu nilai; beda → per aplikasi; tidak ada → null', async () => {
+    const { ringkasPembulatan } = await import('./hargaPromoPerKanal')
+    const dasar = { apply_to_offline: false, apply_to_food_apps: true, apply_to_tiktok_go: false, discount_type: 'percentage' as const, discount_value: 12 }
+    expect(ringkasPembulatan({ ...dasar, pembulatan_harga: 500 })).toBe('dibulatkan Rp 500')
+    expect(ringkasPembulatan({ ...dasar, pembulatan_per_kanal: { gofood: 100, grabfood: 0, shopeefood: 500 } })).toBe('dibulatkan per aplikasi')
+    expect(ringkasPembulatan({ ...dasar, pembulatan_harga: null })).toBeNull()
   })
 })

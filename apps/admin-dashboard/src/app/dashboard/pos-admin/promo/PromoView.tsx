@@ -11,7 +11,7 @@ import { getPromoStatus, validateSchedule } from '@/lib/promoSchedule'
 import { findPromoOutletOverlaps, promoOutletKey, resolvePromoOutletIds } from '@/lib/promoOutlets'
 import { enforceGlobalPromoExclusions } from '@/lib/promoEligibility'
 import { legacyRewardMenuId } from '@/lib/promoReward'
-import { FOOD_APPS, adaFoodAppAktif, foodAppAktif, hargaNormalPerKanal, hargaPromoPerKanal } from '@/lib/hargaPromoPerKanal'
+import { FOOD_APPS, adaFoodAppAktif, foodAppAktif, hargaNormalPerKanal, hargaPromoPerKanal, petaPembulatanEfektif, ringkasPembulatan } from '@/lib/hargaPromoPerKanal'
 import { savePromosAction } from './actions'
 import PromoEditor, { PromoTicket, kanalAktifLabel } from './PromoEditor'
 import PromoRiwayat from './PromoRiwayat'
@@ -148,6 +148,7 @@ export default function PromoView({ initialMenuItems, initialOutlets, initialPro
     apply_to_food_apps: false,
     apply_to_offline: true,
     pembulatan_harga: null,
+    pembulatan_per_kanal: null,
     apply_to_gofood: false,
     apply_to_grabfood: false,
     apply_to_shopeefood: false,
@@ -187,6 +188,7 @@ export default function PromoView({ initialMenuItems, initialOutlets, initialPro
             apply_to_shopeefood: false,
             apply_to_tiktok_go: false,
             pembulatan_harga: null,
+            pembulatan_per_kanal: null,
             // Beli X Gratis Y hanya bisa di kasir POS.
             apply_to_offline: true,
             sync_to_order_online: false,
@@ -208,6 +210,12 @@ export default function PromoView({ initialMenuItems, initialOutlets, initialPro
         if (app.kolom !== field) draft[app.kolom] = foodAppAktif(base, app.kolom)
       }
       draft.apply_to_food_apps = adaFoodAppAktif(draft)
+    }
+
+    // Pembulatan Kasir Toko diubah pada promo lama (tanpa peta per aplikasi):
+    // bekukan dulu pembulatan Food Apps yang berlaku supaya tidak ikut berubah.
+    if (field === 'pembulatan_harga' && !base.pembulatan_per_kanal && adaFoodAppAktif(base)) {
+      draft.pembulatan_per_kanal = petaPembulatanEfektif(base)
     }
 
     if (
@@ -776,8 +784,8 @@ function MenuPromoCard({
             <>
               <span className="line-clamp-2 text-xs font-extrabold leading-snug text-suka-brown">
                 {namaPromo ? `${namaPromo} · ${rule}` : rule}
-                {Number(promo.pembulatan_harga) > 0 && (
-                  <span className="font-bold text-slate-500"> · dibulatkan {rupiah(promo.pembulatan_harga)}</span>
+                {ringkasPembulatan(promo) && (
+                  <span className="font-bold text-slate-500"> · {ringkasPembulatan(promo)}</span>
                 )}
                 {variantCount > 1 && <span className="font-bold text-slate-500"> +{variantCount - 1} varian</span>}
               </span>

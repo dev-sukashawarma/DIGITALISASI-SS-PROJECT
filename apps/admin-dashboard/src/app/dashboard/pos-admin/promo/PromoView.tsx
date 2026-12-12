@@ -265,6 +265,11 @@ export default function PromoView({ initialMenuItems, initialOutlets, initialPro
    * tertutup promo semua menu yang aktif, supaya admin tahu dan bisa
    * mengecualikan menunya.
    */
+  /** Dua promo bisa berlaku di pesanan yang sama (kasir toko, atau Food App yang sama)? */
+  const kanalBersinggungan = (a: OutletPromo, b: OutletPromo): boolean =>
+    (a.apply_to_offline !== false && b.apply_to_offline !== false) ||
+    FOOD_APPS.some(app => foodAppAktif(a, app.kolom) && foodAppAktif(b, app.kolom))
+
   const shadowedOutletsOf = (itemPromo: OutletPromo): { outletId: string; by: OutletPromo }[] => {
     if (!itemPromo.is_active || !itemPromo.menu_item_id) return []
     const result: { outletId: string; by: OutletPromo }[] = []
@@ -272,6 +277,11 @@ export default function PromoView({ initialMenuItems, initialOutlets, initialPro
       const by = globalPromos.find(
         g =>
           g.is_active &&
+          // Buy X Get Y semua menu tidak mengubah harga menu (hadiahnya baris
+          // terpisah), dan promo di kanal berbeda tidak pernah bertemu di satu
+          // pesanan — keduanya bukan "menutup" promo per menu.
+          g.discount_type !== 'buy_one_get_one' &&
+          kanalBersinggungan(g, itemPromo) &&
           outletIdsOf(g).includes(outletId) &&
           !(Array.isArray(g.excluded_menu_item_ids) && g.excluded_menu_item_ids.includes(itemPromo.menu_item_id!)),
       )

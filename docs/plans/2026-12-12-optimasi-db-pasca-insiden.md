@@ -68,7 +68,8 @@
       - `LiveMonitoringPage`: poll cadangan 2 mnt dilewati saat tab tersembunyi
       - Tes `useTabTerlihat.test.tsx` 4 lulus + kontrol negatif (pengaman dicabut → tes gagal); suite stok 77 berkas / 656 tes lulus; `tsc --noEmit` stok bersih
       - Perkiraan: tab terlihat ≤30 tarikan/jam (dari ±200), tab di latar 0
-  - [ ] Commit + merge ke `main` (deploy otomatis app stok) → ukur ulang tarikan/jam di jam ramai berikutnya
+  - [~] Commit + merge ke `main` (deploy otomatis app stok) → ukur ulang tarikan/jam di jam ramai berikutnya
+    ↳ Commit `c94ed9b37` di branch `dev-sukashawarma/SUPABASE-OPTIMIZE` (D1: `98642f858`, plan: `a204381a9`) — belum merge/push
 - [x] **B2a Diagnosis tab finance ±1.500 request/jam** (HEAD badge `po_payable_spv` 342×, petty cash, topup, PO, kas — ±300 dtk/jam)
   - [x] Pastikan pemicu (dugaan: `useFinanceRealtime` invalidasi luas + refetch on focus)
     ↳ Selesai 2026-12-12 — dugaan "refetch on focus" **salah** (`Providers.tsx` sudah `refetchOnWindowFocus: false`, staleTime 60 dtk, tak ada `refetchInterval` di badge). Fakta log:

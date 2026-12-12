@@ -32,7 +32,7 @@ export default async function AdminPromoPage() {
       .order('sort_order'),
     supabase
       .from('outlets')
-      .select('id, name, status, is_active')
+      .select('id, name, status, is_active, type')
       .in('status', ['active', 'pending'])
       .is('deleted_at', null)
       .order('name'),
@@ -59,7 +59,13 @@ export default async function AdminPromoPage() {
     category_id: item.category_id,
     category_name: extractCategoryName(item),
   }))
-  const initialOutlets = outletsRes.data || []
+  // Promo POS hanya untuk outlet yang berjualan. Gudang Pusat & Kantor Pusat
+  // (`office`) serta Gudang SS Online (`gudang`, order marketplace diimpor,
+  // bukan lewat kasir) tidak pernah punya transaksi kasir.
+  const TIPE_BUKAN_PENJUALAN = new Set(['office', 'gudang'])
+  const initialOutlets = (outletsRes.data || [])
+    .filter((o: any) => !TIPE_BUKAN_PENJUALAN.has(String(o.type ?? '')))
+    .map(({ type: _type, ...o }: any) => o)
   const ooPromos = ooPromosRes.data || []
 
   let initialPromos: any[] = []

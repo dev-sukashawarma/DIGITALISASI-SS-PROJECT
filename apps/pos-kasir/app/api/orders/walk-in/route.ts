@@ -290,7 +290,7 @@ export async function POST(request: Request) {
     if (menuItem && item.unit_price < menuItem.price) {
       // Find if it was global or item promo. In calculateItemPrice, global promo has priority.
       let globalApplied = false
-      if (globalPromo && isPromoEligible(globalPromo as BasePromo) && !isMenuExcludedFromPromo(globalPromo as BasePromo, item.menu_item_id)) {
+      if (globalPromo && globalPromo.discount_type !== 'buy_one_get_one' && isPromoEligible(globalPromo as BasePromo) && !isMenuExcludedFromPromo(globalPromo as BasePromo, item.menu_item_id)) {
         if (!globalPromo.min_purchase || (baseSubtotal >= globalPromo.min_purchase)) {
           globalApplied = true
           appliedPromoIds.add(globalPromo.id)

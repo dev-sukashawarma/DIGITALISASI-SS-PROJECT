@@ -242,7 +242,10 @@ export function calculateItemPrice(
 
   // Gunakan isPromoEligible (bukan sekadar .is_active) agar jadwal & kuota
   // diperiksa di titik yang sama — mencegah promo aktif sebelum start_date.
-  const globalPromo = kanalPromos.find(p => p.scope === 'global' && isPromoEligible(p, now));
+  // Buy X Get Y semua menu tidak memotong harga unit (hadiahnya baris Rp 0
+  // terpisah). Tanpa penyaring ini nilai 0,01 terbaca sebagai diskon 0,01%:
+  // Rp 23.000 jadi Rp 22.998. Padanan CalculateCartUseCase di POS native.
+  const globalPromo = kanalPromos.find(p => p.scope === 'global' && p.discount_type !== 'buy_one_get_one' && isPromoEligible(p, now));
   const itemPromos = kanalPromos.filter(p => p.scope === 'item' && isPromoEligible(p, now));
 
   // Global promo berlaku untuk semua item KECUALI yang dikecualikan admin,

@@ -184,7 +184,7 @@ export async function POST(request: Request) {
     // Track applied promos
     if (unitPrice < menuItem.price) {
       let globalApplied = false
-      if (globalPromo && isPromoEligible(globalPromo as BasePromo) && !isMenuExcludedFromPromo(globalPromo as BasePromo, menuItem.id)) {
+      if (globalPromo && globalPromo.discount_type !== 'buy_one_get_one' && isPromoEligible(globalPromo as BasePromo) && !isMenuExcludedFromPromo(globalPromo as BasePromo, menuItem.id)) {
         if (!globalPromo.min_purchase || (baseSubtotal >= globalPromo.min_purchase)) {
           globalApplied = true
           appliedPromoIds.add(globalPromo.id)

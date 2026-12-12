@@ -78,7 +78,8 @@ export function LiveMonitoringPage() {
 
   // Fallback poll — jaring pengaman untuk papan TV yang ditonton tanpa interaksi
   useEffect(() => {
-    const id = setInterval(() => { refetch(); }, 120000);
+    // Lewati saat tab di latar (refetch() manual mengabaikan `enabled`).
+    const id = setInterval(() => { if (document.visibilityState !== 'hidden') refetch(); }, 120000);
     return () => clearInterval(id);
   }, [refetch]);
 

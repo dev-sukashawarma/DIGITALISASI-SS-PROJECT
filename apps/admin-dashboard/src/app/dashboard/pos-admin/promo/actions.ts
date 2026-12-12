@@ -61,8 +61,9 @@ export async function savePromosAction(
 
   // Pengecualian menu berlaku untuk seluruh promo global (persentase, nominal,
   // maupun Buy X Get Y). Khusus Buy X Get Y kelipatan (`is_accumulative = true`),
-  // seluruh menu non-Shawarma utama (ADD-ON, Topping, Suka Drink, Combo/Bundling,
-  // Chick N Chips, dan menu Rp 0) wajib otomatis dikecualikan agar tidak bocor.
+  // seluruh menu bukan menu utama (ADD-ON, Topping, Suka Drink, Combo/Bundling,
+  // dan menu Rp 0) wajib otomatis dikecualikan agar tidak bocor. Chick N Chips
+  // ikut memicu sejak 12 Des 2026.
   const sanitizeExcludedMenuIds = (p: any): string[] =>
     enforceGlobalPromoExclusions(p, (availableMenuItems || []) as any[])
 

@@ -26,9 +26,10 @@ export function extractCategoryName(item: PromoMenuCandidate): string {
 }
 
 /**
- * Hanya menu utama Shawarma satuan (Original Shawarma Ayam/Sapi/Mix dan Suka Suka)
- * yang boleh memicu kelipatan B1G1. Menu ADD-ON, Topping, Suka Drink, Combo/Bundling,
- * Chick N Chips, dan menu Rp 0 otomatis tidak termasuk.
+ * Menu yang boleh memicu kelipatan B1G1: menu utama Shawarma satuan (Original
+ * Shawarma Ayam/Sapi/Mix), kategori Suka Suka (termasuk Suka Sosis), dan Chick N
+ * Chips (keputusan owner 12 Des 2026, promo 12.12). Menu ADD-ON, Topping, Suka
+ * Drink, Combo/Bundling, dan menu Rp 0 otomatis tidak termasuk.
  *
  * Selaras dengan `public.is_main_shawarma_menu_item()` di Postgres dan
  * `BuyOneGetOneRules.isMainShawarmaMenu()` di aplikasi POS native.
@@ -38,7 +39,7 @@ export function isMainShawarmaMenu(item: PromoMenuCandidate): boolean {
   if (Number(item.price ?? 0) <= 0) return false
   const category = extractCategoryName(item).toLowerCase()
   if (!category) return false
-  return category.includes('shawarma') || category === 'suka suka'
+  return category.includes('shawarma') || category === 'suka suka' || category === 'chick n chips'
 }
 
 /** Daftar ID menu non-Shawarma utama sesuai urutan katalog. */

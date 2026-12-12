@@ -11,25 +11,25 @@ const catalog: PromoMenuCandidate[] = [
   { id: 'ori-ayam', name: 'Original Ayam Besar', price: 31000, is_package: false, category_name: 'Original Shawarma Ayam' },
   { id: 'ori-mix', name: 'Original Mix Jumbo', price: 49000, is_package: false, category_name: 'Original Shawarma Mix' },
   { id: 'suka-beef', name: 'Suka Beef', price: 34000, is_package: false, category_name: 'Suka Suka' },
+  { id: 'sosis', name: 'SUKA SOSIS', price: 25000, is_package: false, category_name: 'Suka Suka' },
+  { id: 'chick', name: 'ORIGINAL CHICK N CHIPS', price: 30000, is_package: false, category_name: 'CHICK N CHIPS' },
   { id: 'truffle', name: 'TRUFFLE SAUCE', price: 5000, is_package: false, category_name: 'ADD-ON' },
   { id: 'keju', name: 'Extra Keju', price: 5000, is_package: false, category_name: 'Topping' },
   { id: 'icetea', name: 'Ice Tea', price: 8000, is_package: false, category_name: 'Suka Drink' },
   { id: 'bogo-manual', name: 'Original Sapi Reguler (BOGO)', price: 0, is_package: false, category_name: 'BUY 1 GET 1' },
-  { id: 'chick', name: 'ORIGINAL CHICK N CHIPS', price: 30000, is_package: false, category_name: 'CHICK N CHIPS' },
   { id: 'combo1', name: 'Combo #1', price: 34000, is_package: true, category_name: 'Combo' },
   { id: 'bundling', name: 'SAPI BESAR + AQUA', price: 37000, is_package: true, category_name: 'Promo Bundling Aqua' },
 ]
 
 describe('isMainShawarmaMenu', () => {
-  it('hanya meloloskan menu utama Shawarma satuan berbayar', () => {
-    expect(isMainShawarmaMenu(catalog[0])).toBe(true)
-    expect(isMainShawarmaMenu(catalog[1])).toBe(true)
-    expect(isMainShawarmaMenu(catalog[2])).toBe(true)
-    expect(isMainShawarmaMenu(catalog[3])).toBe(true)
+  it('meloloskan menu utama berbayar: Shawarma, Suka Suka (termasuk Suka Sosis), Chick N Chips', () => {
+    for (const item of catalog.slice(0, 6)) {
+      expect(isMainShawarmaMenu(item)).toBe(true)
+    }
   })
 
-  it('menolak ADD-ON, Topping, Suka Drink, BOGO Rp 0, Chick N Chips, dan paket/bundling', () => {
-    for (const item of catalog.slice(4)) {
+  it('menolak ADD-ON, Topping, Suka Drink, BOGO Rp 0, dan paket/bundling', () => {
+    for (const item of catalog.slice(6)) {
       expect(isMainShawarmaMenu(item)).toBe(false)
     }
   })
@@ -56,7 +56,8 @@ describe('enforceGlobalPromoExclusions', () => {
     expect(result).toContain('keju')
     expect(result).toContain('icetea')
     expect(result).toContain('bogo-manual')
-    expect(result).toContain('chick')
+    expect(result).not.toContain('chick')
+    expect(result).not.toContain('sosis')
     expect(result).toContain('combo1')
     expect(result).toContain('bundling')
   })

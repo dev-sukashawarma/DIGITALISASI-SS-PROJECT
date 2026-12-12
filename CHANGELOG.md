@@ -7,12 +7,16 @@ tangan — jalankan ulang `python scripts/changelog/bangkitkan_changelog.py`.
 Konteks & keputusan di balik perubahan besar ada di [docs/sesi/](docs/sesi/README.md),
 desain di `docs/superpowers/specs/`, keputusan arsitektur di `docs/adr/`.
 
-Total 4284 perubahan.
+Total 4292 perubahan.
 
-## Desember 2026 (109)
+## Desember 2026 (117)
 
 ### admin-dashboard
 
+- 12 · **Perbaikan** — Chick N Chips ikut memicu hadiah B1G1 kelipatan (`e43240b0f`)
+- 12 · **Perbaikan** — simpan promo menulis ke baris yang terpasang (`3fcc17c5b`)
+- 12 · **Baru** — pembulatan harga promo per Food App (`976158141`)
+- 12 · **Perbaikan** — promo POS tidak menampilkan gudang & kantor pusat (`5e73d74c6`)
 - 11 · **Perbaikan** — bilah simpan promo menutup sendiri sesudah tersimpan (`09144ea14`)
 - 11 · **Perbaikan** — kartu promo menampilkan harga per kanal, kanal, nama, dan jadwal promo (`74a3bfad8`)
 - 11 · **Baru** — opsi bulatkan harga promo ke atas (Rp 100/500/1.000) (`ec9270ac2`)
@@ -62,6 +66,8 @@ Total 4284 perubahan.
 
 ### db
 
+- 12 · **Perbaikan** — kuota Buy X Get Y dihitung per pcs hadiah, order offline tetap diterima (`7ce9fd658`)
+- 11 · **Perbaikan** — sales_source order Food Apps diturunkan dari channel (`8f7022bf8`)
 - 11 · **Perbaikan** — skrip uji entitas PT — cicilan kasbon milik sendiri & nama tabel cash_location (`d7764229d`)
 - 11 · **Perbaikan** — tutup celah izin gaji dari review akhir entitas PT (`da976a09b`)
 - 11 · **Baru** — kasbon & pencairan gaji hanya untuk karyawan PT Suka Profit Berkah (`53650fc7a`)
@@ -109,6 +115,8 @@ Total 4284 perubahan.
 
 ### pos-kasir
 
+- 12 · **Perbaikan** — B1G1 semua menu tidak lagi memotong harga Rp 2 (`ae93a6d42`)
+- 11 · **Perbaikan** — promo POS memotong total order Food Apps (`009fea3a2`)
 - 11 · **Baru** — harga promo dibulatkan ke atas sesuai pembulatan promo (`b4d04bec0`)
 - 11 · **Baru** — promo Food Apps mengikuti saklar tiap aplikasi (`732865fdd`)
 - 11 · **Baru** — promo TikTok Go mengikuti saklar TikTok Go sendiri (`00ca3a971`)

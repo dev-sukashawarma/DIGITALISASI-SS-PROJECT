@@ -328,3 +328,14 @@ describe('pembulatan harga promo', () => {
     expect(pembulatanUntukKanal(itemPromo({}), 'gofood')).toBeNull()
   })
 })
+
+describe('Buy X Get Y semua menu tidak mengubah harga unit', () => {
+  const b1g1: any = { id: 'g', scope: 'global', menu_item_id: null, discount_type: 'buy_one_get_one', discount_value: 0.01, is_active: true, apply_to_offline: true, apply_to_food_apps: false, buy_quantity: 1, get_quantity: 1, is_accumulative: true, excluded_menu_item_ids: [], start_date: null, end_date: null }
+  it('harga Shawarma tetap utuh (bukan 22.998)', () => {
+    expect(calculateItemPrice(23000, 'm1', [b1g1], 23000)).toBe(23000)
+  })
+  it('promo per menu tetap berlaku di bawah B1G1 semua menu', () => {
+    const item: any = { id: 'i', scope: 'item', menu_item_id: 'm1', discount_type: 'percentage', discount_value: 10, is_active: true, apply_to_offline: true, start_date: null, end_date: null }
+    expect(calculateItemPrice(23000, 'm1', [b1g1, item], 23000)).toBe(20700)
+  })
+})

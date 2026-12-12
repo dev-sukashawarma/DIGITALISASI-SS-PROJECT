@@ -96,6 +96,7 @@ const BASELINE_ROUTES: Record<Role, string[]> = {
     '/dashboard/sistem/bot-telegram',
     '/dashboard/sistem/hermes',
     '/dashboard/sistem/pengaturan-halaman',
+    '/dashboard/sistem/perangkat-tablet',
     '/dashboard/system-health',
     '/dashboard/xendit-pembayaran',
   ],

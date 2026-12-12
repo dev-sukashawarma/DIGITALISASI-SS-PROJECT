@@ -220,14 +220,19 @@ export async function savePromosAction(
   if (existingPromos) {
     for (const ep of existingPromos) {
       const key = `${ep.outlet_id}_${ep.scope}_${ep.menu_item_id || 'null'}`
-      existingMap.set(key, ep.id)
+      // Satu kunci bisa punya beberapa baris: yang terpasang + baris lama yang
+      // sudah dilepas (riwayat). Selalu tulis ke baris yang TERPASANG; kalau
+      // tidak, simpanan ini menghidupkan baris lama (dua promo aktif di satu
+      // outlet, pemakaian lama ikut terbawa).
+      if (!existingMap.has(key) || isRowAssigned(ep)) existingMap.set(key, ep.id)
     }
   }
 
   const existingForKey = (key: string) => (existingPromos || []).filter((ep: any) => promoKey(ep) === key)
   const existingForPromo = (i: number) => {
     const wanted = new Set(targets[i])
-    return existingForKey(promoKey(promos[i])).filter((ep: any) => wanted.has(ep.outlet_id))
+    // Hanya baris terpasang: pool kuota baris lama yang sudah dilepas bukan milik promo ini.
+    return existingForKey(promoKey(promos[i])).filter((ep: any) => wanted.has(ep.outlet_id) && isRowAssigned(ep))
   }
 
   // Satu pool kuota per PROMO LOGIS (bukan per kunci): dua promo BxGy global

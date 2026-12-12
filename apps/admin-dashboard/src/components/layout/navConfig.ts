@@ -4,7 +4,7 @@ import {
   CalendarClock, CalendarHeart, Banknote,
   PieChart, DollarSign, Target, BellRing, Tags, Wallet, BookOpen,
   Package, FileText, Settings, ShoppingCart, Truck, TrendingDown, Printer, Table2, HeartHandshake, Camera, type LucideIcon, MessageSquare, ArrowRightLeft, UploadCloud, UserCheck, Percent, BadgeCheck, ClipboardList, Smartphone, GalleryHorizontal, ImagePlus, Settings2,
-  CalendarDays, FileCheck, AlertTriangle, Award, Coins, Ticket, Sparkles, KeyRound, Sliders
+  CalendarDays, FileCheck, AlertTriangle, Award, Coins, Ticket, Sparkles, KeyRound, Sliders, Tablet
 } from 'lucide-react'
 
 export type Role = 'ADMIN_HR' | 'OWNER' | 'ADMIN' | 'MITRA' | 'LEADER' | 'AREA_MANAGER' | 'PURCHASING' | 'MARCOM'
@@ -216,6 +216,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: '/dashboard/push-center', label: 'Pusat Notifikasi', shortLabel: 'Notifikasi', icon: BellRing, roles: ['ADMIN'] },
       { href: '/dashboard/petty-cash-balance', label: 'Penyesuaian Petty Cash', shortLabel: 'Petty Cash', icon: Banknote, roles: ['ADMIN'] },
       { href: '/dashboard/system-health', label: 'Kesehatan Sistem', shortLabel: 'Sistem', icon: Activity, roles: ['ADMIN'] },
+      // Khusus role developer (disaring di Sidebar, dijaga page + RPC DB).
+      { href: '/dashboard/sistem/perangkat-tablet', label: 'Perangkat Tablet', shortLabel: 'Tablet', icon: Tablet, roles: ['ADMIN'] },
       {
         href: '/dashboard/sistem/agents-ss', label: 'Agents SS', shortLabel: 'Agents SS', icon: MessageSquare, roles: ['ADMIN', 'OWNER'],
         children: [

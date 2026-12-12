@@ -9,6 +9,7 @@ import { useBrand } from '@/components/BrandContext'
 import { useRole } from './RoleContext'
 import { accessibleGroups, isItemActive, resolvePortalUrl } from './navConfig'
 import { useLeaveNotifications } from '@/hooks/useLeaveNotifications'
+import { useJumlahTabletMerah } from '@/hooks/usePerangkatTablet'
 import { ConfirmLogoutDialog } from './ConfirmLogoutDialog'
 
 export const Sidebar = () => {
@@ -28,6 +29,7 @@ export const Sidebar = () => {
 
   const rawGroups = accessibleGroups(role)
   const isDeveloper = outletStaff?.role?.toLowerCase() === 'developer'
+  const { data: jumlahTabletMerah = 0 } = useJumlahTabletMerah(isDeveloper)
   const groups = rawGroups
     .map((g) => ({
       ...g,
@@ -36,6 +38,9 @@ export const Sidebar = () => {
           return false
         }
         if (item.href === '/dashboard/sistem/pengaturan-halaman' && !isDeveloper) {
+          return false
+        }
+        if (item.href === '/dashboard/sistem/perangkat-tablet' && !isDeveloper) {
           return false
         }
         return true
@@ -183,6 +188,14 @@ export const Sidebar = () => {
                                 {href === '/dashboard/hr/leave' && pendingCount > 0 && (
                                   <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
                                     {pendingCount}
+                                  </span>
+                                )}
+                                {href === '/dashboard/sistem/perangkat-tablet' && jumlahTabletMerah > 0 && (
+                                  <span
+                                    className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full"
+                                    title={`${jumlahTabletMerah} tablet bermasalah`}
+                                  >
+                                    {jumlahTabletMerah}
                                   </span>
                                 )}
                               </Link>

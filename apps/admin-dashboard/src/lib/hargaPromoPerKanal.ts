@@ -6,7 +6,10 @@
  *  - persen  → max(0, round(acuan × (1 − v/100)));
  *  - nominal → max(0, round(acuan − v));
  *  - pembulatan_harga (100/500/1000) → dibulatkan KE ATAS ke kelipatannya,
- *    tidak pernah melebihi harga acuan (bulatkanHargaPromo).
+ *    tidak pernah melebihi harga acuan (bulatkanHargaPromo);
+ *  - Food App memakai entrinya di pembulatan_per_kanal bila ada (0 = tidak
+ *    dibulatkan), selain itu pembulatan_harga (pembulatanKanal = POS
+ *    pembulatanUntukKanal = native Promo.roundingFor).
  * Order Website memakai harga menu (sinkron base_price = menu_items.price).
  */
 
@@ -26,6 +29,36 @@ export type KanalPromo = {
   discount_value: number
   /** Harga promo dibulatkan ke atas ke kelipatan ini (100/500/1000). Kosong = tidak dibulatkan. */
   pembulatan_harga?: number | null
+  /**
+   * Pembulatan per Food App, mis. {"gofood":100,"grabfood":0,"shopeefood":500}.
+   * Kunci tidak ada / kolom kosong = ikut pembulatan_harga. 0 = tidak dibulatkan.
+   */
+  pembulatan_per_kanal?: PembulatanPerKanal | null
+}
+
+/** Kunci pembulatan_per_kanal = nama kolom saklar tanpa "apply_to_". */
+export type KunciPembulatanKanal = 'gofood' | 'grabfood' | 'shopeefood' | 'tiktok_go'
+export type PembulatanPerKanal = Partial<Record<KunciPembulatanKanal, number | null>>
+
+export function kunciPembulatan(kolom: KolomFoodApp): KunciPembulatanKanal {
+  return kolom.replace('apply_to_', '') as KunciPembulatanKanal
+}
+
+/**
+ * Kelipatan pembulatan untuk Food App bersaklar `kolom` (null = Kasir Toko /
+ * Order Website). Entri pembulatan_per_kanal menang bila ada; sisanya
+ * pembulatan_harga. Hasil 0/null = tidak dibulatkan.
+ */
+export function pembulatanKanal(
+  promo: Pick<KanalPromo, 'pembulatan_harga' | 'pembulatan_per_kanal'>,
+  kolom: KolomFoodApp | null
+): number {
+  const peta = promo.pembulatan_per_kanal
+  if (kolom && peta && typeof peta === 'object') {
+    const v = peta[kunciPembulatan(kolom)]
+    if (v !== null && v !== undefined) return Number(v) || 0
+  }
+  return Number(promo.pembulatan_harga) || 0
 }
 
 /** Pilihan pembulatan di editor promo (0 = tidak dibulatkan). */
@@ -85,13 +118,19 @@ export function adaFoodAppAktif(promo: PromoFoodApp): boolean {
  * Baris Food Apps: dalam satu kelompok, yang berharga sama DAN status saklarnya
  * sama digabung ("GoFood, GrabFood, ShopeeFood"); TikTok Go selalu tersendiri.
  */
-function barisFoodApps(menu: MenuHarga, promo?: PromoFoodApp): { label: string; harga: number; aktif: boolean; kanal: 'food_apps' | 'tiktok_go' }[] {
-  const grup = new Map<string, { label: string[]; harga: number; aktif: boolean; kanal: 'food_apps' | 'tiktok_go' }>()
+function barisFoodApps(
+  menu: MenuHarga,
+  promo?: PromoFoodApp & Pick<KanalPromo, 'pembulatan_harga' | 'pembulatan_per_kanal'>,
+  /** Pisahkan juga Food App yang pembulatannya berbeda (untuk pratinjau harga promo). */
+  pisahPembulatan = false
+): { label: string; harga: number; aktif: boolean; pembulatan: number; kanal: 'food_apps' | 'tiktok_go' }[] {
+  const grup = new Map<string, { label: string[]; harga: number; aktif: boolean; pembulatan: number; kanal: 'food_apps' | 'tiktok_go' }>()
   for (const app of FOOD_APPS) {
     const harga = hargaAcuanKanal(menu, app.slug, app.alias)
     const aktif = promo ? foodAppAktif(promo, app.kolom) : true
-    const kunci = `${app.kelompok}|${harga}|${aktif}`
-    const g = grup.get(kunci) || { label: [], harga, aktif, kanal: app.kelompok === 'tiktok_go' ? 'tiktok_go' : 'food_apps' }
+    const pembulatan = promo ? pembulatanKanal(promo, app.kolom) : 0
+    const kunci = `${app.kelompok}|${harga}|${aktif}|${pisahPembulatan ? pembulatan : ''}`
+    const g = grup.get(kunci) || { label: [], harga, aktif, pembulatan, kanal: app.kelompok === 'tiktok_go' ? 'tiktok_go' : 'food_apps' }
     g.label.push(app.nama)
     grup.set(kunci, g)
   }
@@ -114,10 +153,18 @@ export function hargaAcuanKanal(menu: MenuHarga, slug: string, alias: string[] =
   return angka(menu.price) ?? 0
 }
 
-export function hitungHargaPromo(acuan: number, promo: Pick<KanalPromo, 'discount_type' | 'discount_value' | 'pembulatan_harga'>): number {
+/**
+ * Harga sesudah promo. `pembulatan` default = pembulatan_harga (Kasir Toko /
+ * Order Website); Food App mengirim pembulatanKanal(promo, kolom).
+ */
+export function hitungHargaPromo(
+  acuan: number,
+  promo: Pick<KanalPromo, 'discount_type' | 'discount_value' | 'pembulatan_harga'>,
+  pembulatan: number | null | undefined = promo.pembulatan_harga
+): number {
   const v = Number(promo.discount_value) || 0
-  if (promo.discount_type === 'nominal') return bulatkanHargaPromo(Math.max(0, Math.round(acuan - v)), acuan, promo.pembulatan_harga)
-  if (promo.discount_type === 'percentage') return bulatkanHargaPromo(Math.max(0, Math.round(acuan * (1 - v / 100))), acuan, promo.pembulatan_harga)
+  if (promo.discount_type === 'nominal') return bulatkanHargaPromo(Math.max(0, Math.round(acuan - v)), acuan, pembulatan)
+  if (promo.discount_type === 'percentage') return bulatkanHargaPromo(Math.max(0, Math.round(acuan * (1 - v / 100))), acuan, pembulatan)
   return acuan
 }
 
@@ -138,7 +185,7 @@ export function hargaNormalPerKanal(menu: MenuHarga, promo?: KanalPromo): BarisH
   const baris: BarisHargaNormal[] = [
     { kanal: 'offline', label: 'Kasir Toko', harga: hargaMenu, aktif: promo ? promo.apply_to_offline !== false : true },
   ]
-  for (const b of barisFoodApps(menu, promo)) baris.push(b)
+  for (const b of barisFoodApps(menu, promo)) baris.push({ kanal: b.kanal, label: b.label, harga: b.harga, aktif: b.aktif })
   baris.push({ kanal: 'website', label: 'Order Website', harga: hargaMenu, aktif: promo ? Boolean(promo.sync_to_order_online) : true })
   return baris
 }
@@ -155,8 +202,8 @@ export function hargaPromoPerKanal(menu: MenuHarga, promo: KanalPromo): BarisHar
     baris.push({ label: 'Kasir Toko', hargaAwal: hargaMenu, hargaPromo: hitungHargaPromo(hargaMenu, promo) })
   }
 
-  for (const b of barisFoodApps(menu, promo)) {
-    if (b.aktif) baris.push({ label: b.label, hargaAwal: b.harga, hargaPromo: hitungHargaPromo(b.harga, promo) })
+  for (const b of barisFoodApps(menu, promo, true)) {
+    if (b.aktif) baris.push({ label: b.label, hargaAwal: b.harga, hargaPromo: hitungHargaPromo(b.harga, promo, b.pembulatan) })
   }
 
   if (promo.sync_to_order_online) {
@@ -164,4 +211,30 @@ export function hargaPromoPerKanal(menu: MenuHarga, promo: KanalPromo): BarisHar
   }
 
   return baris
+}
+
+/**
+ * Pembulatan efektif keempat Food App saat ini, sebagai peta lengkap. Dipakai
+ * editor saat admin mengubah salah satu aplikasi (atau pembulatan kasir) supaya
+ * aplikasi lain tetap di nilainya, tidak ikut bergeser ke pembulatan_harga.
+ */
+export function petaPembulatanEfektif(promo: Pick<KanalPromo, 'pembulatan_harga' | 'pembulatan_per_kanal'>): PembulatanPerKanal {
+  const peta: PembulatanPerKanal = {}
+  for (const app of FOOD_APPS) peta[kunciPembulatan(app.kolom)] = pembulatanKanal(promo, app.kolom)
+  return peta
+}
+
+/**
+ * Ringkasan pembulatan untuk kartu promo: "dibulatkan Rp 500" bila semua kanal
+ * yang menyala sama, "dibulatkan per aplikasi" bila berbeda, null bila tidak ada.
+ */
+export function ringkasPembulatan(promo: KanalPromo): string | null {
+  if (promo.discount_type === 'buy_one_get_one') return null
+  const nilai = new Set<number>()
+  if (promo.apply_to_offline !== false || promo.sync_to_order_online) nilai.add(pembulatanKanal(promo, null))
+  for (const app of FOOD_APPS) if (foodAppAktif(promo, app.kolom)) nilai.add(pembulatanKanal(promo, app.kolom))
+  const positif = [...nilai].filter(n => n > 0)
+  if (positif.length === 0) return null
+  if (nilai.size === 1) return `dibulatkan Rp ${positif[0].toLocaleString('id-ID')}`
+  return 'dibulatkan per aplikasi'
 }

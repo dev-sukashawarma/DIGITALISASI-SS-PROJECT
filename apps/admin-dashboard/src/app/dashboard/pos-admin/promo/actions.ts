@@ -6,7 +6,7 @@ import { getPromoStatus, validateSchedule } from '@/lib/promoSchedule'
 import { findPromoOutletOverlaps, isRowAssigned, normalizeQuotaLimit, promoOutletKey, resolveOutletUsageLimit, resolvePromoOutletIds } from '@/lib/promoOutlets'
 import { resolveRewardMenuForOutlet, LEGACY_REWARD_MENU_NAME } from '@/lib/promoReward'
 import { enforceGlobalPromoExclusions } from '@/lib/promoEligibility'
-import { FOOD_APPS, PILIHAN_PEMBULATAN, adaFoodAppAktif, foodAppAktif, hitungHargaPromo } from '@/lib/hargaPromoPerKanal'
+import { FOOD_APPS, PILIHAN_PEMBULATAN, adaFoodAppAktif, foodAppAktif, hitungHargaPromo, kunciPembulatan } from '@/lib/hargaPromoPerKanal'
 import crypto from 'crypto'
 
 /**
@@ -174,6 +174,27 @@ export async function savePromosAction(
     if (p.pembulatan_harga !== null && !(PILIHAN_PEMBULATAN as readonly number[]).includes(p.pembulatan_harga)) {
       return { success: false, error: `${labelOf(p)}: pembulatan harga hanya boleh Rp 100, Rp 500, atau Rp 1.000.` }
     }
+    // Pembulatan per Food App: kunci gofood/grabfood/shopeefood/tiktok_go, nilai 0
+    // (tidak dibulatkan) atau kelipatan yang ada di pilihan. Kosong = ikut pembulatan_harga.
+    {
+      const peta = p.pembulatan_per_kanal
+      if (p.discount_type === 'buy_one_get_one' || !peta || typeof peta !== 'object') {
+        p.pembulatan_per_kanal = null
+      } else {
+        const bersih: Record<string, number> = {}
+        for (const app of FOOD_APPS) {
+          const kunci = kunciPembulatan(app.kolom)
+          const v = (peta as Record<string, unknown>)[kunci]
+          if (v === null || v === undefined || v === '') continue
+          const n = Number(v)
+          if (!(PILIHAN_PEMBULATAN as readonly number[]).includes(n)) {
+            return { success: false, error: `${labelOf(p)}: pembulatan ${app.nama} hanya boleh tidak dibulatkan, Rp 100, Rp 500, atau Rp 1.000.` }
+          }
+          bersih[kunci] = n
+        }
+        p.pembulatan_per_kanal = Object.keys(bersih).length > 0 ? bersih : null
+      }
+    }
     if (p.discount_type !== 'buy_one_get_one') {
       const diKasir = p.apply_to_offline !== false
       if (!diKasir && !adaFoodAppAktif(p) && !p.sync_to_order_online) {
@@ -314,6 +335,7 @@ export async function savePromosAction(
         apply_to_food_apps: p.discount_type === 'buy_one_get_one' ? false : adaFoodAppAktif(p),
         apply_to_offline: p.discount_type === 'buy_one_get_one' ? true : p.apply_to_offline !== false,
         pembulatan_harga: p.pembulatan_harga ?? null,
+        pembulatan_per_kanal: p.pembulatan_per_kanal ?? null,
         // Selalu ditulis eksplisit dari editor ini; kosong hanya untuk promo lama / editor marcom.
         apply_to_gofood: p.discount_type === 'buy_one_get_one' ? false : foodAppAktif(p, 'apply_to_gofood'),
         apply_to_grabfood: p.discount_type === 'buy_one_get_one' ? false : foodAppAktif(p, 'apply_to_grabfood'),

@@ -39,6 +39,12 @@ export interface BasePromo {
    * pernah melebihi harga acuan. null/undefined = tidak dibulatkan (promo lama).
    */
   pembulatan_harga?: number | null;
+  /**
+   * Pembulatan per Food App (12 Des 2026), mis. {"gofood":100,"grabfood":0,
+   * "shopeefood":500}. Kunci = kolom saklar tanpa "apply_to_"; 0 = tidak
+   * dibulatkan; kunci tidak ada / null = ikut pembulatan_harga.
+   */
+  pembulatan_per_kanal?: Partial<Record<'gofood' | 'grabfood' | 'shopeefood' | 'tiktok_go', number | null>> | null;
   buy_quantity?: number;
   get_quantity?: number;
   /**
@@ -81,6 +87,27 @@ function kolomFoodApp(salesSource?: string | null): KolomFoodApp | null {
   if (ch === 'shopeefood') return 'apply_to_shopeefood';
   if (TIKTOK_GO_CHANNELS.includes(ch)) return 'apply_to_tiktok_go';
   return null;
+}
+
+/**
+ * Kelipatan pembulatan harga promo untuk kanal ini. Food App memakai entrinya
+ * di pembulatan_per_kanal bila ada (0 = tidak dibulatkan); kanal lain dan
+ * promo lama memakai pembulatan_harga. Sama dengan admin-dashboard
+ * lib/hargaPromoPerKanal.ts → pembulatanKanal dan POS native Promo.roundingFor.
+ */
+export function pembulatanUntukKanal(
+  promo: Pick<BasePromo, 'pembulatan_harga' | 'pembulatan_per_kanal'>,
+  salesSource?: string | null
+): number | null {
+  const kolom = kolomFoodApp(salesSource);
+  const peta = promo.pembulatan_per_kanal;
+  if (kolom && peta && typeof peta === 'object') {
+    const kunci = kolom.replace('apply_to_', '') as keyof NonNullable<BasePromo['pembulatan_per_kanal']>;
+    if (Object.prototype.hasOwnProperty.call(peta, kunci) && peta[kunci] !== null && peta[kunci] !== undefined) {
+      return Number(peta[kunci]) || 0;
+    }
+  }
+  return promo.pembulatan_harga ?? null;
 }
 
 export function isFoodAppChannel(salesSource?: string | null): boolean {
@@ -233,9 +260,9 @@ export function calculateItemPrice(
       
       if (apply) {
         if (globalPromo.discount_type === 'nominal') {
-          return bulatkanHargaPromo(Math.max(0, Math.round(basePrice - globalPromo.discount_value)), basePrice, globalPromo.pembulatan_harga);
+          return bulatkanHargaPromo(Math.max(0, Math.round(basePrice - globalPromo.discount_value)), basePrice, pembulatanUntukKanal(globalPromo, salesSource));
         } else {
-          return bulatkanHargaPromo(Math.max(0, Math.round(basePrice * (1 - globalPromo.discount_value / 100))), basePrice, globalPromo.pembulatan_harga);
+          return bulatkanHargaPromo(Math.max(0, Math.round(basePrice * (1 - globalPromo.discount_value / 100))), basePrice, pembulatanUntukKanal(globalPromo, salesSource));
         }
       }
     }
@@ -262,9 +289,9 @@ export function calculateItemPrice(
   }
 
   if (promo.discount_type === 'nominal') {
-    return bulatkanHargaPromo(Math.max(0, Math.round(basePrice - promo.discount_value)), basePrice, promo.pembulatan_harga);
+    return bulatkanHargaPromo(Math.max(0, Math.round(basePrice - promo.discount_value)), basePrice, pembulatanUntukKanal(promo, salesSource));
   } else {
-    return bulatkanHargaPromo(Math.max(0, Math.round(basePrice * (1 - promo.discount_value / 100))), basePrice, promo.pembulatan_harga);
+    return bulatkanHargaPromo(Math.max(0, Math.round(basePrice * (1 - promo.discount_value / 100))), basePrice, pembulatanUntukKanal(promo, salesSource));
   }
 }
 

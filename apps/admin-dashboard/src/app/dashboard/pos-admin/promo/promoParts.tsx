@@ -637,7 +637,7 @@ export function MenuExclusionPicker({
         <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-900">
           <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
           <span>
-            <strong>{lockedSet.size} menu non-Shawarma utama</strong> (ADD-ON, Topping, Suka Drink, Combo/Bundling, Chick N Chips, dan menu Rp 0) dikecualikan otomatis.
+            <strong>{lockedSet.size} menu bukan menu utama</strong> (ADD-ON, Topping, Suka Drink, Combo/Bundling, dan menu Rp 0) dikecualikan otomatis.
           </span>
         </div>
       )}

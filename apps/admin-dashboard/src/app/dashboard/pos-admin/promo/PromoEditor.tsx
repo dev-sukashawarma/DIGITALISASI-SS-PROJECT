@@ -399,7 +399,7 @@ export default function PromoEditor({
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 {promo.is_accumulative
                   ? isGlobal
-                    ? `Menu gratis otomatis masuk keranjang kasir seharga Rp 0 dan bertambah sesuai kelipatan beli menu utama Shawarma (contoh: beli ${(promo.buy_quantity ?? 1) * 3} gratis ${(promo.get_quantity ?? 1) * 3}). ADD-ON, Topping, Suka Drink, Paket/Combo, Chick N Chips, dan menu Rp 0 otomatis tidak dihitung.`
+                    ? `Menu gratis otomatis masuk keranjang kasir seharga Rp 0 dan bertambah sesuai kelipatan beli menu utama (Shawarma, Suka Suka, Chick N Chips; contoh: beli ${(promo.buy_quantity ?? 1) * 3} gratis ${(promo.get_quantity ?? 1) * 3}). ADD-ON, Topping, Suka Drink, Paket/Combo, dan menu Rp 0 otomatis tidak dihitung.`
                     : `Menu gratis otomatis masuk keranjang kasir seharga Rp 0 dan bertambah sesuai kelipatan beli (contoh: beli ${(promo.buy_quantity ?? 1) * 3} gratis ${(promo.get_quantity ?? 1) * 3}). Tidak digabung promo lain.`
                   : 'Menu gratis otomatis masuk keranjang kasir seharga Rp 0. Maksimal sekali per transaksi, tidak digabung promo lain. Kalau menu gratis sedang habis, promo tidak berlaku.'}
               </p>
@@ -431,7 +431,7 @@ export default function PromoEditor({
           title="Menu yang dikecualikan"
           hint={
             isAccumulativeGlobalBxgy
-              ? 'Untuk B1G1 kelipatan, hanya menu utama Shawarma yang dihitung. ADD-ON, Topping, Suka Drink, Combo/Bundling, Chick N Chips, dan menu Rp 0 otomatis dikunci di luar promo. Anda masih bisa mengecualikan menu Shawarma tertentu bila perlu.'
+              ? 'Untuk B1G1 kelipatan, hanya menu utama (Shawarma, Suka Suka, Chick N Chips) yang dihitung. ADD-ON, Topping, Suka Drink, Combo/Bundling, dan menu Rp 0 otomatis dikunci di luar promo. Anda masih bisa mengecualikan menu utama tertentu bila perlu.'
               : isBxgy
                 ? 'Menu yang dipilih di sini tidak ikut memicu promo Beli X Gratis Y.'
                 : 'Menu ini tidak mendapat diskon. Kalau menu tersebut punya promo per menu, promo itulah yang dipakai.'

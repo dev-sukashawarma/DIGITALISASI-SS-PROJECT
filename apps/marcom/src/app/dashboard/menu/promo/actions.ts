@@ -43,7 +43,7 @@ export async function savePromosAction(
     if (item.is_package || Number(item.price ?? 0) <= 0) return false
     const rel = item.categories
     const cat = String(Array.isArray(rel) ? rel[0]?.name : rel?.name || '').trim().toLowerCase()
-    return cat.includes('shawarma') || cat === 'suka suka'
+    return cat.includes('shawarma') || cat === 'suka suka' || cat === 'chick n chips'
   }
   const knownMenuIds = Array.from(new Set<string>((availableMenuItems || []).map((item: any) => String(item.id))))
   const nonMainShawarmaIds = Array.from(

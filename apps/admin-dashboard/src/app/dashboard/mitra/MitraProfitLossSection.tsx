@@ -77,7 +77,7 @@ function JudulKartu({ no, id, label, gelap = false }: { no: number; id: IdIstila
   return (
     <span className={`flex items-center gap-1.5 min-w-0 text-xs font-semibold uppercase tracking-wider ${gelap ? 'text-white/80' : 'text-[#8C7566]'}`}>
       <span aria-hidden>{no}.</span>
-      <span className="truncate">{label ?? ISTILAH[id].nama}</span>
+      <span className="leading-snug">{label ?? ISTILAH[id].nama}</span>
       <InfoIstilah id={id} gelap={gelap} />
     </span>
   )
@@ -87,7 +87,7 @@ export function MitraProfitLossSkeleton() {
   return (
     <div className="space-y-6 animate-pulse" aria-busy="true" aria-label="Memuat laporan laba rugi">
       {/* 1. Waterfall Summary 4 Cards Skeleton */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-4 mb-6">
         {/* Card 1: Omzet Kotor */}
         <div className="bg-[#FAF7F2] border border-amber-200/60 p-5 rounded-2xl flex flex-col justify-between h-[130px]">
           <div className="flex items-center justify-between mb-3">
@@ -127,7 +127,7 @@ export function MitraProfitLossSkeleton() {
         </div>
 
         {/* Card 5: Bagi Hasil Mitra */}
-        <div className="p-5 rounded-2xl bg-gradient-to-br from-[#38261C] to-[#251A14] flex flex-col justify-between h-[130px] relative overflow-hidden sm:col-span-2 xl:col-span-1">
+        <div className="p-5 rounded-2xl bg-gradient-to-br from-[#38261C] to-[#251A14] flex flex-col justify-between h-[130px] relative overflow-hidden sm:col-span-2 2xl:col-span-1">
           <div className="flex items-center justify-between mb-3">
             <div className="h-3.5 w-36 bg-white/20 rounded-md" />
             <div className="h-4 w-14 bg-white/10 rounded-full" />
@@ -385,7 +385,7 @@ export function MitraProfitLossSection({
           )}
 
           {/* KARTU ALUR UANG: 1 omzet → 2 HPP → 3 admin fee → 4 opex → 5 bagian mitra */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-4 relative z-10">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-4 mb-4 relative z-10">
             {/* 1. Uang masuk */}
             <div className="bg-[#FAF7F2] border border-amber-200/60 p-5 rounded-2xl shadow-xs flex flex-col justify-between">
               <div className="flex items-center justify-between mb-3 gap-2">
@@ -395,7 +395,7 @@ export function MitraProfitLossSection({
                 </div>
               </div>
               <div>
-                <h3 className="text-lg sm:text-xl 2xl:text-2xl font-bold text-[#2A1D16] tracking-tight tabular-nums truncate">
+                <h3 className="text-lg sm:text-xl 2xl:text-2xl font-bold text-[#2A1D16] tracking-tight tabular-nums break-words">
                   {formatRp(summary.grossRevenue)}
                 </h3>
                 <p className="text-xs text-[#8C7566] font-normal mt-1">Total penjualan semua kanal</p>
@@ -411,7 +411,7 @@ export function MitraProfitLossSection({
                 </div>
               </div>
               <div>
-                <h3 className="text-lg sm:text-xl 2xl:text-2xl font-bold text-orange-600 tracking-tight tabular-nums truncate">
+                <h3 className="text-lg sm:text-xl 2xl:text-2xl font-bold text-orange-600 tracking-tight tabular-nums break-words">
                   -{formatRp(summary.totalCogs)}
                 </h3>
                 <p className="text-xs text-[#8C7566] font-normal mt-1">Modal bahan baku menu yang terjual</p>
@@ -434,7 +434,7 @@ export function MitraProfitLossSection({
                 </div>
               </div>
               <div className="relative pointer-events-none">
-                <h3 className="text-lg sm:text-xl 2xl:text-2xl font-bold text-rose-600 tracking-tight tabular-nums truncate">
+                <h3 className="text-lg sm:text-xl 2xl:text-2xl font-bold text-rose-600 tracking-tight tabular-nums break-words">
                   -{formatRp(summary.totalDeductions)}
                 </h3>
                 <p className="text-xs text-[#8C7566] font-normal mt-1">GoFood, Grab, Shopee, TikTok & diskon kasir</p>
@@ -454,7 +454,7 @@ export function MitraProfitLossSection({
                 </div>
               </div>
               <div>
-                <h3 className="text-lg sm:text-xl 2xl:text-2xl font-bold text-red-500 tracking-tight tabular-nums truncate">
+                <h3 className="text-lg sm:text-xl 2xl:text-2xl font-bold text-red-500 tracking-tight tabular-nums break-words">
                   -{formatRp(summary.totalOpex + summary.totalWaste)}
                 </h3>
                 <p className="text-xs text-[#8C7566] font-normal mt-1">Gaji, listrik/air/internet, kas kecil & bahan terbuang</p>
@@ -464,7 +464,7 @@ export function MitraProfitLossSection({
             {/* 5. Bagian mitra */}
             <div
               onClick={() => setActiveDrilldown('netprofit')}
-              className={`group cursor-pointer p-5 rounded-2xl shadow-md relative overflow-hidden flex flex-col justify-between hover:shadow-lg transition-all duration-300 sm:col-span-2 xl:col-span-1 ${
+              className={`group cursor-pointer p-5 rounded-2xl shadow-md relative overflow-hidden flex flex-col justify-between hover:shadow-lg transition-all duration-300 sm:col-span-2 2xl:col-span-1 ${
                 isDeficit
                   ? 'bg-gradient-to-br from-slate-800 to-slate-900 text-white'
                   : 'bg-gradient-to-br from-[#38261C] to-[#251A14] text-white'
@@ -485,7 +485,7 @@ export function MitraProfitLossSection({
               </div>
 
               <div className="relative z-10">
-                <h3 className="text-lg sm:text-xl 2xl:text-2xl font-bold tracking-tight tabular-nums truncate text-amber-400">
+                <h3 className="text-lg sm:text-xl 2xl:text-2xl font-bold tracking-tight tabular-nums break-words text-amber-400">
                   {formatRp(summary.mitraShare)}
                 </h3>
                 <div className="flex items-center justify-between text-xs text-white/80 mt-1 font-medium gap-2">

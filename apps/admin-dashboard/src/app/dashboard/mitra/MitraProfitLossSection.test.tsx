@@ -143,3 +143,15 @@ describe('MitraProfitLossSection — bahasa awam', () => {
     expect(link).toHaveAttribute('href', '/dashboard/mitra/panduan#hpp')
   })
 })
+
+describe('MitraProfitLossSection — angka kartu tidak terpotong', () => {
+  it('nominal kartu tidak memakai truncate dan 5 kolom hanya di layar sangat lebar', () => {
+    const { container } = tampilkan(buatPnl())
+    const nominal = screen.getByText(/^-Rp\s61\.691\.873$/)
+    expect(nominal.className).not.toMatch(/truncate/)
+    const grid = nominal.closest('div.grid') as HTMLElement
+    expect(grid.className).toMatch(/2xl:grid-cols-5/)
+    expect(grid.className).not.toMatch(/(^|\s)xl:grid-cols-5/)
+    expect(container).toBeTruthy()
+  })
+})

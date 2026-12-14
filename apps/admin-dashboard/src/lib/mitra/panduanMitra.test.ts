@@ -12,6 +12,11 @@ describe('panduanMitra', () => {
     for (const [k, v] of Object.entries(ISTILAH)) expect(v.id).toBe(k)
   })
 
+  it('id FAQ tidak bertabrakan dengan id istilah (anchor halaman panduan)', () => {
+    const istilah = new Set(Object.keys(ISTILAH))
+    for (const f of FAQ) expect(istilah.has(f.id), f.id).toBe(false)
+  })
+
   it('tidak membuka catatan internal (rugi ditangguhkan, markup HPP)', () => {
     const semua = JSON.stringify({ FAQ, ISTILAH }).toLowerCase()
     expect(semua).not.toMatch(/ditangguhkan|markup|1,12|1\.12/)

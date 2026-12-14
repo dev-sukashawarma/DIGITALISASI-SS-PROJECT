@@ -176,7 +176,7 @@ export const FAQ: ItemFaq[] = [
     istilahTerkait: ['bep'],
   },
   {
-    id: 'fee-manajemen', kelompok: 'Bagi Hasil & BEP',
+    id: 'kapan-fee-manajemen', kelompok: 'Bagi Hasil & BEP',
     tanya: 'Apa itu fee manajemen dan kapan tidak dipotong?',
     jawab: 'Fee manajemen adalah biaya pengelolaan dari pusat, sebesar persen omzet sesuai kontrak (umumnya 3%), dan hanya dipotong selama outlet belum BEP. Setelah BEP tidak dipotong lagi. Manajemen juga bisa membebaskan fee pada bulan tertentu.',
     istilahTerkait: ['fee-manajemen', 'bep'],

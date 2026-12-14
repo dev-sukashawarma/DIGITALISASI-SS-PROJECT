@@ -35,6 +35,18 @@ type RoiServer = {
   historisProfitMitra: number
 }
 
+/** Promise prop dari server di browser adalah thenable React Flight: turunan
+ * Promise.prototype, tetapi `then`-nya tidak mengembalikan promise baru, sehingga
+ * `.catch()` menghasilkan undefined (dulu membuat Laba Rugi & ROI selalu diambil ulang
+ * lewat server action). `await` biasa memanggil then(resolve, reject) dengan benar. */
+async function bacaJanjiServer<T>(janji: Promise<T>): Promise<T | null> {
+  try {
+    return (await janji) ?? null
+  } catch {
+    return null
+  }
+}
+
 const RevenueTrendChart = dynamic(
   () => import('@/components/RevenueTrendChart').then((m) => m.RevenueTrendChart),
   { ssr: false, loading: () => <div className="h-64 bg-white rounded-2xl border border-suka-gray-200 animate-pulse" /> }
@@ -188,7 +200,7 @@ export function MitraDashboardView({
       try {
         let stats: RoiServer | null = null
         if (roiAwal && outletSamaDenganServer) {
-          const dariServer = await roiAwal.catch(() => null)
+          const dariServer = await bacaJanjiServer(roiAwal)
           if (dariServer && dariServer.ok !== false) stats = dariServer
         }
         stats ??= await getMitraRoiStats(selectedOutletId || 'all', allowedOutletIds)
@@ -225,7 +237,7 @@ export function MitraDashboardView({
         if (allowedOutletIds.length === 0) return
         let res: ComprehensiveMitraPnl | null = null
         if (pnlAwal && outletSamaDenganServer) {
-          res = await pnlAwal.catch(() => null)
+          res = await bacaJanjiServer(pnlAwal)
         }
         res ??= await getMitraComprehensivePnl(
           currentFilter,

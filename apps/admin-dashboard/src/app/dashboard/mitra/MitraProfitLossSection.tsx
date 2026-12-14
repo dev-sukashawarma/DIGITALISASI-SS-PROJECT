@@ -12,7 +12,10 @@ import {
   Layers, 
   Receipt,
   RefreshCw,
-  PauseCircle
+  PauseCircle,
+  AlertCircle,
+  CheckCircle2,
+  Clock
 } from 'lucide-react'
 import { PeriodFilter } from '@/components/PeriodFilter'
 import type { ComprehensiveMitraPnl, OpexCategoryDetail } from '@/app/actions/mitraPnl'
@@ -254,6 +257,18 @@ export function MitraProfitLossSection({
     : null
 
   const isDeficit = summary.netProfit <= 0
+  const isClosingFinal = Boolean(
+    pnlData.dataStatus?.isClosingFinal || (pnlData.bulanClosing?.length ?? 0) > 0
+  )
+  const missingSettlements = pnlData.dataStatus?.missingSettlements ?? []
+
+  const formatPlatformLabel = (plat: string) => {
+    if (plat === 'gofood') return 'GoFood'
+    if (plat === 'grabfood') return 'GrabFood'
+    if (plat === 'shopeefood') return 'ShopeeFood'
+    if (plat === 'tiktokgo') return 'TikTok Go'
+    return plat
+  }
 
   return (
     <div className={`bg-white/95 backdrop-blur-xl border border-amber-200/70 p-6 sm:p-8 rounded-3xl shadow-xs relative overflow-hidden animate-fade-in ${className}`}>
@@ -262,19 +277,36 @@ export function MitraProfitLossSection({
       {/* Header */}
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end mb-6 gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 rounded-full mb-2.5 border border-amber-200/70">
-            <TrendingDown className="w-3.5 h-3.5 text-amber-600" />
-            <span className="text-xs font-semibold text-amber-900 tracking-wider uppercase">
-              Laporan Keuangan Real-Time
-            </span>
-          </div>
-          {labelClosing && (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-rose-50 rounded-full mb-2.5 ml-2 border border-rose-200">
-              <span className="text-xs font-semibold text-rose-800 tracking-wider uppercase">
-                {labelClosing}
+          <div className="flex flex-wrap items-center gap-2 mb-2.5">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 rounded-full border border-amber-200/70">
+              <TrendingDown className="w-3.5 h-3.5 text-amber-600" />
+              <span className="text-xs font-semibold text-amber-900 tracking-wider uppercase">
+                Laporan Keuangan Real-Time
               </span>
             </div>
-          )}
+            {isClosingFinal ? (
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 rounded-full border border-emerald-200">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                <span className="text-xs font-semibold text-emerald-800 tracking-wider uppercase">
+                  Laporan Final
+                </span>
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-100/80 rounded-full border border-amber-300">
+                <Clock className="w-3.5 h-3.5 text-amber-700" />
+                <span className="text-xs font-semibold text-amber-900 tracking-wider uppercase">
+                  Estimasi Berjalan (Belum Final)
+                </span>
+              </div>
+            )}
+            {labelClosing && (
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-rose-50 rounded-full border border-rose-200">
+                <span className="text-xs font-semibold text-rose-800 tracking-wider uppercase">
+                  {labelClosing}
+                </span>
+              </div>
+            )}
+          </div>
           <h2 className="text-2xl sm:text-3xl font-bold text-[#2A1D16] tracking-tight">
             Laba Rugi Operasional ({outletName})
           </h2>
@@ -317,6 +349,30 @@ export function MitraProfitLossSection({
         <MitraProfitLossSkeleton />
       ) : (
         <>
+          {!isClosingFinal && (
+            <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-950 flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="space-y-1 leading-relaxed">
+                <p className="font-semibold">
+                  Angka pada periode berjalan masih bersifat estimasi sementara (belum tutup buku bulanan).
+                </p>
+                <p className="text-amber-900/80">
+                  Nilai laba bersih dapat berubah setelah rekonsiliasi settlement platform, masuknya tagihan utilitas bulanan (PLN, internet, promosi), dan finalisasi slip gaji HR di akhir bulan.
+                </p>
+                {missingSettlements.length > 0 && (
+                  <p className="text-amber-900 font-medium">
+                    Settlement platform belum lengkap untuk {missingSettlements.length} entri harian (contoh:{' '}
+                    {missingSettlements
+                      .slice(0, 3)
+                      .map(m => `${formatPlatformLabel(m.platform)} ${formatDate(m.date)}`)
+                      .join(', ')}
+                    {missingSettlements.length > 3 ? `, +${missingSettlements.length - 3} lainnya` : ''}).
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* WATERFALL SUMMARY CARDS */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 relative z-10">
             {/* 1. Gross Revenue */}

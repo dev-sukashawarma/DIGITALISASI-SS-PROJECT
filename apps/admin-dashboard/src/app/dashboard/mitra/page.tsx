@@ -124,8 +124,8 @@ export default async function MitraDashboardPage({ searchParams }: { searchParam
     }
   }
   
-  // 4. Hitung trend / omzet menggunakan preset
-  const defaultRange = presetRange('yesterday')
+  // 4. Hitung trend / omzet menggunakan preset bulan berjalan (MTD) agar mitra langsung melihat gambaran utuh, bukan fluktuasi 1 hari
+  const defaultRange = presetRange('this_month')
   const curFilter: PeriodFilterValue = {
     from: sp.from || defaultRange.from,
     to: sp.to || defaultRange.to,

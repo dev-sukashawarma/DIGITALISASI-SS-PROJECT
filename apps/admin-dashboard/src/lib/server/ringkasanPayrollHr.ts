@@ -609,8 +609,25 @@ async function hitungRingkasanPayrollHrInti(
       throw payrollError
     }
 
+    const adalahSlipDraftKosong = (r: any): boolean => {
+      if (r?.status !== 'draft') return false
+      const nominal =
+        Math.abs(Number(r.total_salary) || 0) +
+        Math.abs(Number(r.basic_salary) || 0) +
+        Math.abs(Number(r.allowance_meal) || 0) +
+        Math.abs(Number(r.allowance_transport) || 0) +
+        Math.abs(Number(r.allowance_communication) || 0) +
+        Math.abs(Number(r.allowance_presence) || 0) +
+        Math.abs(Number(r.allowance_position) || 0) +
+        Math.abs(Number(r.bonus) || 0) +
+        Math.abs(Number(r.sales_bonus) || 0) +
+        Math.abs(Number(r.deductions) || 0)
+      return nominal === 0
+    }
+
     const validPayrollRows = (payrollData || [])
       .filter((r: any) => {
+        if (adalahSlipDraftKosong(r)) return false
         const staffRaw: any = r.outlet_staff
         const staffInfo = Array.isArray(staffRaw) ? staffRaw[0] : staffRaw
         return !isTestOrDevStaff(staffInfo)

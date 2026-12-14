@@ -107,4 +107,44 @@ describe('mode pratinjau dashboard mitra', () => {
     )
     expect(mitra.queryByText(/pengiriman saran dinonaktifkan/)).toBeNull()
   })
+
+  it('menampilkan badge Laporan Final untuk bulan closing dan Estimasi Berjalan + info settlement untuk bulan berjalan', async () => {
+    const { MitraProfitLossSection } = await import('./MitraProfitLossSection')
+    const c = MITRA_CLOSING_DATA_SEPTEMBER_2026['550e8400-e29b-41d4-a716-446655440017']
+    const kanal = (k: { revenue: number; cogs: number; deductions: number }) => ({ ...k, grossProfit: k.revenue - k.deductions - k.cogs, orderCount: 1 })
+    const basePnl = {
+      period: { from: '2026-12-01', to: '2026-12-14' },
+      outletName: 'MITRA PONDOK AREN',
+      profitSharingPct: 100,
+      summary: { ...c.totals, profitMarginPct: 4.1, policyStatus: 'Aktif', isBep: false, profitSharingActive: true },
+      channels: { pos: kanal(c.pos), foodApps: { ...kanal(c.foodApps), grab: 0, gofood: 0, shopeefood: 0 }, tiktok: kanal(c.tiktok) },
+      opex: { categories: [], totalPettyCash: 0, totalMonthly: 0, grandTotal: c.totals.totalOpex },
+      investment: { totalModal: 153000000, totalProfitDistributed: 4129175, bepPercentage: 2.7, roi: 2.7 },
+    }
+
+    const live = render(
+      <MitraProfitLossSection
+        pnlData={{
+          ...basePnl,
+          dataStatus: { isClosingFinal: false, missingSettlements: [{ date: '2026-12-13', platform: 'tiktokgo' }] },
+        }}
+        currentFilter={{ from: '2026-12-01', to: '2026-12-14', outletId: 'all' }}
+        onFilterChange={() => {}}
+      />
+    )
+    expect(live.getByText(/Estimasi Berjalan \(Belum Final\)/)).toBeInTheDocument()
+    expect(live.getByText(/Settlement platform belum lengkap untuk 1 entri harian/)).toBeInTheDocument()
+    expect(live.getByText(/TikTok Go/)).toBeInTheDocument()
+    live.unmount()
+
+    const closed = render(
+      <MitraProfitLossSection
+        pnlData={{ ...basePnl, bulanClosing: ['November 2026'], dataStatus: { isClosingFinal: true, missingSettlements: [] } }}
+        currentFilter={{ from: '2026-11-01', to: '2026-11-30', outletId: 'all' }}
+        onFilterChange={() => {}}
+      />
+    )
+    expect(closed.getByText(/Laporan Final/)).toBeInTheDocument()
+    expect(closed.queryByText(/Estimasi Berjalan/)).toBeNull()
+  })
 })

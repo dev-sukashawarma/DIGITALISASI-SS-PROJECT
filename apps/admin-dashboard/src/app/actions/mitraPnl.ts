@@ -95,6 +95,11 @@ export interface ComprehensiveMitraPnl {
   periodeDisajikan?: { from: string; to: string }
   /** Bulan yang angkanya berasal dari closing penuh. Dipakai tampilan sisi owner saja. */
   bulanClosing?: string[]
+  /** Status periode dan kelengkapan rekonsiliasi settlement (untuk badge estimasi vs final di dashboard mitra). */
+  dataStatus?: {
+    isClosingFinal: boolean
+    missingSettlements?: { date: string; platform: string }[]
+  }
   /**
    * Outlet yang net profit-nya minus pada periode ini. Aturan owner (10 Des 2026):
    * rugi akhir bulan DITANGGUHKAN — bagi hasil mitra 0, penyesuaian bisa diambil
@@ -319,7 +324,7 @@ async function hitungPnlMitra(
       `)
       .in('period_year', years.length > 0 ? years : [new Date().getFullYear()])
       .in('period_month', months.length > 0 ? months : [new Date().getMonth() + 1]),
-    // Fallback master staf aktif
+    // Fallback master staf aktif (termasuk Area Manager & Regional Manager agar alokasi manajer tidak hilang bila slip HR belum ada)
     supabase
       .from('outlet_staff')
       .select(`
@@ -337,8 +342,7 @@ async function hitungPnlMitra(
         )
       `)
       .eq('status', 'active')
-      .in('role', ['crew', 'leader', 'kasir', 'kitchen', 'driver'])
-      .in('outlet_id', targetOutletIds),
+      .in('role', ['crew', 'leader', 'kasir', 'kitchen', 'driver', 'area_manager', 'regional_manager']),
     // Bonus crew via RPC
     Promise.all(
       (periods.length > 0 ? periods : [{ year: new Date().getFullYear(), month: new Date().getMonth() + 1 }]).map(async ym => {
@@ -524,14 +528,19 @@ async function hitungPnlMitra(
   // untuk GoFood, ShopeeFood, GrabFood, serta TikTok Go.
   const settlementCommissionMap = new Map<string, number>()
   const settlementPromoMap = new Map<string, number>()
+  const settlementPresentKeys = new Set<string>()
   for (const s of (settlements || [])) {
     const plat = normalizeSettlementPlatform(s.platform)
     const key = `${s.outlet_id}__${plat}__${s.tanggal}`
+    settlementPresentKeys.add(key)
     settlementCommissionMap.set(key, (settlementCommissionMap.get(key) || 0) + (Number(s.commission) || 0))
     if (s.promo_merchant !== null && s.promo_merchant !== undefined) {
       settlementPromoMap.set(key, (settlementPromoMap.get(key) || 0) + Math.max(0, Number(s.promo_merchant) || 0))
     }
   }
+
+  const missingSettlementMap = new Map<string, { date: string; platform: string }>()
+  const MARKETPLACE_PLATFORMS = new Set(['gofood', 'grabfood', 'shopeefood', 'tiktokgo'])
 
   const hasSalesDaily = Array.isArray(salesDailyRows) && salesDailyRows.length > 0
   if (hasSalesDaily) {
@@ -551,6 +560,17 @@ async function hitungPnlMitra(
     for (const row of barisPenjualan) {
       const plat = normalizeSettlementPlatform(row.sales_source)
       const key = `${row.outlet_id}__${plat}__${row.sales_date}`
+      const count = Number(row.jumlah_order_completed) || 0
+      if (
+        MARKETPLACE_PLATFORMS.has(plat) &&
+        (count > 0 || (Number(row.omzet) || 0) > 0) &&
+        !settlementPresentKeys.has(key)
+      ) {
+        const missKey = `${row.sales_date}__${plat}`
+        if (!missingSettlementMap.has(missKey)) {
+          missingSettlementMap.set(missKey, { date: String(row.sales_date), platform: plat })
+        }
+      }
       const platformFee = settlementCommissionMap.get(key) || 0
       const reconciled = reconcileRowPromoWithSettlement(
         plat,
@@ -563,7 +583,6 @@ async function hitungPnlMitra(
       // Total potongan = promo merchant + komisi platform (platform fee)
       const rowDeductions = reconciled.total_deductions + platformFee
       const gross = reconciled.omzet + reconciled.total_deductions
-      const count = Number(row.jumlah_order_completed) || 0
       const src = plat
 
       const curFin = outletFinancialsMap.get(row.outlet_id) || { gross: 0, deductions: 0, cogs: 0 }
@@ -975,10 +994,15 @@ async function hitungPnlMitra(
     }))
 
   const staffRows = (staffRes?.data ?? [])
-    .filter((s: any) => !isTestOrDevStaff(s) && s.outlet_id && s.outlet_id !== KANTOR_PUSAT_ID && targetOutletIds.includes(s.outlet_id))
+    .filter((s: any) => {
+      if (isTestOrDevStaff(s)) return false
+      if (s.role === 'area_manager' || s.role === 'regional_manager') return true
+      return Boolean(s.outlet_id && s.outlet_id !== KANTOR_PUSAT_ID && targetOutletIds.includes(s.outlet_id))
+    })
     .map((s: any) => {
       const fin = Array.isArray(s.staff_financials) ? s.staff_financials[0] : s.staff_financials
       return {
+        staff_id: s.id,
         outlet_id: s.outlet_id,
         basic_salary: Number(fin?.basic_salary) || 0,
         allowance_position: Number(fin?.allowance_position) || 0,
@@ -1376,6 +1400,12 @@ async function hitungPnlMitra(
     },
     outletName,
     profitSharingPct: finalProfitSharingPct,
+    dataStatus: {
+      isClosingFinal: closingPenuh,
+      missingSettlements: closingPenuh
+        ? []
+        : Array.from(missingSettlementMap.values()).sort((a, b) => a.date.localeCompare(b.date)),
+    },
     // Catatan internal manajemen: tidak dikirim ke mitra (dashboard mitra).
     rugiDitangguhkan: isAdminOrOwner ? rugiDitangguhkan : [],
     summary: {

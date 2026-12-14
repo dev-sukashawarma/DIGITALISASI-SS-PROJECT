@@ -54,10 +54,22 @@ export function gabungkanPnlMitra(bagian: ComprehensiveMitraPnl[]): Comprehensiv
     }
   }
 
+  const missingMap = new Map<string, { date: string; platform: string }>()
+  for (const b of bagian) {
+    if (b.dataStatus?.isClosingFinal) continue
+    for (const ms of b.dataStatus?.missingSettlements ?? []) {
+      missingMap.set(`${ms.date}__${ms.platform}`, ms)
+    }
+  }
+
   return {
     period: { from: awal.period.from, to: akhir.period.to },
     outletName: akhir.outletName,
     profitSharingPct,
+    dataStatus: {
+      isClosingFinal: bagian.every(b => b.dataStatus?.isClosingFinal === true),
+      missingSettlements: Array.from(missingMap.values()).sort((a, b) => a.date.localeCompare(b.date)),
+    },
     summary: {
       grossRevenue,
       totalDeductions: jumlah(s.map(x => x.totalDeductions)),

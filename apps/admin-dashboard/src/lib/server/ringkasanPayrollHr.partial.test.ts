@@ -15,6 +15,7 @@ function buatSupabaseMock(params: {
     const builder: any = {
       select: () => builder,
       eq: (col: string, val: any) => { filters.push({ type: 'eq', col, val }); return builder },
+      not: () => builder,
       in: (col: string, val: any[]) => { filters.push({ type: 'in', col, val }); return builder },
       gte: (col: string, val: any) => { filters.push({ type: 'gte', col, val }); return builder },
       lte: (col: string, val: any) => { filters.push({ type: 'lte', col, val }); return builder },
@@ -453,5 +454,71 @@ describe('Perhitungan Gaji Outlet Parsial & Kru Mutasi', () => {
     expect(allOutlets.crewBonus).toBe(10_000)
     expect(allOutlets.managerBonusAllocation).toBe(5_000)
     expect(pusatOnly.basicSalary + pusatOnly.allowances - pusatOnly.deductions).toBe(4_530_000)
+  })
+
+  it('tetap memakai fallback master staff_financials saat bulan berjalan hanya punya slip draft bernilai Rp 0', async () => {
+    const now = new Date()
+    const jkt = new Date(now.getTime() + 7 * 3600 * 1000)
+    const curY = jkt.getUTCFullYear()
+    const curM = jkt.getUTCMonth() + 1
+    const mm = String(curM).padStart(2, '0')
+    const curFrom = `${curY}-${mm}-01`
+    const curDay = String(Math.min(jkt.getUTCDate(), 28)).padStart(2, '0')
+    const curTo = `${curY}-${mm}-${curDay}`
+    const OUTLET_A = '48b980da-5a42-4a9b-a952-86ab5db6666a'
+
+    const sb = buatSupabaseMock({
+      outlets: [
+        { id: OUTLET_A, name: 'MITRA PONDOK AREN', type: 'mitra', is_active: true, status: 'active', created_at: '2026-10-01T00:00:00Z' },
+      ],
+      payrollByMonth: {
+        [`${curY}-${curM}`]: [
+          {
+            id: 'draft-kosong-1',
+            period_month: curM,
+            period_year: curY,
+            outlet_id: OUTLET_A,
+            basic_salary: 0,
+            allowance_meal: 0,
+            allowance_transport: 0,
+            allowance_communication: 0,
+            allowance_presence: 0,
+            allowance_position: 0,
+            bonus: 0,
+            sales_bonus: 0,
+            deductions: 0,
+            total_salary: 0,
+            status: 'draft',
+            staff_id: 's-draft-0',
+            outlet_staff: { id: 's-draft-0', name: 'Draft Kosong', role: 'crew', outlet_id: OUTLET_A },
+          },
+        ],
+      },
+      activeStaff: [
+        {
+          id: 's-kru-1',
+          name: 'Faisal',
+          role: 'leader',
+          status: 'active',
+          outlet_id: OUTLET_A,
+          staff_financials: [{ basic_salary: 2_000_000, allowance_meal: 390_000, allowance_presence: 390_000, allowance_position: 0 }],
+        },
+        {
+          id: 's-kru-2',
+          name: 'Jaelani',
+          role: 'crew',
+          status: 'active',
+          outlet_id: OUTLET_A,
+          staff_financials: [{ basic_salary: 2_000_000, allowance_meal: 390_000, allowance_presence: 390_000, allowance_position: 0 }],
+        },
+      ],
+      orders: [
+        { outlet_id: OUTLET_A, status: 'completed', created_at: `${curFrom}T10:00:00+07:00` },
+      ],
+    })
+
+    const res = await hitungRingkasanPayrollHr({ from: curFrom, to: curTo, outletId: 'ALL_OUTLETS' }, sb)
+    expect(res.totalStaff).toBe(2)
+    expect(res.basicSalary + res.allowances).toBe(4_780_000)
   })
 })

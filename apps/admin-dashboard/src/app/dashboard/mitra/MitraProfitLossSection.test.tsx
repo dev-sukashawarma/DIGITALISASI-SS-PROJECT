@@ -155,3 +155,41 @@ describe('MitraProfitLossSection — angka kartu tidak terpotong', () => {
     expect(container).toBeTruthy()
   })
 })
+
+describe('MitraProfitLossSection — perapihan review', () => {
+  it('tidak menandai "menyusul" pada platform yang seluruhnya dari tutup buku', () => {
+    tampilkan(buatPnl({
+      dataStatus: { isClosingFinal: false, missingSettlements: [{ date: '2026-11-20', platform: 'tiktokgo' }] },
+      rincianPotongan: {
+        platforms: [{ platform: 'tiktokgo', omzet: 9_000_000, orderCount: 0, komisi: 0, promoMerchant: 0, tanpaRincian: 895_287, total: 895_287 }],
+        foodAppsTanpaPlatform: 0, kasir: 0, selisih: 0, total: 895_287,
+      },
+    }))
+    const d = bukaAdminFee()
+    expect(within(d.getByTestId('potongan-tiktokgo')).queryByText(/Admin fee menyusul/)).toBeNull()
+  })
+
+  it('modal Food Apps tidak menampilkan total potongan dua kali', () => {
+    tampilkan(buatPnl())
+    fireEvent.click(screen.getByRole('button', { name: /Lihat rincian Food Apps/ }))
+    const d = within(screen.getByRole('dialog'))
+    expect(d.queryAllByText(rp(2_300_000)).length).toBe(1)
+  })
+
+  it('kartu OPEX bisa dibuka dengan keyboard', () => {
+    tampilkan(buatPnl())
+    const kartu = screen.getByRole('button', { name: /Lihat rincian Biaya Operasional/ })
+    fireEvent.keyDown(kartu, { key: 'Enter' })
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('popover istilah adalah dialog dan fokus pindah ke dalamnya', () => {
+    tampilkan(buatPnl())
+    fireEvent.click(screen.getByRole('button', { name: /Apa itu Biaya Bahan/ }))
+    const pop = screen.getByRole('dialog', { name: /Biaya Bahan/ })
+    expect(pop.contains(document.activeElement)).toBe(true)
+    fireEvent.keyDown(pop, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: /Biaya Bahan/ })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Apa itu Biaya Bahan/ }))
+  })
+})

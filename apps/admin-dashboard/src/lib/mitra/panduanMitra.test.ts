@@ -22,6 +22,10 @@ describe('panduanMitra', () => {
     expect(semua).not.toMatch(/ditangguhkan|markup|1,12|1\.12/)
   })
 
+  it('jawaban persen bagi hasil menyebut berlaku sejak September 2026', () => {
+    expect(FAQ.find(f => f.id === 'persen-bagian')!.jawab).toMatch(/sejak September 2026/)
+  })
+
   it('setiap kelompok punya minimal 2 pertanyaan', () => {
     const per = new Map<string, number>()
     for (const f of FAQ) per.set(f.kelompok, (per.get(f.kelompok) ?? 0) + 1)

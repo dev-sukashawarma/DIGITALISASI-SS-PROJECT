@@ -72,6 +72,20 @@ export const formatCategoryTitle = (rawName?: string): string => {
     .join(' ')
 }
 
+/** Kartu <div> yang bisa diklik: beri peran tombol + Enter/Spasi supaya bisa dipakai keyboard. */
+function kartuBisaDibuka(buka: () => void, label: string) {
+  return {
+    role: 'button' as const,
+    tabIndex: 0,
+    'aria-label': label,
+    onClick: buka,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.target !== e.currentTarget) return
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); buka() }
+    },
+  }
+}
+
 /** Judul kartu: nomor urut alur uang + nama istilah ramah + tombol "?". */
 function JudulKartu({ no, id, label, gelap = false }: { no: number; id: IdIstilah; label?: string; gelap?: boolean }) {
   return (
@@ -443,8 +457,8 @@ export function MitraProfitLossSection({
 
             {/* 4. Biaya operasional & waste */}
             <div
-              onClick={() => setActiveDrilldown('opex')}
-              className="group cursor-pointer bg-[#FAF7F2] border border-amber-200/60 p-5 rounded-2xl shadow-xs flex flex-col justify-between hover:border-red-300 hover:shadow-sm transition-all"
+              {...kartuBisaDibuka(() => setActiveDrilldown('opex'), `Lihat rincian Biaya Operasional & Waste: -${formatRp(summary.totalOpex + summary.totalWaste)}`)}
+              className="group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 bg-[#FAF7F2] border border-amber-200/60 p-5 rounded-2xl shadow-xs flex flex-col justify-between hover:border-red-300 hover:shadow-sm transition-all"
             >
               <div className="flex items-center justify-between mb-3 gap-2">
                 <JudulKartu no={4} id="opex" label="Biaya Operasional & Waste" />
@@ -463,8 +477,8 @@ export function MitraProfitLossSection({
 
             {/* 5. Bagian mitra */}
             <div
-              onClick={() => setActiveDrilldown('netprofit')}
-              className={`group cursor-pointer p-5 rounded-2xl shadow-md relative overflow-hidden flex flex-col justify-between hover:shadow-lg transition-all duration-300 sm:col-span-2 2xl:col-span-1 ${
+              {...kartuBisaDibuka(() => setActiveDrilldown('netprofit'), `Lihat rincian bagi hasil: ${formatRp(summary.mitraShare)}`)}
+              className={`group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 p-5 rounded-2xl shadow-md relative overflow-hidden flex flex-col justify-between hover:shadow-lg transition-all duration-300 sm:col-span-2 2xl:col-span-1 ${
                 isDeficit
                   ? 'bg-gradient-to-br from-slate-800 to-slate-900 text-white'
                   : 'bg-gradient-to-br from-[#38261C] to-[#251A14] text-white'
@@ -562,8 +576,8 @@ export function MitraProfitLossSection({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {/* Channel 1: POS Kasir */}
               <div
-                onClick={() => setActiveDrilldown('pos')}
-                className="group cursor-pointer bg-[#FAF7F2] border border-amber-200/60 p-5 rounded-2xl hover:shadow-sm hover:border-amber-300 transition-all flex flex-col justify-between"
+                {...kartuBisaDibuka(() => setActiveDrilldown('pos'), `Lihat rincian POS Kasir: laba kotor ${formatRp(channels.pos.grossProfit)}`)}
+                className="group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 bg-[#FAF7F2] border border-amber-200/60 p-5 rounded-2xl hover:shadow-sm hover:border-amber-300 transition-all flex flex-col justify-between"
               >
                 <div className="flex items-center gap-3.5 mb-3">
                   <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-700 shrink-0">
@@ -624,8 +638,8 @@ export function MitraProfitLossSection({
 
               {/* Channel 3: TikTok GO */}
               <div
-                onClick={() => setActiveDrilldown('tiktok')}
-                className="group cursor-pointer bg-[#FAF7F2] border border-amber-200/60 p-5 rounded-2xl hover:shadow-sm hover:border-slate-300 transition-all flex flex-col justify-between"
+                {...kartuBisaDibuka(() => setActiveDrilldown('tiktok'), `Lihat rincian TikTok GO: laba kotor ${formatRp(channels.tiktok.grossProfit)}`)}
+                className="group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 bg-[#FAF7F2] border border-amber-200/60 p-5 rounded-2xl hover:shadow-sm hover:border-slate-300 transition-all flex flex-col justify-between"
               >
                 <div className="flex items-center gap-3.5 mb-3">
                   <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-800 shrink-0">
@@ -830,10 +844,12 @@ export function MitraProfitLossSection({
                     <span className="text-red-500 font-semibold">-{formatRp(channels.foodApps.cogs)}</span>
                   </div>
                   <div className="py-2 space-y-2">
-                    <div className="flex justify-between px-2 text-red-500 font-medium">
-                      <span>Admin Fee & Potongan</span>
-                      <span className="font-semibold">-{formatRp(channels.foodApps.deductions)}</span>
-                    </div>
+                    {!pnlData.rincianPotongan && (
+                      <div className="flex justify-between px-2 text-red-500 font-medium">
+                        <span>Admin Fee & Potongan</span>
+                        <span className="font-semibold">-{formatRp(channels.foodApps.deductions)}</span>
+                      </div>
+                    )}
                     {pnlData.rincianPotongan && (
                       <RincianAdminFee
                         rincian={pnlData.rincianPotongan}

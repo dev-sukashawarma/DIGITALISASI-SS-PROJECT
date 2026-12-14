@@ -166,7 +166,7 @@ export const FAQ: ItemFaq[] = [
   {
     id: 'persen-bagian', kelompok: 'Bagi Hasil & BEP',
     tanya: 'Berapa persen bagian saya?',
-    jawab: 'Sebelum outlet balik modal (BEP), 100% laba bersih menjadi bagian mitra untuk mempercepat kembalinya modal. Setelah BEP, laba bersih dibagi 50% untuk mitra dan 50% untuk pusat. Persentase yang berlaku tertulis di kartu Bagi Hasil.',
+    jawab: 'Sebelum outlet balik modal (BEP), 100% laba bersih menjadi bagian mitra untuk mempercepat kembalinya modal. Setelah BEP, laba bersih dibagi 50% untuk mitra dan 50% untuk pusat. Persentase yang berlaku tertulis di kartu Bagi Hasil. Skema ini berlaku sejak September 2026; periode sebelumnya mengikuti pembagian di kontrak masing-masing.',
     istilahTerkait: ['bagi-hasil', 'bep'],
   },
   {

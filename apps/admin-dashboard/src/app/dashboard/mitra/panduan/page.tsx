@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/ui'
 import { FAQ, ISTILAH, URUTAN_KELOMPOK, type ItemFaq } from '@/lib/mitra/panduanMitra'
 
 const normal = (s: string) => s.toLowerCase().normalize('NFKD')
+const slug = (s: string) => normal(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 function ItemAkordion({ f, terbuka, onToggle }: { f: ItemFaq; terbuka: boolean; onToggle: () => void }) {
   const idJawab = `jawab-${f.id}`
@@ -48,6 +49,8 @@ function ItemAkordion({ f, terbuka, onToggle }: { f: ItemFaq; terbuka: boolean; 
 export default function PanduanMitraPage() {
   const [cari, setCari] = useState('')
   const [terbuka, setTerbuka] = useState<Set<string>>(new Set())
+  // Saat mencari, hasil terbuka semua; yang ditutup pengguna dicatat di sini.
+  const [ditutupSaatCari, setDitutupSaatCari] = useState<Set<string>>(new Set())
   const [sorot, setSorot] = useState<string | null>(null)
 
   // Datang dari tombol "?" (#istilah) atau tautan FAQ (#id-faq): buka & sorot tujuannya.
@@ -69,8 +72,10 @@ export default function PanduanMitraPage() {
     return q ? FAQ.filter(f => normal(`${f.tanya} ${f.jawab}`).includes(q)) : FAQ
   }, [cari])
 
+  const sedangCari = !!cari.trim()
+  const apakahTerbuka = (id: string) => (sedangCari ? !ditutupSaatCari.has(id) : terbuka.has(id))
   const toggle = (id: string) =>
-    setTerbuka(prev => {
+    (sedangCari ? setDitutupSaatCari : setTerbuka)(prev => {
       const s = new Set(prev)
       if (s.has(id)) s.delete(id)
       else s.add(id)
@@ -91,7 +96,7 @@ export default function PanduanMitraPage() {
           aria-label="Cari pertanyaan"
           placeholder="Cari pertanyaan, mis. admin fee, BEP, transfer…"
           value={cari}
-          onChange={e => setCari(e.target.value)}
+          onChange={e => { setCari(e.target.value); setDitutupSaatCari(new Set()) }}
           className="w-full min-h-[48px] rounded-2xl border border-amber-200 bg-white pl-11 pr-4 text-sm text-[#2A1D16] placeholder:text-[#B09A8B] focus:outline-none focus:ring-2 focus:ring-amber-500"
         />
       </div>
@@ -106,12 +111,12 @@ export default function PanduanMitraPage() {
           const items = hasil.filter(f => f.kelompok === kelompok)
           if (items.length === 0) return null
           return (
-            <section key={kelompok} aria-labelledby={`kelompok-${kelompok}`} className="rounded-3xl border border-amber-200/70 bg-white px-5 sm:px-6 py-3">
-              <h2 id={`kelompok-${kelompok}`} className="pt-2 pb-1 text-xs font-semibold uppercase tracking-wider text-[#8C7566]">
+            <section key={kelompok} aria-labelledby={`kelompok-${slug(kelompok)}`} className="rounded-3xl border border-amber-200/70 bg-white px-5 sm:px-6 py-3">
+              <h2 id={`kelompok-${slug(kelompok)}`} className="pt-2 pb-1 text-xs font-semibold uppercase tracking-wider text-[#8C7566]">
                 {kelompok}
               </h2>
               {items.map(f => (
-                <ItemAkordion key={f.id} f={f} terbuka={terbuka.has(f.id) || !!cari.trim()} onToggle={() => toggle(f.id)} />
+                <ItemAkordion key={f.id} f={f} terbuka={apakahTerbuka(f.id)} onToggle={() => toggle(f.id)} />
               ))}
             </section>
           )

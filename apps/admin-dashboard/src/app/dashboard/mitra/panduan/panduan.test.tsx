@@ -41,3 +41,20 @@ describe('Halaman Panduan & FAQ mitra', () => {
     expect(within(container.querySelector('#admin-fee') as HTMLElement).getByText(ISTILAH['admin-fee'].nama)).toBeInTheDocument()
   })
 })
+
+describe('Halaman Panduan — perapihan review', () => {
+  it('setiap kelompok FAQ punya nama aksesibel', () => {
+    render(<PanduanMitraPage />)
+    expect(screen.getByRole('region', { name: 'Bagi Hasil & BEP' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Waktu & Status Data' })).toBeInTheDocument()
+  })
+
+  it('hasil pencarian terbuka tapi tetap bisa ditutup', () => {
+    render(<PanduanMitraPage />)
+    fireEvent.change(screen.getByRole('searchbox', { name: /Cari/ }), { target: { value: 'BEP' } })
+    const t = screen.getByRole('button', { name: 'Apa itu BEP dan bagaimana menghitung persennya?' })
+    expect(t).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(t)
+    expect(t).toHaveAttribute('aria-expanded', 'false')
+  })
+})

@@ -100,14 +100,15 @@ export function RincianAdminFee({ rincian, total, missingPlatforms, hanyaFoodApp
       )}
 
       {platforms.map(p => (
-        <BlokPlatform key={p.platform} p={p} menyusul={missingPlatforms.has(p.platform)} />
+        // Potongan yang seluruhnya dari tutup buku (tanpaRincian) sudah final — tak ada yang menyusul.
+        <BlokPlatform key={p.platform} p={p} menyusul={missingPlatforms.has(p.platform) && p.tanpaRincian < p.total} />
       ))}
 
       {rincian.foodAppsTanpaPlatform !== 0 && (
         <div className="rounded-2xl border border-amber-200/70 bg-[#FAF7F2] p-4">
           <Baris label="Food Apps (gabungan)" nilai={rincian.foodAppsTanpaPlatform} tebal />
           <p className="text-xs text-[#8C7566] mt-1 leading-relaxed">
-            Untuk bulan yang sudah tutup buku, potongan Food Apps belum terinci per aplikasi — laporan tutup buku hanya mencatat totalnya.
+            Potongan Food Apps ini belum terinci per aplikasi — misalnya untuk bulan yang sudah tutup buku, yang hanya mencatat totalnya. Jumlahnya tetap sama dengan laporan.
           </p>
         </div>
       )}

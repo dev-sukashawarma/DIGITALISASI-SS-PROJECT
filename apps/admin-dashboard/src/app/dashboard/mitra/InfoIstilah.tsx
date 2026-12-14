@@ -19,31 +19,45 @@ export function InfoIstilah({ id, gelap = false }: { id: IdIstilah; gelap?: bool
   const panel = useRef<HTMLDivElement>(null)
   const [posisi, setPosisi] = useState<{ top: number; left: number } | null>(null)
 
+  const hitungPosisi = () => {
+    const r = tombol.current?.getBoundingClientRect()
+    const lebarLayar = typeof window !== 'undefined' ? window.innerWidth : 1024
+    const left = Math.max(8, Math.min((r?.left ?? 0) - LEBAR / 2 + (r?.width ?? 0) / 2, lebarLayar - LEBAR - 8))
+    return { top: (r?.bottom ?? 0) + 6, left }
+  }
+  const buka = posisi !== null
+
   useEffect(() => {
-    if (!posisi) return
+    if (!buka) return
+    panel.current?.focus()
     const tutup = (e: Event) => {
       const t = e.target as Node
       if (panel.current?.contains(t) || tombol.current?.contains(t)) return
       setPosisi(null)
     }
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setPosisi(null) }
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      setPosisi(null)
+      tombol.current?.focus()
+    }
+    // Menggulir tidak menutup popover (di HP mudah tergulir sedikit) — cukup ikut bergeser.
+    const geser = () => setPosisi(hitungPosisi())
     document.addEventListener('mousedown', tutup)
-    document.addEventListener('scroll', tutup, true)
     document.addEventListener('keydown', esc)
+    window.addEventListener('scroll', geser, true)
+    window.addEventListener('resize', geser)
     return () => {
       document.removeEventListener('mousedown', tutup)
-      document.removeEventListener('scroll', tutup, true)
       document.removeEventListener('keydown', esc)
+      window.removeEventListener('scroll', geser, true)
+      window.removeEventListener('resize', geser)
     }
-  }, [posisi])
+  }, [buka])
 
   const toggle = (e: React.MouseEvent) => {
     e.stopPropagation()
-    if (posisi) return setPosisi(null)
-    const r = tombol.current?.getBoundingClientRect()
-    const lebarLayar = typeof window !== 'undefined' ? window.innerWidth : 1024
-    const left = Math.max(8, Math.min((r?.left ?? 0) - LEBAR / 2 + (r?.width ?? 0) / 2, lebarLayar - LEBAR - 8))
-    setPosisi({ top: (r?.bottom ?? 0) + 6, left })
+    setPosisi(buka ? null : hitungPosisi())
   }
 
   return (
@@ -63,10 +77,17 @@ export function InfoIstilah({ id, gelap = false }: { id: IdIstilah; gelap?: bool
       {posisi && typeof document !== 'undefined' && createPortal(
         <div
           ref={panel}
-          role="tooltip"
+          role="dialog"
+          aria-label={istilah.nama}
+          tabIndex={-1}
           style={{ position: 'fixed', top: posisi.top, left: posisi.left, width: LEBAR }}
-          className="z-[60] rounded-2xl border border-amber-200 bg-white p-4 shadow-xl text-left animate-fade-in"
+          className="z-[60] rounded-2xl border border-amber-200 bg-white p-4 shadow-xl text-left animate-fade-in focus:outline-none"
           onClick={e => e.stopPropagation()}
+          onKeyDown={e => {
+            // Jangan sampai ke kartu/modal induk (React meneruskan event lewat portal).
+            e.stopPropagation()
+            if (e.key === 'Escape') { setPosisi(null); tombol.current?.focus() }
+          }}
         >
           <p className="text-sm font-bold text-[#2A1D16]">{istilah.nama}</p>
           {istilah.namaLain && <p className="text-xs text-[#8C7566] italic">{istilah.namaLain}</p>}

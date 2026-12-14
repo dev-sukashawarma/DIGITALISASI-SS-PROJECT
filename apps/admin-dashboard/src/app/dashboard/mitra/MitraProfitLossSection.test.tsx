@@ -124,3 +124,22 @@ describe('MitraProfitLossSection — kartu HPP & Admin Fee', () => {
     expect(d.queryByText('Diskon kasir (POS)')).toBeNull()
   })
 })
+
+describe('MitraProfitLossSection — bahasa awam', () => {
+  it('label ramah, tombol istilah, dan ringkasan alur uang', () => {
+    tampilkan(buatPnl())
+    expect(screen.queryByText('Gross Profit')).toBeNull()
+    expect(screen.getAllByText('Laba Kotor').length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: /Apa itu Admin Fee/ })).toBeInTheDocument()
+    const ringkas = screen.getByRole('list', { name: /Ringkasnya/ })
+    expect(within(ringkas).getByText(/Uang masuk dari penjualan/)).toBeInTheDocument()
+    expect(within(ringkas).getAllByRole('listitem').length).toBe(5)
+  })
+
+  it('tombol istilah membuka penjelasan singkat dan tautan panduan', () => {
+    tampilkan(buatPnl())
+    fireEvent.click(screen.getByRole('button', { name: /Apa itu Biaya Bahan/ }))
+    const link = screen.getByRole('link', { name: /Baca selengkapnya/ })
+    expect(link).toHaveAttribute('href', '/dashboard/mitra/panduan#hpp')
+  })
+})

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useId } from 'react'
 import { 
   Store, 
   Utensils, 
@@ -20,6 +20,9 @@ import {
 import { PeriodFilter } from '@/components/PeriodFilter'
 import type { ComprehensiveMitraPnl, OpexCategoryDetail } from '@/app/actions/mitraPnl'
 import { RincianAdminFee, formatPlatformLabel } from './RincianAdminFee'
+import { InfoIstilah } from './InfoIstilah'
+import { ISTILAH, type IdIstilah } from '@/lib/mitra/panduanMitra'
+import { kalimatAlurUang } from '@/lib/mitra/alurUang'
 
 const formatRp = (num: number) => {
   return new Intl.NumberFormat('id-ID', {
@@ -67,6 +70,17 @@ export const formatCategoryTitle = (rawName?: string): string => {
       return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
     })
     .join(' ')
+}
+
+/** Judul kartu: nomor urut alur uang + nama istilah ramah + tombol "?". */
+function JudulKartu({ no, id, label, gelap = false }: { no: number; id: IdIstilah; label?: string; gelap?: boolean }) {
+  return (
+    <span className={`flex items-center gap-1.5 min-w-0 text-xs font-semibold uppercase tracking-wider ${gelap ? 'text-white/80' : 'text-[#8C7566]'}`}>
+      <span aria-hidden>{no}.</span>
+      <span className="truncate">{label ?? ISTILAH[id].nama}</span>
+      <InfoIstilah id={id} gelap={gelap} />
+    </span>
+  )
 }
 
 export function MitraProfitLossSkeleton() {
@@ -214,6 +228,7 @@ export function MitraProfitLossSection({
 }: MitraProfitLossSectionProps) {
   const [activeDrilldown, setActiveDrilldown] = useState<'pos' | 'foodapps' | 'tiktok' | 'opex' | 'netprofit' | 'potongan' | null>(null)
   const [selectedOpexCategory, setSelectedOpexCategory] = useState<OpexCategoryDetail | null>(null)
+  const idRingkasnya = useId()
 
   useEffect(() => {
     if (!activeDrilldown) return
@@ -369,35 +384,29 @@ export function MitraProfitLossSection({
             </div>
           )}
 
-          {/* WATERFALL SUMMARY CARDS */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-6 relative z-10">
-            {/* 1. Gross Revenue */}
-            <div className="bg-[#FAF7F2] border border-amber-200/60 p-5 rounded-2xl shadow-xs flex flex-col justify-between hover:shadow-sm transition-shadow">
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-[11px] font-semibold text-[#8C7566] uppercase tracking-wider">
-                  1. Omzet Kotor
-                </span>
-                <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+          {/* KARTU ALUR UANG: 1 omzet → 2 HPP → 3 admin fee → 4 opex → 5 bagian mitra */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-4 relative z-10">
+            {/* 1. Uang masuk */}
+            <div className="bg-[#FAF7F2] border border-amber-200/60 p-5 rounded-2xl shadow-xs flex flex-col justify-between">
+              <div className="flex items-center justify-between mb-3 gap-2">
+                <JudulKartu no={1} id="omzet" />
+                <div className="w-8 h-8 shrink-0 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
                   <Receipt className="w-4 h-4" />
                 </div>
               </div>
               <div>
-                <h3 className="text-lg sm:text-xl xl:text-xl 2xl:text-2xl font-bold text-[#2A1D16] tracking-tight tabular-nums truncate">
+                <h3 className="text-lg sm:text-xl 2xl:text-2xl font-bold text-[#2A1D16] tracking-tight tabular-nums truncate">
                   {formatRp(summary.grossRevenue)}
                 </h3>
-                <p className="text-xs text-[#8C7566] font-normal mt-1">
-                  Total transaksi seluruh channel
-                </p>
+                <p className="text-xs text-[#8C7566] font-normal mt-1">Total penjualan semua kanal</p>
               </div>
             </div>
 
             {/* 2. HPP (biaya bahan baku) */}
             <div className="bg-[#FAF7F2] border border-amber-200/60 p-5 rounded-2xl shadow-xs flex flex-col justify-between">
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-semibold text-[#8C7566] uppercase tracking-wider">
-                  <span aria-hidden>2. </span><span>Biaya Bahan (HPP)</span>
-                </span>
-                <div className="w-8 h-8 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center">
+              <div className="flex items-center justify-between mb-3 gap-2">
+                <JudulKartu no={2} id="hpp" />
+                <div className="w-8 h-8 shrink-0 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center">
                   <Layers className="w-4 h-4" />
                 </div>
               </div>
@@ -405,108 +414,110 @@ export function MitraProfitLossSection({
                 <h3 className="text-lg sm:text-xl 2xl:text-2xl font-bold text-orange-600 tracking-tight tabular-nums truncate">
                   -{formatRp(summary.totalCogs)}
                 </h3>
-                <p className="text-xs text-[#8C7566] font-normal mt-1">
-                  Modal bahan baku menu yang terjual
-                </p>
+                <p className="text-xs text-[#8C7566] font-normal mt-1">Modal bahan baku menu yang terjual</p>
               </div>
             </div>
 
-            {/* 3. Admin Fee & Potongan (komisi aplikasi, promo, diskon kasir) */}
-            <button
-              type="button"
-              onClick={() => setActiveDrilldown('potongan')}
-              aria-label={`Lihat rincian Admin Fee & Potongan: -${formatRp(summary.totalDeductions)}`}
-              className="group text-left cursor-pointer bg-[#FAF7F2] border border-amber-200/60 p-5 rounded-2xl shadow-xs flex flex-col justify-between hover:border-rose-300 hover:shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+            {/* 3. Admin Fee & Potongan — tombol membentang seluruh kartu, "?" di atasnya */}
+            <div className="group relative bg-[#FAF7F2] border border-amber-200/60 p-5 rounded-2xl shadow-xs flex flex-col justify-between hover:border-rose-300 hover:shadow-sm transition-all">
+              <button
+                type="button"
+                onClick={() => setActiveDrilldown('potongan')}
+                aria-label={`Lihat rincian Admin Fee & Potongan: -${formatRp(summary.totalDeductions)}`}
+                className="absolute inset-0 rounded-2xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+              />
+              <div className="relative pointer-events-none flex items-center justify-between mb-3 gap-2">
+                <JudulKartu no={3} id="admin-fee" />
+                <div className="flex items-center gap-1 text-rose-600 text-xs font-semibold shrink-0">
+                  <span>Rincian</span>
+                  <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                </div>
+              </div>
+              <div className="relative pointer-events-none">
+                <h3 className="text-lg sm:text-xl 2xl:text-2xl font-bold text-rose-600 tracking-tight tabular-nums truncate">
+                  -{formatRp(summary.totalDeductions)}
+                </h3>
+                <p className="text-xs text-[#8C7566] font-normal mt-1">GoFood, Grab, Shopee, TikTok & diskon kasir</p>
+              </div>
+            </div>
+
+            {/* 4. Biaya operasional & waste */}
+            <div
+              onClick={() => setActiveDrilldown('opex')}
+              className="group cursor-pointer bg-[#FAF7F2] border border-amber-200/60 p-5 rounded-2xl shadow-xs flex flex-col justify-between hover:border-red-300 hover:shadow-sm transition-all"
             >
-              <div className="flex items-center justify-between mb-3 w-full">
-                <span className="text-xs font-semibold text-[#8C7566] uppercase tracking-wider">
-                  <span aria-hidden>3. </span><span>Admin Fee & Potongan</span>
-                </span>
-                <div className="flex items-center gap-1 text-rose-600 text-xs font-semibold">
+              <div className="flex items-center justify-between mb-3 gap-2">
+                <JudulKartu no={4} id="opex" label="Biaya Operasional & Waste" />
+                <div className="flex items-center gap-1 text-red-500 text-xs font-semibold shrink-0">
                   <span>Rincian</span>
                   <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                 </div>
               </div>
               <div>
-                <h3 className="text-lg sm:text-xl 2xl:text-2xl font-bold text-rose-600 tracking-tight tabular-nums truncate">
-                  -{formatRp(summary.totalDeductions)}
-                </h3>
-                <p className="text-xs text-[#8C7566] font-normal mt-1">
-                  GoFood, Grab, Shopee, TikTok & diskon kasir
-                </p>
-              </div>
-            </button>
-
-            {/* 3. Total OPEX & Waste */}
-            <div 
-              onClick={() => setActiveDrilldown('opex')}
-              className="group cursor-pointer bg-[#FAF7F2] border border-amber-200/60 p-5 rounded-2xl shadow-xs flex flex-col justify-between hover:border-red-300 hover:shadow-sm transition-all"
-            >
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-[11px] font-semibold text-[#8C7566] uppercase tracking-wider">
-                  4. Biaya Operasional & Waste
-                </span>
-                <div className="flex items-center gap-1 text-red-500 text-xs font-semibold">
-                  <span>Detail</span>
-                  <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                </div>
-              </div>
-              <div>
-                <h3 className="text-lg sm:text-xl xl:text-xl 2xl:text-2xl font-bold text-red-500 tracking-tight tabular-nums truncate">
+                <h3 className="text-lg sm:text-xl 2xl:text-2xl font-bold text-red-500 tracking-tight tabular-nums truncate">
                   -{formatRp(summary.totalOpex + summary.totalWaste)}
                 </h3>
-                <p className="text-xs text-[#8C7566] font-normal mt-1">
-                  Gaji, Utilitas, Kas Kecil & Waste
-                </p>
+                <p className="text-xs text-[#8C7566] font-normal mt-1">Gaji, listrik/air/internet, kas kecil & bahan terbuang</p>
               </div>
             </div>
 
-            {/* 4. Net Profit & Bagi Hasil */}
-            <div 
+            {/* 5. Bagian mitra */}
+            <div
               onClick={() => setActiveDrilldown('netprofit')}
               className={`group cursor-pointer p-5 rounded-2xl shadow-md relative overflow-hidden flex flex-col justify-between hover:shadow-lg transition-all duration-300 sm:col-span-2 xl:col-span-1 ${
-                isDeficit 
-                  ? 'bg-gradient-to-br from-slate-800 to-slate-900 text-white' 
+                isDeficit
+                  ? 'bg-gradient-to-br from-slate-800 to-slate-900 text-white'
                   : 'bg-gradient-to-br from-[#38261C] to-[#251A14] text-white'
               }`}
             >
               <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-bl-full pointer-events-none" />
-              <div className="flex items-center justify-between mb-3 relative z-10">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] font-semibold text-white/80 uppercase tracking-wider">
-                    {isConsolidated ? '5. Total Bagi Hasil Mitra (Konsolidasi)' : `5. Bagi Hasil Mitra (${profitSharingPct}%)`}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1 text-white/70 text-xs font-semibold bg-white/10 px-2 py-0.5 rounded-full">
+              <div className="flex items-center justify-between mb-3 relative z-10 gap-2">
+                <JudulKartu
+                  no={5}
+                  id="bagi-hasil"
+                  gelap
+                  label={isConsolidated ? 'Total Bagian Mitra' : `Bagian Anda (${profitSharingPct}%)`}
+                />
+                <div className="flex items-center gap-1 text-white/70 text-xs font-semibold bg-white/10 px-2 py-0.5 rounded-full shrink-0">
                   <span>Rincian</span>
                   <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                 </div>
               </div>
 
               <div className="relative z-10">
-                <h3 className={`text-lg sm:text-xl xl:text-xl 2xl:text-2xl font-bold tracking-tight tabular-nums truncate ${isDeficit ? 'text-amber-400' : 'text-amber-400'}`}>
+                <h3 className="text-lg sm:text-xl 2xl:text-2xl font-bold tracking-tight tabular-nums truncate text-amber-400">
                   {formatRp(summary.mitraShare)}
                 </h3>
-                <div className="flex items-center justify-between text-xs text-white/80 mt-1 font-medium">
-                  <span>Net Profit Outlet:</span>
+                <div className="flex items-center justify-between text-xs text-white/80 mt-1 font-medium gap-2">
+                  <span>Laba Bersih Outlet:</span>
                   <span className={summary.netProfit < 0 ? 'text-rose-400 font-semibold' : 'text-emerald-400 font-semibold'}>
                     {formatRp(summary.netProfit)}
                   </span>
                 </div>
                 {(summary.managementFeeAmount || 0) > 0 ? (
-                  <div className="text-[10px] text-amber-300 font-normal mt-0.5">
-                    {isConsolidated 
-                      ? `*Dipotong Mgmt Fee 3% hanya dari outlet belum BEP (${formatRp(summary.managementFeeAmount || 0)}) · Outlet BEP bebas fee`
-                      : `*Telah dipotong Mgmt Fee ${summary.managementFeePct}% (${formatRp(summary.managementFeeAmount || 0)})`
+                  <div className="text-xs text-amber-300 font-normal mt-1">
+                    {isConsolidated
+                      ? `Sudah dipotong fee manajemen dari outlet belum BEP (${formatRp(summary.managementFeeAmount || 0)})`
+                      : `Sudah dipotong fee manajemen ${summary.managementFeePct}% (${formatRp(summary.managementFeeAmount || 0)})`
                     }
                   </div>
                 ) : summary.isBep ? (
-                  <div className="text-[10px] text-emerald-300 font-normal mt-0.5">
-                    *Bebas Fee Manajemen (0%) - Sudah BEP 100%
+                  <div className="text-xs text-emerald-300 font-normal mt-1">
+                    Bebas fee manajemen — sudah BEP 100%
                   </div>
                 ) : null}
               </div>
             </div>
+          </div>
+
+          {/* RINGKASNYA: alur uang dalam kalimat */}
+          <div className="mb-6 rounded-2xl border border-amber-200/70 bg-white px-4 sm:px-5 py-4 relative z-10">
+            <p id={idRingkasnya} className="text-sm font-bold text-[#2A1D16] mb-2">Ringkasnya</p>
+            <ol aria-labelledby={idRingkasnya} className="space-y-1.5 text-sm text-[#4A3A30] list-decimal pl-5 marker:text-amber-600 marker:font-semibold">
+              {kalimatAlurUang(summary, profitSharingPct, isConsolidated).map((k, i, arr) => (
+                <li key={i} className={i === arr.length - 1 ? 'font-semibold text-[#2A1D16]' : ''}>{k}</li>
+              ))}
+            </ol>
           </div>
 
           {/* RUGI DITANGGUHKAN — aturan owner 10 Des 2026 */}
@@ -540,9 +551,10 @@ export function MitraProfitLossSection({
           <div className="relative z-10 border-t border-amber-100 pt-6 mt-4">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-xs font-semibold text-[#8C7566] uppercase tracking-wider flex items-center gap-2">
-                <span>Gross Profit per Channel Penjualan</span>
-                <span className="text-[10px] bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full font-semibold">
-                  Klik untuk Detail
+                <span>Laba Kotor per Kanal Penjualan</span>
+                <InfoIstilah id="laba-kotor" />
+                <span className="text-xs normal-case tracking-normal bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full font-semibold">
+                  Ketuk kartu untuk lihat rincian
                 </span>
               </h3>
             </div>
@@ -567,8 +579,8 @@ export function MitraProfitLossSection({
 
                 <div className="flex items-end justify-between mt-auto pt-3 border-t border-amber-200/50">
                   <div>
-                    <span className="text-[10px] text-[#8C7566] font-semibold uppercase tracking-wider block">
-                      Gross Profit
+                    <span className="text-xs text-[#8C7566] font-semibold uppercase tracking-wider block">
+                      Laba Kotor
                     </span>
                     <span className="font-bold text-base text-amber-700 tabular-nums">
                       {formatRp(channels.pos.grossProfit)}
@@ -599,8 +611,8 @@ export function MitraProfitLossSection({
 
                 <div className="flex items-end justify-between mt-auto pt-3 border-t border-amber-200/50">
                   <div>
-                    <span className="text-[10px] text-[#8C7566] font-semibold uppercase tracking-wider block">
-                      Gross Profit
+                    <span className="text-xs text-[#8C7566] font-semibold uppercase tracking-wider block">
+                      Laba Kotor
                     </span>
                     <span className="font-bold text-base text-green-700 tabular-nums">
                       {formatRp(channels.foodApps.grossProfit)}
@@ -629,8 +641,8 @@ export function MitraProfitLossSection({
 
                 <div className="flex items-end justify-between mt-auto pt-3 border-t border-amber-200/50">
                   <div>
-                    <span className="text-[10px] text-[#8C7566] font-semibold uppercase tracking-wider block">
-                      Gross Profit
+                    <span className="text-xs text-[#8C7566] font-semibold uppercase tracking-wider block">
+                      Laba Kotor
                     </span>
                     <span className="font-bold text-base text-slate-800 tabular-nums">
                       {formatRp(channels.tiktok.grossProfit)}
@@ -669,7 +681,7 @@ export function MitraProfitLossSection({
                     <h5 className="font-semibold text-xs text-[#2A1D16] truncate group-hover:text-amber-700 transition-colors">
                       {formatCategoryTitle(cat.category)}
                     </h5>
-                    <span className="text-[11px] text-[#8C7566] font-normal">
+                    <span className="text-xs text-[#8C7566] font-normal">
                       {cat.items.length} transaksi
                     </span>
                   </div>
@@ -792,15 +804,15 @@ export function MitraProfitLossSection({
                     <span className="text-[#2A1D16] font-bold text-sm">{formatRp(channels.pos.revenue)}</span>
                   </div>
                   <div className="flex justify-between py-2.5 px-2 border-b border-dashed border-gray-200">
-                    <span className="text-red-500 font-medium">COGS / HPP Bahan Baku</span>
+                    <span className="text-red-500 font-medium">Biaya Bahan (HPP)</span>
                     <span className="text-red-500 font-semibold">-{formatRp(channels.pos.cogs)}</span>
                   </div>
                   <div className="flex justify-between py-2.5 px-2 border-b border-dashed border-gray-200">
-                    <span className="text-red-500 font-medium">Potongan Merchant</span>
+                    <span className="text-red-500 font-medium">Admin Fee &amp; Potongan</span>
                     <span className="text-red-500 font-semibold">-{formatRp(channels.pos.deductions)}</span>
                   </div>
                   <div className="flex justify-between p-3.5 bg-amber-50 rounded-xl border border-amber-200/80 font-bold">
-                    <span className="text-amber-950">Gross Profit POS</span>
+                    <span className="text-amber-950">Laba Kotor POS</span>
                     <span className="text-amber-700 text-sm">{formatRp(channels.pos.grossProfit)}</span>
                   </div>
                 </div>
@@ -814,7 +826,7 @@ export function MitraProfitLossSection({
                     <span className="text-[#2A1D16] font-bold text-sm">{formatRp(channels.foodApps.revenue)}</span>
                   </div>
                   <div className="flex justify-between py-2.5 px-2 border-b border-dashed border-gray-200">
-                    <span className="text-red-500 font-medium">COGS / HPP Bahan Baku</span>
+                    <span className="text-red-500 font-medium">Biaya Bahan (HPP)</span>
                     <span className="text-red-500 font-semibold">-{formatRp(channels.foodApps.cogs)}</span>
                   </div>
                   <div className="py-2 space-y-2">
@@ -832,7 +844,7 @@ export function MitraProfitLossSection({
                     )}
                   </div>
                   <div className="flex justify-between p-3.5 bg-emerald-50 rounded-xl border border-emerald-200 font-bold">
-                    <span className="text-emerald-950">Gross Profit Food Apps</span>
+                    <span className="text-emerald-950">Laba Kotor Food Apps</span>
                     <span className="text-emerald-700 text-sm">{formatRp(channels.foodApps.grossProfit)}</span>
                   </div>
                 </div>
@@ -846,15 +858,15 @@ export function MitraProfitLossSection({
                     <span className="text-[#2A1D16] font-bold text-sm">{formatRp(channels.tiktok.revenue)}</span>
                   </div>
                   <div className="flex justify-between py-2.5 px-2 border-b border-dashed border-gray-200">
-                    <span className="text-red-500 font-medium">COGS / HPP Bahan Baku</span>
+                    <span className="text-red-500 font-medium">Biaya Bahan (HPP)</span>
                     <span className="text-red-500 font-semibold">-{formatRp(channels.tiktok.cogs)}</span>
                   </div>
                   <div className="flex justify-between py-2.5 px-2 border-b border-dashed border-gray-200">
-                    <span className="text-red-500 font-medium">Potongan Merchant</span>
+                    <span className="text-red-500 font-medium">Admin Fee &amp; Potongan</span>
                     <span className="text-red-500 font-semibold">-{formatRp(channels.tiktok.deductions)}</span>
                   </div>
                   <div className="flex justify-between p-3.5 bg-slate-100 rounded-xl border border-slate-200 font-bold">
-                    <span className="text-slate-900">Gross Profit TikTok GO</span>
+                    <span className="text-slate-900">Laba Kotor TikTok GO</span>
                     <span className="text-slate-800 text-sm">{formatRp(channels.tiktok.grossProfit)}</span>
                   </div>
                 </div>
@@ -869,7 +881,7 @@ export function MitraProfitLossSection({
                         <span className="font-semibold text-[#2A1D16] block truncate">
                           {formatCategoryTitle(item.description || item.category || 'Biaya Operasional')}
                         </span>
-                        <span className="text-[11px] text-gray-500 font-normal">
+                        <span className="text-xs text-gray-500 font-normal">
                           {formatDate(item.expense_date || item.date)} • {item.source === 'petty_cash' ? 'Kas Kecil Outlet' : 'Biaya Bulanan Pusat'}
                         </span>
                       </div>
@@ -895,7 +907,7 @@ export function MitraProfitLossSection({
                     <div className="flex justify-between items-center text-[#2A1D16] font-semibold">
                       <span className="flex items-center gap-1.5">
                         <Store className="w-4 h-4 text-amber-600" />
-                        <span>1. Total Omzet Kotor (Gross Sales)</span>
+                        <span>1. Uang Masuk (Omzet)</span>
                       </span>
                       <span className="text-[#2A1D16] font-bold text-sm">{formatRp(summary.grossRevenue)}</span>
                     </div>
@@ -914,13 +926,13 @@ export function MitraProfitLossSection({
                     <div className="flex justify-between items-center pt-0.5 font-bold text-xs">
                       <span className="text-[#2A1D16] flex items-center gap-1.5">
                         <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>= Gross Profit Seluruh Channel</span>
+                        <span>= Laba Kotor Semua Kanal</span>
                       </span>
                       <span className="text-emerald-700 font-bold text-sm">{formatRp(summary.grossProfit)}</span>
                     </div>
 
                     {/* Channel Contribution Sub-breakdown */}
-                    <div className="grid grid-cols-3 gap-2 pt-2 border-t border-amber-200/50 text-[10px]">
+                    <div className="grid grid-cols-3 gap-2 pt-2 border-t border-amber-200/50 text-xs">
                       <div className="bg-white/90 p-2 rounded-xl border border-amber-200/50 text-center">
                         <span className="text-[#8C7566] block font-medium">POS Kasir</span>
                         <span className="font-bold text-[#2A1D16]">{formatRp(channels.pos.grossProfit)}</span>
@@ -967,7 +979,7 @@ export function MitraProfitLossSection({
 
                   {/* Step 3: Net Profit Outlet */}
                   <div className="flex justify-between p-3.5 bg-gray-100 rounded-2xl font-bold">
-                    <span className="text-[#2A1D16]">= Laba Bersih Outlet (Net Profit)</span>
+                    <span className="text-[#2A1D16]">= Laba Bersih Outlet</span>
                     <span className={`text-sm ${summary.netProfit < 0 ? 'text-red-500' : 'text-emerald-700'}`}>
                       {formatRp(summary.netProfit)}
                     </span>
@@ -979,7 +991,7 @@ export function MitraProfitLossSection({
                       <span>{isConsolidated ? 'Total Bagi Hasil Mitra (Konsolidasi)' : `Jatah Bagi Hasil Mitra (${profitSharingPct}%)`}</span>
                       <span className="text-amber-700 text-sm">{formatRp(summary.mitraShare)}</span>
                     </div>
-                    <p className="text-[11px] text-[#6E5A4E] font-normal leading-relaxed">
+                    <p className="text-xs text-[#6E5A4E] font-normal leading-relaxed">
                       {summary.netProfit > 0 
                         ? (isConsolidated
                             ? 'Agregasi hasil seluruh outlet: 100% laba outlet belum BEP (percepatan modal) dan 50% laba outlet sudah BEP (proporsional 50:50).'

@@ -131,7 +131,10 @@ describe('mode pratinjau dashboard mitra', () => {
       />
     )
     expect(live.getByText(/Estimasi Berjalan \(Belum Final\)/)).toBeInTheDocument()
-    expect(live.getByText(/Settlement platform belum lengkap untuk 1 entri harian/)).toBeInTheDocument()
+    expect(live.getByText(/Ini angka sementara, belum final/)).toBeInTheDocument()
+    expect(live.getByText(/Belum masuk: laporan TikTok Go/)).toBeInTheDocument()
+    // Bahasa awam: tanpa istilah teknis.
+    expect(live.container.textContent).not.toMatch(/settlement|rekonsiliasi|finalisasi/i)
     expect(live.getByText(/TikTok Go/)).toBeInTheDocument()
     live.unmount()
 

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useTransition } from 'react'
+import { useState, useEffect, useRef, useTransition } from 'react'
 import CountUp from 'react-countup'
 import { 
   TrendingUp, 
@@ -212,10 +212,15 @@ export function MitraDashboardView({
   }, [selectedOutletId, allowedKey, roiAwal])
 
   // Load Dynamic Comprehensive P&L
+  // Kunci data yang sedang tampil. Refresh realtime untuk filter & outlet yang SAMA
+  // dimuat di latar belakang: angka lama tetap tampil sampai angka baru siap (dulu
+  // seluruh Laba Rugi berkedip jadi skeleton setiap ada order baru).
+  const kunciPnlTampil = useRef<string | null>(null)
   useEffect(() => {
     let active = true
+    const kunci = `${currentFilter?.from}|${currentFilter?.to}|${selectedOutletId || 'all'}|${allowedKey}`
     async function loadPnl() {
-      setIsPnlLoading(true)
+      if (kunciPnlTampil.current !== kunci) setIsPnlLoading(true)
       try {
         if (allowedOutletIds.length === 0) return
         let res: ComprehensiveMitraPnl | null = null
@@ -229,6 +234,7 @@ export function MitraDashboardView({
         )
         if (active) {
           setPnlData(res)
+          kunciPnlTampil.current = kunci
           setIsPnlLoading(false)
         }
       } catch (e) {

@@ -95,6 +95,20 @@ describe('muat awal dashboard mitra', () => {
     expect(getMitraRoiStats).not.toHaveBeenCalled()
   })
 
+  it('refresh realtime (promise baru, filter & outlet sama): angka lama tetap tampil, tanpa skeleton', async () => {
+    const pnl = await (getMitraComprehensivePnl as any)()
+    const ui = (pnlAwal: Promise<any>) => (
+      <MitraOutletProvider profile={profil} outlets={outlets}>
+        <MitraDashboardView {...dasar} currentFilter={{ ...dasar.currentFilter }} pnlAwal={pnlAwal} roiAwal={Promise.resolve(roiServer)} />
+      </MitraOutletProvider>
+    )
+    const { rerender, container } = render(ui(Promise.resolve(pnl)))
+    await waitFor(() => expect(container.textContent).toContain('2.010.408'))
+    rerender(ui(new Promise(() => {})))
+    await new Promise(r => setTimeout(r, 50))
+    expect(container.textContent).toContain('2.010.408')
+  })
+
   it('janji server gagal (null) → browser mengambil sendiri', async () => {
     vi.mocked(getMitraRoiStats).mockClear()
     vi.mocked(getMitraComprehensivePnl).mockClear()

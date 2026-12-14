@@ -4,7 +4,7 @@ import {
   CalendarClock, CalendarHeart, Banknote,
   PieChart, DollarSign, Target, BellRing, Tags, Wallet, BookOpen,
   Package, FileText, Settings, ShoppingCart, Truck, TrendingDown, Printer, Table2, HeartHandshake, Camera, type LucideIcon, MessageSquare, ArrowRightLeft, UploadCloud, UserCheck, Percent, BadgeCheck, ClipboardList, Smartphone, GalleryHorizontal, ImagePlus, Settings2,
-  CalendarDays, FileCheck, AlertTriangle, Award, Coins, Ticket, Sparkles, KeyRound, Sliders, Tablet
+  CalendarDays, FileCheck, AlertTriangle, Award, Coins, Ticket, Sparkles, KeyRound, Sliders, Tablet, HelpCircle
 } from 'lucide-react'
 
 export type Role = 'ADMIN_HR' | 'OWNER' | 'ADMIN' | 'MITRA' | 'LEADER' | 'AREA_MANAGER' | 'PURCHASING' | 'MARCOM'
@@ -64,6 +64,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: '/dashboard/mitra/transfer', label: 'Transfer Bagi Hasil', shortLabel: 'Bukti TF', icon: ArrowRightLeft, roles: ['MITRA'] },
       { href: '/dashboard/mitra/tim', label: 'Tim Outlet', shortLabel: 'Tim', icon: Users, roles: ['MITRA'] },
       { href: '/dashboard/mitra/saran', label: 'Saran & Kritik', shortLabel: 'Saran', icon: MessageSquare, roles: ['MITRA'] },
+      { href: '/dashboard/mitra/panduan', label: 'Panduan & FAQ', shortLabel: 'Panduan', icon: HelpCircle, roles: ['MITRA'] },
     ],
   },
   {

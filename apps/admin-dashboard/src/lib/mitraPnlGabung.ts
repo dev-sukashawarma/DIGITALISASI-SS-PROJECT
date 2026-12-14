@@ -1,4 +1,5 @@
 import type { ChannelPnlDetail, ComprehensiveMitraPnl, OpexCategoryDetail } from '@/app/actions/mitraPnl'
+import { gabungRincianPotongan } from '@/lib/mitra/rincianPotongan'
 
 /* Menjumlahkan laba rugi mitra dari beberapa potongan periode yang berurutan.
  *
@@ -32,6 +33,7 @@ export function gabungkanPnlMitra(bagian: ComprehensiveMitraPnl[]): Comprehensiv
   const netProfit = jumlah(s.map(x => x.netProfit))
   const mitraShare = jumlah(s.map(x => x.mitraShare))
   const managementFeeAmount = jumlah(s.map(x => x.managementFeeAmount))
+  const totalDeductions = jumlah(s.map(x => x.totalDeductions))
 
   // Persen hanya bermakna tunggal bila semua potongan memakai persen yang sama;
   // kalau berbeda, yang ditampilkan adalah tarif efektif atas seluruh rentang.
@@ -72,7 +74,7 @@ export function gabungkanPnlMitra(bagian: ComprehensiveMitraPnl[]): Comprehensiv
     },
     summary: {
       grossRevenue,
-      totalDeductions: jumlah(s.map(x => x.totalDeductions)),
+      totalDeductions,
       netRevenue: jumlah(s.map(x => x.netRevenue)),
       totalCogs: jumlah(s.map(x => x.totalCogs)),
       grossProfit: jumlah(s.map(x => x.grossProfit)),
@@ -98,6 +100,7 @@ export function gabungkanPnlMitra(bagian: ComprehensiveMitraPnl[]): Comprehensiv
       },
       tiktok: gabungKanal(bagian.map(b => b.channels.tiktok)),
     },
+    rincianPotongan: gabungRincianPotongan(bagian.map(b => b.rincianPotongan), totalDeductions),
     opex: {
       categories: Array.from(kategori.values()).sort((a, b) => b.amount - a.amount),
       totalPettyCash: jumlah(bagian.map(b => b.opex.totalPettyCash)),

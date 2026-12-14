@@ -11,6 +11,14 @@ import { cleanItemName } from '@/lib/order-item-name'
 import { resolveMitraPolicy, calculateMitraBepStatus } from '@/lib/mitraPolicy'
 import { getMitraClosingMonth, isClosingBerlaku, rencanaPeriodeClosing } from './mitraPnlClosingData'
 import { gabungkanPnlMitra } from '@/lib/mitraPnlGabung'
+import {
+  buatAkumulatorPotongan,
+  catatFoodAppsTanpaPlatform,
+  catatPotonganKasir,
+  catatPotonganPlatform,
+  selesaikanRincianPotongan,
+  type RincianPotongan,
+} from '@/lib/mitra/rincianPotongan'
 import { ambilRiwayatHpp, buatPenerapRiwayat, tanggalWib } from '@/lib/hpp/riwayatHpp'
 import { fetchHppRows, type HppRow } from '@/lib/hpp/fetchHpp'
 import { adalahKanalSsOnline } from '@/lib/hpp/kanalSsOnline'
@@ -106,6 +114,11 @@ export interface ComprehensiveMitraPnl {
    * dari pos mana saja dan menunggu persetujuan manajemen. Tidak dihitung otomatis.
    */
   rugiDitangguhkan?: RugiDitangguhkan[]
+  /**
+   * Asal `summary.totalDeductions`: admin fee & promo per aplikasi, diskon kasir,
+   * dan potongan yang tak terinci (bulan closing). Σ rincian = totalDeductions.
+   */
+  rincianPotongan?: RincianPotongan
 }
 
 export interface RugiDitangguhkan {
@@ -207,6 +220,13 @@ async function hitungPnlMitra(
   const prevMonthRange = monthRange(prevYear, prevMonth)
   const shouldFetchRollover = overlap.isCurrentMonth && overlap.overlapDays > 0
 
+  // Ringkasan payroll HR (±0,8 dtk) tidak bergantung pada query lain — dulu baru dimulai
+  // setelah semua query di bawah selesai. Galat tetap dilempar saat di-await nanti.
+  const payrollHrAwal = filter.from >= PAYROLL_HR_DASHBOARD_MITRA_SEJAK
+    ? hitungRingkasanPayrollHr({ from: filter.from, to: filter.to, outletId: 'ALL_OUTLETS' })
+    : null
+  payrollHrAwal?.catch(() => {})
+
   // 2. Fetch all Profile, Outlets, Investments, Transfers, Expenses, Waste, Payroll, Bonuses, and RPC Orders Summary in parallel
   const [
     profileRes,
@@ -216,7 +236,6 @@ async function hitungPnlMitra(
     pettyExpensesRes,
     monthlyExpensesRes,
     wasteRowsRes,
-    rpcRes,
     settlementsRes,
     payrollRes,
     staffRes,
@@ -281,11 +300,6 @@ async function hitungPnlMitra(
         }
       }
       return { data }
-    }),
-    supabase.rpc('get_mitra_orders_summary', {
-      p_outlet_ids: targetOutletIds,
-      p_from: fromStart.toISOString(),
-      p_to: toEnd.toISOString()
     }),
     // Semua rekonsiliasi platform settlement (GoFood, GrabFood, ShopeeFood, TikTok Go)
     // untuk komisi platform (platform fee) & rekonsiliasi promo merchant
@@ -443,10 +457,18 @@ async function hitungPnlMitra(
     .filter((e: any) => !adalahHppKolMarcomDisembunyikan(e))
     .filter((e: any) => !adalahOpexCabangNolOktober2026(e))
   let wasteRows = wasteRowsRes.data || []
-  const { data: rpcData, error: rpcError } = rpcRes
   let settlements = (settlementsRes as any)?.data || []
   let salesDailyRows = (salesDailyRes as any)?.data || []
   const hppRows = Array.isArray(hppRowsRes) ? hppRowsRes : []
+  // get_mitra_orders_summary (±1,4 dtk, query terberat di sini) hanya dipakai sebagai
+  // cadangan HPP bila fetchHppRows kosong — dulu selalu ikut diambil dan dibuang.
+  const { data: rpcData, error: rpcError } = hppRows.length > 0
+    ? { data: null as any[] | null, error: null }
+    : await supabase.rpc('get_mitra_orders_summary', {
+        p_outlet_ids: targetOutletIds,
+        p_from: fromStart.toISOString(),
+        p_to: toEnd.toISOString()
+      })
 
   // 3b. Cutoff Date Enforcement (Peralihan cabang internal ke kemitraan)
   // Transaksi pengeluaran & waste sebelum tanggal_mulai outlet tidak boleh dibebankan ke mitra.
@@ -504,6 +526,8 @@ async function hitungPnlMitra(
   // 4. Process Channel Breakdown & COGS
   let posGross = 0
   let posDeductions = 0
+  // Asal potongan (admin fee & promo per aplikasi, diskon kasir) — hanya untuk rincian tampilan.
+  let accPotongan = buatAkumulatorPotongan()
   let posCogs = 0
   let posCount = 0
 
@@ -590,6 +614,17 @@ async function hitungPnlMitra(
       curFin.deductions += rowDeductions
       outletFinancialsMap.set(row.outlet_id, curFin)
 
+      if (MARKETPLACE_PLATFORMS.has(plat)) {
+        catatPotonganPlatform(accPotongan, plat as 'gofood' | 'grabfood' | 'shopeefood' | 'tiktokgo', {
+          omzet: gross,
+          orderCount: count,
+          komisi: platformFee,
+          promoMerchant: reconciled.total_deductions,
+        })
+      } else {
+        catatPotonganKasir(accPotongan, rowDeductions)
+      }
+
       if (src === 'tiktokgo' || src === 'tiktok') {
         tkGross += gross
         tkDeductions += rowDeductions
@@ -655,6 +690,7 @@ async function hitungPnlMitra(
       if (row.channel_group === 'foodApps') {
         faCogs += cogs
         if (!hasSalesDaily) {
+          catatFoodAppsTanpaPlatform(accPotongan, ded)
           faGross += gross
           faDeductions += ded
           faCount += count
@@ -665,6 +701,7 @@ async function hitungPnlMitra(
       } else if (row.channel_group === 'tiktok') {
         tkCogs += cogs
         if (!hasSalesDaily) {
+          catatPotonganPlatform(accPotongan, 'tiktokgo', { omzet: gross, orderCount: count, tanpaRincian: ded })
           tkGross += gross
           tkDeductions += ded
           tkCount += count
@@ -672,6 +709,7 @@ async function hitungPnlMitra(
       } else {
         posCogs += cogs
         if (!hasSalesDaily) {
+          catatPotonganKasir(accPotongan, ded)
           posGross += gross
           posDeductions += ded
           posCount += count
@@ -879,6 +917,7 @@ async function hitungPnlMitra(
 
       if (isTk) {
         if (!hasSalesDaily) {
+          catatPotonganPlatform(accPotongan, 'tiktokgo', { omzet: grossRev, orderCount: 1, tanpaRincian: deductions })
           tkGross += grossRev
           tkDeductions += deductions
           tkCount++
@@ -889,14 +928,25 @@ async function hitungPnlMitra(
           faGross += grossRev
           faDeductions += deductions
           faCount++
-          if (src.includes('grab') || ch.includes('grab') || ch === '6802a8b5-8fe3-4ddb-b552-ee87ee7d7f6a') grabRev += totalAmt
-          else if (src.includes('gofood') || src.includes('go_food') || src.includes('gojek') || ch.includes('gofood') || ch.includes('go_food') || ch.includes('gojek') || ch === '1284ac2a-e753-4380-9f32-59219a322459') gofoodRev += totalAmt
-          else if (src.includes('shopee') || ch.includes('shopee') || ch === '0eaf2746-da9f-492c-a9b4-f091307c98c2') shopeeRev += totalAmt
+          const potongan = { omzet: grossRev, orderCount: 1, tanpaRincian: deductions }
+          if (src.includes('grab') || ch.includes('grab') || ch === '6802a8b5-8fe3-4ddb-b552-ee87ee7d7f6a') {
+            grabRev += totalAmt
+            catatPotonganPlatform(accPotongan, 'grabfood', potongan)
+          } else if (src.includes('gofood') || src.includes('go_food') || src.includes('gojek') || ch.includes('gofood') || ch.includes('go_food') || ch.includes('gojek') || ch === '1284ac2a-e753-4380-9f32-59219a322459') {
+            gofoodRev += totalAmt
+            catatPotonganPlatform(accPotongan, 'gofood', potongan)
+          } else if (src.includes('shopee') || ch.includes('shopee') || ch === '0eaf2746-da9f-492c-a9b4-f091307c98c2') {
+            shopeeRev += totalAmt
+            catatPotonganPlatform(accPotongan, 'shopeefood', potongan)
+          } else {
+            catatFoodAppsTanpaPlatform(accPotongan, deductions)
+          }
         }
         faCogs += orderCogs
       } else {
         // Default to POS (Dine-in, Takeaway, QRIS, Kasir)
         if (!hasSalesDaily) {
+          catatPotonganKasir(accPotongan, deductions)
           posGross += grossRev
           posDeductions += deductions
           posCount++
@@ -1087,8 +1137,8 @@ async function hitungPnlMitra(
   // angka yang sama. Berlaku mulai Oktober 2026; bila HR belum punya slip untuk
   // rentang ini, angka mesin prorata tetap dipakai.
   let barisOpex = prorataResult.rows
-  if (filter.from >= PAYROLL_HR_DASHBOARD_MITRA_SEJAK) {
-    const hrRingkasan = await hitungRingkasanPayrollHr({ from: filter.from, to: filter.to, outletId: 'ALL_OUTLETS' })
+  if (payrollHrAwal) {
+    const hrRingkasan = await payrollHrAwal
     barisOpex = gantiPayrollDenganHr(barisOpex, barisPayrollDariHr({ hr: hrRingkasan, from: filter.from, to: filter.to }))
   }
 
@@ -1162,6 +1212,8 @@ async function hitungPnlMitra(
   let closingMonthly = 0
 
   if (closingAktif) {
+    // Closing hanya mencatat potongan per kanal: per aplikasi tidak terinci.
+    accPotongan = buatAkumulatorPotongan()
     posGross = 0
     posDeductions = 0
     posCogs = 0
@@ -1193,6 +1245,9 @@ async function hitungPnlMitra(
 
         posGross += closing.pos.revenue
         posDeductions += closing.pos.deductions
+        catatPotonganKasir(accPotongan, closing.pos.deductions)
+        catatFoodAppsTanpaPlatform(accPotongan, closing.foodApps.deductions)
+        catatPotonganPlatform(accPotongan, 'tiktokgo', { omzet: closing.tiktok.revenue, tanpaRincian: closing.tiktok.deductions })
         posCogs += closing.pos.cogs
 
         faGross += closing.foodApps.revenue
@@ -1408,6 +1463,7 @@ async function hitungPnlMitra(
     },
     // Catatan internal manajemen: tidak dikirim ke mitra (dashboard mitra).
     rugiDitangguhkan: isAdminOrOwner ? rugiDitangguhkan : [],
+    rincianPotongan: selesaikanRincianPotongan(accPotongan, totalDeductions),
     summary: {
       grossRevenue: totalGrossRevenue,
       totalDeductions,

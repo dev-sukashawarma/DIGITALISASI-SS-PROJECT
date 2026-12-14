@@ -90,7 +90,7 @@ describe('gabungkanPnlMitra', () => {
       {
         ...okt,
         rincianPotongan: {
-          platforms: [{ platform: 'gofood', omzet: 300, orderCount: 3, komisi: 30, promoMerchant: 10, tanpaRincian: 0, total: 40 }],
+          platforms: [{ platform: 'gofood', omzet: 300, orderCount: 3, komisi: 30, promoMerchant: 10, tanpaRincian: 0, total: 40, harian: [] }],
           foodAppsTanpaPlatform: 0, kasir: 0, selisih: 0, total: 40,
         },
       },

@@ -12,6 +12,18 @@ export type PlatformPotongan = 'gofood' | 'grabfood' | 'shopeefood' | 'tiktokgo'
 
 export const URUTAN_PLATFORM: PlatformPotongan[] = ['gofood', 'grabfood', 'shopeefood', 'tiktokgo']
 
+/** Satu hari settlement satu aplikasi (outlet terpilih digabung). */
+export interface RincianPotonganHarian {
+  /** YYYY-MM-DD */
+  tanggal: string
+  omzet: number
+  orderCount: number
+  komisi: number
+  promoMerchant: number
+  tanpaRincian: number
+  total: number
+}
+
 export interface RincianPotonganPlatform {
   platform: PlatformPotongan
   omzet: number
@@ -23,6 +35,9 @@ export interface RincianPotonganPlatform {
   /** Potongan platform ini yang tidak bisa dipecah komisi/promo. */
   tanpaRincian: number
   total: number
+  /** Rincian per tanggal, terurut naik. Potongan bulan tutup buku tidak punya
+   *  tanggal sehingga Σ harian bisa lebih kecil dari `total`. */
+  harian: RincianPotonganHarian[]
 }
 
 export interface RincianPotongan {
@@ -37,7 +52,8 @@ export interface RincianPotongan {
 }
 
 export interface AkumulatorPotongan {
-  platforms: Map<PlatformPotongan, RincianPotonganPlatform>
+  platforms: Map<PlatformPotongan, Omit<RincianPotonganPlatform, 'harian'>>
+  harian: Map<PlatformPotongan, Map<string, RincianPotonganHarian>>
   foodAppsTanpaPlatform: number
   kasir: number
 }
@@ -45,24 +61,40 @@ export interface AkumulatorPotongan {
 const n = (x: unknown) => Number(x) || 0
 
 export function buatAkumulatorPotongan(): AkumulatorPotongan {
-  return { platforms: new Map(), foodAppsTanpaPlatform: 0, kasir: 0 }
+  return { platforms: new Map(), harian: new Map(), foodAppsTanpaPlatform: 0, kasir: 0 }
 }
 
 export function catatPotonganPlatform(
   acc: AkumulatorPotongan,
   platform: PlatformPotongan,
-  v: { omzet?: number; orderCount?: number; komisi?: number; promoMerchant?: number; tanpaRincian?: number },
+  v: NilaiPotongan & { tanggal?: string | null },
 ): void {
   const cur = acc.platforms.get(platform) ?? {
     platform, omzet: 0, orderCount: 0, komisi: 0, promoMerchant: 0, tanpaRincian: 0, total: 0,
   }
+  tambahkan(cur, v)
+  acc.platforms.set(platform, cur)
+  if (v.tanggal) {
+    const tanggal = String(v.tanggal).slice(0, 10)
+    const perTanggal = acc.harian.get(platform) ?? new Map<string, RincianPotonganHarian>()
+    const hari = perTanggal.get(tanggal) ?? {
+      tanggal, omzet: 0, orderCount: 0, komisi: 0, promoMerchant: 0, tanpaRincian: 0, total: 0,
+    }
+    tambahkan(hari, v)
+    perTanggal.set(tanggal, hari)
+    acc.harian.set(platform, perTanggal)
+  }
+}
+
+type NilaiPotongan = { omzet?: number; orderCount?: number; komisi?: number; promoMerchant?: number; tanpaRincian?: number }
+
+function tambahkan(cur: Required<NilaiPotongan> & { total: number }, v: NilaiPotongan) {
   cur.omzet += n(v.omzet)
   cur.orderCount += n(v.orderCount)
   cur.komisi += n(v.komisi)
   cur.promoMerchant += n(v.promoMerchant)
   cur.tanpaRincian += n(v.tanpaRincian)
   cur.total = cur.komisi + cur.promoMerchant + cur.tanpaRincian
-  acc.platforms.set(platform, cur)
 }
 
 export function catatPotonganKasir(acc: AkumulatorPotongan, jumlah: number): void {
@@ -76,8 +108,13 @@ export function catatFoodAppsTanpaPlatform(acc: AkumulatorPotongan, jumlah: numb
 export function selesaikanRincianPotongan(acc: AkumulatorPotongan, totalDeductions: number): RincianPotongan {
   const platforms = URUTAN_PLATFORM
     .map(p => acc.platforms.get(p))
-    .filter((p): p is RincianPotonganPlatform => !!p && (p.omzet > 0 || p.total !== 0))
-    .map(p => ({ ...p }))
+    .filter((p): p is Omit<RincianPotonganPlatform, 'harian'> => !!p && (p.omzet > 0 || p.total !== 0))
+    .map(p => ({
+      ...p,
+      harian: [...(acc.harian.get(p.platform)?.values() ?? [])]
+        .map(h => ({ ...h }))
+        .sort((a, b) => a.tanggal.localeCompare(b.tanggal)),
+    }))
   const total = n(totalDeductions)
   const terinci = platforms.reduce((s, p) => s + p.total, 0) + acc.foodAppsTanpaPlatform + acc.kasir
   return {
@@ -93,7 +130,16 @@ export function gabungRincianPotongan(xs: (RincianPotongan | undefined)[], total
   const acc = buatAkumulatorPotongan()
   for (const r of xs) {
     if (!r) continue
-    for (const p of r.platforms) catatPotonganPlatform(acc, p.platform, p)
+    for (const p of r.platforms) {
+      const harian = p.harian ?? []
+      // Bagian bertanggal dicatat per hari, sisanya (tutup buku) tanpa tanggal.
+      for (const h of harian) catatPotonganPlatform(acc, p.platform, h)
+      const sisa = (k: keyof NilaiPotongan) => n(p[k]) - harian.reduce((s, h) => s + n(h[k]), 0)
+      catatPotonganPlatform(acc, p.platform, {
+        omzet: sisa('omzet'), orderCount: sisa('orderCount'), komisi: sisa('komisi'),
+        promoMerchant: sisa('promoMerchant'), tanpaRincian: sisa('tanpaRincian'),
+      })
+    }
     acc.foodAppsTanpaPlatform += n(r.foodAppsTanpaPlatform)
     acc.kasir += n(r.kasir)
   }

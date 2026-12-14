@@ -616,6 +616,7 @@ async function hitungPnlMitra(
 
       if (MARKETPLACE_PLATFORMS.has(plat)) {
         catatPotonganPlatform(accPotongan, plat as 'gofood' | 'grabfood' | 'shopeefood' | 'tiktokgo', {
+          tanggal: row.sales_date,
           omzet: gross,
           orderCount: count,
           komisi: platformFee,

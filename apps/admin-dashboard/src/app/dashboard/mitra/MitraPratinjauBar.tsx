@@ -10,6 +10,7 @@ const HALAMAN = [
   { href: '/dashboard/mitra/transfer', label: 'Transfer Bagi Hasil' },
   { href: '/dashboard/mitra/tim', label: 'Tim Outlet' },
   { href: '/dashboard/mitra/saran', label: 'Saran & Kritik' },
+  { href: '/dashboard/mitra/panduan', label: 'Panduan & FAQ' },
 ]
 
 /**

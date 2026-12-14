@@ -55,6 +55,14 @@ const dasar: ComponentProps<typeof MitraDashboardView> = {
   roiOutletKey: CISEENG, lastUpdated: '2026-10-12T00:00:00Z',
 }
 
+// Meniru promise prop dari React Flight di browser: turunan Promise.prototype, tetapi
+// `then` tidak mengembalikan promise baru — sehingga `.catch()` menghasilkan undefined.
+function janjiFlight<T>(nilai: T): Promise<T> {
+  const p = Object.create(Promise.prototype)
+  p.then = (res?: (v: T) => unknown) => { queueMicrotask(() => res?.(nilai)) }
+  return p
+}
+
 describe('muat awal dashboard mitra', () => {
   it('Laba Rugi & ROI dari server dipakai langsung — browser tidak memanggil ulang', async () => {
     vi.mocked(getMitraRoiStats).mockClear()
@@ -107,6 +115,21 @@ describe('muat awal dashboard mitra', () => {
     rerender(ui(new Promise(() => {})))
     await new Promise(r => setTimeout(r, 50))
     expect(container.textContent).toContain('2.010.408')
+  })
+
+  it('promise ala React Flight (then tanpa nilai balik) tetap terbaca — tanpa server action', async () => {
+    const pnl = await (getMitraComprehensivePnl as any)()
+    vi.mocked(getMitraRoiStats).mockClear()
+    vi.mocked(getMitraComprehensivePnl).mockClear()
+    const { container } = render(
+      <MitraOutletProvider profile={profil} outlets={outlets}>
+        <MitraDashboardView {...dasar} pnlAwal={janjiFlight(pnl)} roiAwal={janjiFlight(roiServer)} />
+      </MitraOutletProvider>
+    )
+    await waitFor(() => expect(container.textContent).toContain('2.010.408'))
+    await new Promise(r => setTimeout(r, 50))
+    expect(getMitraComprehensivePnl).not.toHaveBeenCalled()
+    expect(getMitraRoiStats).not.toHaveBeenCalled()
   })
 
   it('janji server gagal (null) → browser mengambil sendiri', async () => {

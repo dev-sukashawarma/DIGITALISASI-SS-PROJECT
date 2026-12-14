@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef, useTransition } from 'react'
+import { useState, useEffect, useTransition } from 'react'
 import CountUp from 'react-countup'
 import { 
   TrendingUp, 
@@ -96,15 +96,15 @@ export function MitraDashboardView({
   // outlet yang SAMA dengan yang dipakai server — bukan diturunkan ulang di sini).
   const ssrOutlet: string = roiOutletKey ?? (allowedOutletIds.length === 1 ? allowedOutletIds[0] : 'all')
   const outletSamaDenganServer = (selectedOutletId || 'all') === ssrOutlet
-  // Tiap promise dari server dipakai SEKALI: refresh realtime & ganti outlet tetap
-  // mengambil ulang lewat server action. Navigasi filter membawa promise baru.
-  const pnlAwalTerpakai = useRef<unknown>(null)
-  const roiAwalTerpakai = useRef<unknown>(null)
+  // Promise dari server dipakai SETIAP kali outlet terpilih = outlet server: isinya untuk
+  // filter yang sama, jadi aman dipakai ulang bila effect berjalan lagi (dulu ditandai
+  // "terpakai" sehingga effect yang berjalan ulang saat promise belum selesai jatuh ke
+  // server action — Laba Rugi & ROI dihitung dua kali di setiap muat halaman).
+  // Navigasi filter & refresh realtime (router.refresh) membawa promise baru.
 
   const [isBiodataOpen, setIsBiodataOpen] = useState(false)
   const [pnlData, setPnlData] = useState<ComprehensiveMitraPnl | null>(null)
   const [isPnlLoading, setIsPnlLoading] = useState(true)
-  const [refreshCount, setRefreshCount] = useState(0)
   // Periode yang ditampilkan: periode utama, pembanding (▲▼%), dan tren
   // bulanan (filter 1 hari → seluruh bulan itu).
   const mitraRange = (() => {
@@ -127,7 +127,8 @@ export function MitraDashboardView({
     relevantFrom: mitraRange?.from ?? '0000-01-01',
     relevantTo: mitraRange?.to ?? '9999-12-31',
     alwaysRefreshOnToday: true,
-    onRefresh: () => setRefreshCount((c) => c + 1),
+    // router.refresh() di dalam hook sudah membawa pnlAwal & roiAwal baru dari server;
+    // dulu ditambah hitung ulang lewat server action → satu order = 2–3x hitungan.
   })
 
   // ROI & Investment Stats
@@ -186,8 +187,7 @@ export function MitraDashboardView({
       }
       try {
         let stats: RoiServer | null = null
-        if (roiAwal && roiAwalTerpakai.current !== roiAwal && outletSamaDenganServer) {
-          roiAwalTerpakai.current = roiAwal
+        if (roiAwal && outletSamaDenganServer) {
           const dariServer = await roiAwal.catch(() => null)
           if (dariServer && dariServer.ok !== false) stats = dariServer
         }
@@ -209,7 +209,7 @@ export function MitraDashboardView({
     }
     loadStats()
     return () => { active = false }
-  }, [selectedOutletId, allowedKey, refreshCount, roiAwal])
+  }, [selectedOutletId, allowedKey, roiAwal])
 
   // Load Dynamic Comprehensive P&L
   useEffect(() => {
@@ -219,8 +219,7 @@ export function MitraDashboardView({
       try {
         if (allowedOutletIds.length === 0) return
         let res: ComprehensiveMitraPnl | null = null
-        if (pnlAwal && pnlAwalTerpakai.current !== pnlAwal && outletSamaDenganServer) {
-          pnlAwalTerpakai.current = pnlAwal
+        if (pnlAwal && outletSamaDenganServer) {
           res = await pnlAwal.catch(() => null)
         }
         res ??= await getMitraComprehensivePnl(
@@ -239,7 +238,7 @@ export function MitraDashboardView({
     }
     loadPnl()
     return () => { active = false }
-  }, [selectedOutletId, currentFilter, allowedKey, refreshCount, pnlAwal])
+  }, [selectedOutletId, currentFilter, allowedKey, pnlAwal])
 
   // Hitung Nilai Investasi
   const currentInvestasi = selectedOutletId && selectedOutletId !== 'all' 

@@ -72,6 +72,29 @@ describe('muat awal dashboard mitra', () => {
     expect(getMitraRoiStats).not.toHaveBeenCalled()
   })
 
+  it('render ulang sebelum/sesudah janji selesai tetap memakai janji yang sama — tanpa server action', async () => {
+    const pnl = await (getMitraComprehensivePnl as any)()
+    vi.mocked(getMitraRoiStats).mockClear()
+    vi.mocked(getMitraComprehensivePnl).mockClear()
+    let lepas!: (v: any) => void
+    const pnlAwal = new Promise<any>(r => { lepas = r })
+    const roiAwal = Promise.resolve(roiServer)
+    const ui = (filter: any) => (
+      <MitraOutletProvider profile={profil} outlets={outlets}>
+        <MitraDashboardView {...dasar} currentFilter={filter} pnlAwal={pnlAwal} roiAwal={roiAwal} />
+      </MitraOutletProvider>
+    )
+    const { rerender } = render(ui({ ...dasar.currentFilter }))
+    // Objek filter baru (nilai sama) memicu effect berjalan ulang saat janji belum selesai.
+    rerender(ui({ ...dasar.currentFilter }))
+    lepas(pnl)
+    await waitFor(() => expect(screen.getByText(/Laba Rugi Operasional \(MITRA CISEENG\)/)).toBeInTheDocument())
+    rerender(ui({ ...dasar.currentFilter }))
+    await new Promise(r => setTimeout(r, 50))
+    expect(getMitraComprehensivePnl).not.toHaveBeenCalled()
+    expect(getMitraRoiStats).not.toHaveBeenCalled()
+  })
+
   it('janji server gagal (null) → browser mengambil sendiri', async () => {
     vi.mocked(getMitraRoiStats).mockClear()
     vi.mocked(getMitraComprehensivePnl).mockClear()

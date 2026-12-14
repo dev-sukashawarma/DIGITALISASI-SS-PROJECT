@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import type { ComponentProps } from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 import { MitraOutletProvider } from './MitraOutletContext'
 import { MitraPratinjauBar } from './MitraPratinjauBar'
@@ -47,13 +48,10 @@ vi.mock('@/lib/supabase', () => {
 
 const profil = { id: 'profil-ciseeng', user_id: 'user-ciseeng', nama_mitra: 'Mitra Ciseeng', outlet_ids: [CISEENG], bank_name: 'BCA', bank_account_number: '123', bank_account_holder: 'Mitra', status: 'aktif' }
 const outlets = [{ id: CISEENG, name: 'MITRA CISEENG' }]
-const propsView = {
-  mitra: profil, outlets, investasiMap: { [CISEENG]: 200000000 }, curKpiRows: [], prevKpiRows: [], trendKpiRows: [],
-  trendFilter: { from: '2026-09-01', to: '2026-09-30', outletId: 'all', source: 'all' }, hourlyRows: [],
+const propsView: ComponentProps<typeof MitraDashboardView> = {
+  mitra: profil, outlets, investasiMap: { [CISEENG]: 200000000 }, trendKpiRows: [],
   currentFilter: { from: '2026-09-01', to: '2026-09-30', outletId: 'all', source: 'all' },
-  topMenus: [], recentOrders: [], initialTransfers: [], initialStaff: [], initialSuggestions: [],
-  initialRoiStats: { roi: 28.7, bepPercentage: 28.7, totalProfitKumulatif: 57466426, systemProfitMitra: 4243082, historisProfitMitra: 53223344 },
-  lastUpdated: '2026-10-12T00:00:00Z', isCached: false,
+  lastUpdated: '2026-10-12T00:00:00Z',
 }
 const daftarMitra = [{ id: 'profil-pamulang', nama: 'Bpk. Abdullah', jumlahOutlet: 1 }, { id: 'profil-ciseeng', nama: 'Mitra Ciseeng', jumlahOutlet: 1 }]
 

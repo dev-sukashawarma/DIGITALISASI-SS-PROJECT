@@ -220,6 +220,13 @@ async function hitungPnlMitra(
   const prevMonthRange = monthRange(prevYear, prevMonth)
   const shouldFetchRollover = overlap.isCurrentMonth && overlap.overlapDays > 0
 
+  // Ringkasan payroll HR (±0,8 dtk) tidak bergantung pada query lain — dulu baru dimulai
+  // setelah semua query di bawah selesai. Galat tetap dilempar saat di-await nanti.
+  const payrollHrAwal = filter.from >= PAYROLL_HR_DASHBOARD_MITRA_SEJAK
+    ? hitungRingkasanPayrollHr({ from: filter.from, to: filter.to, outletId: 'ALL_OUTLETS' })
+    : null
+  payrollHrAwal?.catch(() => {})
+
   // 2. Fetch all Profile, Outlets, Investments, Transfers, Expenses, Waste, Payroll, Bonuses, and RPC Orders Summary in parallel
   const [
     profileRes,
@@ -229,7 +236,6 @@ async function hitungPnlMitra(
     pettyExpensesRes,
     monthlyExpensesRes,
     wasteRowsRes,
-    rpcRes,
     settlementsRes,
     payrollRes,
     staffRes,
@@ -294,11 +300,6 @@ async function hitungPnlMitra(
         }
       }
       return { data }
-    }),
-    supabase.rpc('get_mitra_orders_summary', {
-      p_outlet_ids: targetOutletIds,
-      p_from: fromStart.toISOString(),
-      p_to: toEnd.toISOString()
     }),
     // Semua rekonsiliasi platform settlement (GoFood, GrabFood, ShopeeFood, TikTok Go)
     // untuk komisi platform (platform fee) & rekonsiliasi promo merchant
@@ -456,10 +457,18 @@ async function hitungPnlMitra(
     .filter((e: any) => !adalahHppKolMarcomDisembunyikan(e))
     .filter((e: any) => !adalahOpexCabangNolOktober2026(e))
   let wasteRows = wasteRowsRes.data || []
-  const { data: rpcData, error: rpcError } = rpcRes
   let settlements = (settlementsRes as any)?.data || []
   let salesDailyRows = (salesDailyRes as any)?.data || []
   const hppRows = Array.isArray(hppRowsRes) ? hppRowsRes : []
+  // get_mitra_orders_summary (±1,4 dtk, query terberat di sini) hanya dipakai sebagai
+  // cadangan HPP bila fetchHppRows kosong — dulu selalu ikut diambil dan dibuang.
+  const { data: rpcData, error: rpcError } = hppRows.length > 0
+    ? { data: null as any[] | null, error: null }
+    : await supabase.rpc('get_mitra_orders_summary', {
+        p_outlet_ids: targetOutletIds,
+        p_from: fromStart.toISOString(),
+        p_to: toEnd.toISOString()
+      })
 
   // 3b. Cutoff Date Enforcement (Peralihan cabang internal ke kemitraan)
   // Transaksi pengeluaran & waste sebelum tanggal_mulai outlet tidak boleh dibebankan ke mitra.
@@ -1128,8 +1137,8 @@ async function hitungPnlMitra(
   // angka yang sama. Berlaku mulai Oktober 2026; bila HR belum punya slip untuk
   // rentang ini, angka mesin prorata tetap dipakai.
   let barisOpex = prorataResult.rows
-  if (filter.from >= PAYROLL_HR_DASHBOARD_MITRA_SEJAK) {
-    const hrRingkasan = await hitungRingkasanPayrollHr({ from: filter.from, to: filter.to, outletId: 'ALL_OUTLETS' })
+  if (payrollHrAwal) {
+    const hrRingkasan = await payrollHrAwal
     barisOpex = gantiPayrollDenganHr(barisOpex, barisPayrollDariHr({ hr: hrRingkasan, from: filter.from, to: filter.to }))
   }
 

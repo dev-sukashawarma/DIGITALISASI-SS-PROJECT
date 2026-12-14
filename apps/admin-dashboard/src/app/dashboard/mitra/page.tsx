@@ -1,9 +1,9 @@
 import { cookies } from 'next/headers'
 import { createSupabaseServerClient, getVerifiedUserId } from '@suka/auth'
-import { presetRange, previousRange, monthRange } from '@/lib/period'
+import { presetRange, monthRange } from '@/lib/period'
 import { getOwnerDashboardData } from '@/app/actions/ownerDashboard'
-import { getAggregatedMenuSales } from '@/app/actions/menuSales'
 import { getMitraRoiStats } from '@/app/actions/mitraRoi'
+import { getMitraComprehensivePnl } from '@/app/actions/mitraPnl'
 import { MitraDashboardView } from './MitraDashboardView'
 import { createServiceClient } from '@/lib/supabase/server'
 import { COOKIE_PRATINJAU_MITRA, pilihProfilPratinjau } from '@/lib/mitraPratinjau'
@@ -98,30 +98,17 @@ export default async function MitraDashboardPage({ searchParams }: { searchParam
     }
   }
   
-  // 2. Fetch outlets
+  // 2 & 3. Outlet dan investasi tidak saling bergantung — diambil bersamaan.
   const outletIds: string[] = profile.outlet_ids || []
   let outlets: any[] = []
-  if (outletIds.length > 0) {
-    const { data: out } = await db
-      .from('outlets')
-      .select('*')
-      .in('id', outletIds)
-    outlets = out || []
-  }
-  
-  // 3. Fetch investasi
   const investasiMap: Record<string, number> = {}
   if (outletIds.length > 0) {
-    const { data: inv } = await db
-      .from('mitra_investments')
-      .select('outlet_id, nilai_investasi')
-      .in('outlet_id', outletIds)
-      
-    if (inv) {
-      inv.forEach(i => {
-        investasiMap[i.outlet_id] = Number(i.nilai_investasi)
-      })
-    }
+    const [{ data: out }, { data: inv }] = await Promise.all([
+      db.from('outlets').select('*').in('id', outletIds),
+      db.from('mitra_investments').select('outlet_id, nilai_investasi').in('outlet_id', outletIds),
+    ])
+    outlets = out || []
+    for (const i of inv || []) investasiMap[i.outlet_id] = Number(i.nilai_investasi)
   }
   
   // 4. Hitung trend / omzet menggunakan preset bulan berjalan (MTD) agar mitra langsung melihat gambaran utuh, bukan fluktuasi 1 hari
@@ -133,11 +120,9 @@ export default async function MitraDashboardPage({ searchParams }: { searchParam
     source: 'all'
   }
   
-  const prevFilter: PeriodFilterValue = {
-    ...curFilter,
-    ...previousRange({ from: curFilter.from, to: curFilter.to })
-  }
 
+  // Tren harian: rentang lebih dari 1 hari = periode utama (tak perlu diambil dua kali);
+  // filter 1 hari = seluruh bulan itu.
   let trendFilter = { ...curFilter }
   const trendSamaDenganCur = !(curFilter.from === curFilter.to && curFilter.from)
   if (!trendSamaDenganCur) {
@@ -146,39 +131,31 @@ export default async function MitraDashboardPage({ searchParams }: { searchParam
     trendFilter = { ...curFilter, from: mRange.from, to: mRange.to }
   }
 
-  // Outlet yang dipakai menghitung ROI di server. Dikirim ke view supaya angka
-  // ini hanya dipakai bila outlet terpilih di browser sama persis.
+  // Outlet yang dipakai server menghitung Laba Rugi & ROI. Dikirim ke view supaya
+  // hasil ini hanya dipakai bila outlet terpilih di browser sama persis.
   const roiOutletKey = outletIds.length === 1 ? outletIds[0] : 'all'
 
-  // Fetch current data, previous data, trend data, top menus, and ROI stats in parallel
-  const [curData, prevData, trendDataTerpisah, topMenus, initialRoiData] = await Promise.all([
+  // Laba Rugi & ROI (paling berat) DIMULAI sekarang tetapi TIDAK ditunggu: promise-nya
+  // dialirkan ke browser, jadi halaman tampil begitu data tren siap. Dulu keduanya baru
+  // diminta browser setelah halaman selesai dirender (antre ±6 dtk di belakang SSR).
+  // Gagal → null / ok:false, dan view mengambil ulang lewat server action.
+  const pnlAwal = outletIds.length > 0
+    ? getMitraComprehensivePnl(curFilter, roiOutletKey, outletIds).catch((err) => {
+        console.error('[MitraDashboardPage] Laba Rugi awal gagal:', err)
+        return null
+      })
+    : Promise.resolve(null)
+  const roiAwal = outletIds.length > 0
+    ? getMitraRoiStats(roiOutletKey, outletIds).then(r => ({ ...r, ok: true })).catch(() => ({
+        ok: false, roi: 0, bepPercentage: 0, totalProfitKumulatif: 0, systemProfitMitra: 0, historisProfitMitra: 0,
+      }))
+    : Promise.resolve({ ok: true, roi: 0, bepPercentage: 0, totalProfitKumulatif: 0, systemProfitMitra: 0, historisProfitMitra: 0 })
+
+  // Periode pembanding & menu terlaris dulu ikut diambil di sini (±9 dan ±11 dtk tanpa
+  // cache) padahal tidak pernah dirender MitraDashboardView — dihapus.
+  const [curData, trendDataTerpisah] = await Promise.all([
     getOwnerDashboardData(curFilter, outlets),
-    getOwnerDashboardData(prevFilter, outlets),
-    // Rentang lebih dari 1 hari: tren = periode utama, tak perlu diambil dua kali.
     trendSamaDenganCur ? null : getOwnerDashboardData(trendFilter, outlets),
-    // 'all' = seluruh outlet yang boleh diakses mitra ini (view menu_sales_scoped
-    // sudah dibatasi accessible_outlet_ids()). Dulu terkunci ke outletIds[0],
-    // jadi mitra multi-outlet selalu melihat menu outlet pertama saja.
-    // Pergantian outlet di dropdown ditangani ulang di sisi klien.
-    getAggregatedMenuSales({ ...curFilter, outletId: 'all' }),
-    outletIds.length > 0 
-      ? getMitraRoiStats(roiOutletKey, outletIds).then(r => ({ ...r, ok: true })).catch(() => ({ 
-          ok: false,
-          roi: 0, 
-          bepPercentage: 0,
-          totalProfitKumulatif: 0,
-          systemProfitMitra: 0,
-          historisProfitMitra: 0,
-          nilaiInvestasi: 0
-        }))
-      : Promise.resolve({ 
-          roi: 0, 
-          bepPercentage: 0,
-          totalProfitKumulatif: 0,
-          systemProfitMitra: 0,
-          historisProfitMitra: 0,
-          nilaiInvestasi: 0
-        })
   ])
   
   const trendData = trendDataTerpisah ?? curData
@@ -197,17 +174,12 @@ export default async function MitraDashboardPage({ searchParams }: { searchParam
       mitra={profile} 
       outlets={outlets} 
       investasiMap={investasiMap}
-      curKpiRows={hanyaOutletMitra(curData.kpiRows)}
-      prevKpiRows={hanyaOutletMitra(prevData.kpiRows)}
       trendKpiRows={hanyaOutletMitra(trendData.kpiRows)}
-      trendFilter={trendFilter}
-      hourlyRows={curData.hourlyRows}
       currentFilter={curFilter}
-      topMenus={topMenus}
-      initialRoiStats={initialRoiData}
+      pnlAwal={pnlAwal}
+      roiAwal={roiAwal}
       roiOutletKey={roiOutletKey}
       lastUpdated={curData.fetchedAt}
-      isCached={curData.isCached}
     />
   )
 }

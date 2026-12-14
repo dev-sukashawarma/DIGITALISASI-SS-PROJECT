@@ -26,6 +26,15 @@ import { getMitraComprehensivePnl, type ComprehensiveMitraPnl } from '@/app/acti
 import { MitraBiodataModal } from './MitraBiodataModal'
 import { MitraProfitLossSection } from './MitraProfitLossSection'
 
+type RoiServer = {
+  ok?: boolean
+  roi: number
+  bepPercentage: number
+  totalProfitKumulatif: number
+  systemProfitMitra: number
+  historisProfitMitra: number
+}
+
 const RevenueTrendChart = dynamic(
   () => import('@/components/RevenueTrendChart').then((m) => m.RevenueTrendChart),
   { ssr: false, loading: () => <div className="h-64 bg-white rounded-2xl border border-suka-gray-200 animate-pulse" /> }
@@ -55,21 +64,26 @@ export function MitraDashboardView({
   mitra, 
   outlets = [],
   investasiMap = {},
-  curKpiRows: _curKpiRows = [],
-  prevKpiRows: _prevKpiRows = [],
   trendKpiRows = [],
   currentFilter,
-  topMenus: _topMenus = [],
-  initialRoiStats = { 
-    roi: 0, 
-    bepPercentage: 0, 
-    totalProfitKumulatif: 0, 
-    systemProfitMitra: 0, 
-    historisProfitMitra: 0 
-  },
+  // Laba Rugi & ROI mulai dihitung server bersamaan dengan render halaman dan
+  // dialirkan ke sini sebagai promise — tidak lagi menunggu halaman tampil lalu
+  // diminta ulang dari browser. null / ok:false = gagal → browser mengambil sendiri.
+  pnlAwal,
+  roiAwal,
   roiOutletKey,
   lastUpdated,
-}: any) {
+}: {
+  mitra: any
+  outlets?: any[]
+  investasiMap?: Record<string, number>
+  trendKpiRows?: any[]
+  currentFilter: PeriodFilterValue
+  pnlAwal?: Promise<ComprehensiveMitraPnl | null>
+  roiAwal?: Promise<RoiServer>
+  roiOutletKey?: string
+  lastUpdated?: string
+}) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const { selectedOutletId, setSelectedOutletId } = useMitraOutlet()
@@ -78,13 +92,14 @@ export function MitraDashboardView({
   // Kunci stabil: prop `outlets` adalah array baru tiap navigasi, jadi memakainya
   // langsung sebagai dependensi membuat ROI & P&L diambil ulang tanpa perlu.
   const allowedKey = allowedOutletIds.join(',')
-  // Outlet yang dipakai SSR menghitung initialRoiStats (dikirim page.tsx dari daftar
+  // Outlet yang dipakai server menghitung pnlAwal & roiAwal (dikirim page.tsx dari daftar
   // outlet yang SAMA dengan yang dipakai server — bukan diturunkan ulang di sini).
-  const ssrRoiOutlet: string = roiOutletKey ?? (allowedOutletIds.length === 1 ? allowedOutletIds[0] : 'all')
-  // Angka SSR hanya boleh dipakai bila perhitungannya berhasil (bukan nol pengganti
-  // galat) dan untuk outlet yang sedang dipilih.
-  const ssrRoiBerlaku = initialRoiStats?.ok !== false && (selectedOutletId || 'all') === ssrRoiOutlet
-  const roiDariSsrBelumDipakai = useRef(true)
+  const ssrOutlet: string = roiOutletKey ?? (allowedOutletIds.length === 1 ? allowedOutletIds[0] : 'all')
+  const outletSamaDenganServer = (selectedOutletId || 'all') === ssrOutlet
+  // Tiap promise dari server dipakai SEKALI: refresh realtime & ganti outlet tetap
+  // mengambil ulang lewat server action. Navigasi filter membawa promise baru.
+  const pnlAwalTerpakai = useRef<unknown>(null)
+  const roiAwalTerpakai = useRef<unknown>(null)
 
   const [isBiodataOpen, setIsBiodataOpen] = useState(false)
   const [pnlData, setPnlData] = useState<ComprehensiveMitraPnl | null>(null)
@@ -124,38 +139,14 @@ export function MitraDashboardView({
     historisProfitMitra: number
     loading: boolean 
   }>({
-    roi: initialRoiStats?.roi || 0,
-    bepPercentage: initialRoiStats?.bepPercentage || 0,
-    totalProfitKumulatif: initialRoiStats?.totalProfitKumulatif || 0,
-    systemProfitMitra: initialRoiStats?.systemProfitMitra || 0,
-    historisProfitMitra: initialRoiStats?.historisProfitMitra || 0,
-    loading: false
+    roi: 0,
+    bepPercentage: 0,
+    totalProfitKumulatif: 0,
+    systemProfitMitra: 0,
+    historisProfitMitra: 0,
+    loading: true
   })
   const [isFilterNavigating, setIsFilterNavigating] = useState(false)
-
-  // Sinkronisasi bila initialRoiStats berubah dari server
-  useEffect(() => {
-    // Server selalu menghitung ROI untuk ssrRoiOutlet. Kalau browser sedang menampilkan
-    // outlet lain, menyalin angka ini akan menimpa ROI outlet itu dengan angka
-    // "semua outlet" setiap kali filter tanggal diganti.
-    if (initialRoiStats && ssrRoiBerlaku) {
-      setRoiStats(prev => ({
-        ...prev,
-        roi: initialRoiStats.roi ?? prev.roi,
-        bepPercentage: initialRoiStats.bepPercentage ?? prev.bepPercentage,
-        totalProfitKumulatif: initialRoiStats.totalProfitKumulatif ?? prev.totalProfitKumulatif,
-        systemProfitMitra: initialRoiStats.systemProfitMitra ?? prev.systemProfitMitra,
-        historisProfitMitra: initialRoiStats.historisProfitMitra ?? prev.historisProfitMitra,
-      }))
-    }
-  }, [
-    initialRoiStats?.roi, 
-    initialRoiStats?.bepPercentage, 
-    initialRoiStats?.totalProfitKumulatif, 
-    initialRoiStats?.systemProfitMitra, 
-    initialRoiStats?.historisProfitMitra,
-    ssrRoiBerlaku
-  ])
 
   // Reset navigasi filter bila currentFilter props dari server sudah berubah atau transition selesai
   useEffect(() => {
@@ -189,15 +180,18 @@ export function MitraDashboardView({
   useEffect(() => {
     let active = true
     async function loadStats() {
-      if (allowedOutletIds.length === 0) return
-      // Mount pertama: angka sudah datang dari SSR untuk outlet yang sama — jangan
-      // ambil ulang. Ganti outlet atau refresh realtime tetap memicu pengambilan.
-      if (roiDariSsrBelumDipakai.current) {
-        roiDariSsrBelumDipakai.current = false
-        if (refreshCount === 0 && ssrRoiBerlaku) return
+      if (allowedOutletIds.length === 0) {
+        setRoiStats(prev => ({ ...prev, loading: false }))
+        return
       }
       try {
-        const stats = await getMitraRoiStats(selectedOutletId || 'all', allowedOutletIds)
+        let stats: RoiServer | null = null
+        if (roiAwal && roiAwalTerpakai.current !== roiAwal && outletSamaDenganServer) {
+          roiAwalTerpakai.current = roiAwal
+          const dariServer = await roiAwal.catch(() => null)
+          if (dariServer && dariServer.ok !== false) stats = dariServer
+        }
+        stats ??= await getMitraRoiStats(selectedOutletId || 'all', allowedOutletIds)
         if (active) {
           setRoiStats({ 
             roi: stats.roi, 
@@ -215,7 +209,7 @@ export function MitraDashboardView({
     }
     loadStats()
     return () => { active = false }
-  }, [selectedOutletId, allowedKey, refreshCount])
+  }, [selectedOutletId, allowedKey, refreshCount, roiAwal])
 
   // Load Dynamic Comprehensive P&L
   useEffect(() => {
@@ -224,7 +218,12 @@ export function MitraDashboardView({
       setIsPnlLoading(true)
       try {
         if (allowedOutletIds.length === 0) return
-        const res = await getMitraComprehensivePnl(
+        let res: ComprehensiveMitraPnl | null = null
+        if (pnlAwal && pnlAwalTerpakai.current !== pnlAwal && outletSamaDenganServer) {
+          pnlAwalTerpakai.current = pnlAwal
+          res = await pnlAwal.catch(() => null)
+        }
+        res ??= await getMitraComprehensivePnl(
           currentFilter,
           selectedOutletId || 'all',
           allowedOutletIds
@@ -240,7 +239,7 @@ export function MitraDashboardView({
     }
     loadPnl()
     return () => { active = false }
-  }, [selectedOutletId, currentFilter, allowedKey, refreshCount])
+  }, [selectedOutletId, currentFilter, allowedKey, refreshCount, pnlAwal])
 
   // Hitung Nilai Investasi
   const currentInvestasi = selectedOutletId && selectedOutletId !== 'all' 

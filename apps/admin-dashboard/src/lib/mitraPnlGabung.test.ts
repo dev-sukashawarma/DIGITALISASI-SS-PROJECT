@@ -84,6 +84,25 @@ describe('gabungkanPnlMitra', () => {
     expect(g.investment).toBe(okt.investment)
   })
 
+  it('menjumlahkan rincian potongan dan bagian closing jadi tidak terinci', () => {
+    const g = gabungkanPnlMitra([
+      { ...sep, rincianPotongan: { platforms: [], foodAppsTanpaPlatform: 100, kasir: 0, selisih: 0, total: 100 } },
+      {
+        ...okt,
+        rincianPotongan: {
+          platforms: [{ platform: 'gofood', omzet: 300, orderCount: 3, komisi: 30, promoMerchant: 10, tanpaRincian: 0, total: 40 }],
+          foodAppsTanpaPlatform: 0, kasir: 0, selisih: 0, total: 40,
+        },
+      },
+    ])
+    expect(g.rincianPotongan?.foodAppsTanpaPlatform).toBe(100)
+    expect(g.rincianPotongan?.platforms[0].total).toBe(40)
+    expect(g.rincianPotongan?.platforms[0].komisi).toBe(30)
+    expect(g.rincianPotongan?.total).toBe(140)
+    expect(g.rincianPotongan?.total).toBe(g.summary.totalDeductions)
+    expect(g.rincianPotongan?.selisih).toBe(0)
+  })
+
   it('rugi ditangguhkan tiap potongan dipertahankan berdampingan, tidak dinetting', () => {
     const r1 = { outletId: 'x', outletName: 'MITRA UJI', netProfit: -500, from: '2026-09-01', to: '2026-09-30' }
     const r2 = { outletId: 'x', outletName: 'MITRA UJI', netProfit: -200, from: '2026-10-01', to: '2026-10-12' }

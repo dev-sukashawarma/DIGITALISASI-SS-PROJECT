@@ -377,21 +377,24 @@ export function MitraProfitLossSection({
           {!isClosingFinal && (
             <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-950 flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <div className="space-y-1 leading-relaxed">
-                <p className="font-semibold">
-                  Angka pada periode berjalan masih bersifat estimasi sementara (belum tutup buku bulanan).
-                </p>
+              <div className="space-y-1.5 leading-relaxed">
+                <p className="font-semibold">Ini angka sementara, belum final.</p>
                 <p className="text-amber-900/80">
-                  Nilai laba bersih dapat berubah setelah rekonsiliasi settlement platform, masuknya tagihan utilitas bulanan (PLN, internet, promosi), dan finalisasi slip gaji HR di akhir bulan.
+                  Laba bersih masih bisa naik atau turun sampai tutup buku akhir bulan, karena:
                 </p>
+                <ul className="list-disc pl-4 space-y-0.5 text-amber-900/80">
+                  <li>laporan potongan dari aplikasi online (GoFood, Grab, Shopee, TikTok) kadang masuk terlambat,</li>
+                  <li>tagihan bulanan (listrik, internet, promosi) belum semua tercatat,</li>
+                  <li>gaji baru dihitung final di akhir bulan.</li>
+                </ul>
                 {missingSettlements.length > 0 && (
                   <p className="text-amber-900 font-medium">
-                    Settlement platform belum lengkap untuk {missingSettlements.length} entri harian (contoh:{' '}
+                    Belum masuk: laporan{' '}
                     {missingSettlements
                       .slice(0, 3)
-                      .map(m => `${formatPlatformLabel(m.platform)} ${formatDate(m.date)}`)
+                      .map(m => `${formatPlatformLabel(m.platform)} tanggal ${formatDate(m.date)}`)
                       .join(', ')}
-                    {missingSettlements.length > 3 ? `, +${missingSettlements.length - 3} lainnya` : ''}).
+                    {missingSettlements.length > 3 ? ` dan ${missingSettlements.length - 3} lainnya` : ''}.
                   </p>
                 )}
               </div>

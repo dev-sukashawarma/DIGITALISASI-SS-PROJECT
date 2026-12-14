@@ -73,17 +73,17 @@
   export function gabungRincianPotongan(xs: (RincianPotongan | undefined)[], totalDeductions: number): RincianPotongan
   ```
 
-- [ ] **Step 1: Tulis tes gagal** — `describe('rincianPotongan')`:
+- [x] **Step 1: Tulis tes gagal** — `describe('rincianPotongan')`:
   - `menjumlah komisi & promo per platform`: catat gofood `{omzet:1_000_000, orderCount:20, komisi:200_000, promoMerchant:50_000}` dua kali → `platforms[0]` = `{platform:'gofood', omzet:2_000_000, orderCount:40, komisi:400_000, promoMerchant:100_000, tanpaRincian:0, total:500_000}`.
   - `urutan tetap & platform kosong disembunyikan`: catat tiktokgo lalu gofood, shopeefood semua 0 → `platforms.map(p=>p.platform)` = `['gofood','tiktokgo']`.
   - `selisih menutup total`: gofood total 500_000, kasir 30_000, `selesaikan(acc, 600_000)` → `selisih === 70_000`, `total === 600_000`.
   - `invarian`: untuk input di atas `Σplatforms.total + foodAppsTanpaPlatform + kasir + selisih === total`.
   - `gabung dua potongan periode`: gabung hasil {gofood 500k, kasir 30k, total 530k} dan {foodAppsTanpaPlatform 900k, total 900k} dengan total 1_430_000 → gofood.total 500_000, foodAppsTanpaPlatform 900_000, selisih 0.
   - `gabung dengan undefined` (potongan lama tanpa field): `gabungRincianPotongan([undefined, r], 2_000)` dengan r.total 1_000 → `selisih === 1_000`.
-- [ ] **Step 2: Jalankan, pastikan gagal** — `./node_modules/.bin/vitest run src/lib/mitra/rincianPotongan.test.ts` → FAIL "Cannot find module".
-- [ ] **Step 3: Implementasi** sesuai Interfaces; `selisih = totalDeductions − (Σtotal + foodAppsTanpaPlatform + kasir)`, tanpa pembulatan.
-- [ ] **Step 4: Jalankan tes** → PASS.
-- [ ] **Step 5: Commit** — `feat(admin-dashboard): akumulator rincian potongan per aplikasi mitra`.
+- [x] **Step 2: Jalankan, pastikan gagal** — `./node_modules/.bin/vitest run src/lib/mitra/rincianPotongan.test.ts` → FAIL "Cannot find module".
+- [x] **Step 3: Implementasi** sesuai Interfaces; `selisih = totalDeductions − (Σtotal + foodAppsTanpaPlatform + kasir)`, tanpa pembulatan.
+- [x] **Step 4: Jalankan tes** → PASS.
+- [x] **Step 5: Commit** — `feat(admin-dashboard): akumulator rincian potongan per aplikasi mitra`.
 
 ---
 
@@ -98,18 +98,18 @@
 - Consumes: semua fungsi Task 1.
 - Produces: `ComprehensiveMitraPnl.rincianPotongan?: RincianPotongan` (re-export tipe dari `@/lib/mitra/rincianPotongan`, BUKAN dari berkas `'use server'` — lihat gotcha CLAUDE.md).
 
-- [ ] **Step 1: Tes gagal di `mitraPnlGabung.test.ts`** — `it('menjumlahkan rincian potongan dan bagian closing jadi tidak terinci')`: potongan `sep` diberi `rincianPotongan` `{platforms:[], foodAppsTanpaPlatform:100, kasir:0, selisih:0, total:100}`, `okt` diberi gofood total 40 (`komisi 30, promoMerchant 10`); hasil gabung → `rincianPotongan.foodAppsTanpaPlatform === 100`, `platforms[0].total === 40`, `total === 140 === summary.totalDeductions`.
-- [ ] **Step 2: Jalankan** `./node_modules/.bin/vitest run src/lib/mitraPnlGabung.test.ts` → FAIL.
-- [ ] **Step 3: `gabungkanPnlMitra`** menambah `rincianPotongan: gabungRincianPotongan(bagian.map(b => b.rincianPotongan), totalDeductions)`.
-- [ ] **Step 4: Isi di `hitungPnlMitra`** — satu `acc = buatAkumulatorPotongan()`:
+- [x] **Step 1: Tes gagal di `mitraPnlGabung.test.ts`** — `it('menjumlahkan rincian potongan dan bagian closing jadi tidak terinci')`: potongan `sep` diberi `rincianPotongan` `{platforms:[], foodAppsTanpaPlatform:100, kasir:0, selisih:0, total:100}`, `okt` diberi gofood total 40 (`komisi 30, promoMerchant 10`); hasil gabung → `rincianPotongan.foodAppsTanpaPlatform === 100`, `platforms[0].total === 40`, `total === 140 === summary.totalDeductions`.
+- [x] **Step 2: Jalankan** `./node_modules/.bin/vitest run src/lib/mitraPnlGabung.test.ts` → FAIL.
+- [x] **Step 3: `gabungkanPnlMitra`** menambah `rincianPotongan: gabungRincianPotongan(bagian.map(b => b.rincianPotongan), totalDeductions)`.
+- [x] **Step 4: Isi di `hitungPnlMitra`** — satu `acc = buatAkumulatorPotongan()`:
   - loop sales_daily: platform marketplace → `catatPotonganPlatform(acc, plat, { omzet: gross, orderCount: count, komisi: platformFee, promoMerchant: reconciled.total_deductions })`; selain itu → `catatPotonganKasir(acc, rowDeductions)`.
   - fallback RPC (`!hasSalesDaily`): foodApps → `catatFoodAppsTanpaPlatform(ded)`; tiktok → `catatPotonganPlatform(acc,'tiktokgo',{tanpaRincian:ded, omzet:gross, orderCount:count})`; lainnya → kasir.
   - fallback orders: platform terdeteksi (pakai cabang grab/gofood/shopee yang sudah ada) → `tanpaRincian: deductions`; Food Apps tak terdeteksi → `catatFoodAppsTanpaPlatform`; TikTok → `tiktokgo`; POS → kasir.
   - blok `closingAktif`: di titik yang sama dengan reset `faDeductions = 0`, buat ulang `acc`, lalu per outlet closing: `kasir += closing.pos.deductions`, `catatFoodAppsTanpaPlatform(closing.foodApps.deductions)`, `catatPotonganPlatform('tiktokgo', { tanpaRincian: closing.tiktok.deductions, omzet: closing.tiktok.revenue })`.
   - objek hasil: `rincianPotongan: selesaikanRincianPotongan(acc, totalDeductions)`.
-- [ ] **Step 5: Tes regresi angka** — `./node_modules/.bin/vitest run src/lib/mitraPnl.test.ts src/lib/mitraClosing.test.ts src/lib/mitraPnlGabung.test.ts src/app/dashboard/mitra/pratinjau.test.tsx` → PASS semua (angka lama tidak berubah).
-- [ ] **Step 6: Verifikasi data nyata** — panggil MCP `mitra_laba_rugi` untuk satu outlet, Des 2026 MTD, catat `totalDeductions`; di dev (`yarn dev`, login pratinjau mitra) pastikan `rincianPotongan.selisih` < Rp 1 dan `total` sama. Tulis angka di checklist sebagai bukti.
-- [ ] **Step 7:** `yarn type-check` (di `apps/admin-dashboard`) → 0 error. **Commit** — `feat(admin-dashboard): rincian admin fee per aplikasi di laba rugi mitra`.
+- [x] **Step 5: Tes regresi angka** — `./node_modules/.bin/vitest run src/lib/mitraPnl.test.ts src/lib/mitraClosing.test.ts src/lib/mitraPnlGabung.test.ts src/app/dashboard/mitra/pratinjau.test.tsx` → PASS semua (angka lama tidak berubah).
+- [x] **Step 6: Verifikasi data nyata** — panggil MCP `mitra_laba_rugi` untuk satu outlet, Des 2026 MTD, catat `totalDeductions`; di dev (`yarn dev`, login pratinjau mitra) pastikan `rincianPotongan.selisih` < Rp 1 dan `total` sama. Tulis angka di checklist sebagai bukti.
+- [x] **Step 7:** `yarn type-check` (di `apps/admin-dashboard`) → 0 error. **Commit** — `feat(admin-dashboard): rincian admin fee per aplikasi di laba rugi mitra`.
 
 ---
 
@@ -130,18 +130,18 @@ Modal 'potongan': per platform satu blok — judul platform + omzet & jumlah ord
 
 Modal 'foodapps' (sudah ada): baris "Potongan Merchant" diganti `RincianAdminFee` dengan `hanyaFoodApps` (tanpa tiktok & kasir). Modal 'netprofit': baris 2/3 ditukar urutannya jadi HPP lalu Admin Fee, label mengikuti kartu.
 
-- [ ] **Step 1: Tes gagal** (`// @vitest-environment jsdom`, fixture memakai pola `basePnl` di `pratinjau.test.tsx`):
+- [x] **Step 1: Tes gagal** (`// @vitest-environment jsdom`, fixture memakai pola `basePnl` di `pratinjau.test.tsx`):
   - `kartu HPP dan Admin Fee terpisah`: totalCogs 61_691_873, totalDeductions 31_661_313 → teks "Biaya Bahan (HPP)" dan `-Rp 61.691.873`; "Admin Fee & Potongan" dan `-Rp 31.661.313`; teks "HPP & Potongan" tidak ada.
   - `rincian per aplikasi`: rincian gofood `{komisi: 1_200_000, promoMerchant: 300_000}`, grabfood `{komisi: 800_000}`, kasir 50_000, total 2_350_000 → klik kartu Admin Fee → `getByText('GoFood')`, `getByText('Rp 1.200.000')`, `getByText('GrabFood')`, `getByText('Diskon kasir (POS)')`, dan baris Total `Rp 2.350.000`; `queryByText('ShopeeFood')` null (Review Focus 3).
   - `admin fee menyusul`: `missingSettlements: [{date:'2026-12-13', platform:'gofood'}]` → di blok GoFood ada "Admin fee menyusul" (Review Focus 2).
   - `bulan closing tidak terinci`: rincian `{platforms:[], foodAppsTanpaPlatform: 30_766_026, ...}` → teks "belum terinci per aplikasi".
   - `tanpa rincianPotongan`: field dihapus → kartu tetap tampil total, modal menampilkan "Rincian per aplikasi belum tersedia".
   - `konsolidasi`: `outletName: 'Semua Outlet'` → rincian tetap tampil (Review Focus 4).
-- [ ] **Step 2: Jalankan** `./node_modules/.bin/vitest run src/app/dashboard/mitra/MitraProfitLossSection.test.tsx` → FAIL.
-- [ ] **Step 3: Implementasi** kartu, skeleton (5 kartu), `RincianAdminFee`, dan perubahan tiga modal.
-- [ ] **Step 4: Jalankan** tes baru + `pratinjau.test.tsx` → PASS.
-- [ ] **Step 5: Smoke test manual** — `yarn dev`, buka `/dashboard/mitra` lewat pratinjau mitra: lebar 360px, 768px, 1440px (Review Focus 5); buka juga `/dashboard/owner/kelola-mitra`. Screenshot di catatan sesi.
-- [ ] **Step 6: Commit** — `feat(admin-dashboard): kartu HPP dan admin fee per aplikasi di dashboard mitra`.
+- [x] **Step 2: Jalankan** `./node_modules/.bin/vitest run src/app/dashboard/mitra/MitraProfitLossSection.test.tsx` → FAIL.
+- [x] **Step 3: Implementasi** kartu, skeleton (5 kartu), `RincianAdminFee`, dan perubahan tiga modal.
+- [x] **Step 4: Jalankan** tes baru + `pratinjau.test.tsx` → PASS.
+- [~] **Step 5: Smoke test manual** _(BELUM — butuh login browser; diserahkan ke user)_ — `yarn dev`, buka `/dashboard/mitra` lewat pratinjau mitra: lebar 360px, 768px, 1440px (Review Focus 5); buka juga `/dashboard/owner/kelola-mitra`. Screenshot di catatan sesi.
+- [x] **Step 6: Commit** — `feat(admin-dashboard): kartu HPP dan admin fee per aplikasi di dashboard mitra`.
 
 ---
 
@@ -169,19 +169,19 @@ Modal 'foodapps' (sudah ada): baris "Potongan Merchant" diganti `RincianAdminFee
   export function InfoIstilah(props: { id: IdIstilah }): JSX.Element  // tombol "?" 44px → popover artiSingkat + tautan "/dashboard/mitra/panduan#<id>"
   ```
 
-- [ ] **Step 1: Tes gagal**
+- [x] **Step 1: Tes gagal**
   - `alurUang.test.ts` `kalimat untung`: grossRevenue 100_000_000, totalCogs 45_000_000, totalDeductions 20_000_000, totalOpex 25_000_000, totalWaste 1_000_000, managementFeeAmount 0, netProfit 9_000_000, mitraShare 9_000_000, pct 100 → array berisi tepat 5 kalimat: `"Uang masuk dari penjualan: Rp 100.000.000"`, `"Dipakai untuk bahan baku (HPP): Rp 45.000.000"`, `"Dipotong aplikasi & diskon: Rp 20.000.000"`, `"Biaya operasional & bahan terbuang: Rp 26.000.000"`, `"Sisa laba bersih Rp 9.000.000 — bagian Anda 100% = Rp 9.000.000"`. Kasus `fee manajemen >0` menambah kalimat "Fee manajemen pusat: Rp …" sebelum kalimat laba. Kasus `rugi`: netProfit −2_000_000 → kalimat terakhir `"Periode ini belum untung (minus Rp 2.000.000), jadi belum ada bagi hasil"`.
   - `panduanMitra.test.ts`: setiap `FAQ[].istilahTerkait` ada di `ISTILAH`; id FAQ unik; tidak ada teks yang memuat "ditangguhkan" atau "1,12"/"markup" (Global Constraints, Keputusan Owner 2); setiap kelompok punya ≥2 pertanyaan.
   - `MitraProfitLossSection.test.tsx` `istilah ramah`: tidak ada `getByText('Gross Profit')` sebagai label utama (yang ada "Laba Kotor"); tombol `getByRole('button', {name: /Apa itu Admin Fee/})` ada; daftar alur uang tampil.
-- [ ] **Step 2: Jalankan** ketiga tes → FAIL.
-- [ ] **Step 3: Isi konten** `ISTILAH` (14 istilah di tipe) dan `FAQ` minimal ini, jawaban 2–4 kalimat, bahasa awam:
+- [x] **Step 2: Jalankan** ketiga tes → FAIL.
+- [x] **Step 3: Isi konten** `ISTILAH` (14 istilah di tipe) dan `FAQ` minimal ini, jawaban 2–4 kalimat, bahasa awam:
   - Membaca Laporan: "Bagaimana cara membaca laporan ini dari atas ke bawah?", "Kenapa omzet besar tapi bagian saya kecil?", "Apa beda laba kotor dan laba bersih?", "Apa saja yang termasuk biaya operasional?"
   - Potongan Aplikasi: "Apa itu admin fee aplikasi?", "Kenapa potongan GoFood/Grab/Shopee berbeda-beda?", "Apa itu promo ditanggung outlet?", "Kenapa ada tulisan 'Admin fee menyusul'?", "Kenapa bulan lalu rinciannya tidak per aplikasi?"
   - Bagi Hasil & BEP: "Berapa persen bagian saya?" (100% sebelum BEP, 50:50 setelah BEP), "Apa itu BEP?", "Apa itu fee manajemen dan kapan tidak dipotong?", "Kenapa bulan ini tidak ada bagi hasil?"
   - Waktu & Status Data: "Apa beda Estimasi Berjalan dan Laporan Final?", "Kapan angka bulan ini jadi final?", "Kapan bagi hasil ditransfer & di mana buktinya?" (tautkan `/dashboard/mitra/transfer`), "Angka saya terasa salah, harus bagaimana?" (tautkan `/dashboard/mitra/saran`).
-- [ ] **Step 4: Ubah tampilan**: label kartu & kanal pakai `ISTILAH[...].nama` dengan `namaLain` kecil (mis. "Laba Kotor" / *Gross Profit*); `InfoIstilah` di judul kelima kartu & kartu kanal; blok "Ringkasnya" (ikon + `kalimatAlurUang`, `<ol>` bernomor) tepat di bawah kartu; ganti `text-[10px]`/`text-[11px]` di area yang disentuh jadi `text-xs`; badge "Klik untuk Detail" → "Ketuk kartu untuk lihat rincian".
-- [ ] **Step 5: Jalankan** semua tes mitra (`./node_modules/.bin/vitest run src/lib/mitra src/app/dashboard/mitra src/lib/mitraPnlGabung.test.ts`) → PASS.
-- [ ] **Step 6: Commit** — `feat(admin-dashboard): istilah ramah awam dan ringkasan alur uang di dashboard mitra`.
+- [x] **Step 4: Ubah tampilan**: label kartu & kanal pakai `ISTILAH[...].nama` dengan `namaLain` kecil (mis. "Laba Kotor" / *Gross Profit*); `InfoIstilah` di judul kelima kartu & kartu kanal; blok "Ringkasnya" (ikon + `kalimatAlurUang`, `<ol>` bernomor) tepat di bawah kartu; ganti `text-[10px]`/`text-[11px]` di area yang disentuh jadi `text-xs`; badge "Klik untuk Detail" → "Ketuk kartu untuk lihat rincian".
+- [x] **Step 5: Jalankan** semua tes mitra (`./node_modules/.bin/vitest run src/lib/mitra src/app/dashboard/mitra src/lib/mitraPnlGabung.test.ts`) → PASS.
+- [x] **Step 6: Commit** — `feat(admin-dashboard): istilah ramah awam dan ringkasan alur uang di dashboard mitra`.
 
 ---
 
@@ -198,9 +198,12 @@ Modal 'foodapps' (sudah ada): baris "Potongan Merchant" diganti `RincianAdminFee
 **Interfaces:**
 - Consumes: `ISTILAH`, `FAQ` (Task 4).
 
-- [ ] **Step 1: Tes gagal** — `merender semua pertanyaan FAQ` (`FAQ.length` tombol akordion); `cari menyaring`: ketik "admin fee" → hanya pertanyaan yang `tanya`/`jawab`-nya memuat frasa itu yang tersisa, dan bila tak ada hasil tampil "Tidak ketemu. Kirim pertanyaan lewat Saran & Kritik"; `anchor istilah`: elemen `#admin-fee` ada; `nav`: `navConfig.test.ts` lolos dengan rute baru.
-- [ ] **Step 2: Jalankan** `./node_modules/.bin/vitest run src/app/dashboard/mitra/panduan src/components/layout/navConfig.test.ts` → FAIL.
-- [ ] **Step 3: Implementasi** halaman (layout mitra sudah membungkus subrute; cek mode pratinjau `MitraPratinjauBar` tetap tampil) dan entri nav. Saat halaman dibuka dengan hash, akordion/istilah tujuan di-scroll & disorot.
-- [ ] **Step 4: Tulis `docs/MITRA-DASHBOARD-RUMUS.md`** — tabel: Kartu | Field | Sumber | Rumus; bagian "Rincian Admin Fee" (komisi = `platform_settlements.commission`, promo merchant = hasil `reconcileRowPromoWithSettlement`, kasir = potongan sales_daily non-aplikasi, foodAppsTanpaPlatform/selisih kapan muncul); bagian "Mengubah teks FAQ" (satu sumber `lib/mitra/panduanMitra.ts`).
-- [ ] **Step 5: Jalankan** seluruh tes admin-dashboard `./node_modules/.bin/vitest run` dan `yarn type-check` → PASS / 0 error.
-- [ ] **Step 6: Commit** — `feat(admin-dashboard): halaman panduan & FAQ dashboard mitra` (dokumen di commit yang sama), lalu buka PR ke `main`.
+- [x] **Step 1: Tes gagal** — `merender semua pertanyaan FAQ` (`FAQ.length` tombol akordion); `cari menyaring`: ketik "admin fee" → hanya pertanyaan yang `tanya`/`jawab`-nya memuat frasa itu yang tersisa, dan bila tak ada hasil tampil "Tidak ketemu. Kirim pertanyaan lewat Saran & Kritik"; `anchor istilah`: elemen `#admin-fee` ada; `nav`: `navConfig.test.ts` lolos dengan rute baru.
+- [x] **Step 2: Jalankan** `./node_modules/.bin/vitest run src/app/dashboard/mitra/panduan src/components/layout/navConfig.test.ts` → FAIL.
+- [x] **Step 3: Implementasi** halaman (layout mitra sudah membungkus subrute; cek mode pratinjau `MitraPratinjauBar` tetap tampil) dan entri nav. Saat halaman dibuka dengan hash, akordion/istilah tujuan di-scroll & disorot.
+- [x] **Step 4: Tulis `docs/MITRA-DASHBOARD-RUMUS.md`** — tabel: Kartu | Field | Sumber | Rumus; bagian "Rincian Admin Fee" (komisi = `platform_settlements.commission`, promo merchant = hasil `reconcileRowPromoWithSettlement`, kasir = potongan sales_daily non-aplikasi, foodAppsTanpaPlatform/selisih kapan muncul); bagian "Mengubah teks FAQ" (satu sumber `lib/mitra/panduanMitra.ts`).
+- [x] **Step 5: Jalankan** seluruh tes admin-dashboard `./node_modules/.bin/vitest run` dan `yarn type-check` → PASS / 0 error.
+- [x] **Step 6: Commit** — `feat(admin-dashboard): halaman panduan & FAQ dashboard mitra` (dokumen di commit yang sama), lalu buka PR ke `main`.
+
+---
+**Status eksekusi (14 Des 2026):** semua tugas selesai di branch `feat/mitra-hpp-admin-fee-faq` — commit 4bb47d7, e087871, a77fc43, 8950766, 8f39e65, 7a1974b (fix review). Tes mitra 141/141, `tsc` 0 error. Cek data nyata Cibinong: Σ rincian = totalDeductions (selisih Rp 0).

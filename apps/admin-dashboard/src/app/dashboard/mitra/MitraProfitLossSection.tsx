@@ -442,16 +442,15 @@ export function MitraProfitLossSection({
               />
               <div className="relative pointer-events-none flex items-center justify-between mb-3 gap-2">
                 <JudulKartu no={3} id="admin-fee" />
-                <div className="flex items-center gap-1 text-rose-600 text-xs font-semibold shrink-0">
-                  <span>Rincian</span>
-                  <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                </div>
               </div>
               <div className="relative pointer-events-none">
                 <h3 className="text-lg sm:text-xl 2xl:text-2xl font-bold text-rose-600 tracking-tight tabular-nums break-words">
                   -{formatRp(summary.totalDeductions)}
                 </h3>
                 <p className="text-xs text-[#8C7566] font-normal mt-1">GoFood, Grab, Shopee, TikTok & diskon kasir</p>
+                <span className="mt-2 inline-flex items-center gap-1 text-rose-600 text-xs font-semibold">
+                  Rincian <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                </span>
               </div>
             </div>
 
@@ -462,16 +461,15 @@ export function MitraProfitLossSection({
             >
               <div className="flex items-center justify-between mb-3 gap-2">
                 <JudulKartu no={4} id="opex" label="Biaya Operasional & Waste" />
-                <div className="flex items-center gap-1 text-red-500 text-xs font-semibold shrink-0">
-                  <span>Rincian</span>
-                  <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                </div>
               </div>
               <div>
                 <h3 className="text-lg sm:text-xl 2xl:text-2xl font-bold text-red-500 tracking-tight tabular-nums break-words">
                   -{formatRp(summary.totalOpex + summary.totalWaste)}
                 </h3>
                 <p className="text-xs text-[#8C7566] font-normal mt-1">Gaji, listrik/air/internet, kas kecil & bahan terbuang</p>
+                <span className="mt-2 inline-flex items-center gap-1 text-red-500 text-xs font-semibold">
+                  Rincian <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                </span>
               </div>
             </div>
 
@@ -492,10 +490,6 @@ export function MitraProfitLossSection({
                   gelap
                   label={isConsolidated ? 'Total Bagian Mitra' : `Bagian Anda (${profitSharingPct}%)`}
                 />
-                <div className="flex items-center gap-1 text-white/70 text-xs font-semibold bg-white/10 px-2 py-0.5 rounded-full shrink-0">
-                  <span>Rincian</span>
-                  <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                </div>
               </div>
 
               <div className="relative z-10">
@@ -520,6 +514,9 @@ export function MitraProfitLossSection({
                     Bebas fee manajemen — sudah BEP 100%
                   </div>
                 ) : null}
+                <span className="mt-2 inline-flex items-center gap-1 text-white/70 text-xs font-semibold bg-white/10 px-2 py-0.5 rounded-full">
+                  Rincian <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                </span>
               </div>
             </div>
           </div>

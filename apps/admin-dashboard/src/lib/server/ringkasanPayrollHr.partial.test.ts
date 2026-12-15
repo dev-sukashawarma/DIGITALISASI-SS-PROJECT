@@ -9,6 +9,10 @@ function buatSupabaseMock(params: {
   orders?: any[]
   attendance?: any[]
   dailyBonusByMonthOutlet?: Record<string, any[]>
+  /** Simulasikan RPC multi gagal (mis. migration belum ter-apply) → kode wajib kembali per outlet. */
+  multiGagal?: boolean
+  /** Penampung nama RPC yang dipanggil, untuk asersi jalur. */
+  rpcCalls?: string[]
 }) {
   const makeBuilder = (table: string) => {
     const filters: { type: string; col?: string; val?: any }[] = []
@@ -65,6 +69,14 @@ function buatSupabaseMock(params: {
   return {
     from: (table: string) => makeBuilder(table),
     rpc: async (fn: string, args: any) => {
+      params.rpcCalls?.push(fn)
+      if (fn === 'get_daily_outlet_bonus_detail_multi') {
+        if (params.multiGagal) return { data: null, error: { message: 'Could not find the function', code: 'PGRST202' } }
+        const rows = (args.p_outlet_ids as string[]).flatMap(
+          oid => params.dailyBonusByMonthOutlet?.[`${args.p_year}-${args.p_month}-${oid}`] ?? []
+        )
+        return { data: rows, error: null }
+      }
       if (fn === 'get_daily_outlet_bonus_detail') {
         const key = `${args.p_year}-${args.p_month}-${args.p_outlet_id}`
         return { data: params.dailyBonusByMonthOutlet?.[key] ?? [], error: null }
@@ -296,6 +308,59 @@ describe('Perhitungan Gaji Outlet Parsial & Kru Mutasi', () => {
     expect(res.allowances).toBe(390_000)
     // Bonus dijumlahkan akurat lintas bulan (10.000 Sep + 20.000 Okt)
     expect(res.crewBonus).toBe(30_000)
+  })
+
+  it('bonus harian semua outlet diambil lewat SATU RPC multi; bila gagal jatuh ke per outlet dengan hasil sama', async () => {
+    const buat = (multiGagal: boolean, rpcCalls: string[]) => buatSupabaseMock({
+      outlets: [
+        { id: 'empang', name: 'EMPANG', slug: 'empang', type: 'internal', is_active: true, status: 'active', created_at: '2026-01-01T00:00:00Z' },
+        { id: 'ciseeng', name: 'CISEENG', slug: 'ciseeng', type: 'internal', is_active: true, status: 'active', created_at: '2026-01-01T00:00:00Z' },
+      ],
+      payrollByMonth: {
+        '2026-10': [
+          {
+            id: 'slip-emp', period_month: 10, period_year: 2026, outlet_id: 'empang',
+            basic_salary: 2_600_000, allowance_meal: 0, allowance_presence: 0, bonus: 0, deductions: 0, total_salary: 2_600_000, status: 'finalized',
+            staff_id: 's-emp', outlet_staff: { id: 's-emp', name: 'Kru Empang', role: 'crew', outlet_id: 'empang' },
+          },
+          {
+            id: 'slip-cis', period_month: 10, period_year: 2026, outlet_id: 'ciseeng',
+            basic_salary: 2_600_000, allowance_meal: 0, allowance_presence: 0, bonus: 0, deductions: 0, total_salary: 2_600_000, status: 'finalized',
+            staff_id: 's-cis', outlet_staff: { id: 's-cis', name: 'Kru Ciseeng', role: 'crew', outlet_id: 'ciseeng' },
+          },
+        ],
+      },
+      orders: [
+        { outlet_id: 'empang', status: 'completed', created_at: '2026-10-01T10:00:00+07:00' },
+        { outlet_id: 'ciseeng', status: 'completed', created_at: '2026-10-01T10:00:00+07:00' },
+      ],
+      attendance: [
+        { outlet_staff_id: 's-emp', outlet_id: 'empang', type: 'in', ts_server: '2026-10-01T08:00:00+07:00' },
+        { outlet_staff_id: 's-cis', outlet_id: 'ciseeng', type: 'in', ts_server: '2026-10-01T08:00:00+07:00' },
+      ],
+      dailyBonusByMonthOutlet: {
+        '2026-10-empang': [
+          { bonus_date: '2026-10-01', outlet_id: 'empang', outlet_name: 'EMPANG', total_pcs: 200, pool_amount: 20_000, crew_count: 1, bonus_per_crew: 20_000, crew_list: [{ crew_id: 's-emp', crew_name: 'Kru Empang', role: 'crew' }] },
+        ],
+        '2026-10-ciseeng': [
+          { bonus_date: '2026-10-01', outlet_id: 'ciseeng', outlet_name: 'CISEENG', total_pcs: 70, pool_amount: 7_000, crew_count: 1, bonus_per_crew: 7_000, crew_list: [{ crew_id: 's-cis', crew_name: 'Kru Ciseeng', role: 'crew' }] },
+        ],
+      },
+      multiGagal,
+      rpcCalls,
+    })
+
+    const panggilanMulti: string[] = []
+    const viaMulti = await hitungRingkasanPayrollHr({ from: '2026-10-01', to: '2026-10-31', outletId: 'ALL_OUTLETS' }, buat(false, panggilanMulti))
+    expect(panggilanMulti.filter(n => n === 'get_daily_outlet_bonus_detail_multi')).toHaveLength(1)
+    expect(panggilanMulti).not.toContain('get_daily_outlet_bonus_detail')
+    expect(viaMulti.crewBonus).toBe(27_000)
+
+    const panggilanCadangan: string[] = []
+    const viaCadangan = await hitungRingkasanPayrollHr({ from: '2026-10-01', to: '2026-10-31', outletId: 'ALL_OUTLETS' }, buat(true, panggilanCadangan))
+    expect(panggilanCadangan.filter(n => n === 'get_daily_outlet_bonus_detail')).toHaveLength(2)
+    expect(viaCadangan.crewBonus).toBe(viaMulti.crewBonus)
+    expect(viaCadangan.totalSalary).toBe(viaMulti.totalSalary)
   })
 
   it('tetap menghitung Gaji & Bonus HR Payroll untuk Pondok Aren dan Paledang pada Oktober 2026 (hanya pengeluaran non-HR yang dinolkan)', async () => {

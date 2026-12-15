@@ -7,12 +7,27 @@ tangan — jalankan ulang `python scripts/changelog/bangkitkan_changelog.py`.
 Konteks & keputusan di balik perubahan besar ada di [docs/sesi/](docs/sesi/README.md),
 desain di `docs/superpowers/specs/`, keputusan arsitektur di `docs/adr/`.
 
-Total 4292 perubahan.
+Total 4316 perubahan.
 
-## Desember 2026 (117)
+## Desember 2026 (141)
 
 ### admin-dashboard
 
+- 15 · **Performa** — bonus harian payroll lewat 1 RPC multi + memo bulan yang sudah lewat (`5f92793cf`)
+- 14 · **Baru** — rincian admin fee mitra per hari ala laporan settlement (`7534cd2d0`)
+- 14 · **Baru** — peringatan estimasi dashboard mitra dalam bahasa awam (`6c9c1c61e`)
+- 14 · **Perbaikan** — baca promise server dashboard mitra dengan await, bukan .catch() (`2c49deca5`)
+- 14 · **Perbaikan** — laba rugi mitra tidak berkedip saat refresh realtime, label kartu tidak berdesakan (`56f33e031`)
+- 14 · **Perbaikan** — laba rugi & ROI mitra tidak dihitung ulang lewat server action (`db1615a9a`)
+- 14 · **Performa** — dashboard mitra tak lagi menunggu query yang tak ditampilkan (`ac5c221a8`)
+- 14 · **Perbaikan** — rapikan temuan review dashboard mitra (keyboard, popover, FAQ) (`fcd45d299`)
+- 14 · **Perbaikan** — anchor FAQ bentrok istilah dan nominal kartu mitra tidak terpotong (`7a1974b8c`)
+- 14 · **Baru** — halaman panduan & FAQ dashboard mitra (`8f39e6521`)
+- 14 · **Baru** — istilah ramah awam dan ringkasan alur uang di dashboard mitra (`89507663b`)
+- 14 · **Baru** — kartu HPP dan admin fee per aplikasi di dashboard mitra (`a77fc431b`)
+- 14 · **Baru** — rincian admin fee per aplikasi di laba rugi mitra (`e08787176`)
+- 14 · **Baru** — akumulator rincian potongan per aplikasi mitra (`4bb47d747`)
+- 12 · **Baru** — halaman Sistem → Perangkat Tablet (`1196ae05f`)
 - 12 · **Perbaikan** — Chick N Chips ikut memicu hadiah B1G1 kelipatan (`e43240b0f`)
 - 12 · **Perbaikan** — simpan promo menulis ke baris yang terpasang (`3fcc17c5b`)
 - 12 · **Baru** — pembulatan harga promo per Food App (`976158141`)
@@ -47,8 +62,29 @@ Total 4292 perubahan.
 - 04 · **Baru** — tambahkan Remote MCP Connector OAuth 2.1 untuk ChatGPT & Claude (`47413bbd7`)
 - 02 · **Perbaikan** — kembalikan import createServiceClient pada prorataAuxiliary (`4e5878785`)
 
+### db
+
+- 15 · **Baru** — RPC get_daily_outlet_bonus_detail_multi untuk bonus harian semua outlet sekali panggil (`082e6a19d`)
+- 15 · **Baru** — gramasi resep ikut Excel HPP SS 3.0 (`a52c9acc0`)
+- 12 · **Performa** — nonaktifkan trigger mati trg_stok_balance_menu_sync (`98642f858`)
+- 12 · **Baru** — laporan & perintah perangkat tablet POS (`f84a769c6`)
+- 12 · **Perbaikan** — kuota Buy X Get Y dihitung per pcs hadiah, order offline tetap diterima (`7ce9fd658`)
+- 11 · **Perbaikan** — sales_source order Food Apps diturunkan dari channel (`8f7022bf8`)
+- 11 · **Perbaikan** — skrip uji entitas PT — cicilan kasbon milik sendiri & nama tabel cash_location (`d7764229d`)
+- 11 · **Perbaikan** — tutup celah izin gaji dari review akhir entitas PT (`da976a09b`)
+- 11 · **Baru** — kasbon & pencairan gaji hanya untuk karyawan PT Suka Profit Berkah (`53650fc7a`)
+- 11 · **Baru** — izin gaji per orang (boleh_lihat_gaji) + riwayat perubahan outlet_staff (`7f5736889`)
+- 11 · **Baru** — master entitas PT, 1 karyawan 1 PT, alokasi payroll ikut entitas (`04c8b45a5`)
+- 11 · **Baru** — kolom outlet_promos.pembulatan_harga (`0b5982b30`)
+- 11 · **Baru** — saklar promo per Food App (GoFood, GrabFood, ShopeeFood) (`3d7f7b29d`)
+- 11 · **Baru** — kolom outlet_promos.apply_to_tiktok_go, TikTok Go terpisah dari Food Apps (`e7d4d7956`)
+- 11 · **Baru** — kolom outlet_promos.apply_to_offline untuk kanal kasir toko (`7aedb2862`)
+- 11 · **Perbaikan** — peran developer boleh membaca harga bahan baku (bbh_read) (`d5506eb8a`)
+- 08 · **Perbaikan** — potong stok BOM paket ikut pilihan minuman dari catatan "Paket: ..." (`a2260b74d`)
+
 ### stok
 
+- 12 · **Performa** — papan monitoring berhenti menarik saat tab di latar (`c94ed9b37`)
 - 09 · **Baru** — label "Tidak diterapkan" untuk opname rejected yang dirapikan manual (`cc18df0d6`)
 - 08 · **Perbaikan** — Jurnal Rekonsiliasi pisahkan minuman paket (Aqua, Ice Tea, Orange Juice) (`34b3c3524`)
 - 07 · **Perbaikan** — Laporan Opname HQ pakai skala satuan per baris untuk adjustment (`5466f1f90`)
@@ -63,22 +99,6 @@ Total 4292 perubahan.
 - 03 · **Baru** — tabel tenang Mutasi & Detail Opname, status+jam SJ Distribusi & resolusi selisih terima (`6693d6e24`)
 - 03 · **Baru** — halaman Siklus & Audit Bahan end-to-end (4 lensa, PDF/CSV) & rapikan format PDF opname HQ (`87d8de1ba`)
 - 03 · **Baru** — filter waktu riwayat opname, analisa selisih HQ, export PDF & mutasi bulanan HQ (`9056dac2b`)
-
-### db
-
-- 12 · **Perbaikan** — kuota Buy X Get Y dihitung per pcs hadiah, order offline tetap diterima (`7ce9fd658`)
-- 11 · **Perbaikan** — sales_source order Food Apps diturunkan dari channel (`8f7022bf8`)
-- 11 · **Perbaikan** — skrip uji entitas PT — cicilan kasbon milik sendiri & nama tabel cash_location (`d7764229d`)
-- 11 · **Perbaikan** — tutup celah izin gaji dari review akhir entitas PT (`da976a09b`)
-- 11 · **Baru** — kasbon & pencairan gaji hanya untuk karyawan PT Suka Profit Berkah (`53650fc7a`)
-- 11 · **Baru** — izin gaji per orang (boleh_lihat_gaji) + riwayat perubahan outlet_staff (`7f5736889`)
-- 11 · **Baru** — master entitas PT, 1 karyawan 1 PT, alokasi payroll ikut entitas (`04c8b45a5`)
-- 11 · **Baru** — kolom outlet_promos.pembulatan_harga (`0b5982b30`)
-- 11 · **Baru** — saklar promo per Food App (GoFood, GrabFood, ShopeeFood) (`3d7f7b29d`)
-- 11 · **Baru** — kolom outlet_promos.apply_to_tiktok_go, TikTok Go terpisah dari Food Apps (`e7d4d7956`)
-- 11 · **Baru** — kolom outlet_promos.apply_to_offline untuk kanal kasir toko (`7aedb2862`)
-- 11 · **Perbaikan** — peran developer boleh membaca harga bahan baku (bbh_read) (`d5506eb8a`)
-- 08 · **Perbaikan** — potong stok BOM paket ikut pilihan minuman dari catatan "Paket: ..." (`a2260b74d`)
 
 ### hermes
 
@@ -105,6 +125,7 @@ Total 4292 perubahan.
 
 ### finance
 
+- 15 · **Performa** — bonus harian payroll lewat 1 RPC multi + memo bulan yang sudah lewat (`48ed9d9d8`)
 - 11 · **Baru** — pencairan gaji hanya slip PT Suka Profit Berkah (`8ac5037b9`)
 - 10 · **Perbaikan** — biaya Xendit pesanan website masuk potongan Laba Rugi (`31b8bc1b1`)
 - 10 · **Baru** — kirim modal awal petty cash outlet baru tanpa dicatat sebagai pengeluaran (`1385d6d56`)
@@ -130,6 +151,12 @@ Total 4292 perubahan.
 - 04 · **Perbaikan** — samakan potongan/admin fee & laba kotor dengan Dashboard + dukung SS Online (`08b484c08`)
 - 04 · **Perbaikan** — perbaiki keamanan OAuth 2.1, grace refresh, bridge Marcom, skema Zod & akurasi data alat MCP (`81424b0d2`)
 
+### marcom
+
+- 15 · **Performa** — bonus harian payroll lewat 1 RPC multi + memo bulan yang sudah lewat (`e0f89361b`)
+- 02 · **Baru** — dukung aksi input budget & kampanye untuk outlet berstatus pending (`01d1a2b80`)
+- 01 · **Perbaikan** — tambah dependensi exceljs di package.json untuk ekspor Excel Rangkuman Penjualan (`beed3fd1d`)
+
 ### payroll
 
 - 02 · **Baru** — rekonsiliasi 100% kru lintas cabang, timeline harian manajer, filter bonus kru, & auto reward absensi (`c7e2fd13a`)
@@ -147,11 +174,6 @@ Total 4292 perubahan.
 - 04 · **Perbaikan** — sync posReport biayaXendit, load, and laporan to finance and HR mirrors (`24411dc4c`)
 - 04 · **Perbaikan** — perbaiki timestamp migrasi akses absen & sinkron komentar ReportsView finance (`4ca28bea4`)
 
-### marcom
-
-- 02 · **Baru** — dukung aksi input budget & kampanye untuk outlet berstatus pending (`01d1a2b80`)
-- 01 · **Perbaikan** — tambah dependensi exceljs di package.json untuk ekspor Excel Rangkuman Penjualan (`beed3fd1d`)
-
 ### pos-report
 
 - 01 · **Perbaikan** — sinkronkan paritas ekspor PDF dan Excel ke finance, HR, dan marcom (`1bf69c36c`)
@@ -167,9 +189,17 @@ Total 4292 perubahan.
 - 04 · **Baru** — fase 3 arsipkan halaman import e-commerce & kunci endpoint 410 Gone (`da71f9d91`)
 - 01 · **Baru** — implementasi penutupan permanen SS Online Fase 1 & 2 (efektif 1 Des 2026) (`8f3e9248c`)
 
+### manager
+
+- 15 · **Performa** — bonus harian payroll lewat 1 RPC multi + memo bulan yang sudah lewat (`50f5eb7a4`)
+
 ### mcp-connector
 
 - 04 · **Baru** — scope mitra untuk Claude/ChatGPT (`fecc6f8c8`)
+
+### mitra
+
+- 14 · **Perbaikan** — jaga fallback gaji bulan berjalan, default MTD & badge status periode (`1766e7a6b`)
 
 ### opex
 

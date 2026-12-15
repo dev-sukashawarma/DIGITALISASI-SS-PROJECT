@@ -139,7 +139,7 @@ export default function OutletPricingView({ menuItems }: OutletPricingViewProps)
     }
   }
 
-  // Mulai 1 Des 2026: HPP mitra = HPP pusat (HPP + OPEX), x 1,00 (keputusan owner 15 Des 2026).
+  // Mulai 1 Des 2026: HPP mitra = HPP + overhead pusat 10% (= HPP + OPEX), x 1,00 (keputusan owner 15 Des 2026).
   // Riwayat: sejak 1 Nov 2026 seragam (HPP + OPEX) x 1,12 untuk semua outlet mitra,
   // termasuk Cileungsi. Sumber: "SS COGS OCT 2026 v2.2 12 persen.xlsx" tab OFFLINE sel P3,
   // keputusan owner 25 Nov 2026 (sebelumnya 0,15 per 11 Nov). Sama dengan DB get_mitra_item_hpp.
@@ -147,7 +147,7 @@ export default function OutletPricingView({ menuItems }: OutletPricingViewProps)
 
   const handleAutoCalculate = () => {
     if (!selectedOutletId) return;
-    const formulaLabel = 'HPP Pusat (HPP + OPEX), sama dengan internal';
+    const formulaLabel = 'HPP + overhead pusat 10%';
     
     if (!confirm(`Hitung otomatis semua HPP Mitra menjadi ${formulaLabel}? Angka akan berubah di tabel dan bisa Anda edit manual sebelum di-Simpan.`)) return;
 

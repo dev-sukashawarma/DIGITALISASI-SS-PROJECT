@@ -363,7 +363,7 @@ export function susunPdfLaporan(
   const catatan = [
     'Gross Revenue = nilai kotor pesanan selesai sebelum diskon & potongan (sama dengan kartu di layar Rangkuman Penjualan).',
     'Potongan Merchant = diskon offline + promo Food Apps yang ditanggung merchant.',
-    'COGS = HPP resep yang berlaku pada tanggal pesanan x qty (outlet mitra = HPP pusat mulai 1 Des 2026; November +overhead 12%). Gross Profit = Gross Revenue - (COGS + Potongan).',
+    'COGS = HPP resep yang berlaku pada tanggal pesanan x qty (outlet mitra = HPP + overhead pusat 10% mulai 1 Des 2026; November +overhead 12%). Gross Profit = Gross Revenue - (COGS + Potongan).',
     'Rincian per item membagi omzet & potongan setiap pesanan secara proporsional ke item di dalamnya. Item porsi gratis promo ditandai [BOGO].',
   ]
   y = pastikanRuang(y, 6 + catatan.length * 4.2)
@@ -389,7 +389,7 @@ export function susunPdfLaporan(
       ['TRANSAKSI BOGO', `${angka(bt.trx)} transaksi`, `${angka(bogo.subtotalInternal.trx)} Internal · ${angka(bogo.subtotalMitra.trx)} Mitra`, WARNA.primary],
       ['MENU DIBELI (PEMICU)', `${angka(bt.menuDibeli)} pcs`, 'Menu makanan utama (tanpa add-on/minuman)', WARNA.gross],
       ['TOTAL PORSI GRATIS', `${angka(bt.porsiGratis)} pcs`, `${angka(bogo.subtotalInternal.porsiGratis)} Internal · ${angka(bogo.subtotalMitra.porsiGratis)} Mitra`, WARNA.oranye],
-      ['TOTAL HPP PORSI GRATIS', rupiah(bt.hppGratis), 'Internal (HPP dasar) · Mitra (= HPP pusat sejak 1 Des)', WARNA.cogs],
+      ['TOTAL HPP PORSI GRATIS', rupiah(bt.hppGratis), 'Internal (HPP dasar) · Mitra (HPP + overhead pusat 10% sejak 1 Des)', WARNA.cogs],
     ]
     const lebarB = (LK - 3 * 3.5) / 4
     bogoStat.forEach(([label, nilai, sub, warna], i) => {
@@ -481,10 +481,10 @@ export function susunPdfLaporan(
       renderTabelBogo(
         `${bogo.internal.length > 0 ? '2' : '1'}. Outlet Mitra (${bogo.mitra.length} Outlet)`,
         hppUnitMitra > 0
-          ? `HPP Mitra (= HPP pusat sejak 1 Des 2026): ${rupiah(hppUnitMitra)} / pcs`
-          : 'HPP Mitra (= HPP pusat sejak 1 Des 2026)',
+          ? `HPP Mitra (HPP + overhead pusat 10% sejak 1 Des 2026): ${rupiah(hppUnitMitra)} / pcs`
+          : 'HPP Mitra (HPP + overhead pusat 10% sejak 1 Des 2026)',
         'Outlet Mitra',
-        'HPP Mitra (= HPP pusat sejak 1 Des)',
+        'HPP Mitra (HPP + overhead pusat 10% sejak 1 Des)',
         bogo.mitra,
         bogo.subtotalMitra,
         `SUBTOTAL MITRA (${bogo.mitra.length} Outlet)`
@@ -500,7 +500,7 @@ export function susunPdfLaporan(
         head: [['Grup Outlet', 'Outlet', 'Transaksi', 'Menu Dibeli', 'Porsi Gratis', 'Omzet Order BOGO', 'Total HPP Porsi Gratis']],
         body: [
           ['Outlet Internal', angka(bogo.subtotalInternal.outletCount), angka(bogo.subtotalInternal.trx), `${angka(bogo.subtotalInternal.menuDibeli)} pcs`, `${angka(bogo.subtotalInternal.porsiGratis)} pcs`, rupiah(bogo.subtotalInternal.omzet), rupiah(bogo.subtotalInternal.hppGratis)],
-          ['Outlet Mitra (= HPP pusat sejak 1 Des 2026)', angka(bogo.subtotalMitra.outletCount), angka(bogo.subtotalMitra.trx), `${angka(bogo.subtotalMitra.menuDibeli)} pcs`, `${angka(bogo.subtotalMitra.porsiGratis)} pcs`, rupiah(bogo.subtotalMitra.omzet), rupiah(bogo.subtotalMitra.hppGratis)],
+          ['Outlet Mitra (HPP + overhead pusat 10% sejak 1 Des 2026)', angka(bogo.subtotalMitra.outletCount), angka(bogo.subtotalMitra.trx), `${angka(bogo.subtotalMitra.menuDibeli)} pcs`, `${angka(bogo.subtotalMitra.porsiGratis)} pcs`, rupiah(bogo.subtotalMitra.omzet), rupiah(bogo.subtotalMitra.hppGratis)],
         ],
         foot: [[
           'TOTAL BOGO', angka(bt.outletCount), angka(bt.trx), `${angka(bt.menuDibeli)} pcs`, `${angka(bt.porsiGratis)} pcs`,
@@ -527,7 +527,7 @@ export function susunPdfLaporan(
 
     const susulanOutlets = [...bogo.internal, ...bogo.mitra].filter(r => r.strukSusulanCount > 0)
     const catatanBogo: string[] = [
-      'HPP Porsi Gratis mengikuti HPP berlaku pada tanggal transaksi; khusus Outlet Mitra sudah termasuk HPP Mitra = HPP pusat (mulai 1 Des 2026; November +overhead 12%).',
+      'HPP Porsi Gratis mengikuti HPP berlaku pada tanggal transaksi; khusus Outlet Mitra sudah termasuk HPP Mitra = HPP + overhead pusat 10% (mulai 1 Des 2026; November +overhead 12%).',
       'Menu Dibeli hanya menghitung menu makanan pemicu promo BOGO (add-on/topping & minuman tidak dihitung karena tidak menambah porsi gratis).',
     ]
     if (susulanOutlets.length > 0) {

@@ -367,9 +367,9 @@ export default async function ReportsPage({
   // Sama dengan DB get_mitra_item_hpp (migration 20261125200000_mitra_markup_12_persen_november).
   const MITRA_MARKUP_NOV_START = '2026-11-01';
   const MITRA_MARKUP_NOV = 1.12;
-  // Mulai 1 Des 2026: HPP mitra = HPP pusat (HPP + OPEX), SAMA dengan internal, untuk SEMUA
-  // mitra termasuk Cileungsi (keputusan owner 15 Des 2026, menggantikan x 1,12). Selisih HPP pusat
-  // dengan HPP murni (÷ 1,10) tetap margin pasokan pusat, pola Oktober. Sama dengan DB get_mitra_item_hpp
+  // Mulai 1 Des 2026: HPP mitra = HPP + overhead pusat 10% (= HPP + OPEX, sama dengan internal), untuk SEMUA
+  // mitra termasuk Cileungsi (keputusan owner 15 Des 2026, menggantikan x 1,12). Overhead pusat 10%
+  // (HPP + OPEX - HPP murni ÷ 1,10) tetap margin pasokan pusat, pola Oktober. Sama dengan DB get_mitra_item_hpp
   // (migration 20261215160000_hpp_mitra_sama_pusat_desember).
   const MITRA_MARKUP_DES_START = '2026-12-01';
   const MITRA_MARKUP_DES = 1.00;

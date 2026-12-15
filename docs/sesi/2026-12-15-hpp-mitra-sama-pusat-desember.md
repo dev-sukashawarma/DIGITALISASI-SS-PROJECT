@@ -1,7 +1,7 @@
-# Session 2026-12-15: HPP Mitra = HPP Pusat mulai 1 Des (markup 12% dihapus) (DB + 6 app)
+# Session 2026-12-15: HPP Mitra = HPP + overhead pusat 10% mulai 1 Des (markup 12% dihapus) (DB + 6 app)
 
 ## Keputusan owner (15 Des 2026)
-- "Flat 10%, sama-sama 10%": **HPP mitra = HPP pusat** = HPP murni + OPEX 10% (= `hpp_override` live), untuk SEMUA mitra termasuk Cileungsi, **berlaku 1 Des 2026** (seluruh Desember).
+- "Flat 10%, sama-sama 10%": **HPP mitra = HPP + overhead pusat 10%** (= HPP murni + OPEX 10%) (= `hpp_override` live), untuk SEMUA mitra termasuk Cileungsi, **berlaku 1 Des 2026** (seluruh Desember).
 - Selisih HPP pusat − HPP murni (HPP + OPEX ÷ 1,10) **tetap dicatat sebagai margin pasokan bahan mitra** milik pusat (pola Oktober 2026).
 - Tanpa overhead COGS 2% (yang 2% hanya ada di angka closing November dari xlsx, B77). November tetap ×1,12 (sudah closing). HPP internal tidak disentuh.
 - Salah tafsir awal (dicatat agar tak terulang): "sama-sama 10%" sempat dibaca sebagai HPP pusat × 1,10 (mitra kena 10% dua kali). Yang dimaksud owner: HPP mitra sama dengan HPP pusat.
@@ -41,3 +41,4 @@ Owner minta angka HPP + OPEX dibulatkan seperti tampilan Excel "SS COGS v.2.3 �
 - Tidak disentuh: kunci `channel_hpp` (owner 15 Des: SS Online sudah OFF per Desember, tak perlu dibulatkan); Sapi Reguler BOGO tetap 7.894 (owner 15 Des: jangan diubah dulu); salinan menu lokal Mitra Pamulang.
 - Salinan menu Mitra Pamulang: 12 menu `outlet_id` = Pamulang, dibuat 15 Sep 2026, harga lebih murah dari global, semua `is_available = false`, HPP terakhir 1 Okt (file XX). Masih tertaut ke order IMPOR outlet lain (BNR 9 Nov ShopeeFood, Cimanggu 17 Nov, Mitra Cileudug 12 Des) — pencocokan menu impor memilih salinan ini, sehingga order itu memakai HPP Oktober.
 - **Salinan menu Pamulang disamakan dengan global (APPLIED 15 Des 2026, owner pilih opsi ini):** 12 menu, lewat `ubah_hpp_menu`, berlaku 1 Des 2026, nilai = HPP global 1 Des (sudah bulat). Diverifikasi 30 Nov tetap angka lama, 1 Des = global. Akar masalah (pencocokan menu impor memilih salinan Pamulang) BELUM diperbaiki.
+- **Istilah (owner 15 Des 2026):** sebut "HPP mitra = HPP + overhead pusat 10%", JANGAN "HPP mitra = HPP pusat". Teks layar, ekspor Excel/PDF Rangkuman Penjualan, alat bot `hpp_target`, dan komentar kode diganti; rumus/angka tidak berubah. Berkas migration yang sudah applied dibiarkan.

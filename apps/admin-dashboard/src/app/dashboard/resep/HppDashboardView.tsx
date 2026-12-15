@@ -23,7 +23,7 @@ const KUNCI_SS_ONLINE = [
 ] as const
 
 /**
- * Layar ini menampilkan HPP yang berlaku SEKARANG. Mulai 1 Des 2026 HPP mitra = HPP pusat
+ * Layar ini menampilkan HPP yang berlaku SEKARANG. Mulai 1 Des 2026 HPP mitra = HPP + overhead pusat 10%
  * (HPP + OPEX), x 1,00 (keputusan owner 15 Des 2026, migration 20261215160000).
  * Riwayat: Sejak 1 Nov 2026 markup mitra
  * seragam (HPP + OPEX) x 1,12 untuk semua outlet mitra, termasuk Cileungsi

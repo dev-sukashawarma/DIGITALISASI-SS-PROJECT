@@ -115,11 +115,12 @@ export const MITRA_CILEUNGSI_OUTLET_ID = "62a56103-2085-4dd5-9d25-a3c0cffc88ff";
  */
 export const MITRA_MARKUP_NOV_START = "2026-11-01";
 export const MITRA_MARKUP_NOV = 1.12;
-// Mulai 1 Des 2026: flat (HPP + OPEX) x 1,10 untuk SEMUA mitra (keputusan owner 15 Des 2026,
-// menggantikan 1,12). November tetap x 1,12. Sama dengan DB get_mitra_item_hpp
-// (migration 20261215160000_mitra_markup_10_persen_desember).
+// Mulai 1 Des 2026: HPP mitra = HPP pusat (HPP + OPEX), SAMA dengan internal, untuk SEMUA
+// mitra termasuk Cileungsi (keputusan owner 15 Des 2026, menggantikan x 1,12). Selisih HPP pusat
+// dengan HPP murni (÷ 1,10) tetap margin pasokan pusat, pola Oktober. Sama dengan DB get_mitra_item_hpp
+// (migration 20261215160000_hpp_mitra_sama_pusat_desember).
 export const MITRA_MARKUP_DES_START = "2026-12-01";
-export const MITRA_MARKUP_DES = 1.10;
+export const MITRA_MARKUP_DES = 1.00;
 
 const PURE_DRINK_IDS_BEFORE_NOV2 = new Set<string>([
   "08a57f8f-f212-4205-a3eb-fb88066ae1b8", // Ice Tea
@@ -210,10 +211,18 @@ export function getItemHpp(
 
   if (outletType === "mitra" && baseHpp > 0) {
     const effDate = orderDate ? orderDate.slice(0, 10) : tanggalWib(new Date().toISOString());
+    if (effDate >= MITRA_MARKUP_DES_START) {
+      // Mulai 1 Des 2026: HPP mitra = HPP pusat (HPP + OPEX), Cileungsi ikut. Margin pasokan
+      // pusat = HPP pusat - HPP murni (HPP + OPEX ÷ 1,10), sama dengan pola Oktober 2026.
+      const hpp = Math.round(baseHpp * MITRA_MARKUP_DES);
+      const modalMurni = Math.round((baseHpp / 1.1) * 100) / 100;
+      const markup = Math.round((hpp - modalMurni) * 100) / 100;
+      return { hpp, baseHpp: modalMurni, markup };
+    }
     if (effDate >= MITRA_MARKUP_NOV_START) {
-      // Mulai 1 Nov 2026: seragam (HPP + OPEX) x 1,12, Cileungsi ikut; mulai 1 Des 2026 x 1,10.
+      // Mulai 1 Nov 2026: seragam (HPP + OPEX) x 1,12, Cileungsi ikut; mulai 1 Des 2026 = HPP pusat (x 1,00, margin = HPP pusat - murni).
       // Dicek PALING AWAL supaya cabang Cileungsi di bawah tidak mendahuluinya.
-      const hpp = Math.round(baseHpp * (effDate >= MITRA_MARKUP_DES_START ? MITRA_MARKUP_DES : MITRA_MARKUP_NOV));
+      const hpp = Math.round(baseHpp * MITRA_MARKUP_NOV);
       return { hpp, baseHpp, markup: hpp - baseHpp };
     }
     if (effDate < MITRA_OPEX_TAKEOUT_START || outletId === MITRA_CILEUNGSI_OUTLET_ID) {

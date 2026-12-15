@@ -294,6 +294,7 @@ export function MitraProfitLossSection({
   )
   const missingSettlements = pnlData.dataStatus?.missingSettlements ?? []
   const missingPlatforms = new Set(missingSettlements.map(m => m.platform))
+  const missingHarian = new Set(missingSettlements.map(m => `${m.platform}|${String(m.date).slice(0, 10)}`))
 
   return (
     <div className={`bg-white/95 backdrop-blur-xl border border-amber-200/70 p-6 sm:p-8 rounded-3xl shadow-xs relative overflow-hidden animate-fade-in ${className}`}>
@@ -807,6 +808,7 @@ export function MitraProfitLossSection({
                   rincian={pnlData.rincianPotongan}
                   total={summary.totalDeductions}
                   missingPlatforms={missingPlatforms}
+                  missingHarian={missingHarian}
                 />
               )}
 
@@ -855,6 +857,7 @@ export function MitraProfitLossSection({
                         rincian={pnlData.rincianPotongan}
                         total={channels.foodApps.deductions}
                         missingPlatforms={missingPlatforms}
+                  missingHarian={missingHarian}
                         hanyaFoodApps
                       />
                     )}

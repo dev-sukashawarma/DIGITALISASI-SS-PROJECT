@@ -21,6 +21,7 @@ describe('rincianPotongan', () => {
     const r = selesaikanRincianPotongan(acc, 500_000)
     expect(r.platforms[0]).toEqual({
       platform: 'gofood', omzet: 2_000_000, orderCount: 40, komisi: 400_000, promoMerchant: 100_000, tanpaRincian: 0, total: 500_000,
+      harian: [],
     })
     expect(r.selisih).toBe(0)
   })
@@ -68,5 +69,43 @@ describe('rincianPotongan', () => {
     const g = gabungRincianPotongan([undefined, r], 2_000)
     expect(g.selisih).toBe(1_000)
     expect(jumlahRincian(g)).toBe(2_000)
+  })
+
+  describe('rincian harian ala settlement', () => {
+    it('mengelompokkan per tanggal, terurut, dan menjumlah baris tanggal sama', () => {
+      const acc = buatAkumulatorPotongan()
+      catatPotonganPlatform(acc, 'gofood', { tanggal: '2026-12-03', omzet: 300, orderCount: 3, komisi: 60, promoMerchant: 10 })
+      catatPotonganPlatform(acc, 'gofood', { tanggal: '2026-12-01', omzet: 100, orderCount: 1, komisi: 20 })
+      catatPotonganPlatform(acc, 'gofood', { tanggal: '2026-12-03', omzet: 200, orderCount: 2, komisi: 40 })
+      const r = selesaikanRincianPotongan(acc, 130)
+      const h = r.platforms[0].harian
+      expect(h.map(x => x.tanggal)).toEqual(['2026-12-01', '2026-12-03'])
+      expect(h[1]).toEqual({ tanggal: '2026-12-03', omzet: 500, orderCount: 5, komisi: 100, promoMerchant: 10, tanpaRincian: 0, total: 110 })
+      expect(h.reduce((s, x) => s + x.total, 0)).toBe(r.platforms[0].total)
+    })
+
+    it('baris tanpa tanggal (tutup buku) tidak masuk harian', () => {
+      const acc = buatAkumulatorPotongan()
+      catatPotonganPlatform(acc, 'tiktokgo', { tanggal: '2026-12-01', omzet: 100, komisi: 10 })
+      catatPotonganPlatform(acc, 'tiktokgo', { omzet: 1000, tanpaRincian: 90 })
+      const r = selesaikanRincianPotongan(acc, 100)
+      expect(r.platforms[0].total).toBe(100)
+      expect(r.platforms[0].harian).toHaveLength(1)
+      expect(r.platforms[0].harian[0].total).toBe(10)
+    })
+
+    it('gabung segmen ikut menggabung harian', () => {
+      const a = buatAkumulatorPotongan()
+      catatPotonganPlatform(a, 'grabfood', { tanggal: '2026-11-30', omzet: 100, komisi: 20 })
+      const b = buatAkumulatorPotongan()
+      catatPotonganPlatform(b, 'grabfood', { tanggal: '2026-12-01', omzet: 200, komisi: 40 })
+      catatPotonganPlatform(b, 'grabfood', { tanggal: '2026-11-30', omzet: 50, komisi: 5 })
+      const g = gabungRincianPotongan([selesaikanRincianPotongan(a, 20), selesaikanRincianPotongan(b, 45)], 65)
+      expect(g.platforms[0].total).toBe(65)
+      expect(g.platforms[0].harian).toEqual([
+        { tanggal: '2026-11-30', omzet: 150, orderCount: 0, komisi: 25, promoMerchant: 0, tanpaRincian: 0, total: 25 },
+        { tanggal: '2026-12-01', omzet: 200, orderCount: 0, komisi: 40, promoMerchant: 0, tanpaRincian: 0, total: 40 },
+      ])
+    })
   })
 })

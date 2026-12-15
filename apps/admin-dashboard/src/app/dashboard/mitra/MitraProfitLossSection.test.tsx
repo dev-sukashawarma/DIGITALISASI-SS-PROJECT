@@ -15,8 +15,8 @@ const rp = (n: number) => new RegExp(`Rp\\s${n.toLocaleString('id-ID').replace(/
 
 const rincianDasar: RincianPotongan = {
   platforms: [
-    { platform: 'gofood', omzet: 10_000_000, orderCount: 120, komisi: 1_200_000, promoMerchant: 300_000, tanpaRincian: 0, total: 1_500_000 },
-    { platform: 'grabfood', omzet: 5_000_000, orderCount: 60, komisi: 800_000, promoMerchant: 0, tanpaRincian: 0, total: 800_000 },
+    { platform: 'gofood', omzet: 10_000_000, orderCount: 120, komisi: 1_200_000, promoMerchant: 300_000, tanpaRincian: 0, total: 1_500_000, harian: [] },
+    { platform: 'grabfood', omzet: 5_000_000, orderCount: 60, komisi: 800_000, promoMerchant: 0, tanpaRincian: 0, total: 800_000, harian: [] },
   ],
   foodAppsTanpaPlatform: 0,
   kasir: 50_000,
@@ -161,7 +161,7 @@ describe('MitraProfitLossSection — perapihan review', () => {
     tampilkan(buatPnl({
       dataStatus: { isClosingFinal: false, missingSettlements: [{ date: '2026-11-20', platform: 'tiktokgo' }] },
       rincianPotongan: {
-        platforms: [{ platform: 'tiktokgo', omzet: 9_000_000, orderCount: 0, komisi: 0, promoMerchant: 0, tanpaRincian: 895_287, total: 895_287 }],
+        platforms: [{ platform: 'tiktokgo', omzet: 9_000_000, orderCount: 0, komisi: 0, promoMerchant: 0, tanpaRincian: 895_287, total: 895_287, harian: [] }],
         foodAppsTanpaPlatform: 0, kasir: 0, selisih: 0, total: 895_287,
       },
     }))
@@ -191,5 +191,63 @@ describe('MitraProfitLossSection — perapihan review', () => {
     fireEvent.keyDown(pop, { key: 'Escape' })
     expect(screen.queryByRole('dialog', { name: /Biaya Bahan/ })).toBeNull()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /Apa itu Biaya Bahan/ }))
+  })
+})
+
+describe('MitraProfitLossSection — rincian harian ala settlement', () => {
+  const hari = (tanggal: string, omzet: number, orderCount: number, komisi: number, promoMerchant: number) =>
+    ({ tanggal, omzet, orderCount, komisi, promoMerchant, tanpaRincian: 0, total: komisi + promoMerchant })
+
+  const rincianHarian: RincianPotongan = {
+    platforms: [{
+      platform: 'gofood', omzet: 3_000_000, orderCount: 30, komisi: 600_000, promoMerchant: 100_000, tanpaRincian: 0, total: 700_000,
+      harian: [hari('2026-12-01', 1_000_000, 10, 200_000, 0), hari('2026-12-02', 2_000_000, 20, 400_000, 100_000)],
+    }],
+    foodAppsTanpaPlatform: 0, kasir: 0, selisih: 0, total: 700_000,
+  }
+
+  it('ringkasan platform memuat uang diterima bersih', () => {
+    tampilkan(buatPnl({ rincianPotongan: rincianHarian }))
+    const blok = within(bukaAdminFee().getByTestId('potongan-gofood'))
+    expect(blok.getByText('Diterima bersih dari GoFood')).toBeInTheDocument()
+    expect(blok.getAllByText(rp(2_300_000)).length).toBeGreaterThan(0)
+  })
+
+  it('tabel per hari terbuka lewat tombol dan menampilkan tiap tanggal', () => {
+    tampilkan(buatPnl({
+      rincianPotongan: rincianHarian,
+      dataStatus: { isClosingFinal: false, missingSettlements: [{ date: '2026-12-02', platform: 'gofood' }] },
+    }))
+    const blok = within(bukaAdminFee().getByTestId('potongan-gofood'))
+    expect(blok.queryByTestId('harian-gofood')).toBeNull()
+    fireEvent.click(blok.getByRole('button', { name: /Lihat per hari \(2 hari\)/ }))
+    const tabel = within(blok.getByTestId('harian-gofood'))
+    const baris = tabel.getAllByRole('row')
+    // kepala + 2 hari + total
+    expect(baris).toHaveLength(4)
+    expect(within(baris[1]).getByText(/1 Des/)).toBeInTheDocument()
+    expect(within(baris[1]).getByText(rp(800_000))).toBeInTheDocument()
+    expect(within(baris[2]).getByText(/menyusul/i)).toBeInTheDocument()
+    expect(within(baris[1]).queryByText(/menyusul/i)).toBeNull()
+    expect(within(baris[3]).getByText(rp(2_300_000))).toBeInTheDocument()
+  })
+
+  it('memberi catatan bila sebagian potongan dari bulan tutup buku', () => {
+    tampilkan(buatPnl({
+      rincianPotongan: {
+        ...rincianHarian,
+        platforms: [{ ...rincianHarian.platforms[0], tanpaRincian: 50_000, total: 750_000 }],
+        total: 750_000,
+      },
+    }))
+    const blok = within(bukaAdminFee().getByTestId('potongan-gofood'))
+    fireEvent.click(blok.getByRole('button', { name: /Lihat per hari/ }))
+    expect(blok.getByText(/tutup buku.*tidak terinci per hari/)).toBeInTheDocument()
+  })
+
+  it('tanpa data harian tidak ada tombol per hari', () => {
+    tampilkan(buatPnl())
+    const blok = within(bukaAdminFee().getByTestId('potongan-gofood'))
+    expect(blok.queryByRole('button', { name: /Lihat per hari/ })).toBeNull()
   })
 })

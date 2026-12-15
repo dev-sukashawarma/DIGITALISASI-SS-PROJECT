@@ -30,3 +30,12 @@ Riwayat HPP mitra: < 1 Okt ×1,10 · Okt ×1,00 (Cileungsi ×1,10) · Nov ×1,12
 ## Catatan
 - `menu_outlet_prices.hpp_override` (tabel Harga Outlet per mitra) hanya tampilan; tidak dibaca laporan. Angka lama di sana tidak otomatis berubah — tekan "Hitung otomatis" lalu Simpan bila ingin disegarkan.
 - UTANG REPLAY: kedua fungsi juga ada di migration bertimestamp 2030.
+
+## Pembulatan `hpp_override` ke rupiah utuh (APPLIED 15 Des 2026)
+
+Owner minta angka HPP + OPEX dibulatkan seperti tampilan Excel "SS COGS v.2.3 — MARCOM" (kolom OVERHEAD COST = COGS × 1,10; contoh Ayam Sedang 15.552,9 → 15.553). Seluruh kolom OVERHEAD COST Excel itu sudah sama dengan `hpp_override` DB sebelum dibulatkan.
+
+- Dijalankan lewat RPC `ubah_hpp_menu` (klaim JWT pencatat yang sama dengan input HPP November), **berlaku 1 Des 2026**, kunci `hpp_override` saja. November tidak berubah (angka closing tetap).
+- 15 menu global: Best Seller (Mix Jumbo) 29.114, Ayam Besar 19.479, Ayam Jumbo 25.780, Ayam Reguler 10.317, Ayam Sedang 15.553, Mix Besar 22.306, Mix Jumbo 29.114, Mix Reguler 12.269, Sapi Besar 19.996, Sapi Sedang 15.485, Suka Beef 18.209, Suka Chicken 19.348, Suka Fried Chicken 16.790, Suka Samyang 18.138, Suka Sosis 13.406.
+- Diverifikasi: `menu_hpp_pada(…, 30 Nov)` = angka lama berkoma, `(…, 1 Des)` = bulat, kolom `menu_items.hpp_override` ikut bulat.
+- Tidak disentuh: kunci `channel_hpp` (SS Online masih berkoma), salinan menu lokal Mitra Pamulang, Sapi Reguler 7.894 (tanpa overhead — menunggu keputusan owner).

@@ -58,6 +58,20 @@ describe('getItemHpp', () => {
     expect(nov.markup).toBe(nov.hpp - nov.baseHpp)
   })
 
+  it('mulai 1 Des 2026 HPP mitra = HPP pusat, margin = pusat - murni (Cileungsi ikut); 30 Nov tetap x 1,12', () => {
+    const sapi = { ...globalSapiSedang, hpp_override: 15099.7 }
+    const akhirNov = getItemHpp(sapi, 'mitra', undefined, undefined, 'pos', 'mitra-lain', '2026-11-30')
+    expect(akhirNov.hpp).toBe(Math.round(15099.7 * 1.12))
+    const des = getItemHpp(sapi, 'mitra', undefined, undefined, 'pos', 'mitra-lain', '2026-12-01')
+    expect(des.hpp).toBe(15100) // = HPP pusat (dibulatkan)
+    expect(des.baseHpp).toBe(13727) // HPP murni = 15.099,7 / 1,1
+    expect(des.markup).toBe(1373) // margin pasokan pusat
+    const cileungsi = getItemHpp(sapi, 'mitra', undefined, undefined, 'pos', MITRA_CILEUNGSI_OUTLET_ID, '2026-12-15')
+    expect(cileungsi).toEqual(des)
+    // Internal tidak terpengaruh.
+    expect(getItemHpp(sapi, 'internal', undefined, undefined, 'pos', null, '2026-12-15').hpp).toBe(15099.7)
+  })
+
   it('mulai 1 Nov 2026 markup mitra seragam (HPP + OPEX) x 1,12, paket ikut', () => {
     const sapi = { ...globalSapiSedang, hpp_override: 15099.7 }
     const satuan = getItemHpp(sapi, 'mitra', undefined, undefined, 'pos', 'mitra-lain', '2026-11-01')

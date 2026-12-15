@@ -14,10 +14,12 @@ describe('alat hpp_menu', () => {
     expect(r.tanggal_berlaku).toBe('2026-12-04')
     expect(r.menu.map((m: any) => m.menu)).toEqual(['Shawarma Duo Combo', 'Original Ayam Jumbo', 'Original Sapi Sedang'])
   })
-  it('override menang atas BOM; tanpa override pakai BOM; mitra x1,12 sejak Nov', async () => {
+  it('override menang atas BOM; tanpa override pakai BOM; mitra = HPP pusat sejak Des', async () => {
     const r: any = await jalan('hpp_menu', { menu: 'ayam jumbo' })
     const k = r.menu[0].kanal[0]
-    expect(k).toMatchObject({ kanal: 'OFFLINE', harga_jual: 35_000, hpp_pusat: 20_000, sumber_hpp: 'hpp_override', food_cost_persen: 57.1, laba_kotor_pusat: 15_000, hpp_mitra: 22_400 })
+    expect(k).toMatchObject({ kanal: 'OFFLINE', harga_jual: 35_000, hpp_pusat: 20_000, sumber_hpp: 'hpp_override', food_cost_persen: 57.1, laba_kotor_pusat: 15_000, hpp_mitra: 20_000 })
+    const nov: any = await jalan('hpp_menu', { menu: 'ayam jumbo', tanggal: '2026-11-15' })
+    expect(nov.menu[0].kanal[0].hpp_mitra).toBe(22_400) // November tetap x1,12
     const s: any = await jalan('hpp_menu', { menu: 'Original Sapi Sedang' })
     expect(s.menu[0].kanal[0]).toMatchObject({ hpp_pusat: 12_000, sumber_hpp: 'resep_bom', food_cost_persen: 48 })
   })

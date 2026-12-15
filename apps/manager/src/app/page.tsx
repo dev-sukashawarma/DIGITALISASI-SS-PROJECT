@@ -674,6 +674,12 @@ export default async function DashboardOverview(props: { searchParams?: Promise<
   // Sama dengan DB get_mitra_item_hpp (migration 20261125200000_mitra_markup_12_persen_november).
   const MITRA_MARKUP_NOV_START = '2026-11-01';
   const MITRA_MARKUP_NOV = 1.12;
+  // Mulai 1 Des 2026: HPP mitra = HPP pusat (HPP + OPEX), SAMA dengan internal, untuk SEMUA
+  // mitra termasuk Cileungsi (keputusan owner 15 Des 2026, menggantikan x 1,12). Selisih HPP pusat
+  // dengan HPP murni (÷ 1,10) tetap margin pasokan pusat, pola Oktober. Sama dengan DB get_mitra_item_hpp
+  // (migration 20261215160000_hpp_mitra_sama_pusat_desember).
+  const MITRA_MARKUP_DES_START = '2026-12-01';
+  const MITRA_MARKUP_DES = 1.00;
   const PURE_DRINK_IDS_BEFORE_NOV2 = new Set<string>([
     '08a57f8f-f212-4205-a3eb-fb88066ae1b8',
     'c543b78e-3341-44e0-b3ef-53349e71e3d3',
@@ -785,7 +791,7 @@ export default async function DashboardOverview(props: { searchParams?: Promise<
 
     // Dicek PALING AWAL supaya Cileungsi ikut markup 12%.
     if (effDate >= MITRA_MARKUP_NOV_START) {
-      return Math.round(baseHpp * MITRA_MARKUP_NOV);
+      return Math.round(baseHpp * (effDate >= MITRA_MARKUP_DES_START ? MITRA_MARKUP_DES : MITRA_MARKUP_NOV));
     }
 
     if (effDate < MITRA_OPEX_TAKEOUT_START || outletId === MITRA_CILEUNGSI_OUTLET_ID) {

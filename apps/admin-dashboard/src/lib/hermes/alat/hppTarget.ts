@@ -17,7 +17,7 @@ const persen1 = (n: number) => Math.round(n * 10) / 10
 const ctxHt = (ctx: KonteksHermes) => (ctx as unknown as { hppTarget: KonteksHppTarget }).hppTarget
 
 /**
- * HPP mitra per kanal. Mulai 1 Nov 2026 = aturan layar HPP: round(HPP pusat x 1,12).
+ * HPP mitra per kanal. Mulai 1 Des 2026 = HPP pusat (x 1,00); November x 1,12.
  * Sebelumnya = aturan laporan (getItemHpp, outlet mitra selain Cileungsi).
  */
 function hppMitra(hppPusat: number | null, menuId: string, tanggal: string): number | null {
@@ -63,7 +63,7 @@ export const ALAT_HPP_TARGET: DefinisiAlat[] = [
       'HPP per menu pada satu tanggal (bawaan hari ini) — angka SAMA dengan layar Resep › HPP: harga jual, HPP pusat, food cost %, laba kotor, dan HPP mitra per kanal (OFFLINE, FOODAPPS, TIKTOK GO; SS ONLINE hanya arsip). HPP pusat = HPP override yang berlaku pada tanggal itu (riwayat HPP bertanggal), kalau kosong = HPP resep/BOM; paket tanpa override = jumlah HPP isinya. Cari dengan nama menu (sebagian boleh); tanpa nama = daftar menu aktif urut food cost tertinggi.',
     sumber: 'Resep › HPP (admin)',
     catatanMeta:
-      'HPP mitra mulai 1 Nov 2026 = HPP pusat x 1,12 (semua mitra). Sebelum 1 Nov memakai aturan laporan (Okt: x1,00, kecuali Cileungsi x1,10; sebelum Okt: x1,10). HPP resep/BOM memakai harga bahan hari ini. HPP dinamis (harga kiriman) tidak disertakan — lihat panel HPP Dinamis di app Stok.',
+      'HPP mitra mulai 1 Des 2026 = HPP pusat (x 1,00, semua mitra); November 2026 x 1,12. Sebelum 1 Nov memakai aturan laporan (Okt: x1,00, kecuali Cileungsi x1,10; sebelum Okt: x1,10). HPP resep/BOM memakai harga bahan hari ini. HPP dinamis (harga kiriman) tidak disertakan — lihat panel HPP Dinamis di app Stok.',
     skema: z
       .object({
         menu: z.string().min(2).max(80).optional().describe('Nama menu (sebagian boleh). Kosongkan untuk daftar menu aktif.'),

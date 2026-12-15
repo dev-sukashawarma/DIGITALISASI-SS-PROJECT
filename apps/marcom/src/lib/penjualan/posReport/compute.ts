@@ -107,6 +107,12 @@ export const MITRA_CILEUNGSI_OUTLET_ID = '62a56103-2085-4dd5-9d25-a3c0cffc88ff'
  */
 export const MITRA_MARKUP_NOV_START = '2026-11-01'
 export const MITRA_MARKUP_NOV = 1.12
+// Mulai 1 Des 2026: HPP mitra = HPP pusat (HPP + OPEX), SAMA dengan internal, untuk SEMUA
+// mitra termasuk Cileungsi (keputusan owner 15 Des 2026, menggantikan x 1,12). Selisih HPP pusat
+// dengan HPP murni (÷ 1,10) tetap margin pasokan pusat, pola Oktober. Sama dengan DB get_mitra_item_hpp
+// (migration 20261215160000_hpp_mitra_sama_pusat_desember).
+export const MITRA_MARKUP_DES_START = '2026-12-01'
+export const MITRA_MARKUP_DES = 1.00
 const PURE_DRINK_IDS_BEFORE_NOV2 = new Set<string>([
   '08a57f8f-f212-4205-a3eb-fb88066ae1b8', // Ice Tea
   'c543b78e-3341-44e0-b3ef-53349e71e3d3', // Orange Juice
@@ -160,7 +166,7 @@ export function getItemHpp(
     !isMitra ? false : effDate < MITRA_OPEX_TAKEOUT_START || outletId === MITRA_CILEUNGSI_OUTLET_ID
   const mitraMode = !isMitra
     ? 0
-    : isMarkupNovMitra ? 4 : isLegacyMitra ? 1 : effDate < MITRA_DRINK_OPEX_DB_START ? 2 : 3
+    : isMarkupNovMitra ? (effDate >= MITRA_MARKUP_DES_START ? 5 : 4) : isLegacyMitra ? 1 : effDate < MITRA_DRINK_OPEX_DB_START ? 2 : 3
   const memoKey = `${mitraMode}|${normCh || ''}|${itemObj.hpp_override ?? ''}|${itemObj.hpp_override ? '' : (fallbackName || '')}`
   let objMap = itemHppMemo.get(itemObj)
   if (objMap) {
@@ -240,7 +246,7 @@ export function getItemHpp(
   let finalHpp = baseHpp
   if (isMitra && baseHpp > 0) {
     if (isMarkupNovMitra) {
-      finalHpp = Math.round(baseHpp * MITRA_MARKUP_NOV)
+      finalHpp = Math.round(baseHpp * (effDate >= MITRA_MARKUP_DES_START ? MITRA_MARKUP_DES : MITRA_MARKUP_NOV))
     } else if (isLegacyMitra) {
       finalHpp = Math.round(baseHpp * 1.10)
     } else {

@@ -74,6 +74,14 @@ describe('getItemHpp — markup mitra & takeout OPEX mulai Okt 2026', () => {
     expect(getItemHpp(ayamBesar, 'mitra', undefined, undefined, 'pos', undefined, undefined, 'mitra-jatiasih', '2026-10-31')).toBe(18310)
   })
 
+  it('mulai 1 Des 2026 HPP mitra = HPP pusat untuk semua mitra; memo tidak bocor antar November/Desember', () => {
+    const ayam = { id: 'ayam-besar-des', hpp_override: 18310, channel_hpp: null, is_package: false }
+    expect(getItemHpp(ayam, 'mitra', undefined, undefined, 'pos', undefined, undefined, 'mitra-lain', '2026-11-30')).toBe(Math.round(18310 * 1.12))
+    expect(getItemHpp(ayam, 'mitra', undefined, undefined, 'pos', undefined, undefined, 'mitra-lain', '2026-12-01')).toBe(18310)
+    expect(getItemHpp(ayam, 'mitra', undefined, undefined, 'pos', undefined, undefined, MITRA_CILEUNGSI_OUTLET_ID, '2026-12-15')).toBe(18310)
+    expect(getItemHpp(ayam, 'mitra', undefined, undefined, 'pos', undefined, undefined, 'mitra-lain', '2026-11-29')).toBe(Math.round(18310 * 1.12))
+  })
+
   it('transisi minuman murni Aqua dalam paket sebelum vs mulai 2 Nov 2026', () => {
     const ayamSedang = { id: 'ayam-sdg', hpp_override: 13275, channel_hpp: null, is_package: false }
     const aquaOct = { id: 'c8427af3-0a41-48dd-9a08-6b93cd913ec6', hpp_override: 1700, channel_hpp: null, is_package: false }

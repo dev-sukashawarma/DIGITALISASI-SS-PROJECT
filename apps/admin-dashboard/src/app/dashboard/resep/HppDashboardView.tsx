@@ -23,15 +23,17 @@ const KUNCI_SS_ONLINE = [
 ] as const
 
 /**
- * Layar ini menampilkan HPP yang berlaku SEKARANG. Sejak 1 Nov 2026 markup mitra
+ * Layar ini menampilkan HPP yang berlaku SEKARANG. Mulai 1 Des 2026 HPP mitra = HPP pusat
+ * (HPP + OPEX), x 1,00 (keputusan owner 15 Des 2026, migration 20261215160000).
+ * Riwayat: Sejak 1 Nov 2026 markup mitra
  * seragam (HPP + OPEX) x 1,12 untuk semua outlet mitra, termasuk Cileungsi
  * (pengecualian x1,10 miliknya berakhir 31 Okt 2026). Sumber: "HPP NOVEMBER.xlsx"
  * tab OFFLINE sel P3, keputusan owner 25 Nov 2026 (sebelumnya 0,15 per 11 Nov). Sama dengan DB
  * get_mitra_item_hpp (migration 20261125200000_mitra_markup_12_persen_november) dan lib/hpp/fetchHpp.ts.
  */
-const MITRA_MARKUP_NOV = 1.12
+const MITRA_MARKUP_MITRA = 1.00
 const hitungHppMitraUi = (baseHpp: number, _outletId?: string | null) =>
-  Math.round(baseHpp * MITRA_MARKUP_NOV)
+  Math.round(baseHpp * MITRA_MARKUP_MITRA)
 
 interface HppMenuItem {
   id: string

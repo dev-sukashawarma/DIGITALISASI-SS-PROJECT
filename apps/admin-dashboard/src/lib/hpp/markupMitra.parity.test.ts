@@ -16,11 +16,16 @@ import { describe, it, expect } from 'vitest'
  * menggantikan 0,15 yang diputuskan 11 Nov 2026):
  *   mulai 1 Nov 2026 HPP mitra = (HPP + OPEX) x 1,12 untuk SEMUA outlet mitra,
  *   termasuk MITRA CILEUNGSI.
+ * Diganti keputusan owner 15 Des 2026: mulai 1 Des 2026 HPP mitra = HPP pusat (HPP + OPEX),
+ * x 1,00, SEMUA mitra termasuk Cileungsi; margin pasokan = HPP pusat - HPP murni (÷ 1,10).
+ * November tetap 1,12.
  */
 
 const REPO = resolve(__dirname, '../../../../..')
 const MARKUP = '1.12'
 const MULAI = '2026-11-01'
+const MARKUP_DES = '1.00'
+const MULAI_DES = '2026-12-01'
 
 /** Pembawa markup yang SADAR TANGGAL: wajib memuat angka markup + tanggal mulai. */
 const BERBASIS_TANGGAL = [
@@ -50,6 +55,7 @@ const LAYAR_TANPA_TANGGAL = [
 ] as const
 
 const MIGRATION_DB = 'supabase/migrations/20261125200000_mitra_markup_12_persen_november.sql'
+const MIGRATION_DB_DES = 'supabase/migrations/20261215160000_hpp_mitra_sama_pusat_desember.sql'
 
 const baca = (rel: string) => {
   const p = resolve(REPO, rel)
@@ -64,8 +70,25 @@ describe('Paritas markup HPP mitra lintas app + DB', () => {
     expect(src, `${rel} tidak memuat tanggal mulai ${MULAI}`).toContain(MULAI)
   })
 
-  it.each([...LAYAR_TANPA_TANGGAL])('%s memuat markup 1,12', (rel) => {
-    expect(baca(rel), `${rel} tidak memuat markup ${MARKUP}`).toContain(MARKUP)
+  it.each([...BERBASIS_TANGGAL])('%s: mulai 1 Des 2026 HPP mitra = HPP pusat (x 1,00)', (rel) => {
+    const src = baca(rel)
+    expect(src, `${rel} tidak memuat MITRA_MARKUP_DES = 1.00`).toMatch(/MITRA_MARKUP_DES\s*=\s*1\.00(?![0-9])/)
+    expect(src, `${rel} tidak memuat tanggal mulai ${MULAI_DES}`).toMatch(/MITRA_MARKUP_DES_START\s*=\s*['"]2026-12-01['"]/)
+    if (rel.endsWith('/hpp/fetchHpp.ts')) {
+      // fetchHpp juga melaporkan margin pasokan: HPP pusat - HPP murni (÷ 1,10), pola Oktober.
+      expect(src, `${rel} tidak punya cabang Desember`).toContain('if (effDate >= MITRA_MARKUP_DES_START) {')
+      expect(src, `${rel} tidak menghitung HPP murni`).toContain('Math.round((baseHpp / 1.1) * 100) / 100')
+    } else {
+      expect(src, `${rel} tidak memilih markup per tanggal`).toContain(
+        'effDate >= MITRA_MARKUP_DES_START ? MITRA_MARKUP_DES : MITRA_MARKUP_NOV',
+      )
+    }
+  })
+
+  it.each([...LAYAR_TANPA_TANGGAL])('%s memakai aturan sekarang: HPP mitra = HPP pusat (1,00)', (rel) => {
+    const src = baca(rel)
+    expect(src, `${rel} tidak memuat markup ${MARKUP_DES}`).toMatch(/MITRA_MARKUP_MITRA\s*=\s*1\.00(?![0-9])/)
+    expect(/MITRA_MARKUP_\w*\s*=\s*1\.12/.test(src), `${rel} masih 1,12`).toBe(false)
   })
 
   it('migration DB memuat markup 1,12 + tanggal mulai, dan menjaga penjaga owner summary', () => {
@@ -74,6 +97,16 @@ describe('Paritas markup HPP mitra lintas app + DB', () => {
     expect(sql).toContain(MULAI)
     // Penjaga wajib: get_owner_dashboard_summary kehilangan salah satu SET ini
     // berarti kembali kena statement timeout 8 dtk (Session 2026-09-25/26).
+    expect(sql).toContain('plan_cache_mode')
+    expect(sql).toContain('search_path')
+  })
+
+  it('migration DB Desember: HPP mitra = HPP pusat sejak 1 Des 2026 tanpa membuang cabang November', () => {
+    const sql = baca(MIGRATION_DB_DES)
+    expect(sql).toContain(MULAI_DES)
+    expect(sql).toContain('RETURN round(v_base);')
+    expect(sql).toContain('ROUND(ib.base_hpp / 1.1, 2)')
+    expect(sql).toContain('cabang November 1.12 harus tetap 2')
     expect(sql).toContain('plan_cache_mode')
     expect(sql).toContain('search_path')
   })

@@ -7,12 +7,13 @@ tangan — jalankan ulang `python scripts/changelog/bangkitkan_changelog.py`.
 Konteks & keputusan di balik perubahan besar ada di [docs/sesi/](docs/sesi/README.md),
 desain di `docs/superpowers/specs/`, keputusan arsitektur di `docs/adr/`.
 
-Total 4321 perubahan.
+Total 4323 perubahan.
 
-## Desember 2026 (146)
+## Desember 2026 (148)
 
 ### admin-dashboard
 
+- 15 · **Perbaikan** — sebut HPP mitra = HPP + overhead pusat 10%, bukan = HPP pusat (`4715c5053`)
 - 15 · **Baru** — HPP mitra = HPP pusat mulai 1 Des 2026 (`2cc57ae81`)
 - 15 · **Perbaikan** — rapikan layout Perangkat Tablet jadi satu tabel (`47f747f4b`)
 - 15 · **Performa** — bonus harian payroll lewat 1 RPC multi + memo bulan yang sudah lewat (`5f92793cf`)
@@ -105,6 +106,18 @@ Total 4321 perubahan.
 - 03 · **Baru** — halaman Siklus & Audit Bahan end-to-end (4 lensa, PDF/CSV) & rapikan format PDF opname HQ (`87d8de1ba`)
 - 03 · **Baru** — filter waktu riwayat opname, analisa selisih HQ, export PDF & mutasi bulanan HQ (`9056dac2b`)
 
+### finance
+
+- 15 · **Perbaikan** — sinkronkan ringkasanPayrollHr dengan admin-dashboard (abaikan slip draft kosong) (`fae691041`)
+- 15 · **Performa** — bonus harian payroll lewat 1 RPC multi + memo bulan yang sudah lewat (`48ed9d9d8`)
+- 11 · **Baru** — pencairan gaji hanya slip PT Suka Profit Berkah (`8ac5037b9`)
+- 10 · **Perbaikan** — biaya Xendit pesanan website masuk potongan Laba Rugi (`31b8bc1b1`)
+- 10 · **Baru** — kirim modal awal petty cash outlet baru tanpa dicatat sebagai pengeluaran (`1385d6d56`)
+- 10 · **Perbaikan** — salin aturan sisa hari gaji & outlet belum grand opening dari admin-dashboard (`fad5f019a`)
+- 04 · **Perbaikan** — samakan Laba Rugi finance dengan refactor admin-dashboard (`4aa025967`)
+- 04 · **Baru** — Perlu Dibeli dihitung di server + banner di dashboard (`18ec1ca3f`)
+- 04 · **Perbaikan** — sinkronkan komentar ReportsView dengan admin-dashboard untuk parity test (`bda701961`)
+
 ### hermes
 
 - 04 · **Perbaikan** — meta.kelengkapan tidak salah "sebagian" saat catatan kosong (`84faf1f13`)
@@ -127,17 +140,6 @@ Total 4321 perubahan.
 - 11 · **Baru** — master entitas di klien, alokasi payroll jadi sisi-baca (`cfe811ca7`)
 - 04 · **Perbaikan** — tampilkan outlet Persiapan (pending) pada penugasan kru & akses absen (`f7b9fdb29`)
 - 01 · **Baru** — pisahkan kolom Gapok, Gaji Rutin, dan Sales Bonus di Rekap Beban Gaji per PT (`b8c5dcada`)
-
-### finance
-
-- 15 · **Performa** — bonus harian payroll lewat 1 RPC multi + memo bulan yang sudah lewat (`48ed9d9d8`)
-- 11 · **Baru** — pencairan gaji hanya slip PT Suka Profit Berkah (`8ac5037b9`)
-- 10 · **Perbaikan** — biaya Xendit pesanan website masuk potongan Laba Rugi (`31b8bc1b1`)
-- 10 · **Baru** — kirim modal awal petty cash outlet baru tanpa dicatat sebagai pengeluaran (`1385d6d56`)
-- 10 · **Perbaikan** — salin aturan sisa hari gaji & outlet belum grand opening dari admin-dashboard (`fad5f019a`)
-- 04 · **Perbaikan** — samakan Laba Rugi finance dengan refactor admin-dashboard (`4aa025967`)
-- 04 · **Baru** — Perlu Dibeli dihitung di server + banner di dashboard (`18ec1ca3f`)
-- 04 · **Perbaikan** — sinkronkan komentar ReportsView dengan admin-dashboard untuk parity test (`bda701961`)
 
 ### pos-kasir
 

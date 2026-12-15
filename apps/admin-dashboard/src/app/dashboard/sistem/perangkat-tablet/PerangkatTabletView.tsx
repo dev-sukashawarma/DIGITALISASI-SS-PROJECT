@@ -144,7 +144,7 @@ export function PerangkatTabletView() {
   }
 
   return (
-    <div className="max-w-7xl space-y-6 pb-10">
+    <div className="w-full space-y-5 pb-10">
       {/* Kepala */}
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-gray-100 pb-5">
         <div className="flex items-center gap-3">
@@ -189,14 +189,14 @@ export function PerangkatTabletView() {
         </div>
       ) : (
         <>
-          {/* Ringkasan */}
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {/* Ringkasan + sebaran versi dalam satu baris */}
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.6fr)]">
             {(['merah', 'kuning', 'hijau', 'abu'] as Tingkat[]).map((t) => (
               <button
                 key={t}
                 type="button"
                 onClick={() => setFilter(filter === t ? 'semua' : t)}
-                className={`rounded-xl border p-4 text-left transition active:scale-[0.98] ${
+                className={`rounded-xl border px-4 py-3 text-left transition active:scale-[0.98] ${
                   filter === t ? `${GAYA_TINGKAT[t].latar} ring-2 ring-offset-1 ring-gray-300` : 'border-gray-200 bg-white hover:bg-gray-50'
                 }`}
               >
@@ -208,29 +208,28 @@ export function PerangkatTabletView() {
                   <TitikTingkat tingkat={t} />
                   {GAYA_TINGKAT[t].label}
                 </div>
-                <div className={`mt-1 text-3xl font-bold ${jumlah[t] > 0 ? GAYA_TINGKAT[t].teks : 'text-gray-300'}`}>
+                <div className={`mt-1 text-2xl font-bold tabular-nums ${jumlah[t] > 0 ? GAYA_TINGKAT[t].teks : 'text-gray-300'}`}>
                   {jumlah[t]}
                 </div>
               </button>
             ))}
-          </div>
 
-          {/* Sebaran versi */}
-          <div className="rounded-xl border border-gray-200 bg-white p-4">
-            <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Sebaran versi (tablet aktif)</div>
+          <div className="col-span-2 rounded-xl border border-gray-200 bg-white px-4 py-3 md:col-span-4 xl:col-span-1">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Sebaran versi (tablet aktif)</div>
             <div className="flex flex-wrap gap-2">
               {versi.map((v) => {
                 const selisih = tertinggalVersi(v.code, terbaru)
                 const gaya =
                   selisih == null ? 'border-gray-200 text-gray-600' : selisih === 0 ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : selisih === 1 ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-red-200 bg-red-50 text-red-800'
                 return (
-                  <span key={`${v.code}`} className={`rounded-lg border px-3 py-1.5 text-sm ${gaya}`}>
+                  <span key={`${v.code}`} className={`rounded-lg border px-2.5 py-1 text-sm ${gaya}`}>
                     <span className="font-bold">v{v.versi}</span>
                     <span className="opacity-70"> · {v.jumlah} tablet</span>
                   </span>
                 )
               })}
             </div>
+          </div>
           </div>
 
           {/* Toolbar */}
@@ -293,58 +292,69 @@ export function PerangkatTabletView() {
           {kelompok.length === 0 ? (
             <p className="py-10 text-center text-sm text-gray-500">Tidak ada tablet yang cocok dengan filter.</p>
           ) : (
-            <div className="space-y-4">
-              {kelompok.map((k) => (
-                <section key={k.outletId ?? 'tanpa'} className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-                  <div className="flex items-center justify-between gap-3 border-b border-gray-100 bg-gray-50/60 px-4 py-2.5">
-                    <div className="flex items-center gap-2">
-                      <TitikTingkat tingkat={k.tingkat} />
-                      <h2 className="font-bold text-gray-900">{k.outletNama}</h2>
-                      <span className="text-xs text-gray-500">{k.perangkat.length} tablet</span>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={kirim.isPending}
-                      onClick={() =>
-                        kirimPerintah(
-                          k.perangkat.filter((p) => p.status === 'aktif').map((p) => p.device_id),
-                          'cek_update',
-                        )
-                      }
-                      className="rounded-md px-2 py-1 text-xs font-semibold text-gray-600 hover:bg-white hover:text-gray-900"
-                    >
-                      Cek update outlet ini
-                    </button>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="text-left text-[11px] uppercase tracking-wide text-gray-400">
-                          <th className="px-4 py-2 font-semibold">Tablet</th>
-                          <th className="px-3 py-2 font-semibold">Versi</th>
-                          <th className="px-3 py-2 font-semibold">Update</th>
-                          <th className="px-3 py-2 font-semibold">Akun</th>
-                          <th className="px-3 py-2 font-semibold">Baterai</th>
-                          <th className="px-3 py-2 font-semibold">Printer</th>
-                          <th className="px-3 py-2 font-semibold">Order offline</th>
-                          <th className="px-4 py-2 text-right font-semibold">Terakhir lapor</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {k.perangkat.map((p) => (
-                          <BarisPerangkat
-                            key={p.device_id}
-                            p={p}
-                            terbaru={terbaru}
-                            onPilih={() => setDipilih(p.device_id)}
-                            aktif={dipilih === p.device_id}
-                          />
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-              ))}
+            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+              <div className="flex items-center justify-between border-b border-gray-100 px-4 py-2.5 text-sm">
+                <span className="font-semibold text-gray-900">
+                  {kelompok.length} outlet · {tersaring.length} tablet
+                </span>
+                <span className="text-xs text-gray-500">Klik baris untuk detail & perintah</span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[1080px] table-fixed text-sm">
+                  <colgroup>
+                    <col className="w-[19%]" />
+                    <col className="w-[15%]" />
+                    <col className="w-[8%]" />
+                    <col className="w-[13%]" />
+                    <col className="w-[14%]" />
+                    <col className="w-[7%]" />
+                    <col className="w-[9%]" />
+                    <col className="w-[7%]" />
+                    <col className="w-[8%]" />
+                  </colgroup>
+                  <thead className="bg-gray-50/80">
+                    <tr className="text-left text-[11px] uppercase tracking-wide text-gray-500">
+                      <th className="px-4 py-2.5 font-semibold">Outlet</th>
+                      <th className="px-3 py-2.5 font-semibold">Tablet</th>
+                      <th className="px-3 py-2.5 font-semibold">Versi</th>
+                      <th className="px-3 py-2.5 font-semibold">Update</th>
+                      <th className="px-3 py-2.5 font-semibold">Akun</th>
+                      <th className="px-3 py-2.5 font-semibold">Baterai</th>
+                      <th className="px-3 py-2.5 font-semibold">Printer</th>
+                      <th className="px-3 py-2.5 text-right font-semibold">Offline</th>
+                      <th className="px-4 py-2.5 text-right font-semibold">Lapor</th>
+                    </tr>
+                  </thead>
+                  {kelompok.map((k) => (
+                    <tbody key={k.outletId ?? 'tanpa'} className="group/outlet border-t border-gray-200">
+                      {k.perangkat.map((p, i) => (
+                        <BarisPerangkat
+                          key={p.device_id}
+                          p={p}
+                          terbaru={terbaru}
+                          onPilih={() => setDipilih(p.device_id)}
+                          aktif={dipilih === p.device_id}
+                          outlet={
+                            i === 0
+                              ? {
+                                  nama: k.outletNama,
+                                  tingkat: k.tingkat,
+                                  jumlah: k.perangkat.length,
+                                  sedangKirim: kirim.isPending,
+                                  onCekUpdate: () =>
+                                    kirimPerintah(
+                                      k.perangkat.filter((x) => x.status === 'aktif').map((x) => x.device_id),
+                                      'cek_update',
+                                    ),
+                                }
+                              : undefined
+                          }
+                        />
+                      ))}
+                    </tbody>
+                  ))}
+                </table>
+              </div>
             </div>
           )}
         </>
@@ -368,25 +378,60 @@ function BarisPerangkat({
   terbaru,
   onPilih,
   aktif,
+  outlet,
 }: {
   p: Perangkat
   terbaru: number | null
   onPilih: () => void
   aktif: boolean
+  /** Diisi hanya pada baris pertama tiap outlet: sel outlet memakai rowSpan. */
+  outlet?: { nama: string; tingkat: Tingkat; jumlah: number; sedangKirim: boolean; onCekUpdate: () => void }
 }) {
   const selisih = tertinggalVersi(p.versi_code, terbaru)
   const stateBuruk = p.update_state === 'FAILED' || p.update_state === 'AWAITING_USER_ACTION'
+  const akun = p.sedang_login ? (p.staff_nama ?? p.staff_username ?? '—') : null
   return (
     <tr
       onClick={onPilih}
-      className={`cursor-pointer border-t border-gray-100 transition ${aktif ? 'bg-amber-50/60' : 'hover:bg-gray-50'} ${p.status !== 'aktif' ? 'opacity-60' : ''}`}
+      className={`cursor-pointer border-t border-gray-100 transition first:border-t-0 ${aktif ? 'bg-amber-50/60' : 'hover:bg-gray-50'} ${p.status !== 'aktif' ? 'opacity-60' : ''}`}
     >
-      <td className="px-4 py-2.5">
+      {outlet && (
+        <td
+          rowSpan={outlet.jumlah}
+          onClick={(e) => e.stopPropagation()}
+          className="cursor-default border-r border-gray-100 bg-white px-4 py-2.5 align-top"
+        >
+          <div className="flex items-start gap-2">
+            <span className="mt-1.5">
+              <TitikTingkat tingkat={outlet.tingkat} />
+            </span>
+            <div className="min-w-0">
+              <div className="truncate font-semibold text-gray-900" title={outlet.nama}>
+                {outlet.nama}
+              </div>
+              <div className="mt-0.5 flex items-center gap-2 text-xs text-gray-500">
+                <span>{outlet.jumlah} tablet</span>
+                <button
+                  type="button"
+                  disabled={outlet.sedangKirim}
+                  onClick={outlet.onCekUpdate}
+                  className="inline-flex items-center gap-1 rounded px-1 font-semibold text-gray-400 transition hover:bg-gray-100 hover:text-gray-900 disabled:opacity-40"
+                  title="Kirim perintah cek update ke semua tablet aktif di outlet ini"
+                >
+                  <Download className="h-3 w-3" />
+                  Cek update
+                </button>
+              </div>
+            </div>
+          </div>
+        </td>
+      )}
+      <td className="px-3 py-2.5">
         <div className="flex items-center gap-2">
           <TitikTingkat tingkat={p.tingkat} />
-          <div>
-            <div className="font-semibold text-gray-900">{namaTampilan(p)}</div>
-            <div className="text-xs text-gray-500">
+          <div className="min-w-0">
+            <div className="truncate font-semibold text-gray-900">{namaTampilan(p)}</div>
+            <div className="truncate text-xs text-gray-500">
               {p.mode === 'kiosk' ? 'Kiosk' : 'Kasir'} · Android {p.android_versi ?? '?'}
               {p.status !== 'aktif' && <span className="ml-1 font-semibold uppercase">· {p.status}</span>}
             </div>
@@ -404,7 +449,13 @@ function BarisPerangkat({
         {p.perintah_tertunda > 0 && <div className="text-[11px] font-normal text-blue-600">{p.perintah_tertunda} perintah menunggu</div>}
       </td>
       <td className="px-3 py-2.5 text-xs text-gray-600">
-        {p.sedang_login ? (p.staff_nama ?? p.staff_username ?? '—') : <span className="text-gray-400">Logout {waktuRelatif(p.logout_pada)}</span>}
+        {akun != null ? (
+          <div className="truncate" title={akun}>
+            {akun}
+          </div>
+        ) : (
+          <span className="text-gray-400">Logout {waktuRelatif(p.logout_pada)}</span>
+        )}
       </td>
       <td className="px-3 py-2.5 text-xs whitespace-nowrap">
         {p.baterai_persen == null ? (
@@ -418,15 +469,20 @@ function BarisPerangkat({
       </td>
       <td className="px-3 py-2.5 text-xs">
         {p.printer_nama ? (
-          <span className={p.printer_terhubung ? 'text-gray-600' : 'font-semibold text-red-600'}>
+          <div
+            className={`truncate ${p.printer_terhubung ? 'text-gray-600' : 'font-semibold text-red-600'}`}
+            title={p.printer_nama}
+          >
             {p.printer_terhubung ? '' : 'Putus · '}
             {p.printer_nama}
-          </span>
+          </div>
         ) : (
           <span className="text-gray-400">—</span>
         )}
       </td>
-      <td className={`px-3 py-2.5 text-xs ${p.order_offline_tertunda ? 'font-semibold text-amber-700' : 'text-gray-400'}`}>
+      <td
+        className={`px-3 py-2.5 text-right text-xs tabular-nums ${p.order_offline_tertunda ? 'font-semibold text-amber-700' : 'text-gray-400'}`}
+      >
         {p.order_offline_tertunda ?? 0}
       </td>
       <td className="px-4 py-2.5 text-right text-xs whitespace-nowrap text-gray-500">{waktuRelatif(p.terakhir_lapor)}</td>

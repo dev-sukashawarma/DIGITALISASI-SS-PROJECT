@@ -291,6 +291,94 @@ async function runInBatches<T>(factories: (() => Promise<T>)[], batchSize = 6): 
   return results
 }
 
+// ── RPC bonus: satu panggilan semua outlet + memo bulan yang sudah lewat ──────────
+// Dulu get_daily_outlet_bonus_detail dipanggil sekali per outlet (±21–38 RPC/hitungan),
+// 17.656 panggilan/hari & ikut memicu statement timeout jam ramai (14 Des 2026).
+// get_daily_outlet_bonus_detail_multi (migration 20261215120000) memberi hasil per outlet
+// yang identik dalam satu panggilan. Hasil RPC bonus tidak bergantung pada pemanggil
+// (SECURITY DEFINER tanpa auth.uid), jadi untuk bulan yang sudah lewat aman disimpan
+// sebentar di memori proses. Bulan berjalan selalu dihitung ulang.
+const BONUS_BULAN_LEWAT_TTL_MS = 5 * 60_000
+const bonusBulanLewatMemo = new Map<string, { expiresAt: number; promise: Promise<any> }>()
+
+/** true bila (bulan, tahun) sebelum bulan berjalan WIB. */
+function bulanSudahLewatWib(month: number, year: number, nowMs = Date.now()): boolean {
+  const wib = new Date(nowMs + 7 * 60 * 60 * 1000)
+  const y = wib.getUTCFullYear()
+  const m = wib.getUTCMonth() + 1
+  return year < y || (year === y && month < m)
+}
+
+/**
+ * Jalankan `fn` sekali; bila `aktif`, hasil yang `bolehSimpan` dipakai ulang selama TTL.
+ * `Promise.resolve().then(fn)` memastikan builder PostgREST dieksekusi tepat sekali.
+ */
+function memoBonusBulanLewat(
+  aktif: boolean,
+  key: string,
+  fn: () => PromiseLike<any>,
+  bolehSimpan: (r: any) => boolean = (r: any) => !r?.error,
+): Promise<any> {
+  if (!aktif) return Promise.resolve().then(fn)
+  const now = Date.now()
+  const hit = bonusBulanLewatMemo.get(key)
+  if (hit && hit.expiresAt > now) return hit.promise
+  if (bonusBulanLewatMemo.size > 200) {
+    for (const [k, v] of bonusBulanLewatMemo.entries()) {
+      if (v.expiresAt <= now) bonusBulanLewatMemo.delete(k)
+    }
+  }
+  const promise = Promise.resolve().then(fn)
+  bonusBulanLewatMemo.set(key, { expiresAt: now + BONUS_BULAN_LEWAT_TTL_MS, promise })
+  const lupakan = () => {
+    if (bonusBulanLewatMemo.get(key)?.promise === promise) bonusBulanLewatMemo.delete(key)
+  }
+  promise.then((r: any) => { if (!bolehSimpan(r)) lupakan() }, lupakan)
+  return promise
+}
+
+/**
+ * Bonus pool harian untuk banyak outlet. Bentuk hasil sama dengan cara lama
+ * (array respons RPC) agar pemrosesan di bawahnya tidak berubah.
+ * Cadangan: bila RPC multi gagal (mis. migration belum ter-apply), kembali ke
+ * get_daily_outlet_bonus_detail per outlet, 6 paralel.
+ */
+async function ambilBonusHarianOutlet(
+  supabase: any,
+  month: number,
+  year: number,
+  outletIds: string[],
+  memoAktif: boolean,
+): Promise<any[]> {
+  const ids = Array.from(new Set(outletIds.filter(Boolean)))
+  if (ids.length === 0) return []
+  const kunci = `harian|${year}-${month}|${[...ids].sort().join(',')}`
+  return memoBonusBulanLewat(
+    memoAktif,
+    kunci,
+    async () => {
+      const res = await supabase.rpc('get_daily_outlet_bonus_detail_multi', {
+        p_month: month,
+        p_year: year,
+        p_outlet_ids: ids,
+      })
+      if (res && !res.error && Array.isArray(res.data)) return [res]
+      console.warn('[ringkasanPayrollHr] get_daily_outlet_bonus_detail_multi gagal, kembali per outlet:', res?.error?.message)
+      return runInBatches(
+        ids.map(oid => () =>
+          supabase.rpc('get_daily_outlet_bonus_detail', {
+            p_month: month,
+            p_year: year,
+            p_outlet_id: oid,
+          })
+        ),
+        6,
+      )
+    },
+    (list: any[]) => list.length > 0 && list.every(r => r && !r.error && Array.isArray(r.data)),
+  )
+}
+
 function emptyHrSummary(): HRPayrollSummary {
   return {
     totalSalary: 0,
@@ -859,7 +947,7 @@ async function hitungSatuPeriodePayrollHr(params: {
       const attFrom = periodMonthStart
       const attTo = periodMonthEnd
 
-      const dailyBonusFactories: (() => Promise<any>)[] = []
+      const dailyBonusOutletIds: string[] = []
       if (target === 'PUSAT') {
         // Kantor Pusat tidak memiliki pool penjualan toko
       } else if (isSingleOutlet) {
@@ -875,45 +963,43 @@ async function hitungSatuPeriodePayrollHr(params: {
             meta?.status === 'inactive'
           if (isCandidatePartial) singleBonusTargets.add(oid)
         })
-        singleBonusTargets.forEach(oid => {
-          dailyBonusFactories.push(() =>
-            supabase.rpc('get_daily_outlet_bonus_detail', {
-              p_month: p.month,
-              p_year: p.year,
-              p_outlet_id: oid
-            })
-          )
-        })
+        singleBonusTargets.forEach(oid => dailyBonusOutletIds.push(oid))
       } else {
         const bonusTargetOutletIds = new Set<string>(operationalOutletIds)
-        bonusTargetOutletIds.forEach(oid => {
-          dailyBonusFactories.push(() =>
-            supabase.rpc('get_daily_outlet_bonus_detail', {
-              p_month: p.month,
-              p_year: p.year,
-              p_outlet_id: oid
-            })
-          )
-        })
+        bonusTargetOutletIds.forEach(oid => dailyBonusOutletIds.push(oid))
       }
 
+      // Bulan yang sudah lewat: hasil RPC bonus dipakai ulang 5 menit (lihat memoBonusBulanLewat).
+      // Aman lintas pemanggil: RPC bonus tak membaca auth.uid()/scope peran.
+      const memoBonusAktif =
+        !process.env.VITEST &&
+        process.env.NODE_ENV !== 'test' &&
+        bulanSudahLewatWib(p.month, p.year)
+      const kunciBulan = `${p.year}-${p.month}`
+
       const [crewRes, amRes, rmRes, attRows, logRows, dailyResList] = await Promise.all([
-        supabase.rpc('get_monthly_crew_bonus', {
-          p_month: p.month,
-          p_year: p.year,
-          p_outlet_id: null
-        }),
-        supabase.rpc('get_monthly_am_bonus', {
-          p_month: p.month,
-          p_year: p.year
-        }),
-        supabase.rpc('get_monthly_rm_bonus', {
-          p_month: p.month,
-          p_year: p.year
-        }),
+        memoBonusBulanLewat(memoBonusAktif, `crew|${kunciBulan}`, () =>
+          supabase.rpc('get_monthly_crew_bonus', {
+            p_month: p.month,
+            p_year: p.year,
+            p_outlet_id: null
+          })
+        ),
+        memoBonusBulanLewat(memoBonusAktif, `am|${kunciBulan}`, () =>
+          supabase.rpc('get_monthly_am_bonus', {
+            p_month: p.month,
+            p_year: p.year
+          })
+        ),
+        memoBonusBulanLewat(memoBonusAktif, `rm|${kunciBulan}`, () =>
+          supabase.rpc('get_monthly_rm_bonus', {
+            p_month: p.month,
+            p_year: p.year
+          })
+        ),
         attFrom <= attTo ? fetchAllAttendanceRows(supabase, attFrom, attTo) : Promise.resolve([]),
         attFrom <= attTo ? fetchAllAttendanceLogs(supabase, attFrom, attTo) : Promise.resolve([]),
-        runInBatches(dailyBonusFactories, 6)
+        ambilBonusHarianOutlet(supabase, p.month, p.year, dailyBonusOutletIds, memoBonusAktif)
       ])
 
       dailyResList.forEach((dRes: any) => {

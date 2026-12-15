@@ -7,12 +7,14 @@ tangan — jalankan ulang `python scripts/changelog/bangkitkan_changelog.py`.
 Konteks & keputusan di balik perubahan besar ada di [docs/sesi/](docs/sesi/README.md),
 desain di `docs/superpowers/specs/`, keputusan arsitektur di `docs/adr/`.
 
-Total 4316 perubahan.
+Total 4321 perubahan.
 
-## Desember 2026 (141)
+## Desember 2026 (146)
 
 ### admin-dashboard
 
+- 15 · **Baru** — HPP mitra = HPP pusat mulai 1 Des 2026 (`2cc57ae81`)
+- 15 · **Perbaikan** — rapikan layout Perangkat Tablet jadi satu tabel (`47f747f4b`)
 - 15 · **Performa** — bonus harian payroll lewat 1 RPC multi + memo bulan yang sudah lewat (`5f92793cf`)
 - 14 · **Baru** — rincian admin fee mitra per hari ala laporan settlement (`7534cd2d0`)
 - 14 · **Baru** — peringatan estimasi dashboard mitra dalam bahasa awam (`6c9c1c61e`)
@@ -64,6 +66,8 @@ Total 4316 perubahan.
 
 ### db
 
+- 15 · **Baru** — HPP mitra = HPP pusat mulai 1 Des 2026 (`010332206`)
+- 15 · **Performa** — RLS mutasi antar-outlet dihitung sekali per query (`79aafde66`)
 - 15 · **Baru** — RPC get_daily_outlet_bonus_detail_multi untuk bonus harian semua outlet sekali panggil (`082e6a19d`)
 - 15 · **Baru** — gramasi resep ikut Excel HPP SS 3.0 (`a52c9acc0`)
 - 12 · **Performa** — nonaktifkan trigger mati trg_stok_balance_menu_sync (`98642f858`)
@@ -84,6 +88,7 @@ Total 4316 perubahan.
 
 ### stok
 
+- 15 · **Performa** — badge Mutasi disegarkan maksimal tiap 2 menit (`3951a052a`)
 - 12 · **Performa** — papan monitoring berhenti menarik saat tab di latar (`c94ed9b37`)
 - 09 · **Baru** — label "Tidak diterapkan" untuk opname rejected yang dirapikan manual (`cc18df0d6`)
 - 08 · **Perbaikan** — Jurnal Rekonsiliasi pisahkan minuman paket (Aqua, Ice Tea, Orange Juice) (`34b3c3524`)

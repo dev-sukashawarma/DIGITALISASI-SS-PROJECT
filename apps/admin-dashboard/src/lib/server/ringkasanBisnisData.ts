@@ -533,7 +533,7 @@ export async function muatDataRingkasanBisnis(
       const runRaw = () => fetchOwnerDashboardSummaryRaw(supabase, fromIso, toIso, outletId, source)
       const promise = unstable_cache(
         runRaw,
-        ['owner-dashboard-chunk-v10', OWNER_CACHE_FINGERPRINT, scopeKey, hppVersion, chunk.from, chunk.to, outletId ?? 'all', source, chunkGen],
+        ['owner-dashboard-chunk-v11', OWNER_CACHE_FINGERPRINT, scopeKey, hppVersion, chunk.from, chunk.to, outletId ?? 'all', source, chunkGen],
         {
           revalidate: 3600,
           tags: ['owner-dashboard', ...chunk.dates.map(ownerDashboardDayTag)],

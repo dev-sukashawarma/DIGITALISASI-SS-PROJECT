@@ -349,7 +349,7 @@ function sheetRingkasan(wb: any, data: PosExportReport, sub: string, daftarSheet
   const catatan = [
     'Gross Revenue = nilai kotor pesanan selesai sebelum diskon & potongan (sama dengan kartu di layar).',
     'Potongan Merchant = diskon offline + promo Food Apps yang ditanggung merchant.',
-    'Total COGS = HPP resep yang berlaku pada tanggal pesanan × qty (outlet mitra +overhead 12% mulai 1 Nov 2026).',
+    'Total COGS = HPP resep yang berlaku pada tanggal pesanan × qty (outlet mitra +overhead 10% mulai 1 Des 2026; November 12%).',
     'Gross Profit = Gross Revenue − (Total COGS + Potongan Merchant). Margin GP = Gross Profit ÷ Gross Revenue.',
     'Rincian per item membagi omzet & potongan pesanan secara proporsional ke tiap item. Item porsi gratis promo ditandai [BOGO].',
   ]
@@ -567,7 +567,7 @@ export function susunWorkbookLaporan(
       sub,
       beku: 3,
       tab: WARNA.oranye,
-      tips: 'Internal memakai HPP dasar; Mitra sudah termasuk overhead 12% di Mitra (mulai 1 Nov 2026). Menu Dibeli tidak menghitung add-on/minuman.',
+      tips: 'Internal memakai HPP dasar; Mitra sudah termasuk overhead 10% di Mitra (mulai 1 Des 2026; November 12%). Menu Dibeli tidak menghitung add-on/minuman.',
       kolom: [
         { key: 'no', header: 'No', width: 6, jenis: 'angka', align: 'center' },
         { key: 'nama', header: 'Outlet', width: 32, jenis: 'teks', total: 'judul' },
@@ -592,7 +592,7 @@ export function susunWorkbookLaporan(
         jam: r.jamPertama && r.jamTerakhir ? `${r.jamPertama}-${r.jamTerakhir}` : '-',
         catatan: r.strukSusulanCount > 0
           ? `Termasuk ${r.strukSusulanCount} struk susulan Rp 0 (${r.strukSusulanQty} pcs)`
-          : (r.tipe === 'Mitra' ? 'HPP Mitra (+overhead 12%)' : 'HPP Internal'),
+          : (r.tipe === 'Mitra' ? 'HPP Mitra (+overhead 10%)' : 'HPP Internal'),
       })),
     })
   }

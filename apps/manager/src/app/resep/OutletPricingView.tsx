@@ -139,14 +139,15 @@ export default function OutletPricingView({ menuItems }: OutletPricingViewProps)
     }
   }
 
-  // Sejak 1 Nov 2026: seragam (HPP + OPEX) x 1,12 untuk semua outlet mitra,
+  // Mulai 1 Des 2026: flat (HPP + OPEX) x 1,10 (keputusan owner 15 Des 2026).
+  // Riwayat: sejak 1 Nov 2026 seragam (HPP + OPEX) x 1,12 untuk semua outlet mitra,
   // termasuk Cileungsi. Sumber: "SS COGS OCT 2026 v2.2 12 persen.xlsx" tab OFFLINE sel P3,
   // keputusan owner 25 Nov 2026 (sebelumnya 0,15 per 11 Nov). Sama dengan DB get_mitra_item_hpp.
-  const MITRA_MARKUP_NOV = 1.12;
+  const MITRA_MARKUP_MITRA = 1.10;
 
   const handleAutoCalculate = () => {
     if (!selectedOutletId) return;
-    const formulaLabel = 'HPP Pusat (HPP + OPEX) + 12%';
+    const formulaLabel = 'HPP Pusat (HPP + OPEX) + 10%';
     
     if (!confirm(`Hitung otomatis semua HPP Mitra menjadi ${formulaLabel}? Angka akan berubah di tabel dan bisa Anda edit manual sebelum di-Simpan.`)) return;
 
@@ -158,7 +159,7 @@ export default function OutletPricingView({ menuItems }: OutletPricingViewProps)
         const baseHpp = row.hppOverride !== null ? row.hppOverride : row.hpp;
         
         if (baseHpp !== null && baseHpp > 0) {
-          const autoHpp = Math.round(baseHpp * MITRA_MARKUP_NOV);
+          const autoHpp = Math.round(baseHpp * MITRA_MARKUP_MITRA);
           
           const existing = newPrices[row.id] || {
             menu_item_id: row.id,

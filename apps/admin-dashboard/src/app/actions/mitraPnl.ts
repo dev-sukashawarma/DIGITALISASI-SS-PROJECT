@@ -728,6 +728,11 @@ async function hitungPnlMitra(
     const MITRA_CILEUNGSI_OUTLET_ID = '62a56103-2085-4dd5-9d25-a3c0cffc88ff'
     const MITRA_MARKUP_NOV_START = '2026-11-01'
     const MITRA_MARKUP_NOV = 1.12
+    // Mulai 1 Des 2026: flat (HPP + OPEX) x 1,10 untuk SEMUA mitra (keputusan owner 15 Des 2026,
+    // menggantikan 1,12). November tetap x 1,12. Sama dengan DB get_mitra_item_hpp
+    // (migration 20261215160000_mitra_markup_10_persen_desember).
+    const MITRA_MARKUP_DES_START = '2026-12-01'
+    const MITRA_MARKUP_DES = 1.10
     const PURE_DRINK_IDS_BEFORE_NOV2 = new Set<string>([
       '08a57f8f-f212-4205-a3eb-fb88066ae1b8',
       'c543b78e-3341-44e0-b3ef-53349e71e3d3',
@@ -808,7 +813,7 @@ async function hitungPnlMitra(
         const effDate = orderDate ? orderDate.slice(0, 10) : tanggalWib(new Date().toISOString())
         if (effDate >= MITRA_MARKUP_NOV_START) {
           // Dicek PALING AWAL supaya Cileungsi ikut markup 12%.
-          return Math.round(baseHpp * MITRA_MARKUP_NOV)
+          return Math.round(baseHpp * (effDate >= MITRA_MARKUP_DES_START ? MITRA_MARKUP_DES : MITRA_MARKUP_NOV))
         }
         if (effDate < MITRA_OPEX_TAKEOUT_START || outletId === MITRA_CILEUNGSI_OUTLET_ID) {
           return Math.round(baseHpp * 1.10)

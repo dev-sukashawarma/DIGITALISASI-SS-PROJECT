@@ -39,8 +39,12 @@ export function useMutasiBadge(outletId?: string | null) {
       return calculateMutasiBadgeCounts(items, role, effectiveOutletId)
     },
     enabled: !!outletStaff,
-    staleTime: 20000,
-    gcTime: 60000,
+    // Badge dipasang di 4 tempat (sidebar, bottom nav, HubTabs, halaman Mutasi)
+    // dan dulu ditarik ulang di tiap pindah halaman setelah 20 dtk (±330
+    // panggilan/jam, 2026-12-14). Perubahan mutasi sudah datang lewat realtime
+    // di bawah, jadi 2 menit cukup sebagai jaring pengaman.
+    staleTime: 120_000,
+    gcTime: 5 * 60_000,
   })
 
   const instanceId = useId()

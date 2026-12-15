@@ -68,8 +68,9 @@
       - `LiveMonitoringPage`: poll cadangan 2 mnt dilewati saat tab tersembunyi
       - Tes `useTabTerlihat.test.tsx` 4 lulus + kontrol negatif (pengaman dicabut → tes gagal); suite stok 77 berkas / 656 tes lulus; `tsc --noEmit` stok bersih
       - Perkiraan: tab terlihat ≤30 tarikan/jam (dari ±200), tab di latar 0
-  - [~] Commit + merge ke `main` (deploy otomatis app stok) → ukur ulang tarikan/jam di jam ramai berikutnya
-    ↳ Commit `c94ed9b37` di branch `dev-sukashawarma/SUPABASE-OPTIMIZE` (D1: `98642f858`, plan: `a204381a9`) — belum merge/push
+  - [x] Commit + merge ke `main` (deploy otomatis app stok)
+    ↳ Selesai 2026-12-12 — commit `c94ed9b37` (D1: `98642f858`, plan: `a204381a9`), merge `845568e49` di-push ke `origin/main`; workflow `deploy-stok-coolify` terpicu (path `apps/stok/**`)
+  - [ ] Ukur ulang tarikan `monitoring_view_spv`/jam di jam ramai berikutnya (patokan: 15–16 WIB 12 Des = 126 tarikan, 188 dtk DB)
 - [x] **B2a Diagnosis tab finance ±1.500 request/jam** (HEAD badge `po_payable_spv` 342×, petty cash, topup, PO, kas — ±300 dtk/jam)
   - [x] Pastikan pemicu (dugaan: `useFinanceRealtime` invalidasi luas + refetch on focus)
     ↳ Selesai 2026-12-12 — dugaan "refetch on focus" **salah** (`Providers.tsx` sudah `refetchOnWindowFocus: false`, staleTime 60 dtk, tak ada `refetchInterval` di badge). Fakta log:
@@ -99,9 +100,21 @@
 - [ ] **D6 Catat perubahan Tahap 1 (agen sebelah) ke berkas migration** (`idx_bot_app_notifications_staff_id_desc`, `cron.alter_job`), lolos `scripts/migration-timestamp-lint.mjs`
 
 ### Web app — server
-- [ ] **W1 Cache bonus payroll per (bulan, outlet)** — `lib/server/ringkasanPayrollHr.ts:862-916` (admin, finance, manager); bulan lalu tak dihitung ulang, atau 1 RPC semua outlet. ±335 dtk/jam (`get_daily_outlet_bonus_detail` 216× ±1 dtk + bonus crew/AM/RM ±2 dtk)
-  - [ ] Ubah sumber + salinan di 3 app bersamaan (cek tes paritas bila ada)
-- [ ] **W4 Badge Mutasi stok** — `apps/stok/src/hooks/useMutasi.ts:30`: staleTime naik, tanpa refetch saat fokus (realtime sudah ada). 466 req, 83 dtk/jam
+- [~] **W1 Cache bonus payroll per (bulan, outlet)** — `lib/server/ringkasanPayrollHr.ts:862-916` (admin, finance, manager); bulan lalu tak dihitung ulang, atau 1 RPC semua outlet. ±335 dtk/jam (`get_daily_outlet_bonus_detail` 216× ±1 dtk + bonus crew/AM/RM ±2 dtk)
+  - [x] RPC `get_daily_outlet_bonus_detail_multi` (migration `20261215120000`) **LIVE 15 Des**; hasil identik fungsi lama: Nov 1.140 & Des 1.178 baris, 38 outlet, 0 beda; DB 120 ms vs 241–475 ms; anon ditolak, stempel tercatat
+  - [x] Ubah sumber + salinan di 4 app (admin, finance, manager, marcom): 1 RPC multi (cadangan per outlet bila gagal) + memo 5 mnt untuk bulan yang sudah lewat (bonus harian & crew/AM/RM). Tes admin 28/28, finance hanya gagal paritas bawaan; tsc bersih
+  - [x] Commit + merge branch `perf/bonus-batch-ecommerce-raw` → `main` (merge `49287d5b0`, 15 Des; deploy otomatis admin, finance, manager, marcom)
+  - [ ] Ukur ulang `get_daily_outlet_bonus_detail` per jam setelah deploy (patokan 14 Des: 17.656/24 jam, 1.100–2.500/jam dari VPS)
+- [~] **W4 Badge Mutasi stok** — `apps/stok/src/hooks/useMutasi.ts:30`: staleTime naik, tanpa refetch saat fokus (realtime sudah ada). 466 req, 83 dtk/jam
+  - [x] Diagnosis
+    ↳ Selesai 2026-12-15 — biang utamanya **RLS**, bukan frekuensi: policy `mutasi_read` memanggil `can_access_mutasi_outlet()` (SECURITY DEFINER, tak bisa di-inline) 2× per baris → tabel 204 baris / 192 kB butuh 174 ms & 1.879 buffer saat sepi, rata-rata 564 ms di log jam ramai. 14 Des 13–15 WIB: 658 panggilan badge (server action, UA `node`) = 371 dtk DB / 2 jam. Policy item `mutasi_item_read` kena pola yang sama (halaman daftar Mutasi). Refetch on focus sudah `false` global
+  - [x] 🔒 Migration `20261215140000_rls_mutasi_dihitung_sekali_per_query.sql`: fungsi `mutasi_outlet_ids_saya()` + kedua policy pakai `(select …)` (InitPlan, sekali per query). `can_access_mutasi_outlet()` tak diubah (dipakai RPC ajukan/kirim/terima)
+    - Uji kesetaraan di produksi dalam transaksi yang di-rollback (2026-12-15): 16 pengguna (6 area_manager, owner, admin, kitchen, regional_manager, 3 leader, 2 crew, 1 bukan staf) — daftar mutasi & jumlah item **identik** semua; waktu ±190–290 ms → ±1–4 ms. Setelah rollback dicek: policy lama utuh, fungsi baru tak ada, tak ada kunci tersisa
+    - Timestamp semula `20261215120000` **bentrok** dengan `get_daily_outlet_bonus_detail_multi` (W1) → dipindah ke `20261215140000` sebelum apply
+    ↳ Selesai 2026-12-15 — disetujui user ("yaa"); diterapkan dalam 1 transaksi (`lock_timeout 5s`) + stempel `schema_migrations` 20261215140000. Katalog: kedua policy memakai `(SELECT …)`, fungsi `SECURITY DEFINER`. Kontrol positif (leader yang sama, query badge yang sama): 20 baris sama, **174 ms → 2,2 ms**, buffer 1.879 → 538, rencana memakai InitPlan
+  - [ ] Ukur ulang waktu DB badge Mutasi di jam ramai berikutnya (patokan 14 Des 13–15 WIB: 658 panggilan, rata-rata 564 ms, 371 dtk DB)
+  - [x] `useMutasiBadge` staleTime 20 dtk → 2 mnt (realtime `mutasi_antar_outlet` ada di publication, dicek)
+    ↳ Selesai 2026-12-15 (kode) — tsc stok bersih, suite stok 656 tes lulus; belum di-commit
 
 ### Web app — browser
 - [ ] **B2b Tertibkan resync realtime saat join ulang** (hasil B2a; berlaku semua app yang pakai `@suka/realtime`)

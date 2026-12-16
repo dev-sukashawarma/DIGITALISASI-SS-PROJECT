@@ -5,6 +5,12 @@ import { parseStaffHeader, STAFF_HEADER } from '@suka/auth'
 import { getServiceSupabase } from '@/lib/supabase-service'
 import { isTestOutlet, TEST_OUTLET_ID } from '@/lib/outletFilters'
 import { SENSITIVE_SALARY_CATEGORIES } from '@/lib/expenseCategories'
+import { ambilOutletTerjangkau } from '@/lib/aksesOutletServer'
+import {
+  adalahJointExpenseDisembunyikan,
+  adalahHppKolMarcomDisembunyikan,
+  adalahOpexCabangNolOktober2026,
+} from '@/lib/laba-rugi/pengeluaran/jointExpense'
 
 export interface FilterPengeluaran {
   from: string
@@ -14,15 +20,8 @@ export interface FilterPengeluaran {
 }
 
 const KANTOR_PUSAT_UUID = 'ffffffff-ffff-ffff-ffff-ffffffffffff'
-const OUTLET_OPEX_NOL_OKTOBER_2026 = new Set<string>([
-  '48b980da-5a42-4a9b-a952-86ab5db6666a', // MITRA PONDOK AREN
-  '550e8400-e29b-41d4-a716-446655440003', // MITRA PALEDANG
-])
-const adalahOpexCabangNolOktober2026 = (row: any): boolean => {
-  if (!row?.outlet_id || !OUTLET_OPEX_NOL_OKTOBER_2026.has(row.outlet_id)) return false
-  const tgl = String(row.expense_date || row.period_month || '').slice(0, 10)
-  return tgl >= '2026-10-01' && tgl <= '2026-10-31'
-}
+/** Peran yang melihat semua outlet cabang (cakupan accessible_outlet_ids = semua). */
+const PERAN_SEMUA_OUTLET = new Set(['regional_manager', 'spv', 'admin', 'owner', 'developer'])
 
 export async function getExpensesAction(filter: FilterPengeluaran) {
   try {
@@ -33,21 +32,16 @@ export async function getExpensesAction(filter: FilterPengeluaran) {
     // 1. Tentukan outlet yang diizinkan untuk staff saat ini
     let accessibleOutletIds: string[] | null = null
 
-    if (staff?.role === 'area_manager') {
-      const { data: so } = await supabase
-        .from('staff_outlets')
-        .select('outlet_id')
-        .eq('staff_id', staff.id)
+    if (!staff) {
+      return { success: false, error: 'Belum login', expenses: [], pettyCashExpenses: [] }
+    }
 
-      const assigned = [
-        ...((so || []).map((s: any) => s.outlet_id)),
-        ...(staff.outlet_id ? [staff.outlet_id] : [])
-      ].filter((id) => id && id !== TEST_OUTLET_ID)
-
-      accessibleOutletIds = Array.from(new Set(assigned))
-      if (accessibleOutletIds.length === 0) {
-        accessibleOutletIds = ['00000000-0000-0000-0000-000000000000']
-      }
+    // Selain peran pusat, cakupan = accessible_outlet_ids(). Dulu hanya area_manager
+    // yang dibatasi; korlap/leader jatuh ke "semua outlet".
+    if (!PERAN_SEMUA_OUTLET.has(staff.role)) {
+      const terjangkau = Array.from(await ambilOutletTerjangkau())
+        .filter((id) => id && id !== TEST_OUTLET_ID && id !== KANTOR_PUSAT_UUID)
+      accessibleOutletIds = terjangkau.length > 0 ? terjangkau : ['00000000-0000-0000-0000-000000000000']
     }
 
     // 2. Filter target outlet berdasarkan parameter & wewenang
@@ -163,7 +157,12 @@ export async function getExpensesAction(filter: FilterPengeluaran) {
 
     return {
       success: true,
-      expenses: (expenses ?? []).filter((e: any) => !adalahOpexCabangNolOktober2026(e)),
+      // Penyaring disamakan dengan admin/finance (lib/pengeluaran/ambilPengeluaran.ts):
+      // joint expense & HPP Menu KOL Marcom tidak dihitung mulai Okt 2026.
+      expenses: (expenses ?? [])
+        .filter((e: any) => !adalahJointExpenseDisembunyikan(e))
+        .filter((e: any) => !adalahHppKolMarcomDisembunyikan(e))
+        .filter((e: any) => !adalahOpexCabangNolOktober2026(e)),
       pettyCashExpenses: (pettyCashExpenses ?? []).filter((p: any) => !adalahOpexCabangNolOktober2026(p)),
     }
   } catch (err: any) {

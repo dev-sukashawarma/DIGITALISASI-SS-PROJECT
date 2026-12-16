@@ -1,8 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useMemo } from 'react'
-import Link from 'next/link'
-import { X, BadgePercent, Search, HelpCircle, ExternalLink } from 'lucide-react'
+import { X, BadgePercent, Search, HelpCircle } from 'lucide-react'
 import { rupiah } from '@/lib/format'
 import { ChannelLogo } from './ChannelLogo'
 
@@ -53,32 +52,6 @@ interface AdminFeeBreakdownModalProps {
   channels: AdminFeeChannelItem[]
   adjustments: AdminFeeAdjustmentItem[]
   outlets: AdminFeeOutletItem[]
-  /** Periode filter Laba Rugi (YYYY-MM-DD) untuk tautan Laporan POS. */
-  periode: { from: string; to: string }
-  /** Outlet dalam cakupan layar; null = semua outlet. */
-  scopeOutletIds: string[] | null
-}
-
-// sales_source Laba Rugi → kunci channel Laporan POS (lib/posReport/compute.ts).
-const KANAL_LAPORAN_POS: Record<string, string> = {
-  pos: 'pos_kasir', endors: 'pos_kasir', gofood: 'gofood', grabfood: 'grabfood', shopeefood: 'shopeefood',
-  tiktok: 'tiktokgo', online: 'online', app: 'app', tiktok_shop: 'tiktok_shop', shopee_shop: 'shopee_shop',
-}
-// Food app yang settlement-nya diunggah di halaman Platform Settlement.
-const KANAL_SETTLEMENT = new Set(['gofood', 'grabfood', 'shopeefood', 'tiktok'])
-
-/** Tautan Laporan POS terfilter periode + saluran (+ outlet). null bila saluran tak dikenal. */
-function hrefLaporanPos(periode: { from: string; to: string }, outletIds: string[] | null, kanal?: string) {
-  const q = new URLSearchParams({ from: periode.from, to: periode.to })
-  if (kanal) {
-    const ch = KANAL_LAPORAN_POS[kanal]
-    if (!ch) return null
-    q.set('channel', ch)
-    // Toko marketplace hanya ada di outlet SS Online.
-    if (ch === 'tiktok_shop' || ch === 'shopee_shop') q.set('outlets', 'ss-online')
-  }
-  if (!q.has('outlets') && outletIds && outletIds.length > 0) q.set('outlets', outletIds.join(','))
-  return `/dashboard/reports/pos?${q.toString()}`
 }
 
 const pct = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0)
@@ -97,8 +70,6 @@ export function AdminFeeBreakdownModal({
   channels,
   adjustments,
   outlets,
-  periode,
-  scopeOutletIds,
 }: AdminFeeBreakdownModalProps) {
   const [activeTab, setActiveTab] = useState<'channel' | 'outlet'>('channel')
   const [outletQuery, setOutletQuery] = useState('')
@@ -277,31 +248,6 @@ export function AdminFeeBreakdownModal({
                                   {ch.orderCount.toLocaleString('id-ID')} pesanan
                                 </span>
                               )}
-                              <div className="flex items-center gap-2.5 mt-1 text-[11px] font-semibold">
-                                {(() => {
-                                  const href = hrefLaporanPos(periode, scopeOutletIds, ch.key)
-                                  return href ? (
-                                    <Link
-                                      href={href}
-                                      target="_blank"
-                                      title="Laporan POS per pesanan, terfilter saluran & periode ini"
-                                      className="inline-flex items-center gap-0.5 text-purple-700 hover:text-purple-900 underline decoration-dotted underline-offset-2"
-                                    >
-                                      Laporan POS <ExternalLink className="w-3 h-3" />
-                                    </Link>
-                                  ) : null
-                                })()}
-                                {KANAL_SETTLEMENT.has(ch.key) && (
-                                  <Link
-                                    href="/dashboard/platform-settlement?tab=history"
-                                    target="_blank"
-                                    title="Riwayat unggah settlement food app (promo & komisi dari file asli platform)"
-                                    className="inline-flex items-center gap-0.5 text-suka-gray-500 hover:text-suka-brown underline decoration-dotted underline-offset-2"
-                                  >
-                                    Settlement <ExternalLink className="w-3 h-3" />
-                                  </Link>
-                                )}
-                              </div>
                             </div>
                           </div>
                         </td>
@@ -370,14 +316,7 @@ export function AdminFeeBreakdownModal({
                     <tr key={o.id} className="hover:bg-suka-gray-50/80 transition-colors">
                       <td className="py-3 pl-3 sticky left-0 bg-white">
                         <div className="flex items-center gap-2">
-                          <Link
-                            href={hrefLaporanPos(periode, [o.id]) ?? '#'}
-                            target="_blank"
-                            title="Laporan POS outlet ini untuk periode yang sama"
-                            className="font-bold text-suka-brown text-sm whitespace-nowrap hover:text-purple-700 underline decoration-dotted decoration-suka-gray-300 underline-offset-2"
-                          >
-                            {o.name}
-                          </Link>
+                          <span className="font-bold text-suka-brown text-sm whitespace-nowrap">{o.name}</span>
                           <span
                             className={`text-[9px] font-bold px-2 py-0.5 rounded-full border ${
                               o.isMitra ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'

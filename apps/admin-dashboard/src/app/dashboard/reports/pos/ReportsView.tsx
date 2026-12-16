@@ -85,11 +85,9 @@ interface ReportsViewProps {
   /** JSON permintaan yang menghasilkan initialReport — dipakai hanya bila
    *  permintaan pertama browser persis sama (mis. zona waktu browser berbeda). */
   initialRequestKey?: string | null
-  /** Filter awal dari tautan halaman lain (?from&to&channel&outlets), sudah divalidasi page.tsx. */
-  initialFilter?: { from: string; to: string; channels: string[]; outlets: string[] } | null
 }
 
-export default function ReportsView({ initialOutlets: rawInitialOutlets, initialReport = null, initialRequestKey = null, initialFilter = null }: ReportsViewProps) {
+export default function ReportsView({ initialOutlets: rawInitialOutlets, initialReport = null, initialRequestKey = null }: ReportsViewProps) {
   const initialOutlets = useMemo(() => rawInitialOutlets.filter(o => !isTestOutlet(o)), [rawInitialOutlets])
   // Hasil laporan dari server (lihat app/actions/posReport). Browser tidak lagi
   // menyimpan seluruh order mentah — hanya ringkasan + satu halaman tabel.
@@ -102,7 +100,7 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
   const BEST_SELLERS_PREVIEW_COUNT = 20
   const [outlets] = useState<Outlet[]>(initialOutlets)
   const [selectedOutlets, setSelectedOutlets] = useState<string[]>(
-    initialFilter?.outlets ?? (initialOutlets.length === 1 ? [initialOutlets[0].id] : ['all'])
+    initialOutlets.length === 1 ? [initialOutlets[0].id] : ['all']
   )
   const { physical: physicalOutlets, marketplace: marketplaceOutlets } = useMemo(
     () => splitOutletsByType(outlets),
@@ -115,7 +113,7 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
   // selectedOutlet menunjuk salah satu dari outlet fisik.
   const branchFilterValue = selectedOutlets
   const isSSOnlineSelected = selectedOutlets.length === 1 && selectedOutlets[0] === 'ss-online'
-  const [selectedChannels, setSelectedChannels] = useState<string[]>(initialFilter?.channels ?? ['all'])
+  const [selectedChannels, setSelectedChannels] = useState<string[]>(['all'])
   const isPosKasirOnly = !selectedChannels.includes('all') && selectedChannels.length > 0 && selectedChannels.every(c => c === 'pos_kasir' || c === 'pos_pawoon')
   const isWebsiteOnly = selectedChannels.length === 1 && selectedChannels[0] === 'online'
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>('all')
@@ -133,10 +131,10 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
   const todayJakarta = useMemo(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date()), [])
 
   // Date Range State
-  const [range, setRange] = useState<DateRangeType>(initialFilter ? 'custom' : initialOutlets.length === 1 ? 'yesterday' : 'thisMonth')
+  const [range, setRange] = useState<DateRangeType>(initialOutlets.length === 1 ? 'yesterday' : 'thisMonth')
   const [showRangePicker, setShowRangePicker] = useState(false)
-  const [customStartDate, setCustomStartDate] = useState<string>(initialFilter?.from ?? '')
-  const [customEndDate, setCustomEndDate] = useState<string>(initialFilter?.to ?? '')
+  const [customStartDate, setCustomStartDate] = useState<string>('')
+  const [customEndDate, setCustomEndDate] = useState<string>('')
 
   const dateStrRange = useMemo(() => {
     if (range === 'today') return { from: todayJakarta, to: todayJakarta }

@@ -30,6 +30,8 @@ jobs:
           yarn workspace @suka/stok test
           yarn workspace @suka/distribusi test
           yarn workspace @suka/finance test
+          yarn workspace @suka/hr test
+          yarn workspace manager test
           yarn workspace @suka/absensi test
           yarn workspace @suka/inventori test
           yarn workspace @suka/bot type-check

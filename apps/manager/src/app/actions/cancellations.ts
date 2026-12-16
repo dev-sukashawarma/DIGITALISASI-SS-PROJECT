@@ -4,6 +4,7 @@ import { cookies, headers } from 'next/headers'
 import { createSupabaseServerClient, parseStaffHeader, STAFF_HEADER } from '@suka/auth'
 import { createClient } from '@supabase/supabase-js'
 import { TEST_OUTLET_ID, isTestOutlet } from '@/lib/outletFilters'
+import { wajibPenyetuju } from '@/lib/aksesOutletServer'
 
 const getSupabaseAdmin = () => {
   return createClient(
@@ -157,43 +158,51 @@ export async function getVoidOrders() {
   }
 }
 
+/** Sama dengan peran yang boleh melihat daftar di getVoidOrders (korlap tidak). */
+const PERAN_PENYETUJU_VOID = ['area_manager', 'leader', 'regional_manager', 'admin', 'owner', 'spv', 'developer'] as const
+
 export async function processVoidOrder(
   tokenId: string,
   action: 'approve' | 'reject',
   overrideAlreadyMade?: boolean
 ) {
   try {
-    const headersList = await headers()
-    const staff = parseStaffHeader(headersList.get(STAFF_HEADER))
-
-    if (!staff) return { success: false, error: 'Unauthorized' }
+    if (action !== 'approve' && action !== 'reject') {
+      return { success: false, error: 'Aksi tidak dikenal' }
+    }
 
     const supabaseAdmin = getSupabaseAdmin()
 
     // Dapatkan request
     const { data: request, error: reqErr } = await supabaseAdmin
       .from('cancellation_requests')
-      .select('*')
+      .select('*, orders ( outlet_id )')
       .eq('token', tokenId)
-      .single()
+      .maybeSingle()
 
     if (reqErr || !request) {
       return { success: false, error: 'Token tidak valid' }
     }
 
-    if (request.status !== 'pending') {
-      return { success: false, error: 'Pengajuan sudah diproses' }
-    }
-
+    // Peran + outlet dalam cakupan + swa-persetujuan. Dulu hanya cek login, sehingga
+    // peran mana pun (termasuk korlap yang ditolak di daftar) bisa membatalkan order
+    // outlet mana saja dan mengatur potong-stok-waste lewat `overrideAlreadyMade`.
     // AM & RM dibebaskan dari penjaga swa-persetujuan: mereka kadang memakai POS
     // sendiri, dan di outlet ber-AM tunggal pengajuannya tersangkut selamanya karena
     // tak seorang pun boleh menutupnya. Disamakan dengan `process_void_request`
     // (migrasi 20300205000000) supaya web dan native tidak berbeda perilaku. Leader
     // tetap dijaga — itu satu-satunya peran yang merangkap kasir sekaligus penyetuju.
-    const bebasSwaPersetujuan =
-      staff.role === 'area_manager' || staff.role === 'regional_manager'
-    if (request.requested_by === staff.id && !bebasSwaPersetujuan) {
-      return { success: false, error: 'Anda tidak bisa menyetujui pengajuan Anda sendiri' }
+    const izin = await wajibPenyetuju({
+      peranDiizinkan: PERAN_PENYETUJU_VOID,
+      outletId: request.outlet_id ?? (request as any).orders?.outlet_id,
+      requesterId: request.requested_by,
+      bebasSwaPersetujuan: ['area_manager', 'regional_manager'],
+    })
+    if (!izin.ok) return { success: false, error: izin.error }
+    const { staff } = izin
+
+    if (request.status !== 'pending') {
+      return { success: false, error: 'Pengajuan sudah diproses' }
     }
 
     const newStatus = action === 'approve' ? 'approved' : 'rejected'
@@ -205,7 +214,7 @@ export async function processVoidOrder(
         : Boolean(request.is_already_made)
 
     // Update request
-    const { error: updateReqErr } = await supabaseAdmin
+    const { data: updatedReq, error: updateReqErr } = await supabaseAdmin
       .from('cancellation_requests')
       .update({
         status: newStatus,
@@ -213,8 +222,14 @@ export async function processVoidOrder(
         updated_at: new Date().toISOString(),
       })
       .eq('id', request.id)
+      // Atomik: hanya satu penyetuju yang menang bila dua menekan bersamaan.
+      .eq('status', 'pending')
+      .select('id')
 
     if (updateReqErr) throw updateReqErr
+    if (!updatedReq || updatedReq.length === 0) {
+      return { success: false, error: 'Pengajuan sudah diproses' }
+    }
 
     // Dapatkan order untuk melihat cancellation_reason saat ini
     const { data: orderData } = await supabaseAdmin

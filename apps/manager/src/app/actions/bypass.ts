@@ -4,6 +4,7 @@ import { headers } from 'next/headers'
 import { parseStaffHeader, STAFF_HEADER } from '@suka/auth'
 import { createClient } from '@supabase/supabase-js'
 import { TEST_OUTLET_ID, isTestOutlet } from '@/lib/outletFilters'
+import { wajibPenyetuju } from '@/lib/aksesOutletServer'
 
 const getSupabaseAdmin = () => {
   return createClient(
@@ -105,24 +106,35 @@ export async function getBypassRequests() {
   }
 }
 
+/** Sama dengan peran yang boleh melihat daftar di getBypassRequests (korlap tidak). */
+const PERAN_PENYETUJU_BYPASS = ['area_manager', 'leader', 'regional_manager', 'admin', 'owner', 'spv', 'developer'] as const
+
 export async function processBypassRequest(requestId: string, action: 'approve' | 'reject') {
   try {
-    const headersList = await headers()
-    const staff = parseStaffHeader(headersList.get(STAFF_HEADER))
-
-    if (!staff) return { success: false, error: 'Unauthorized' }
+    if (action !== 'approve' && action !== 'reject') {
+      return { success: false, error: 'Aksi tidak dikenal' }
+    }
 
     const supabaseAdmin = getSupabaseAdmin()
 
     const { data: request, error: fetchErr } = await supabaseAdmin
       .from('bypass_requests')
-      .select('*')
+      .select('id, outlet_id, requested_by, status')
       .eq('id', requestId)
-      .single()
+      .maybeSingle()
 
     if (fetchErr || !request) {
       return { success: false, error: 'Pengajuan bypass tidak ditemukan' }
     }
+
+    // Peran + outlet dalam cakupan + bukan pengajuan sendiri. Dulu hanya cek login,
+    // sehingga peran apa pun di app manager bisa menyetujui bypass outlet mana saja.
+    const izin = await wajibPenyetuju({
+      peranDiizinkan: PERAN_PENYETUJU_BYPASS,
+      outletId: request.outlet_id,
+      requesterId: request.requested_by,
+    })
+    if (!izin.ok) return { success: false, error: izin.error }
 
     if (request.status !== 'pending') {
       return { success: false, error: 'Pengajuan bypass sudah diproses sebelumnya' }
@@ -130,15 +142,22 @@ export async function processBypassRequest(requestId: string, action: 'approve' 
 
     const newStatus = action === 'approve' ? 'approved' : 'rejected'
 
-    const { error: updateErr } = await supabaseAdmin
+    // `.eq('status','pending')` membuat pembaruan atomik: dua penyetuju yang menekan
+    // bersamaan tidak saling menimpa.
+    const { data: updated, error: updateErr } = await supabaseAdmin
       .from('bypass_requests')
       .update({
         status: newStatus,
         resolved_at: new Date().toISOString()
       })
       .eq('id', requestId)
+      .eq('status', 'pending')
+      .select('id')
 
     if (updateErr) throw updateErr
+    if (!updated || updated.length === 0) {
+      return { success: false, error: 'Pengajuan bypass sudah diproses sebelumnya' }
+    }
 
     return { success: true, newStatus }
   } catch (err: any) {

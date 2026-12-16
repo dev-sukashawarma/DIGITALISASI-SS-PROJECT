@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 import { headers } from 'next/headers'
 import { parseStaffHeader, STAFF_HEADER } from '@suka/auth'
 import { TEST_OUTLET_ID, isTestOutlet } from '@/lib/outletFilters'
+import { ambilOutletTerjangkau } from '@/lib/aksesOutletServer'
 
 function getAdminClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
@@ -29,20 +30,15 @@ export async function getAreaManagerPettyCashTopups(selectedOutletId: string | n
       .eq('is_active', true)
       .neq('id', TEST_OUTLET_ID)
     
-    if (staff.role === 'area_manager' || staff.role === 'leader') {
-      const { data: so } = await supabase.from('staff_outlets').select('outlet_id').eq('staff_id', staff.id)
-      const assignedIds = [
-        ...((so || []).map((s: any) => s.outlet_id)),
-        ...(staff.outlet_id ? [staff.outlet_id] : []),
-      ].filter((id) => id && id !== TEST_OUTLET_ID)
-      const uniqueIds = Array.from(new Set(assignedIds))
-      if (uniqueIds.length > 0) {
-        outletQuery = outletQuery.in('id', uniqueIds)
-      } else {
-        return { success: true, data: [], outlets: [] } // No assigned outlets
-      }
+    // Cakupan = accessible_outlet_ids() (sumber yang sama dengan RLS). Dulu hanya AM &
+    // leader yang dibatasi; peran lain (mis. korlap) jatuh ke SEMUA outlet dan ikut
+    // melihat rekening bank & bukti transfer outlet di luar binaannya.
+    const terjangkau = await ambilOutletTerjangkau()
+    if (terjangkau.size === 0) {
+      return { success: true, data: [], outlets: [] }
     }
-    
+    outletQuery = outletQuery.in('id', Array.from(terjangkau))
+
     const { data: outlets, error: outletErr } = await outletQuery
     if (outletErr) throw outletErr
 
@@ -66,14 +62,22 @@ export async function getAreaManagerPettyCashTopups(selectedOutletId: string | n
     }
 
     // 2. Fetch topups for target outlets
-    const { data: topups, error: topupErr } = await supabase
-      .from('petty_cash_topups')
-      .select('id, outlet_id, amount, description, status, created_at, created_by, bank_name, bank_account_number, bank_account_name, proof_of_transfer_url')
-      .in('outlet_id', targetOutletIds)
-      .order('created_at', { ascending: false })
-      .limit(100)
-
-    if (topupErr) throw topupErr
+    // Paginasi (PostgREST membatasi 1.000 baris/permintaan). Dulu `.limit(100)` lintas
+    // semua outlet, sehingga riwayat RM terpotong diam-diam. Dibatasi 5 halaman.
+    const PAGE = 1000
+    const topups: any[] = []
+    for (let page = 0; page < 5; page++) {
+      const { data, error: topupErr } = await supabase
+        .from('petty_cash_topups')
+        .select('id, outlet_id, amount, description, status, created_at, created_by, bank_name, bank_account_number, bank_account_name, proof_of_transfer_url')
+        .in('outlet_id', targetOutletIds)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(page * PAGE, page * PAGE + PAGE - 1)
+      if (topupErr) throw topupErr
+      topups.push(...(data || []))
+      if (!data || data.length < PAGE) break
+    }
 
     // 3. Fetch staff names for created_by
     const createdByIds = Array.from(new Set((topups || []).map(t => t.created_by).filter(Boolean)))

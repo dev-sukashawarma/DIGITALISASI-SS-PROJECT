@@ -31,11 +31,13 @@ const KETERANGAN_KANAL: Record<string, string> = {
  *   sisa_komisi  → Komisi saluran dikurangi kunci komisi baris lain (komisi pokok)
  *   aturan       → bukan angka
  */
+/** Komponen Admin Fee tempat angka baris dihitung. */
+type JenisBaris = 'promo' | 'komisi' | 'tidak_dihitung' | 'aturan'
 interface BarisFile {
   judul: string
   kolom: string
   ket: string
-  jenis: 'deduction' | 'commission' | 'subsidy'
+  jenis: JenisBaris
   nilai: { dari: 'kunci'; kunci: KunciRincianPotongan[] } | { dari: 'promo' } | { dari: 'sisa_komisi' } | { dari: 'aturan'; teks: string }
   /** potong (bawaan) = beban merah; bertanda = bisa refund (+); info = tidak dihitung. */
   tampil?: 'potong' | 'bertanda' | 'info'
@@ -60,16 +62,16 @@ const ATURAN_FILE: Record<Platform, AturanFile> = {
     kunciKomisi: ['penyesuaian'],
     promoTerinci: true,
     baris: [
-      { judul: 'Voucher Toko / Diskon Menu', kolom: 'Merchant Food Voucher Subsidy + Voucher Deals + Food Direct Discount', jenis: 'deduction',
+      { judul: 'Voucher Toko / Diskon Menu', kolom: 'Merchant Food Voucher Subsidy + Voucher Deals + Food Direct Discount', jenis: 'promo',
         ket: 'Voucher & diskon menu yang dibebankan ke restoran.', nilai: { dari: 'kunci', kunci: ['voucher_makanan', 'voucher_deals', 'diskon_langsung'] } },
-      { judul: 'Beban Gratis Ongkir Toko', kolom: 'Merchant Shipping Fee Voucher Subsidy', jenis: 'deduction',
+      { judul: 'Beban Gratis Ongkir Toko', kolom: 'Merchant Shipping Fee Voucher Subsidy', jenis: 'promo',
         ket: 'Subsidi gratis ongkir yang ditanggung restoran.', nilai: { dari: 'kunci', kunci: ['voucher_ongkir'] } },
-      { judul: 'Komisi Platform ShopeeFood', kolom: 'Commission', jenis: 'commission',
+      { judul: 'Komisi Platform ShopeeFood', kolom: 'Commission', jenis: 'komisi',
         ket: 'Komisi ShopeeFood atas pesanan selesai.', nilai: { dari: 'sisa_komisi' } },
-      { judul: 'Penyesuaian Saldo / Komplain Pelanggan', kolom: 'Shopeefood_Adjustment_Details · Balance Adjustment Amount', jenis: 'deduction',
+      { judul: 'Penyesuaian Saldo / Komplain Pelanggan', kolom: 'Shopeefood_Adjustment_Details · Balance Adjustment Amount', jenis: 'komisi',
         ket: 'Potongan saldo karena komplain/menu kurang (−) atau refund dari Shopee (+).', nilai: { dari: 'kunci', kunci: ['penyesuaian'] },
-        tampil: 'bertanda', status: 'sudah di angka Komisi' },
-      { judul: 'Subsidi Flash Sale Platform', kolom: 'Platform Flash Sale Subsidy', jenis: 'subsidy',
+        tampil: 'bertanda' },
+      { judul: 'Subsidi Flash Sale Platform', kolom: 'Platform Flash Sale Subsidy', jenis: 'tidak_dihitung',
         ket: 'Subsidi promo dari Shopee, bukan beban restoran.', nilai: { dari: 'kunci', kunci: ['flash_sale'] }, tampil: 'info', status: 'bukan beban toko' },
     ],
     rumus: 'Net Cair = Order Amount − Voucher Toko − Voucher Ongkir − Commission ± Penyesuaian Saldo',
@@ -80,14 +82,14 @@ const ATURAN_FILE: Record<Platform, AturanFile> = {
     file: 'Transaction_Store_*.csv',
     kunciKomisi: ['penyesuaian'],
     baris: [
-      { judul: 'Diskon Promo Resto', kolom: 'Discount (Merchant-Funded)', jenis: 'deduction',
+      { judul: 'Diskon Promo Resto', kolom: 'Discount (Merchant-Funded)', jenis: 'promo',
         ket: 'Diskon promo yang ditanggung restoran.', nilai: { dari: 'promo' } },
-      { judul: 'Komisi Platform Grab', kolom: 'Order commission', jenis: 'commission',
+      { judul: 'Komisi Platform Grab', kolom: 'Order commission', jenis: 'komisi',
         ket: 'Komisi layanan GrabFood per pesanan.', nilai: { dari: 'sisa_komisi' } },
-      { judul: 'Penyesuaian / Kompensasi Grab', kolom: 'Category = Adjustment · Total', jenis: 'deduction',
+      { judul: 'Penyesuaian / Kompensasi Grab', kolom: 'Category = Adjustment · Total', jenis: 'komisi',
         ket: 'Potongan (−) atau kompensasi pesanan dari Grab (+).', nilai: { dari: 'kunci', kunci: ['penyesuaian'] },
-        tampil: 'bertanda', status: 'sudah di angka Komisi' },
-      { judul: 'Status Transferred', kolom: 'Status', jenis: 'subsidy',
+        tampil: 'bertanda' },
+      { judul: 'Status Transferred', kolom: 'Status', jenis: 'aturan',
         ket: 'Hanya pesanan yang sudah dicairkan (Transferred) yang dihitung.', nilai: { dari: 'aturan', teks: 'aturan baris, bukan potongan' } },
     ],
     rumus: 'Total (cair) = Amount − Discount (Merchant-Funded) − Order commission ± Adjustment',
@@ -98,11 +100,11 @@ const ATURAN_FILE: Record<Platform, AturanFile> = {
     file: 'GoBiz_Settlement_*.xlsx',
     kunciKomisi: [],
     baris: [
-      { judul: 'Diskon Promo Merchant', kolom: 'Promo contribution', jenis: 'deduction',
+      { judul: 'Diskon Promo Merchant', kolom: 'Promo contribution', jenis: 'promo',
         ket: 'Promo yang ditanggung restoran.', nilai: { dari: 'promo' } },
-      { judul: 'Komisi Platform Gojek', kolom: 'Commission fee', jenis: 'commission',
+      { judul: 'Komisi Platform Gojek', kolom: 'Commission fee', jenis: 'komisi',
         ket: 'Komisi GoFood per pesanan.', nilai: { dari: 'sisa_komisi' } },
-      { judul: 'Gopay promo', kolom: 'Gopay promo', jenis: 'deduction',
+      { judul: 'Gopay promo', kolom: 'Gopay promo', jenis: 'tidak_dihitung',
         ket: 'Nilainya selalu sama dengan Promo contribution (kolom kembar), bukan subsidi tambahan.',
         nilai: { dari: 'aturan', teks: 'sama dengan Promo · tidak dihitung dua kali' } },
     ],
@@ -114,13 +116,13 @@ const ATURAN_FILE: Record<Platform, AturanFile> = {
     file: 'EarningsReports-OrderDetails-*.xlsx',
     kunciKomisi: ['komisi_kreator', 'pajak_wht'],
     baris: [
-      { judul: 'Biaya Platform TikTok', kolom: 'Total platform fees', jenis: 'commission',
+      { judul: 'Biaya Platform TikTok', kolom: 'Total platform fees', jenis: 'komisi',
         ket: 'Biaya layanan TikTok dari Commission base.', nilai: { dari: 'sisa_komisi' } },
-      { judul: 'Komisi Afiliasi Kreator', kolom: 'Creator commission', jenis: 'commission',
+      { judul: 'Komisi Afiliasi Kreator', kolom: 'Creator commission', jenis: 'komisi',
         ket: 'Komisi kreator bila voucher dibeli lewat konten kreator.', nilai: { dari: 'kunci', kunci: ['komisi_kreator'] } },
-      { judul: 'Pajak WHT', kolom: 'WHT amount', jenis: 'commission',
+      { judul: 'Pajak WHT', kolom: 'WHT amount', jenis: 'komisi',
         ket: 'Pajak penghasilan yang dipotong TikTok.', nilai: { dari: 'kunci', kunci: ['pajak_wht'] } },
-      { judul: 'Subsidi Voucher TikTok', kolom: 'Platform incentive', jenis: 'subsidy',
+      { judul: 'Subsidi Voucher TikTok', kolom: 'Platform incentive', jenis: 'tidak_dihitung',
         ket: 'Voucher dari TikTok: sudah termasuk di omzet dan dibayar penuh ke restoran.', nilai: { dari: 'kunci', kunci: ['subsidi_platform'] },
         tampil: 'info', status: 'bukan beban toko' },
     ],
@@ -129,10 +131,12 @@ const ATURAN_FILE: Record<Platform, AturanFile> = {
   },
 }
 
-const LABEL_JENIS: Record<'deduction' | 'commission' | 'subsidy', { teks: string; kelas: string }> = {
-  deduction: { teks: 'Beban Toko', kelas: 'bg-rose-50 text-rose-700 border-rose-200' },
-  commission: { teks: 'Beban Platform', kelas: 'bg-amber-50 text-amber-800 border-amber-200' },
-  subsidy: { teks: 'Subsidi Aplikasi', kelas: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+/** Badge = komponen Admin Fee tempat angka baris itu dihitung (sama dengan kolom Promo/Komisi). */
+const LABEL_JENIS: Record<JenisBaris, { teks: string; kelas: string }> = {
+  promo: { teks: 'Promo', kelas: 'bg-rose-50 text-rose-700 border-rose-200' },
+  komisi: { teks: 'Komisi', kelas: 'bg-amber-50 text-amber-800 border-amber-200' },
+  tidak_dihitung: { teks: 'Tidak dihitung', kelas: 'bg-suka-gray-50 text-suka-gray-500 border-suka-gray-200' },
+  aturan: { teks: 'Aturan', kelas: 'bg-suka-gray-50 text-suka-gray-500 border-suka-gray-200' },
 }
 
 /** Admin Fee satu saluran penjualan (GoFood, GrabFood, Website, ...). */
@@ -273,7 +277,7 @@ function RincianKanal({ ch }: { ch: AdminFeeChannelItem }) {
                           </span>
                           {b.status && Math.abs(nilai) >= 0.5 && (
                             <span className="block text-[10px] font-semibold text-suka-gray-400 whitespace-nowrap">
-                              {tampil === 'info' ? `${b.status} · tidak dihitung` : b.status}
+                              {b.status}
                             </span>
                           )}
                           {adaPenyesuaianInfo && (
@@ -294,7 +298,12 @@ function RincianKanal({ ch }: { ch: AdminFeeChannelItem }) {
             {sisaPromo.map((b) => (
               <div key={b.label} className="text-[11px] leading-snug">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="font-bold text-suka-brown">{b.label}</span>
+                  <div className="min-w-0">
+                    <span className="font-bold text-suka-brown">{b.label}</span>
+                    <span className={`ml-1.5 text-[9.5px] font-bold px-1.5 py-0.5 rounded-md border whitespace-nowrap ${LABEL_JENIS.promo.kelas}`}>
+                      {LABEL_JENIS.promo.teks}
+                    </span>
+                  </div>
                   <span className="font-black text-rose-600 tabular-nums whitespace-nowrap">{minus(b.nilai)}</span>
                 </div>
                 <p className="text-suka-gray-500">{b.ket}</p>

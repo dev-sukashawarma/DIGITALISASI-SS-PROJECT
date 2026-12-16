@@ -35,11 +35,46 @@ export interface ParsedStaffRow {
   entitasError?: string
 }
 
-function parseCurrency(val: any): number {
-  if (typeof val === 'number') return val
-  if (!val) return 0
-  const clean = String(val).replace(/[^0-9]/g, '')
-  return Number(clean) || 0
+/**
+ * Rupiah dari sel Excel/CSV → bilangan bulat.
+ * Dulu semua non-digit dibuang, sehingga "1.500.000,50" jadi 150.000.050 (×100)
+ * dan "2500000.5" jadi 25.000.005. Kini pemisah desimal dikenali:
+ * - koma & titik sama-sama ada → yang terakhir adalah desimal;
+ * - satu pemisah saja dengan 1–2 atau ≥4 digit di belakangnya → desimal;
+ * - pemisah berulang / tepat 3 digit di belakang → ribuan.
+ */
+export function parseCurrency(val: any): number {
+  if (typeof val === 'number') return Number.isFinite(val) ? Math.round(val) : 0
+  if (val === null || val === undefined) return 0
+  const mentah = String(val).trim()
+  if (!mentah) return 0
+  const negatif = /^\(.*\)$/.test(mentah) || /^-/.test(mentah.replace(/^rp\.?\s*/i, ''))
+  const s = mentah.replace(/[^0-9.,]/g, '')
+  if (!/[0-9]/.test(s)) return 0
+
+  const koma = s.lastIndexOf(',')
+  const titik = s.lastIndexOf('.')
+  let desimal: string | null = null
+  if (koma >= 0 && titik >= 0) {
+    desimal = koma > titik ? ',' : '.'
+  } else if (koma >= 0 || titik >= 0) {
+    const sep = koma >= 0 ? ',' : '.'
+    const bagian = s.split(sep)
+    const ekor = bagian[bagian.length - 1]
+    if (bagian.length === 2 && ekor.length > 0 && ekor.length !== 3) desimal = sep
+  }
+
+  let bulat = s
+  let pecahan = ''
+  if (desimal) {
+    const i = s.lastIndexOf(desimal)
+    bulat = s.slice(0, i)
+    pecahan = s.slice(i + 1).replace(/[.,]/g, '')
+  }
+  bulat = bulat.replace(/[.,]/g, '')
+  const n = Math.round(Number(`${bulat || '0'}.${pecahan || '0'}`))
+  if (!Number.isFinite(n)) return 0
+  return negatif ? -n : n
 }
 
 function cleanString(val: any): string {
@@ -274,7 +309,12 @@ export function parseRawStaffRows(rawRows: any[], outlets: Outlet[]): ParsedStaf
     const totalSalary = totalSalaryRaw > 0 ? totalSalaryRaw : calculatedTotal
 
     const payStatRaw = cleanString(normalized['PAYMENT STATUS'] || normalized['STATUS PEMBAYARAN'] || '').toUpperCase()
-    const paymentStatus: 'PAID' | 'UNPAID' = payStatRaw.includes('UNPAID') || payStatRaw.includes('BELUM') ? 'UNPAID' : 'PAID'
+    // PAID hanya bila berkas menyatakannya; kolom kosong ≠ sudah dibayar.
+    const paymentStatus: 'PAID' | 'UNPAID' =
+      !payStatRaw.includes('UNPAID') && !payStatRaw.includes('BELUM') &&
+      (payStatRaw.includes('PAID') || payStatRaw.includes('LUNAS') || payStatRaw.includes('SUDAH') || payStatRaw.includes('DIBAYAR'))
+        ? 'PAID'
+        : 'UNPAID'
 
     const phone = cleanString(normalized['PHONE'] || normalized['NO HP'] || normalized['WHATSAPP'] || normalized['NO WA'] || '')
     const bankName = cleanString(normalized['BANK'] || normalized['NAMA BANK'] || '')

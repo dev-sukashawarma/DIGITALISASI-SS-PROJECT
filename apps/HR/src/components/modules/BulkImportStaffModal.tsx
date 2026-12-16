@@ -47,6 +47,7 @@ const ROLES: Role[] = [
 ]
 
 const MONTH_OPTIONS = [
+  { label: 'Tanpa payroll', value: '0' },
   { label: 'Januari', value: '1' },
   { label: 'Februari', value: '2' },
   { label: 'Maret', value: '3' },
@@ -101,8 +102,13 @@ export function BulkImportStaffModal({ outlets, onClose, onSuccess }: BulkImport
   // Options
   const [updateExisting, setUpdateExisting] = useState(true)
   const defaultPassword = '123456'
-  const [periodMonth, setPeriodMonth] = useState(1)
-  const [periodYear, setPeriodYear] = useState(2026)
+  // 0 = hanya data karyawan, tanpa menulis slip. Dulu default Januari 2026 → impor
+  // tanpa sadar menimpa slip Jan 2026 menjadi FINAL/PAID.
+  const [periodMonth, setPeriodMonth] = useState(0)
+  const [periodYear, setPeriodYear] = useState(() =>
+    Number(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }).slice(0, 4))
+  )
+  const labelPeriode = periodMonth > 0 ? `${MONTH_OPTIONS[periodMonth].label} ${periodYear}` : null
 
   // Importing state
   const [importing, setImporting] = useState(false)
@@ -241,7 +247,9 @@ export function BulkImportStaffModal({ outlets, onClose, onSuccess }: BulkImport
 
     if (
       !confirm(
-        `Konfirmasi import ${rows.length} data karyawan ke database & payroll?`
+        labelPeriode
+          ? `Konfirmasi import ${rows.length} data karyawan + slip payroll ${labelPeriode} (FINAL)? Slip ${labelPeriode} yang sudah final tidak akan ditimpa.`
+          : `Konfirmasi import ${rows.length} data karyawan (tanpa slip payroll)?`
       )
     ) {
       return
@@ -254,8 +262,8 @@ export function BulkImportStaffModal({ outlets, onClose, onSuccess }: BulkImport
       const result = await bulkImportStaffAction(rows, {
         updateExisting,
         defaultPassword,
-        syncPayrollMonth: periodMonth,
-        syncPayrollYear: periodYear,
+        syncPayrollMonth: periodMonth > 0 ? periodMonth : undefined,
+        syncPayrollYear: periodMonth > 0 ? periodYear : undefined,
       })
 
       setSummary(result)
@@ -670,7 +678,7 @@ export function BulkImportStaffModal({ outlets, onClose, onSuccess }: BulkImport
             ) : (
               <>
                 <ShieldCheck size={14} />
-                <span>Simpan {rows.length} Karyawan &amp; Sinkron Payroll Jan 2026</span>
+                <span>Simpan {rows.length} Karyawan{labelPeriode ? ` & Slip ${labelPeriode}` : ''}</span>
               </>
             )}
           </Button>

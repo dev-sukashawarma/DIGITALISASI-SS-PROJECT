@@ -34,11 +34,19 @@ Audit read-only 4 agen atas seluruh halaman `apps/HR` (performa + bug), lalu blo
 - **Batas 1.000 baris** — rekap `attendance_logs` payroll & daftar staf berkasbon (`HalamanPayroll`) kini berpaginasi; error query dilempar, bukan dianggap 0.
 - **WAHA** — kunci API server hanya dikirim ke URL WAHA server sendiri; URL kustom dari form wajib membawa kunci sendiri. ⚠️ Kunci literal `DEFAULT_WAHA_API_KEY` ada di `lib/waha.ts` (repo publik) — **perlu dirotasi** di server WAHA + env `WAHA_API_KEY`, lalu literal dihapus.
 - Tanggal cetak slip PDF memakai `Asia/Jakarta`; pencarian kasbon membuang karakter filter PostgREST sebelum `.or()`; ekspor CSV karyawan tanpa izin gaji tidak lagi memuat kolom gaji/rekening berisi 0 palsu.
-- Belum: bulk import (cocok nama, default Jan 2026 FINAL/PAID, desimal ×100, kasbon dobel); `PayrollRecord` untuk WA masih dikirim dari klien (pengirim sudah wajib izin gaji).
+- Belum: `PayrollRecord` untuk WA masih dikirim dari klien (pengirim sudah wajib izin gaji).
+
+## Impor massal karyawan (lanjutan sesi yang sama)
+Per 16 Des fitur belum pernah dipakai di produksi (0 kasbon `Kasbon Periode %`, 0 slip Jan 2026) → tak ada data yang perlu dibersihkan. Sudah ada 3 nama karyawan kembar di `outlet_staff`.
+- **Pencocokan** hanya lewat nama dan hanya bila tepat 1 karyawan; nama kembar di DB atau muncul >1× di berkas → baris gagal dengan pesan (dulu menimpa orang yang salah). Username baru dijamin unik; daftar karyawan dibaca berpaginasi.
+- **Periode** tidak lagi default Januari 2026: pilihan bawaan "Tanpa payroll" (hanya data karyawan). Bila periode dipilih, slip yang sudah final tidak ditimpa; draft diperbarui, yang belum ada dibuat.
+- **Status bayar** PAID hanya bila berkas menyatakan PAID/LUNAS/SUDAH; kosong = UNPAID.
+- **Angka**: `parseCurrency` mengenali desimal (`1.500.000,50` dulu jadi ×100) dan tanda minus; tes `parseStaffCsv.angka.test.ts`.
+- **Kasbon** riwayat dicatat sekali per karyawan per periode; error tulis (termasuk penjaga `cash_advances_hanya_spb`) kini dilaporkan per baris, bukan ditelan. "Update data jika sudah ada" dimatikan → karyawan lama benar-benar tidak disentuh (`skippedCount`).
 
 ## Sisa (temuan audit, belum dikerjakan)
 - Performa: beranda 3 query `outlet_staff` (`useStaff` + `useContracts('all')` + direktori); onboarding & payroll await berurutan; lencana sidebar menunggu direktori.
-- Bug: bulk import (cocok nama → timpa orang lain, default tulis payroll Jan 2026 FINAL/PAID, desimal ×100); semua jenis cuti memotong kuota tahunan (butuh keputusan owner); kartu "Kontrak segera habis" menghitung mantan karyawan; zona waktu UTC di banyak "hari ini"; batas 1.000 baris (onboarding); Bot HRD auto-eksekusi persetujuan.
+- Bug: semua jenis cuti memotong kuota tahunan (butuh keputusan owner); kartu "Kontrak segera habis" menghitung mantan karyawan; zona waktu UTC di banyak "hari ini"; batas 1.000 baris (onboarding); Bot HRD auto-eksekusi persetujuan.
 - Salinan `biayaXendit.ts` & `ReportsView` HR menyimpang dari admin (tes paritas gagal) dan CI tidak menjalankan tes HR.
 - Omzet Food Apps sejak 11 Des: gross pakai `total_amount` (sudah net promo POS) — kode bersama admin/finance/HR, perlu dicek terpisah.
 - `create-staff` (edge lama) membolehkan spv membuat spv; belum disentuh.

@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+import { assertBolehKelolaAkun } from "../_shared/admin-guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -24,9 +25,9 @@ serve(async (req) => {
     // Validasi SPV caller
     const { data: callerProfile } = await admin
       .from("outlet_staff")
-      .select("role, outlet_id")
+      .select("role, outlet_id, status")
       .eq("id", user.id)
-      .single();
+      .maybeSingle();
       
     if (!callerProfile || !["spv", "leader", "admin", "admin_hr", "owner"].includes(callerProfile.role)) {
       throw new Error("Unauthorized: Only SPV/Leader or privileged roles can delete staff");
@@ -43,6 +44,11 @@ serve(async (req) => {
       .single();
 
     if (!targetStaff) throw new Error("Staff not found");
+    if (callerProfile.status && callerProfile.status !== "active") {
+      throw new Error("Unauthorized: akun pemanggil tidak aktif");
+    }
+    // admin_hr/spv/leader tak boleh menghapus akun owner/admin (lihat admin-guard.ts).
+    assertBolehKelolaAkun(callerProfile, user.id, { id: staff_id, peranLama: targetStaff.role, aksiAkses: true });
 
     const isPrivileged = ["admin", "admin_hr", "owner"].includes(callerProfile.role);
     if (!isPrivileged && targetStaff.outlet_id !== callerProfile.outlet_id) {

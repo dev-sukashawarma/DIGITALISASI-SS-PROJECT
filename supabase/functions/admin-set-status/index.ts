@@ -1,7 +1,7 @@
 /// <reference lib="deno.ns" />
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
-import { assertAdmin, validateStatus } from "../_shared/admin-guard.ts";
+import { assertAdmin, validateStatus, CALLER_COLUMNS, assertBolehKelolaAkun, peranTarget } from "../_shared/admin-guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -22,12 +22,17 @@ serve(async (req) => {
     if (userError || !user) throw new Error("Invalid token");
 
     const { data: caller } = await admin
-      .from("outlet_staff").select("role").eq("id", user.id).single();
+      .from("outlet_staff").select(CALLER_COLUMNS).eq("id", user.id).maybeSingle();
     assertAdmin(caller);
 
     const { staff_id, status } = await req.json();
     if (!staff_id) throw new Error("Missing staff_id");
     const validStatus = validateStatus(status);
+    assertBolehKelolaAkun(caller!, user.id, {
+      id: staff_id,
+      peranLama: await peranTarget(admin, staff_id),
+      aksiAkses: true,
+    });
 
     const { error } = await admin.from("outlet_staff").update({ status: validStatus }).eq("id", staff_id);
     if (error) throw error;

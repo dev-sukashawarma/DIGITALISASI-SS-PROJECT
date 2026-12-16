@@ -2,7 +2,7 @@
 
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
-import { assertAdmin } from "../_shared/admin-guard.ts";
+import { assertAdmin, CALLER_COLUMNS, assertBolehKelolaAkun, assertIzinGajiBila, peranTarget } from "../_shared/admin-guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -24,7 +24,7 @@ serve(async (req) => {
     if (userError || !user) throw new Error("Invalid token");
 
     const { data: caller } = await admin
-      .from("outlet_staff").select("role").eq("id", user.id).single();
+      .from("outlet_staff").select(CALLER_COLUMNS).eq("id", user.id).maybeSingle();
     assertAdmin(caller);
 
     const body = await req.json();
@@ -41,6 +41,14 @@ serve(async (req) => {
       npwp, bpjs_ketenagakerjaan, bpjs_kesehatan
     } = body;
     if (!staff_id) throw new Error("Missing staff_id");
+    const peranLama = await peranTarget(admin, staff_id);
+    assertBolehKelolaAkun(caller!, user.id, {
+      id: staff_id,
+      peranLama,
+      peranBaru: role,
+      aksiAkses: status !== undefined && status !== "active",
+    });
+    assertIzinGajiBila(caller!, body, peranLama);
 
     const patch: Record<string, unknown> = {};
     if (name !== undefined) patch.name = name;

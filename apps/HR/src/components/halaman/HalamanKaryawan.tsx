@@ -221,9 +221,15 @@ export function HalamanKaryawan({ ptKode }: { ptKode: string }) {
       atas_nama: s.financials?.bank_account_name || '-',
     }))
 
-    exportCsv(
-      flat,
-      [
+    // Tanpa izin gaji, staff_financials terkunci RLS → kolom gaji & rekening akan
+    // terisi 0/"-" palsu. Kolom itu dibuang saja dari berkas.
+    const KOLOM_GAJI = new Set([
+      'gaji_pokok', 'tunjangan_makan', 'tunjangan_transportasi', 'tunjangan_telekomunikasi',
+      'sales_bonus', 'tunjangan_jabatan', 'potongan_kasbon', 'potongan_bpjs',
+      'bank', 'no_rekening', 'atas_nama',
+    ])
+    type Kolom = { key: keyof (typeof flat)[number]; label: string }
+    const semuaKolom: Kolom[] = [
         { key: 'nip', label: 'NIP' },
         { key: 'nama', label: 'Nama Lengkap' },
         { key: 'username', label: 'Username' },
@@ -245,7 +251,12 @@ export function HalamanKaryawan({ ptKode }: { ptKode: string }) {
         { key: 'bank', label: 'Bank' },
         { key: 'no_rekening', label: 'No Rekening' },
         { key: 'atas_nama', label: 'Nama Pemilik' },
-      ],
+    ]
+    const kolom = semuaKolom.filter((k) => bolehLihatGaji || !KOLOM_GAJI.has(k.key))
+
+    exportCsv(
+      flat,
+      kolom,
       `Database_Staf_${ptKode}_${new Date().toISOString().split('T')[0]}`
     )
     toast.success('Data karyawan berhasil diexport ke CSV')

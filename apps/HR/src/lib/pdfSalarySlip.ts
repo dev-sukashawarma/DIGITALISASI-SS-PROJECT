@@ -58,7 +58,7 @@ export async function generateSalarySlipPdf(
   const periodText = `${MONTH_NAMES[slip.period_month - 1]} ${slip.period_year}`
   const bankName = slip.outlet_staff?.financials?.bank_name || '-'
   const bankAcc = slip.outlet_staff?.financials?.bank_account_number || '-'
-  const currentDate = new Date().toLocaleDateString('id-ID')
+  const currentDate = new Date().toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })
   const refCode = `SS/PAY/${slip.period_year}${String(slip.period_month).padStart(2, '0')}/${slip.id ? slip.id.slice(0, 6).toUpperCase() : 'REC001'}`
 
   // ── 0. Watermark if Draft ──

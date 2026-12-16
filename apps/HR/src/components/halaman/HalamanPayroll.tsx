@@ -134,12 +134,21 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
     queryKey: ['system-kasbon-staff-ids'],
     queryFn: async () => {
       const supabase = createClient()
-      const { data, error } = await supabase
-        .from('cash_advances')
-        .select('staff_id')
-
-      if (error) throw error
-      return new Set<string>((data || []).map((k: any) => k.staff_id))
+      // Berpaginasi: PostgREST memotong di 1.000 baris tanpa galat, dan tabel ini terus tumbuh
+      // (staf yang terpotong akan salah dicap "kasbon manual").
+      const ids = new Set<string>()
+      const HALAMAN = 1000
+      for (let dari = 0; ; dari += HALAMAN) {
+        const { data, error } = await supabase
+          .from('cash_advances')
+          .select('id, staff_id')
+          .order('id', { ascending: true })
+          .range(dari, dari + HALAMAN - 1)
+        if (error) throw error
+        for (const k of data ?? []) ids.add((k as { staff_id: string }).staff_id)
+        if (!data || data.length < HALAMAN) break
+      }
+      return ids
     },
     staleTime: 60_000,
   })

@@ -58,7 +58,9 @@ export async function fetchCashAdvancesPage(
   // Jika ada filter tanggal, gunakan query builder langsung
   if (params.dateFrom || params.dateTo) {
     let matchedStaffIds: string[] | null = null
-    const term = params.search?.trim()
+    // Karakter pemisah filter PostgREST (koma, kurung, titik dua) dibuang agar
+    // teks cari tidak bisa menyisipkan syarat filter lain ke .or().
+    const term = params.search?.replace(/[,()*:\\"%]/g, ' ').trim()
     if (term) {
       const { data: staffList } = await supabase
         .from('outlet_staff')

@@ -64,33 +64,16 @@ export function useCashAdvanceMutations() {
       status: CashAdvanceStatus
     }) => {
       if (status !== 'active') throw new Error('Cicilan hanya untuk kasbon yang sudah dicairkan')
-      const { error: payErr } = await supabase
-        .from('cash_advance_payments')
-        .insert({
-          cash_advance_id,
-          amount,
-          payment_date: new Date().toISOString().split('T')[0],
-          note,
-        })
-
-      if (payErr) throw payErr
-
-      const newRemaining = currentRemaining - amount
-      const updatePayload: { remaining: number; status?: CashAdvanceStatus } = {
-        remaining: newRemaining,
-      }
-
-      if (newRemaining <= 0) {
-        updatePayload.status = 'paid_off'
-        updatePayload.remaining = 0
-      }
-
-      const { error: updErr } = await supabase
-        .from('cash_advances')
-        .update(updatePayload)
-        .eq('id', cash_advance_id)
-
-      if (updErr) throw updErr
+      // Satu transaksi DB (migration 20261216143000): kunci kasbon, baca sisa TERKINI,
+      // tolak nominal > sisa, catat pembayaran + sisa + lunas sekaligus. Dulu sisa dihitung
+      // dari angka di layar (bisa basi) dan insert/update terpisah.
+      void currentRemaining
+      const { error } = await supabase.rpc('bayar_cicilan_kasbon', {
+        p_cash_advance_id: cash_advance_id,
+        p_amount: amount,
+        p_note: note,
+      })
+      if (error) throw error
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cash-advances'] })

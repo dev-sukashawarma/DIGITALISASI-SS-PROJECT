@@ -117,11 +117,16 @@ function RincianKanal({ ch }: { ch: AdminFeeChannelItem }) {
     ...(adaXendit ? [{ label: 'Biaya Xendit', nilai: ch.biayaBayar, ket: `${pct(ch.biayaBayar, ch.gross).toFixed(1)}% dari omzet kotor` }] : []),
   ]
   const outlets = ch.outlets.filter((o) => Math.abs(o.total) >= 0.5 || o.gross >= 0.5)
+  // Satu outlet saja: tabel per outlet hanya mengulang angka komponen — tidak ditampilkan.
+  const tampilPerOutlet = outlets.length > 1
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 cursor-default" onClick={(e) => e.stopPropagation()}>
-      {/* Komponen potongan */}
-      <div className="lg:col-span-2 space-y-3">
+    <div
+      className={`grid grid-cols-1 gap-4 items-start cursor-default ${tampilPerOutlet ? 'lg:grid-cols-5' : 'lg:grid-cols-2'}`}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {/* Komponen potongan. Tanpa panel per outlet, kedua kotaknya berdampingan (lg:contents). */}
+      <div className={tampilPerOutlet ? 'lg:col-span-2 space-y-3' : 'space-y-3 lg:contents'}>
         <div className="bg-white rounded-2xl border border-purple-200/70 divide-y divide-suka-gray-100">
           {komponen.map((k) => (
             <div key={k.label} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
@@ -199,6 +204,7 @@ function RincianKanal({ ch }: { ch: AdminFeeChannelItem }) {
       </div>
 
       {/* Per outlet */}
+      {tampilPerOutlet && (
       <div className="lg:col-span-3 bg-white rounded-2xl border border-suka-gray-200/80 overflow-hidden">
         <p className="px-3.5 pt-3 pb-2 text-[10.5px] font-bold text-suka-gray-500 uppercase tracking-wider">
           {ch.label} per Outlet ({outlets.length})
@@ -237,6 +243,7 @@ function RincianKanal({ ch }: { ch: AdminFeeChannelItem }) {
           </table>
         </div>
       </div>
+      )}
     </div>
   )
 }
@@ -279,6 +286,11 @@ export function AdminFeeBreakdownModal({
       .filter((o) => !q || o.name.toLowerCase().includes(q))
       .sort((a, b) => b.total - a.total)
   }, [outlets, outletQuery])
+
+  // Satu outlet saja (mis. filter satu outlet): tab Per Outlet hanya mengulang tab aplikasi.
+  const jumlahOutletBerFee = useMemo(() => outlets.filter((o) => Math.abs(o.total) >= 0.5).length, [outlets])
+  const adaTabOutlet = jumlahOutletBerFee > 1
+  const tabAktif = adaTabOutlet ? activeTab : 'channel'
 
   if (!isOpen) return null
 
@@ -367,11 +379,12 @@ export function AdminFeeBreakdownModal({
         </div>
 
         {/* Tab */}
+        {adaTabOutlet && (
         <div className="px-6 pt-4 pb-2.5 border-b border-suka-gray-100 bg-white flex flex-wrap items-center justify-between gap-3">
           <div className="inline-flex p-1 bg-suka-gray-100 rounded-xl">
             {([
               ['channel', `Per Aplikasi / Saluran (${channels.length})`],
-              ['outlet', `Per Outlet (${outlets.filter((o) => Math.abs(o.total) >= 0.5).length})`],
+              ['outlet', `Per Outlet (${jumlahOutletBerFee})`],
             ] as const).map(([key, label]) => (
               <button
                 key={key}
@@ -400,10 +413,11 @@ export function AdminFeeBreakdownModal({
             </div>
           )}
         </div>
+        )}
 
         {/* Isi */}
         <div className="overflow-y-auto p-5 sm:p-6 max-h-[52vh]">
-          {activeTab === 'channel' ? (
+          {tabAktif === 'channel' ? (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>

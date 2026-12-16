@@ -32,7 +32,7 @@ const contactInfo = {
   website: { label: "sukashawarma.com", href: "https://sukashawarma.com" },
   alamat:
     "Jalan Bukit Nirwana Raya No. 3, Desa/Kelurahan Mulya Harja, Kec. Bogor Selatan, Kota Bogor, Provinsi Jawa Barat 16135",
-  email: "email@sukashawarma.com",
+  email: "sukaprofitberkah@sukashawarma.com",
   telepon: "0251 8579146",
 };
 

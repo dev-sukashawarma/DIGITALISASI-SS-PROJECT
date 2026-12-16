@@ -26,13 +26,14 @@ const KETERANGAN_KANAL: Record<string, string> = {
 // yang sudah merinci (baru ShopeeFood) juga menyimpan `rincian_potongan` per kolom file.
 // Tanpa rincian, beberapa kolom tergabung dalam satu angka. Bawaan mengikuti jenis
 // baris; pengecualian di bawah.
-type MasukKe = 'promo' | 'komisi' | 'tidak_dihitung' | 'belum_dihitung' | 'aturan'
+type MasukKe = 'promo' | 'komisi' | 'tidak_dihitung' | 'aturan'
 const MASUK_KE_KHUSUS: Record<string, MasukKe> = {
-  // Penyesuaian Saldo tersimpan di rincian, tetapi belum masuk rumus Laba Rugi.
-  'Penyesuaian Saldo / Komplain Pelanggan': 'belum_dihitung',
+  // Penyesuaian Saldo masuk ke angka Komisi (commission) sejak perbaikan scraper 16 Des 2026.
+  'Penyesuaian Saldo / Komplain Pelanggan': 'komisi',
   // Penyaring baris yang dihitung, bukan nilai potongan.
   'Status Transferred': 'aturan',
 }
+const JUDUL_PENYESUAIAN = 'Penyesuaian Saldo / Komplain Pelanggan'
 const masukKe = (p: { title: string; type: 'deduction' | 'commission' | 'subsidy' }): MasukKe =>
   MASUK_KE_KHUSUS[p.title] ?? (p.type === 'deduction' ? 'promo' : p.type === 'commission' ? 'komisi' : 'tidak_dihitung')
 
@@ -131,6 +132,10 @@ function RincianKanal({ ch }: { ch: AdminFeeChannelItem }) {
     { label: 'Potongan lain di file', nilai: Number(ch.rincian?.lainnya) || 0, ket: 'Selisih Order Amount − Total yang tidak berasal dari kolom subsidi yang dikenali.' },
     { label: 'Promo tanpa rincian file', nilai: ch.promo - (ch.promoTerinci ?? 0), ket: 'Hari yang filenya belum diunggah ulang atau belum ada: memakai diskon tercatat di kasir / angka gabungan.' },
   ].filter((b) => Math.abs(b.nilai) >= 0.5)
+  // `penyesuaian` = bagian Komisi dari Penyesuaian Saldo; `penyesuaian_info` = bulan closing
+  // (Sep–Nov 2026) yang tidak dimasukkan ke Komisi.
+  const penyesuaian = Number(ch.rincian?.penyesuaian) || 0
+  const penyesuaianInfo = Number(ch.rincian?.penyesuaian_info) || 0
   const setelahPromo = ch.gross - ch.promo
   const adaXendit = ch.biayaBayar >= 0.5
   const komponen = [
@@ -183,12 +188,14 @@ function RincianKanal({ ch }: { ch: AdminFeeChannelItem }) {
               const ke = masukKe(p)
               const kunci = adaRincian ? KUNCI_KOLOM[`${platform}|${p.title}`] : undefined
               // Ada rincian per kolom: angka kolom itu sendiri. Tanpa rincian: angka gabungan.
+              // Komisi di DB sudah termasuk Penyesuaian Saldo → baris Komisi = komisi murni.
               const nilai = kunci
                 ? kunci.reduce((t, k) => t + (Number(ch.rincian?.[k]) || 0), 0)
-                : ke === 'promo' ? ch.promo : ke === 'komisi' ? ch.komisi : null
-              const nilaiInfo = kunci && ke !== 'promo' && ke !== 'komisi'
+                : ke === 'promo' ? ch.promo : ke === 'komisi' ? ch.komisi - (adaRincian ? penyesuaian : 0) : null
+              const nilaiInfo = !!kunci && ke !== 'promo' && ke !== 'komisi'
+              const barisPenyesuaian = adaRincian && p.title === JUDUL_PENYESUAIAN
               // Kolom lain yang tergabung dalam angka yang sama.
-              const temanGabung = nilai === null || kunci || (adaRincian && ke === 'promo')
+              const temanGabung = nilai === null || kunci || adaRincian
                 ? []
                 : meta.potonganList.filter((q) => q.title !== p.title && masukKe(q) === ke).map((q) => q.title)
               return (
@@ -201,20 +208,30 @@ function RincianKanal({ ch }: { ch: AdminFeeChannelItem }) {
                       </span>
                     </div>
                     <div className="text-right shrink-0">
-                      {nilaiInfo && nilai !== null ? (
+                      {barisPenyesuaian ? (
                         <>
-                          <span className={`block font-black tabular-nums whitespace-nowrap ${nilai < -0.5 ? 'text-emerald-600' : 'text-suka-gray-500'}`}>
-                            {nilai < -0.5 ? `+${rupiah(-nilai)}` : minus(nilai)}
+                          <span className={`block font-black tabular-nums whitespace-nowrap ${penyesuaian < -0.5 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                            {penyesuaian < -0.5 ? `+${rupiah(-penyesuaian)}` : minus(penyesuaian)}
                           </span>
                           <span className="block text-[10px] font-semibold text-suka-gray-400 whitespace-nowrap">
-                            {ke === 'belum_dihitung' ? 'belum masuk Laba Rugi' : 'tidak dihitung'}
+                            {Math.abs(penyesuaian) >= 0.5 ? 'sudah di angka Komisi' : 'tidak ada'}
                           </span>
+                          {Math.abs(penyesuaianInfo) >= 0.5 && (
+                            <span className="block text-[10px] font-semibold text-amber-700 whitespace-nowrap">
+                              {penyesuaianInfo < 0 ? '+' : '-'}{rupiah(Math.abs(penyesuaianInfo))} bulan closing, tidak dihitung
+                            </span>
+                          )}
+                        </>
+                      ) : nilaiInfo && nilai !== null ? (
+                        <>
+                          <span className="block font-black tabular-nums whitespace-nowrap text-suka-gray-500">{minus(nilai)}</span>
+                          <span className="block text-[10px] font-semibold text-suka-gray-400 whitespace-nowrap">tidak dihitung</span>
                         </>
                       ) : nilai !== null ? (
                         <span className="font-black text-rose-600 tabular-nums whitespace-nowrap">{minus(nilai)}</span>
                       ) : (
                         <span className="text-[10.5px] font-semibold text-suka-gray-400 whitespace-nowrap">
-                          {ke === 'belum_dihitung' ? 'belum dihitung sistem' : ke === 'aturan' ? 'aturan baris, bukan potongan' : 'bukan beban toko · tidak dihitung'}
+                          {ke === 'aturan' ? 'aturan baris, bukan potongan' : 'bukan beban toko · tidak dihitung'}
                         </span>
                       )}
                     </div>

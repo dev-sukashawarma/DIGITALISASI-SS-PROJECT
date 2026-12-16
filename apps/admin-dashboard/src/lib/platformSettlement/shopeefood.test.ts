@@ -60,8 +60,9 @@ describe('shopeefoodParser — rincian potongan', () => {
     // −30.899 (dipotong) + 86.854 (refund) → potongan bersih −55.955
     expect(a2.rincian).toEqual({ penyesuaian: -55955 })
     expect(b1.rincian).toBeUndefined()
-    // Penyesuaian tidak menggeser promo/komisi.
+    // Penyesuaian masuk komisi (sama dengan scraper), promo tidak bergeser.
     expect(a2.promoMerchant).toBe(0)
-    expect(a2.commission).toBe(10000)
+    expect(a2.commission).toBe(10000 - 55955)
+    expect(a1.commission).toBe(10000)
   })
 })

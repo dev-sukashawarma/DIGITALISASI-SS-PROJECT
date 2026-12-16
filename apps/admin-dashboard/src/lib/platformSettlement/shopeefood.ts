@@ -3,7 +3,7 @@ import { PlatformParser, RincianPotongan, SettlementRow, parseIdNumber, parseSla
 
 // Laporan settlement ShopeeFood (.xlsx). Sheet yang dipakai: "Order_Payment_Details"
 // / "Shopeefood_Income_Details" (level transaksi, lengkap dengan Commission), plus
-// "Shopeefood_Adjustment_Details" untuk rincian Penyesuaian Saldo. Sheet lain diabaikan:
+// "Shopeefood_Adjustment_Details" untuk Penyesuaian Saldo (masuk komisi). Sheet lain diabaikan:
 //   - "Overall"/"..._Summary": ringkasan wallet, angkanya duplikat dari sheet transaksi
 //   - "Ads_Deduction": biaya iklan (di luar cakupan modul ini)
 //
@@ -62,8 +62,10 @@ function tempelPenyesuaian(wb: xlsx.WorkBook, out: SettlementRow[]): void {
       : kandidat[kandidat.length - 1];
     const rincian = (sasaran.rincian ??= {});
     // File: Addition (+) = toko menerima, Deduction (−) = saldo toko dipotong.
-    // Disimpan sebagai potongan: positif = dipotong.
+    // Disimpan sebagai potongan (positif = dipotong) dan dijumlahkan ke komisi —
+    // sama dengan scraper SCRAPE DATA/settlement_pipeline.py.
     rincian.penyesuaian = bulat((rincian.penyesuaian ?? 0) - jumlah);
+    sasaran.commission = bulat(sasaran.commission - jumlah);
   }
 }
 

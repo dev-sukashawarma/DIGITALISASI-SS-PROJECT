@@ -27,13 +27,15 @@ export interface SettlementRow {
 /**
  * Isi potongan per kolom file settlement, disimpan apa adanya ke
  * `platform_settlements.rincian_potongan` (jsonb). Semua nilai positif = beban toko,
- * KECUALI `penyesuaian` (bertanda: positif = saldo toko dipotong, negatif = toko
+ * KECUALI penyesuaian (bertanda: positif = saldo toko dipotong, negatif = toko
  * mendapat tambahan/refund).
  *
  * Kunci promo (`voucher_makanan` + `voucher_deals` + `diskon_langsung` +
  * `voucher_ongkir` + `lainnya`) selalu berjumlah sama dengan `promoMerchant`.
- * `flash_sale` & `penyesuaian` hanya informasi: TIDAK masuk promo maupun komisi,
- * jadi tidak menggeser Laba Rugi.
+ * `penyesuaian` = Penyesuaian Saldo yang SUDAH dijumlahkan ke `commission` (sama dengan
+ * scraper SCRAPE DATA/settlement_pipeline.py). `penyesuaian_info` = Penyesuaian Saldo
+ * bulan yang sudah closing (Sep–Nov 2026) yang sengaja TIDAK dimasukkan ke commission.
+ * `flash_sale` hanya informasi (subsidi platform).
  */
 export type KunciRincianPotongan =
   | 'voucher_makanan'
@@ -42,7 +44,8 @@ export type KunciRincianPotongan =
   | 'voucher_ongkir'
   | 'lainnya'
   | 'flash_sale'
-  | 'penyesuaian';
+  | 'penyesuaian'
+  | 'penyesuaian_info';
 export type RincianPotongan = Partial<Record<KunciRincianPotongan, number>>;
 
 /** Kunci yang menyusun `promoMerchant`. */

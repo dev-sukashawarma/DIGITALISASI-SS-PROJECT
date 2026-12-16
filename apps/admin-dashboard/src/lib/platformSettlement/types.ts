@@ -20,6 +20,45 @@ export interface SettlementRow {
   promoMerchant: number;
   /** Komisi platform. SELALU disimpan positif walau di file aslinya negatif. */
   commission: number;
+  /** Rincian potongan per kolom file (opsional; baru ShopeeFood). Lihat RincianPotongan. */
+  rincian?: RincianPotongan;
+}
+
+/**
+ * Isi potongan per kolom file settlement, disimpan apa adanya ke
+ * `platform_settlements.rincian_potongan` (jsonb). Semua nilai positif = beban toko,
+ * KECUALI `penyesuaian` (bertanda: positif = saldo toko dipotong, negatif = toko
+ * mendapat tambahan/refund).
+ *
+ * Kunci promo (`voucher_makanan` + `voucher_deals` + `diskon_langsung` +
+ * `voucher_ongkir` + `lainnya`) selalu berjumlah sama dengan `promoMerchant`.
+ * `flash_sale` & `penyesuaian` hanya informasi: TIDAK masuk promo maupun komisi,
+ * jadi tidak menggeser Laba Rugi.
+ */
+export type KunciRincianPotongan =
+  | 'voucher_makanan'
+  | 'voucher_deals'
+  | 'diskon_langsung'
+  | 'voucher_ongkir'
+  | 'lainnya'
+  | 'flash_sale'
+  | 'penyesuaian';
+export type RincianPotongan = Partial<Record<KunciRincianPotongan, number>>;
+
+/** Kunci yang menyusun `promoMerchant`. */
+export const KUNCI_RINCIAN_PROMO: KunciRincianPotongan[] = [
+  'voucher_makanan', 'voucher_deals', 'diskon_langsung', 'voucher_ongkir', 'lainnya',
+];
+
+/** Jumlahkan `tambahan` ke `target` (mutasi), dibulatkan ke 2 desimal. */
+export function tambahRincian(target: RincianPotongan, tambahan: RincianPotongan | undefined): RincianPotongan {
+  if (!tambahan) return target;
+  for (const [k, v] of Object.entries(tambahan) as [KunciRincianPotongan, number | undefined][]) {
+    const n = Number(v) || 0;
+    if (n === 0) continue;
+    target[k] = Math.round(((target[k] ?? 0) + n) * 100) / 100;
+  }
+  return target;
 }
 
 /** Agregat per outlet per tanggal — bentuk yang benar-benar disimpan ke DB. */
@@ -33,6 +72,7 @@ export interface SettlementDaily {
   promoMerchant: number;
   commission: number;
   trxCount: number;
+  rincian?: RincianPotongan;
 }
 
 export interface PlatformParser {

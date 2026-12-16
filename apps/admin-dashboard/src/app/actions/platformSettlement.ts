@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import { requireRole } from '@/lib/authz';
 import { getParser, PLATFORM_COMPARE_CHANNEL } from '@/lib/platformSettlement';
 import type { PlatformId, SettlementDaily, SettlementRow } from '@/lib/platformSettlement';
+import { tambahRincian } from '@/lib/platformSettlement';
 // Updated mapping for GoFood Cirendeu & Sawangan
 import storeMapRaw from '@/data/platform_store_map.json';
 
@@ -325,6 +326,7 @@ export async function previewSettlementFile(formData: FormData) {
         existing.promoMerchant += r.promoMerchant;
         existing.commission += r.commission;
         existing.trxCount += 1;
+        if (r.rincian) existing.rincian = tambahRincian(existing.rincian ?? {}, r.rincian);
       } else {
         dailyMap.set(key, {
           storeId: r.storeId,
@@ -336,6 +338,7 @@ export async function previewSettlementFile(formData: FormData) {
           promoMerchant: r.promoMerchant,
           commission: r.commission,
           trxCount: 1,
+          rincian: r.rincian ? tambahRincian({}, r.rincian) : undefined,
         });
       }
     }
@@ -439,6 +442,37 @@ export async function previewSettlementFile(formData: FormData) {
   }
 }
 
+/**
+ * Upsert ke `platform_settlements` per 500 baris. Kolom `rincian_potongan` (migration
+ * 20261216180000) hanya ikut bila ada isinya; bila DB belum punya kolom itu, simpan
+ * ulang tanpa rincian supaya unggahan tidak gagal (angka Laba Rugi tak butuh kolom ini).
+ */
+async function upsertSettlementRecords(
+  supabase: ReturnType<typeof getSupabase>,
+  records: Record<string, unknown>[],
+): Promise<{ tanpaRincian: boolean }> {
+  const BATCH = 500;
+  let tanpaRincian = false;
+  for (let i = 0; i < records.length; i += BATCH) {
+    let batch = records.slice(i, i + BATCH);
+    if (tanpaRincian) batch = batch.map(({ rincian_potongan: _r, ...rest }) => rest);
+    let { error } = await supabase
+      .from('platform_settlements')
+      .upsert(batch, { onConflict: 'platform,outlet_id,tanggal' });
+    if (error && !tanpaRincian && /rincian_potongan/.test(error.message)) {
+      tanpaRincian = true;
+      ({ error } = await supabase
+        .from('platform_settlements')
+        .upsert(batch.map(({ rincian_potongan: _r, ...rest }) => rest), { onConflict: 'platform,outlet_id,tanggal' }));
+    }
+    if (error) throw new Error(error.message);
+  }
+  return { tanpaRincian };
+}
+
+const rincianUntukDb = (d: SettlementDaily) =>
+  d.rincian && Object.keys(d.rincian).length ? d.rincian : null;
+
 export async function syncSettlementData(payload: {
   platform: string;
   sourceFile: string;
@@ -460,20 +494,15 @@ export async function syncSettlementData(payload: {
         promo_merchant: d.promoMerchant,
         commission: d.commission,
         trx_count: d.trxCount,
+        rincian_potongan: rincianUntukDb(d),
         source_file: sourceFile,
         imported_at: new Date().toISOString(),
         imported_by: userId,
       }));
 
-    const BATCH = 500;
-    for (let i = 0; i < records.length; i += BATCH) {
-      const { error } = await supabase
-        .from('platform_settlements')
-        .upsert(records.slice(i, i + BATCH), { onConflict: 'platform,outlet_id,tanggal' });
-      if (error) throw new Error(error.message);
-    }
+    const { tanpaRincian } = await upsertSettlementRecords(supabase, records);
 
-    return { success: true as const, savedRows: records.length };
+    return { success: true as const, savedRows: records.length, tanpaRincian };
   } catch (err: any) {
     return { success: false as const, error: err?.message || 'Gagal menyimpan data.' };
   }
@@ -628,6 +657,7 @@ export async function previewAllSettlementFiles(formData: FormData): Promise<
           ex.promoMerchant += r.promoMerchant;
           ex.commission += r.commission;
           ex.trxCount += 1;
+          if (r.rincian) ex.rincian = tambahRincian(ex.rincian ?? {}, r.rincian);
         } else {
           dailyMap.set(key, {
             storeId: r.storeId,
@@ -639,6 +669,7 @@ export async function previewAllSettlementFiles(formData: FormData): Promise<
             promoMerchant: r.promoMerchant,
             commission: r.commission,
             trxCount: 1,
+            rincian: r.rincian ? tambahRincian({}, r.rincian) : undefined,
           });
         }
 
@@ -847,6 +878,7 @@ export async function syncAllSettlementData(allDaily: MultiPlatformSummary['allD
   try {
     const { userId } = await requireRole(['admin', 'owner']);
     let totalSaved = 0;
+    let tanpaRincian = false;
     for (const { platform, sourceFile, daily } of allDaily) {
       const records = daily
         .filter((d) => d.outletId)
@@ -858,20 +890,16 @@ export async function syncAllSettlementData(allDaily: MultiPlatformSummary['allD
           promo_merchant: d.promoMerchant,
           commission: d.commission,
           trx_count: d.trxCount,
+          rincian_potongan: rincianUntukDb(d),
           source_file: sourceFile,
           imported_at: new Date().toISOString(),
           imported_by: userId,
         }));
-      const BATCH = 500;
-      for (let i = 0; i < records.length; i += BATCH) {
-        const { error } = await supabase
-          .from('platform_settlements')
-          .upsert(records.slice(i, i + BATCH), { onConflict: 'platform,outlet_id,tanggal' });
-        if (error) throw new Error(error.message);
-      }
+      const hasil = await upsertSettlementRecords(supabase, records);
+      if (hasil.tanpaRincian) tanpaRincian = true;
       totalSaved += records.length;
     }
-    return { success: true as const, savedRows: totalSaved };
+    return { success: true as const, savedRows: totalSaved, tanpaRincian };
   } catch (err: any) {
     return { success: false as const, error: err?.message || 'Gagal menyimpan data.' };
   }

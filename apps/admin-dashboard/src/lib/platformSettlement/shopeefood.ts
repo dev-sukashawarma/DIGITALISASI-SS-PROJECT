@@ -1,15 +1,71 @@
 import * as xlsx from 'xlsx';
-import { PlatformParser, SettlementRow, parseIdNumber, parseSlashDate } from './types';
+import { PlatformParser, RincianPotongan, SettlementRow, parseIdNumber, parseSlashDate } from './types';
 
 // Laporan settlement ShopeeFood (.xlsx). Sheet yang dipakai: "Order_Payment_Details"
-// (level transaksi, lengkap dengan Commission). Sheet lain sengaja diabaikan:
-//   - "Overall"    : ringkasan wallet, angkanya duplikat dari sheet ini
-//   - "Adjustment" : potongan komplain customer (di luar cakupan modul ini)
+// / "Shopeefood_Income_Details" (level transaksi, lengkap dengan Commission), plus
+// "Shopeefood_Adjustment_Details" untuk rincian Penyesuaian Saldo. Sheet lain diabaikan:
+//   - "Overall"/"..._Summary": ringkasan wallet, angkanya duplikat dari sheet transaksi
 //   - "Ads_Deduction": biaya iklan (di luar cakupan modul ini)
 //
 // Angka ditulis gaya Indonesia ("39.000" = tiga puluh sembilan ribu), tanggal MM/DD/YYYY.
 
 const CANDIDATE_SHEETS = ['Order_Payment_Details', 'Shopeefood_Income_Details'];
+const ADJUSTMENT_SHEETS = ['Shopeefood_Adjustment_Details', 'Adjustment'];
+
+// Kolom subsidi merchant di sheet transaksi → kunci rincian. Kolom yang tidak ada di
+// file (format lama) dianggap 0; sisa promo yang tak terpetakan masuk `lainnya`.
+const KOLOM_PROMO: [string, keyof RincianPotongan][] = [
+  ['Merchant Food Voucher Subsidy', 'voucher_makanan'],
+  ['Merchant Voucher Deals Subsidy', 'voucher_deals'],
+  ['Food Direct Discount', 'diskon_langsung'],
+  ['Merchant Shipping Fee Voucher Subsidy', 'voucher_ongkir'],
+];
+const KOLOM_FLASH_SALE = 'Platform Flash Sale Subsidy';
+
+const bulat = (n: number) => Math.round(n * 100) / 100;
+const selisihHari = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
+
+/**
+ * Tempelkan Penyesuaian Saldo ke baris transaksi toko yang sama — tanggal yang sama
+ * bila ada, kalau tidak tanggal transaksi terdekat. Sengaja TIDAK membuat baris
+ * (outlet, tanggal) baru: baris settlement tanpa transaksi akan menimpa diskon kasir
+ * hari itu dengan promo 0 (lihat reconcileRowPromoWithSettlement).
+ */
+function tempelPenyesuaian(wb: xlsx.WorkBook, out: SettlementRow[]): void {
+  const sheet = wb.SheetNames.find((s) => ADJUSTMENT_SHEETS.includes(s));
+  if (!sheet) return;
+  const rows = xlsx.utils.sheet_to_json<any[]>(wb.Sheets[sheet], { header: 1, blankrows: false });
+  if (rows.length < 2) return;
+  const header = (rows[0] as string[]).map((h) => String(h ?? '').trim());
+  const cStore = header.indexOf('Store ID');
+  const cAmount = header.indexOf('Balance Adjustment Amount');
+  const cTime = header.indexOf('Balance Adjustment Time');
+  if (cStore === -1 || cAmount === -1) return;
+
+  const perToko = new Map<string, SettlementRow[]>();
+  for (const r of out) {
+    const list = perToko.get(r.storeId) ?? [];
+    list.push(r);
+    perToko.set(r.storeId, list);
+  }
+
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r || !r[cStore]) continue;
+    const jumlah = parseIdNumber(r[cAmount]);
+    if (!jumlah) continue;
+    const kandidat = perToko.get(String(r[cStore]).trim());
+    if (!kandidat?.length) continue;
+    const tanggal = cTime === -1 ? null : parseSlashDate(r[cTime]);
+    const sasaran = tanggal
+      ? kandidat.reduce((best, x) => (selisihHari(x.date, tanggal) < selisihHari(best.date, tanggal) ? x : best))
+      : kandidat[kandidat.length - 1];
+    const rincian = (sasaran.rincian ??= {});
+    // File: Addition (+) = toko menerima, Deduction (−) = saldo toko dipotong.
+    // Disimpan sebagai potongan: positif = dipotong.
+    rincian.penyesuaian = bulat((rincian.penyesuaian ?? 0) - jumlah);
+  }
+}
 
 export const shopeefoodParser: PlatformParser = {
   id: 'shopeefood',
@@ -42,6 +98,8 @@ export const shopeefoodParser: PlatformParser = {
     const cAmount = col('Order Amount');
     const cTotal = col('Total');
     const cCommission = col('Commission');
+    const kolomPromo = KOLOM_PROMO.map(([nama, kunci]) => [header.indexOf(nama), kunci] as const).filter(([i]) => i !== -1);
+    const cFlash = header.indexOf(KOLOM_FLASH_SALE);
 
     const out: SettlementRow[] = [];
     for (let i = 1; i < rows.length; i++) {
@@ -61,6 +119,23 @@ export const shopeefoodParser: PlatformParser = {
       const total = parseIdNumber(r[cTotal]);
       const promoMerchant = Math.max(0, omzetKotor - total);
 
+      // Rincian per kolom — jumlahnya selalu = promoMerchant (sisa → `lainnya`).
+      const rincian: RincianPotongan = {};
+      let terpetakan = 0;
+      for (const [i, kunci] of kolomPromo) {
+        const n = Math.abs(parseIdNumber(r[i]));
+        if (!n) continue;
+        rincian[kunci] = n;
+        terpetakan += n;
+      }
+      // Format lama tanpa kolom subsidi: biarkan tanpa rincian promo (layar memakai angka gabungan).
+      const sisa = bulat(promoMerchant - terpetakan);
+      if (kolomPromo.length && Math.abs(sisa) >= 0.5) rincian.lainnya = sisa;
+      if (cFlash !== -1) {
+        const flash = Math.abs(parseIdNumber(r[cFlash]));
+        if (flash) rincian.flash_sale = flash;
+      }
+
       out.push({
         storeId: String(r[cStoreId]).trim(),
         storeName: String(r[cStoreName] ?? '').trim(),
@@ -68,12 +143,14 @@ export const shopeefoodParser: PlatformParser = {
         omzetKotor,
         promoMerchant,
         commission: Math.abs(parseIdNumber(r[cCommission])),
+        rincian: Object.keys(rincian).length ? rincian : undefined,
       });
     }
 
     if (out.length === 0) {
       throw new Error('Tidak ada baris transaksi yang bisa dibaca dari file ShopeeFood ini.');
     }
+    tempelPenyesuaian(wb, out);
     return out;
   },
 };

@@ -59,6 +59,8 @@ import { getSourceLabel } from '@/lib/channels'
 import { useTikTokSettlement } from '@/hooks/useTikTokSettlement'
 import { usePendapatanLain } from '@/hooks/usePendapatanLain'
 import { useBiayaXenditLabaRugi } from '@/hooks/useBiayaXenditLabaRugi'
+import { useRincianPotonganSettlement, kunciRincianSettlement } from '@/hooks/useRincianPotonganSettlement'
+import { KUNCI_RINCIAN_PROMO, tambahRincian, type RincianPotongan } from '@/lib/platformSettlement/types'
 
 // Urutan & isi tombol preset disamakan dengan Buku Kas (OPEX).
 const PRESET_SAMA_DENGAN_BUKU_KAS: Preset[] = ['yesterday', 'today', '7d', 'this_month', 'last_month']
@@ -206,6 +208,8 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
   // Data mentah dimuat di sini; SEMUA rumus ada di lib/labaRugi/hitung.ts.
   // Penamaan outlet baris penjualan dilakukan di dalam hitungLabaRugi.
   const sales = useSalesDaily(effectiveFilter)
+  // Rincian per kolom file settlement — hanya untuk modal Admin Fee, tidak menyentuh rumus.
+  const { data: rincianSettlement } = useRincianPotonganSettlement(effectiveFilter)
   const expenses = useExpenses(effectiveFilter)
   const hpp = useHpp(effectiveFilter)
   const waste = useWaste(effectiveFilter)
@@ -484,10 +488,24 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
       return v
     }
 
+    // Rincian kolom file settlement per saluran food app. promoTerinci = bagian promo
+    // yang punya rincian (hari tanpa file / unggahan lama tetap angka gabungan).
+    const KANAL_SETTLEMENT = new Set(['gofood', 'grabfood', 'shopeefood', 'tiktok'])
+    const rincianKanal = new Map<string, { rincian: RincianPotongan; promoTerinci: number }>()
+
     salesRows
       .filter(r => !isTestOutlet(r.outlet_id))
       .forEach(r => {
         const k = r.sales_source || 'pos'
+        if (KANAL_SETTLEMENT.has(k)) {
+          const rinci = rincianSettlement?.get(kunciRincianSettlement(r.outlet_id, k, r.sales_date))
+          if (rinci) {
+            let v = rincianKanal.get(k)
+            if (!v) { v = { rincian: {}, promoTerinci: 0 }; rincianKanal.set(k, v) }
+            tambahRincian(v.rincian, rinci)
+            v.promoTerinci += KUNCI_RINCIAN_PROMO.reduce((t, kk) => t + (Number(rinci[kk]) || 0), 0)
+          }
+        }
         const promo = Number(r.total_deductions) || 0
         const komisi = Number((r as any).platform_fee) || 0
         const gross = (Number(r.omzet) || 0) + promo
@@ -514,6 +532,8 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
         label: getSourceLabel(key),
         ...v,
         total: v.promo + v.komisi + v.biayaBayar,
+        rincian: rincianKanal.get(key)?.rincian,
+        promoTerinci: rincianKanal.get(key)?.promoTerinci ?? 0,
         outlets: [...(kanalOutlet.get(key) ?? new Map()).entries()]
           .map(([id, o]) => ({
             id,
@@ -547,7 +567,7 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
     })
 
     return { channels, adjustments, outlets: outletsList }
-  }, [salesRows, hasil.biayaXenditRows, komisiTiktokKedua, penyesuaianPotongan, labelPenyesuaianClosing, outletBreakdown])
+  }, [salesRows, rincianSettlement, hasil.biayaXenditRows, komisiTiktokKedua, penyesuaianPotongan, labelPenyesuaianClosing, outletBreakdown])
 
   // Rincian Outlet untuk Modal Omzet Penjualan
   const salesOutletList = useMemo(() => {

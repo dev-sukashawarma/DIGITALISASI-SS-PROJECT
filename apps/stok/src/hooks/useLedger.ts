@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase'
 import { useRealtimeInvalidate } from '@suka/realtime'
 import type { LedgerTipe, LedgerTransaksiSummary, LedgerTransaksiDetailRow } from '@/types/stok'
 import type { ItemRpcPenyesuaian } from '@/lib/stok/penyesuaianVendor'
+import { fetchPenentuSkalaLedger } from '@/lib/stok/skalaLedgerBrowser'
 
 const PAGE_SIZE = 50
 
@@ -142,19 +143,16 @@ export function useLedgerTransaksiDetail(outletId: string | null | undefined, tr
       const rows = (data as unknown as LedgerTransaksiDetailRow[]) ?? []
       if (rows.length === 0) return rows
 
-      // saldo_is_gram = computed column di stok_balance (per outlet+bahan SAAT
-      // INI), tidak tersedia langsung di ledger_stok -- perlu lookup terpisah
-      // supaya delta/saldo di layar ini tak lagi salah dikonversi (lihat
-      // memory ledger-writers-scale-blind-to-saldo-is-gram).
+      // Skala per baris ledger berdasarkan waktu transisi (bukan saldo_is_gram
+      // saat ini), agar kiriman sebelum opname pertama tidak ikut terbaca
+      // sebagai satuan kecil sesudah outlet tersebut melakukan opname.
       const bahanIds = [...new Set(rows.map(r => r.bahan_baku_id))]
-      const { data: balances } = await supabase
-        .from('stok_balance')
-        .select('bahan_baku_id, saldo_is_gram')
-        .eq('outlet_id', outletId)
-        .in('bahan_baku_id', bahanIds)
-      const gramMap = new Map((balances ?? []).map((b: any) => [b.bahan_baku_id, b.saldo_is_gram]))
+      const skala = await fetchPenentuSkalaLedger(supabase, [outletId!], bahanIds)
 
-      return rows.map(r => ({ ...r, saldo_is_gram: gramMap.get(r.bahan_baku_id) ?? false }))
+      return rows.map(r => ({
+        ...r,
+        saldo_is_gram: !skala.barisSkalaBesar(outletId!, r.bahan_baku_id, r.created_at),
+      }))
     },
     enabled: enabled && !!outletId && !!transaksiKey,
     staleTime: 60000,

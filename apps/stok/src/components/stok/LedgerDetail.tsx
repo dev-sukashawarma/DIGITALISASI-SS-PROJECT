@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { Card } from '@suka/design-system'
 import { formatCompositeSaldoAdaptive, formatCompositeDeltaAdaptive } from '@/lib/format/compositeUnit'
+import { fetchPenentuSkalaLedger } from '@/lib/stok/skalaLedgerBrowser'
 import { getWasteReportDetailsForLedger, getStaffNameForLedger } from '@/app/actions/ledgerDetailServer'
 import Image from 'next/image'
 
@@ -35,16 +36,8 @@ export function LedgerDetail({ ledgerId }: { ledgerId: string }) {
         
         let finalData: any = { ...data };
 
-        // saldo_is_gram = computed column di stok_balance (per outlet+bahan),
-        // tidak tersedia di ledger_stok -- lihat memory
-        // ledger-writers-scale-blind-to-saldo-is-gram.
-        const { data: bal } = await supabase
-          .from('stok_balance')
-          .select('saldo_is_gram')
-          .eq('outlet_id', data.outlet_id)
-          .eq('bahan_baku_id', data.bahan_baku_id)
-          .maybeSingle()
-        finalData.saldo_is_gram = bal?.saldo_is_gram ?? false
+        const skala = await fetchPenentuSkalaLedger(supabase, [data.outlet_id], [data.bahan_baku_id])
+        finalData.saldo_is_gram = !skala.barisSkalaBesar(data.outlet_id, data.bahan_baku_id, data.created_at)
 
         if (data.ref_waste_id) {
           const wasteReport = await getWasteReportDetailsForLedger(data.ref_waste_id)

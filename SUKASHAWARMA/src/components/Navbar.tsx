@@ -84,7 +84,7 @@ export default function Navbar({ pathname = "/" }: NavbarProps) {
         {/* CTA */}
         <div className="hidden md:flex items-center gap-3">
           <a
-            href="tel:+6281200000000"
+            href="tel:+622518579146"
             className="text-[13px] font-medium text-[#111111]/50 hover:text-[#111111] transition-colors duration-150"
           >
             Hubungi Kami

@@ -7,12 +7,13 @@ tangan — jalankan ulang `python scripts/changelog/bangkitkan_changelog.py`.
 Konteks & keputusan di balik perubahan besar ada di [docs/sesi/](docs/sesi/README.md),
 desain di `docs/superpowers/specs/`, keputusan arsitektur di `docs/adr/`.
 
-Total 4338 perubahan.
+Total 4340 perubahan.
 
-## Desember 2026 (163)
+## Desember 2026 (165)
 
 ### admin-dashboard
 
+- 16 · **Perbaikan** — fee manajemen mitra Rp 0 saat outlet rugi (`7ab25c8de`)
 - 15 · **Perbaikan** — sebut HPP mitra = HPP + overhead pusat 10%, bukan = HPP pusat (`4715c5053`)
 - 15 · **Baru** — HPP mitra = HPP pusat mulai 1 Des 2026 (`2cc57ae81`)
 - 15 · **Perbaikan** — rapikan layout Perangkat Tablet jadi satu tabel (`47f747f4b`)
@@ -150,6 +151,7 @@ Total 4338 perubahan.
 
 ### manager
 
+- 16 · **Perbaikan** — salin hitungFeeManajemenOutlet ke mitraPolicy finance, marcom, manager (paritas) (`8a87de5b3`)
 - 16 · **Perbaikan** — CI menjalankan tes HR & manager; catatan sesi bug hunt manager (`b0599a7b1`)
 - 16 · **Baru** — Resep & HPP hanya baca (`521212f70`)
 - 16 · **Perbaikan** — omzet SS Online di Beranda, subsidi platform, markup outlet mitra tutup, Buku Kas (`1c118876b`)

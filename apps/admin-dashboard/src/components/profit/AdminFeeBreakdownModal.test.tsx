@@ -23,17 +23,17 @@ describe('Modal Admin Fee — rincian per kolom file', () => {
       ...dasar, key: 'shopeefood', label: 'ShopeeFood', promo: 300_000, komisi: 150_000, total: 450_000, promoTerinci: 250_000,
       rincian: { voucher_makanan: 180_000, voucher_ongkir: 70_000, penyesuaian: -25_000, penyesuaian_info: 12_000 },
     })
-    expect(kotak).toContain(`Voucher Toko / Diskon MenuBeban Toko-${rupiah(180_000)}`)
-    expect(kotak).toContain(`Beban Gratis Ongkir TokoBeban Toko-${rupiah(70_000)}`)
-    expect(kotak).toContain(`Komisi Platform ShopeeFoodBeban Platform-${rupiah(175_000)}`)
-    expect(kotak).toContain(`Komplain PelangganBeban Toko+${rupiah(25_000)}sudah di angka Komisi-${rupiah(12_000)} bulan closing, tidak dihitung`)
-    expect(kotak).toContain(`Promo tanpa rincian file-${rupiah(50_000)}`)
+    expect(kotak).toContain(`Voucher Toko / Diskon MenuPromo-${rupiah(180_000)}`)
+    expect(kotak).toContain(`Beban Gratis Ongkir TokoPromo-${rupiah(70_000)}`)
+    expect(kotak).toContain(`Komisi Platform ShopeeFoodKomisi-${rupiah(175_000)}`)
+    expect(kotak).toContain(`Komplain PelangganKomisi+${rupiah(25_000)}-${rupiah(12_000)} bulan closing, tidak dihitung`)
+    expect(kotak).toContain(`Promo tanpa rincian filePromo-${rupiah(50_000)}`)
   })
 
   it('ShopeeFood tanpa rincian: seluruh promo jadi "Promo tanpa rincian file"', () => {
     const kotak = buka({ ...dasar, key: 'shopeefood', label: 'ShopeeFood', promo: 300_000, komisi: 150_000, total: 450_000 })
-    expect(kotak).toContain(`Promo tanpa rincian file-${rupiah(300_000)}`)
-    expect(kotak).toContain(`Komisi Platform ShopeeFoodBeban Platform-${rupiah(150_000)}`)
+    expect(kotak).toContain(`Promo tanpa rincian filePromo-${rupiah(300_000)}`)
+    expect(kotak).toContain(`Komisi Platform ShopeeFoodKomisi-${rupiah(150_000)}`)
   })
 
   it('GrabFood: komisi pokok dipisah dari penyesuaian', () => {
@@ -41,9 +41,9 @@ describe('Modal Admin Fee — rincian per kolom file', () => {
       ...dasar, key: 'grabfood', label: 'GrabFood', promo: 200_000, komisi: 90_000, total: 290_000,
       rincian: { penyesuaian: 10_000 },
     })
-    expect(kotak).toContain(`Diskon Promo RestoBeban Toko-${rupiah(200_000)}`)
-    expect(kotak).toContain(`Komisi Platform GrabBeban Platform-${rupiah(80_000)}`)
-    expect(kotak).toContain(`Penyesuaian / Kompensasi GrabBeban Toko-${rupiah(10_000)}sudah di angka Komisi`)
+    expect(kotak).toContain(`Diskon Promo RestoPromo-${rupiah(200_000)}`)
+    expect(kotak).toContain(`Komisi Platform GrabKomisi-${rupiah(80_000)}`)
+    expect(kotak).toContain(`Penyesuaian / Kompensasi GrabKomisi-${rupiah(10_000)}`)
   })
 
   it('TikTok Go: komisi = biaya platform + kreator + WHT, voucher TikTok hanya info', () => {
@@ -51,16 +51,16 @@ describe('Modal Admin Fee — rincian per kolom file', () => {
       ...dasar, key: 'tiktok', label: 'TikTok Go', promo: 0, komisi: 95_000, total: 95_000,
       rincian: { komisi_kreator: 10_000, pajak_wht: 5_000, subsidi_platform: 30_000 },
     })
-    expect(kotak).toContain(`Biaya Platform TikTokBeban Platform-${rupiah(80_000)}`)
-    expect(kotak).toContain(`Komisi Afiliasi KreatorBeban Platform-${rupiah(10_000)}`)
-    expect(kotak).toContain(`Pajak WHTBeban Platform-${rupiah(5_000)}`)
-    expect(kotak).toContain(`Subsidi Voucher TikTokSubsidi Aplikasi-${rupiah(30_000)}bukan beban toko · tidak dihitung`)
+    expect(kotak).toContain(`Biaya Platform TikTokKomisi-${rupiah(80_000)}`)
+    expect(kotak).toContain(`Komisi Afiliasi KreatorKomisi-${rupiah(10_000)}`)
+    expect(kotak).toContain(`Pajak WHTKomisi-${rupiah(5_000)}`)
+    expect(kotak).toContain(`Subsidi Voucher TikTokTidak dihitung-${rupiah(30_000)}bukan beban toko`)
   })
 
   it('GoFood: Gopay promo ditandai kolom kembar, tidak dihitung dua kali', () => {
     const kotak = buka({ ...dasar, key: 'gofood', label: 'GoFood', promo: 120_000, komisi: 60_000, total: 180_000 })
-    expect(kotak).toContain(`Diskon Promo MerchantBeban Toko-${rupiah(120_000)}`)
-    expect(kotak).toContain(`Komisi Platform GojekBeban Platform-${rupiah(60_000)}`)
+    expect(kotak).toContain(`Diskon Promo MerchantPromo-${rupiah(120_000)}`)
+    expect(kotak).toContain(`Komisi Platform GojekKomisi-${rupiah(60_000)}`)
     expect(kotak).toContain('sama dengan Promo · tidak dihitung dua kali')
   })
 })

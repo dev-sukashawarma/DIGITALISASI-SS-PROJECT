@@ -68,6 +68,7 @@ import { createThrottledRefresher } from '@/lib/laba-rugi/realtimeThrottle'
 import { getSourceLabel } from '@/lib/laba-rugi/channels'
 import { useTikTokSettlement } from '@/components/laba-rugi/hooks'
 import { usePendapatanLain } from '@/components/laba-rugi/hooks'
+import { useBiayaXenditLabaRugi } from '@/components/laba-rugi/hooks'
 
 // Urutan & isi tombol preset disamakan dengan Buku Kas (OPEX).
 const PRESET_SAMA_DENGAN_BUKU_KAS: Preset[] = ['yesterday', 'today', '7d', 'this_month', 'last_month']
@@ -183,6 +184,7 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
       clearPeriodCache()
       await Promise.all([
         queryClient.refetchQueries({ queryKey: ['sales-daily'] }),
+        queryClient.refetchQueries({ queryKey: ['biaya-xendit-laba-rugi'] }),
         queryClient.refetchQueries({ queryKey: ['expenses'] }),
         queryClient.refetchQueries({ queryKey: ['hpp-client-calculated'] }),
         queryClient.refetchQueries({ queryKey: ['hpp-client-calculated-v3'] }),
@@ -190,7 +192,10 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
         queryClient.refetchQueries({ queryKey: ['prorata-auxiliary-data'] }),
         queryClient.refetchQueries({ queryKey: ['hr_payroll_summary'] }),
         queryClient.refetchQueries({ queryKey: ['mitra-investments'] }),
-        queryClient.refetchQueries({ queryKey: ['outlets'] }),
+        // Kunci hook useOutlets manager = 'laba-rugi-outlets' (bukan 'outlets' seperti admin).
+        queryClient.refetchQueries({ queryKey: ['laba-rugi-outlets'] }),
+        queryClient.refetchQueries({ queryKey: ['pendapatan_lain'] }),
+        queryClient.refetchQueries({ queryKey: ['tiktok_settlement_summaries'] }),
       ])
       setLastUpdated(new Date().toISOString())
       toast.success('Memperbarui data laba rugi dari database...')
@@ -217,7 +222,8 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
         queryClient.invalidateQueries({ queryKey: ['prorata-auxiliary-data'] })
         queryClient.invalidateQueries({ queryKey: ['hr_payroll_summary'] })
         queryClient.invalidateQueries({ queryKey: ['mitra-investments'] })
-        queryClient.invalidateQueries({ queryKey: ['outlets'] })
+        queryClient.invalidateQueries({ queryKey: ['laba-rugi-outlets'] })
+        queryClient.invalidateQueries({ queryKey: ['biaya-xendit-laba-rugi'] })
     }, 30_000)
     const invalidate = () => refresher.trigger()
 
@@ -257,6 +263,13 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
   const salesRows = useMemo(() => sales.rows.filter(r => inScope(r.outlet_id, (r as any).sales_date || (r as any).date || (r as any).order_date)), [sales.rows, inScope])
   const hppRows = useMemo(() => hpp.rows.filter(r => inScope(r.outlet_id, (r as any).date || (r as any).order_date)), [hpp.rows, inScope])
   const wasteRows = useMemo(() => waste.rows.filter(r => inScope(r.outlet_id, (r as any).date || (r as any).created_at)), [waste.rows, inScope])
+  // Biaya Xendit pesanan website = potongan (omzet website di penjualan masih bruto).
+  // Sama dengan admin lib/labaRugi/hitung.ts (biayaXenditRows).
+  const { data: biayaXenditData } = useBiayaXenditLabaRugi(effectiveFilter)
+  const biayaXenditRows = useMemo(
+    () => (biayaXenditData ?? []).filter(r => inScope(r.outlet_id, r.tanggal) && !isTestOutlet(r.outlet_id)),
+    [biayaXenditData, inScope],
+  )
   // Biaya pusat (`scope === 'pusat'`) tak punya outlet_id: ia beban kantor
   // pusat, jadi ikut di tampilan gabungan & Internal, tapi tidak di Mitra.
   const rawExpenseRows = useMemo(
@@ -438,7 +451,12 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
     () => salesRows.filter(r => !isTestOutlet(r.outlet_id)).reduce((sum, r) => sum + (Number(r.platform_fee) || 0), 0), 
     [salesRows]
   )
-  const totalDeductionsLive = totalPotongan + totalPlatformFee
+  // Biaya Xendit pesanan website (QRIS/VA): omzet website di penjualan masih bruto.
+  const totalBiayaXendit = useMemo(
+    () => biayaXenditRows.reduce((sum, r) => sum + (Number(r.biaya) || 0), 0),
+    [biayaXenditRows],
+  )
+  const totalDeductionsLive = totalPotongan + totalPlatformFee + totalBiayaXendit
 
   const pengeluaranLembur = useMemo(
     () => expenseRows
@@ -556,6 +574,12 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
       cur.omzet += gross
       cur.deductions += deductions
       map.set(s.outlet_id, cur)
+    })
+
+    biayaXenditRows.forEach(b => {
+      const cur = map.get(b.outlet_id) ?? { name: 'Outlet Tidak Dikenal', omzet: 0, deductions: 0, expense: 0, hpp: 0, waste: 0 }
+      cur.deductions += Number(b.biaya) || 0
+      map.set(b.outlet_id, cur)
     })
 
     expenseRows.filter(e => !isTestOutlet(e.outlet_id) && !isTestOutlet(e.outlet_name)).forEach(e => {
@@ -676,7 +700,7 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
         if (sortBy === 'omzet') return b.netRev - a.netRev
         return b.net - a.net
       })
-  }, [salesRows, expenseRows, hppRows, wasteRows, outlets, filter.from, sortBy, managementFeeData, mitraIds, scope, closingMitra, closingInternalPerOutlet])
+  }, [salesRows, biayaXenditRows, expenseRows, hppRows, wasteRows, outlets, filter.from, sortBy, managementFeeData, mitraIds, scope, closingMitra, closingInternalPerOutlet])
 
   // Informasi pembagian hasil (50:50) ketika memfilter satu outlet kemitraan yang sudah BEP
   const selectedMitraFeeInfo = !isAllOutlets && (scope === 'mitra' || mitraIds.has(filter.outletId))
@@ -1545,9 +1569,10 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
                     <div className="flex justify-between items-center text-xs text-rose-600 pl-4 border-l-2 border-rose-300">
                       <div>
                         <span className="font-semibold block">Admin Fee (Promo & Biaya Platform)</span>
-                        {totalPlatformFee > 0 && (
+                        {(totalPlatformFee > 0 || totalBiayaXendit > 0) && (
                           <span className="text-[10px] text-rose-500/80">
                             Promo: {rupiah(totalPotongan)} · Komisi: {rupiah(totalPlatformFee)}
+                            {totalBiayaXendit > 0 && <> · Xendit (website): {rupiah(totalBiayaXendit)}</>}
                           </span>
                         )}
                       </div>

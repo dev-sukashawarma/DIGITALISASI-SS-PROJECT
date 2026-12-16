@@ -4,6 +4,7 @@ import { createSupabaseServerClient, parseStaffHeader, STAFF_HEADER } from '@suk
 import { createClient } from '@supabase/supabase-js';
 import ReportsClient from './ReportsClient';
 import { TEST_OUTLET_ID } from '@/lib/outletFilters';
+import { outletTampilDiPeriode } from '@/lib/outletTutup';
 import { cleanItemName } from '@/lib/order-item-name';
 import { resolveOrderSource } from '@/lib/order-source';
 import { getMenuItemsData, getRiwayatHppData } from '@/lib/menuCache';
@@ -237,8 +238,11 @@ export default async function ReportsPage({
     return q.order('id', { ascending: true });
   };
 
-  // Fetch Outlets for the filter dropdown & mitra HPP markup
-  let qOutlets = supabaseAdmin.from('outlets').select('id, name, type').eq('is_active', true).neq('id', TEST_OUTLET_ID);
+  // Outlet untuk peta tipe (markup HPP mitra) & dropdown. SENGAJA tanpa `is_active`:
+  // order outlet mitra yang sudah tutup tetap wajib kena markup mitra (dulu tipe-nya
+  // undefined → dihitung HPP pusat polos), dan outlet tutup tetap tampil di dropdown
+  // sampai akhir bulan tutupnya (lib/outletTutup.ts). Penyaringan tampil di bawah.
+  let qOutlets = supabaseAdmin.from('outlets').select('id, name, type, is_active, status, nonaktif_at').neq('id', TEST_OUTLET_ID);
   if (staff?.role === 'area_manager') {
     qOutlets = qOutlets.in('id', accessibleOutlets);
   } else if (staff?.outlet_id && !isFullAccess) {
@@ -649,7 +653,10 @@ export default async function ReportsPage({
     outletSalesMap,
   };
 
-  const outlets = outletsData || [];
+  // Dropdown: tanpa outlet Persiapan, outlet tutup hanya s/d akhir bulan tutupnya.
+  const outlets = (outletsData || [])
+    .filter((o: any) => o.status !== 'pending' && outletTampilDiPeriode(o, fromDateStr))
+    .map((o: any) => ({ id: o.id, name: o.name, type: o.type }));
 
   return (
     <ReportsClient 

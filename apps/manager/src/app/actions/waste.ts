@@ -5,6 +5,7 @@ import { parseStaffHeader, STAFF_HEADER } from '@suka/auth'
 import { createClient } from '@supabase/supabase-js'
 import { fetchAllRows } from '@/lib/fetchAllRows'
 import { TEST_OUTLET_ID, isTestOutlet } from '@/lib/outletFilters'
+import { ambilOutletTerjangkau } from '@/lib/aksesOutletServer'
 
 const getSupabaseAdmin = () => {
   return createClient(
@@ -146,9 +147,16 @@ export async function getStaffAndAccessibleOutlets() {
   const role = staff.role
   const supabaseAdmin = getSupabaseAdmin()
 
-  // RM, Admin, Owner, Dev can access all outlets
-  if (role === 'regional_manager' || role === 'admin' || role === 'owner' || role === 'developer') {
+  // RM, SPV, Admin, Owner, Dev can access all outlets (sama dengan accessible_outlet_ids()).
+  // spv dulu jatuh ke cabang "satu outlet" di bawah.
+  if (role === 'regional_manager' || role === 'spv' || role === 'admin' || role === 'owner' || role === 'developer') {
     return { staff, isAllOutlets: true, accessibleOutletIds: [] }
+  }
+
+  // Korlap: cakupan dari accessible_outlet_ids() (staff_outlets), bukan satu outlet.
+  if (role === 'korlap') {
+    const ids = Array.from(await ambilOutletTerjangkau()).filter((id) => id && id !== TEST_OUTLET_ID)
+    return { staff, isAllOutlets: false, accessibleOutletIds: ids }
   }
 
   // Area Manager or Leader: scope to staff_outlets + staff.outlet_id (dikecualikan TEST_OUTLET_ID)

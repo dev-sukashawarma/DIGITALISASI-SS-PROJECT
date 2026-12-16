@@ -349,7 +349,7 @@ Diringkas dari log sesi (`docs/sesi/`). Tiap butir masih berlaku per 2026-12-09;
 - **Rugi mitra akhir bulan DITANGGUHKAN** (owner 10 Des 2026): bagi hasil mitra 0, penyesuaian bisa dari pos mana saja dan menunggu persetujuan manajemen — jangan dibuat rumus otomatis. Laba Rugi Mitra menampilkannya lewat `rugiDitangguhkan` (net profit tetap minus apa adanya). Alokasi gaji regional manager & stock controller = semua outlet operasional (timeline harian); area manager = outlet binaannya.
 - **Rumus Laba Rugi satu sumber: `apps/admin-dashboard/src/lib/labaRugi/hitung.ts`** — layar & alat MCP memanggilnya; ubah di sana, bukan di layar.
 - **Angka closing (Agustus/September/Oktober/November 2026) sengaja berbeda dari hitungan live** — jangan "diperbaiki" agar cocok.
-- **Berkas kembar antar app dijaga tes paritas** — ubah sumbernya lalu salin: Buku Kas OPEX admin↔finance (`opex.parity.test.ts`), Rangkuman Penjualan admin → finance & HR (`rangkumanPenjualan.parity.test.ts`), `statusKasbon.ts` HR↔admin. Belum dijaga tes: `pettyCash/tahap.ts` (finance/admin/manager), salinan `lib/persediaan` & `lib/kas` di admin.
+- **Berkas kembar antar app dijaga tes paritas** — ubah sumbernya lalu salin: Buku Kas OPEX admin↔finance (`opex.parity.test.ts`), Rangkuman Penjualan admin → finance & HR (`rangkumanPenjualan.parity.test.ts`), `statusKasbon.ts` HR↔admin, Laba Rugi admin → manager `lib/laba-rugi/**` (`labaRugi.parity.test.ts`; CI kini juga menjalankan tes HR & manager). Belum dijaga tes: `pettyCash/tahap.ts` (finance/admin/manager), salinan `lib/persediaan` & `lib/kas` di admin.
 - **RAB (`type = 'rab'`) tidak pernah dihitung OPEX/laba.** Naikkan `batas_closing_opex()` (DB) dan `BATAS_CLOSING_RAB` (4 salinan: `lib/pengeluaran/rab.ts` admin & finance, `lib/laba-rugi/pengeluaran/rab.ts` manager & marcom) setiap closing bulan baru. Sinkron apa pun ke `expenses` tidak boleh menulis `cash_location_id`.
 - **Jangan DELETE `menu_items` / `outlets` yang punya riwayat** — FK meng-CASCADE riwayat HPP, paket, ledger, order. Nonaktifkan, atau pakai wizard Penutupan/Pembatalan outlet.
 - **Form yang tidak mengelola sebuah kolom jangan menulis nilai bawaannya saat UPDATE** (insiden `is_package` tertimpa marcom).
@@ -480,6 +480,7 @@ Sebelum mengubah area yang pernah disentuh, baca berkas sesinya — banyak keput
 - [2026-12-12: Promo 12.12 — B1G1 offline, kuota per pcs, POS native v1.3.41 (DB + admin-dashboard + marcom + pos-kasir + native)](docs/sesi/2026-12-12-promo-1212-b1g1-offline-kuota-per-pcs-native-v1341.md)
 - [2026-12-14: Dashboard Mitra — HPP & Admin Fee dipisah, bahasa awam, Panduan & FAQ (apps/admin-dashboard)](docs/sesi/2026-12-14-dashboard-mitra-hpp-admin-fee-faq.md)
 - [2026-12-15: HPP Mitra = HPP + overhead pusat 10% mulai 1 Des, markup 12% dihapus (DB + 6 app)](docs/sesi/2026-12-15-hpp-mitra-sama-pusat-desember.md)
+- [2026-12-16: Bug hunt apps/manager — paritas angka, lubang akses, Resep & HPP hanya baca (manager + HR + CI)](docs/sesi/2026-12-16-bug-hunt-manager-paritas-akses.md)
 
 ---
 

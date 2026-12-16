@@ -2,23 +2,11 @@
 'use client'
 
 import React, { useState, useEffect, useMemo } from 'react'
-import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase'
-import { useAuth } from '@suka/auth'
-import { Store, Globe, Search, X, Check, Package, Sandwich, Edit2, Calculator, PanelRightClose, RefreshCw, Save, ArrowUpDown, ChevronUp, ChevronDown, Layers, Sparkles } from 'lucide-react'
+import { Store, Globe, Search, X, Package, Sandwich, PanelRightClose, ArrowUpDown, ChevronUp, ChevronDown, Layers, Sparkles } from 'lucide-react'
 import type { Outlet, MenuOutletPrice } from '@/pos-types'
 import { CATEGORY_GROUPS, type CategoryGroupMeta, getSizeRank } from './categoryHelper'
-import { hariIniWib, batasAwalBerlaku } from '@/lib/hpp/batasBerlakuHpp'
-
-// Kunci channel_hpp yang mewakili SS Online — ditulis/direset bersamaan (sama seperti sebelumnya).
-const KUNCI_SS_ONLINE = [
-  'ss_online',
-  'tiktok_shop',
-  'shopee_shop',
-  'f3305089-b9e4-4b92-95da-14bf6e7fb6d5',
-  'd68eb5ec-d6bb-4d0a-8758-a2600c8f1584',
-] as const
 
 /**
  * Layar ini menampilkan HPP yang berlaku SEKARANG. Mulai 1 Des 2026 HPP mitra = HPP + overhead pusat 10%
@@ -74,9 +62,7 @@ function rupiah(n: number) {
 }
 
 export default function HppDashboardView({ items, channels }: HppDashboardViewProps) {
-  const router = useRouter()
   const supabase = createClient()
-  const { outletStaff } = useAuth()
 
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
@@ -92,14 +78,8 @@ export default function HppDashboardView({ items, channels }: HppDashboardViewPr
   const [outlets, setOutlets] = useState<Outlet[]>([])
   const [allOutletPrices, setAllOutletPrices] = useState<MenuOutletPrice[]>([])
   const [isLoadingOutlets, setIsLoadingOutlets] = useState(true)
-  const [isSaving, setIsSaving] = useState(false)
 
-  // Inline edit for Pusat HPP
-  const [editingPusatId, setEditingPusatId] = useState<string | null>(null)
-  const [pusatHppValue, setPusatHppValue] = useState<string>('')
-  const [berlakuMulai, setBerlakuMulai] = useState<string>(() => hariIniWib())
-
-  // Local state for Drawer edits before saving
+  // Konfigurasi mitra per outlet untuk drawer (hanya baca)
   const [localOutletPrices, setLocalOutletPrices] = useState<Record<string, MenuOutletPrice>>({}) // keyed by outlet_id
 
   useEffect(() => {
@@ -288,184 +268,15 @@ export default function HppDashboardView({ items, channels }: HppDashboardViewPr
     return <span className="text-red-600 font-bold text-[10px]">{margin.toFixed(1)}%</span>
   }
 
-  // Save Pusat Override
-  const handleSavePusatHpp = async (row: HppMenuItem, channelKey?: string) => {
-    try {
-      setIsSaving(true)
-      const val = pusatHppValue.trim() === '' ? null : Math.round(Number(pusatHppValue))
-
-      const userUpdater = outletStaff?.name
-        ? `${outletStaff.name} (${outletStaff.role === 'regional_manager' ? 'RM' : outletStaff.role.replace('_', ' ').toUpperCase()})`
-        : 'Manager'
-
-      if (val !== null && (!Number.isFinite(val) || val < 0)) {
-        throw new Error('HPP harus angka 0 atau lebih')
-      }
-      const perubahan: Record<string, number | null> =
-        channelKey === 'ss_online'
-          ? Object.fromEntries(KUNCI_SS_ONLINE.map((k) => [k, val]))
-          : { hpp_override: val }
-
-      // Satu-satunya jalur tulis HPP: RPC mencatat riwayat bertanggal & mengecek role.
-      const { error: rpcError } = await supabase.rpc('ubah_hpp_menu', {
-        p_menu_item_id: row.id,
-        p_perubahan: perubahan,
-        p_berlaku_mulai: berlakuMulai,
-      })
-      if (rpcError) throw rpcError
-
-      const { error: metaError } = await supabase
-        .from('menu_items')
-        .update({ updated_by: userUpdater, updated_at: new Date().toISOString() })
-        .eq('id', row.id)
-      if (metaError) throw metaError
-
-      const labelTanggal = berlakuMulai === hariIniWib() ? '' : ` (berlaku mulai ${berlakuMulai})`
-      if (channelKey === 'ss_online') {
-        toast.success(val === null ? `HPP SS Online "${row.name}" direset${labelTanggal}` : `HPP SS Online "${row.name}" diset ke ${rupiah(val)}${labelTanggal}`)
-      } else {
-        // Auto update Mitra HPP (HPP Murni + 10% tanpa OPEX; khusus Cileungsi tetap +10% dari HPP Pusat)
-        const payload = outlets.map(o => {
-          const existing = allOutletPrices.find(p => p.menu_item_id === row.id && p.outlet_id === o.id)
-          return {
-            menu_item_id: row.id,
-            outlet_id: o.id,
-            is_available: existing ? existing.is_available : true,
-            price: existing ? existing.price : null,
-            hpp_override: val === null ? null : hitungHppMitraUi(val, o.id)
-          }
-        })
-
-        const { error: mitraError } = await supabase.from('menu_outlet_prices').upsert(payload, { onConflict: 'menu_item_id,outlet_id' })
-        if (mitraError) console.error("Gagal auto-update HPP Mitra", mitraError)
-
-        toast.success(val === null ? `HPP Pusat untuk "${row.name}" direset ke BOM${labelTanggal}` : `HPP Pusat "${row.name}" diset ke ${rupiah(val)}, HPP Mitra otomatis disesuaikan${labelTanggal}`)
-      }
-
-      setEditingPusatId(null)
-      router.refresh()
-      setTimeout(() => {
-        window.location.reload()
-      }, 500)
-    } catch (e: any) {
-      toast.error(e.message || 'Gagal menyimpan HPP')
-    } finally {
-      setIsSaving(false)
-    }
-  }
-
-  // Drawer Save Outlet Prices
-  const handleSaveDrawer = async () => {
-    if (!selectedMenuId) return
-    try {
-      setIsSaving(true)
-      const userUpdater = outletStaff?.name
-        ? `${outletStaff.name} (${outletStaff.role === 'regional_manager' ? 'RM' : outletStaff.role.replace('_', ' ').toUpperCase()})`
-        : 'Manager'
-
-      const payload = Object.values(localOutletPrices).map(p => ({
-        menu_item_id: p.menu_item_id,
-        outlet_id: p.outlet_id,
-        price: p.price === null || p.price === '' as any ? null : Number(p.price),
-        hpp_override: p.hpp_override === null || p.hpp_override === '' as any ? null : Number(p.hpp_override),
-        is_available: p.is_available,
-        updated_by: userUpdater,
-        updated_at: new Date().toISOString()
-      }))
-
-      if (payload.length > 0) {
-        const { error } = await supabase.from('menu_outlet_prices').upsert(payload, { onConflict: 'menu_item_id,outlet_id' })
-        if (error) throw error
-        
-        // Update local cache
-        const newAllPrices = allOutletPrices.filter(p => p.menu_item_id !== selectedMenuId).concat(payload as any)
-        setAllOutletPrices(newAllPrices)
-        
-        toast.success('Pengaturan harga mitra berhasil disimpan!')
-        handleCloseDrawer()
-      }
-    } catch (e: any) {
-      toast.error(e.message || 'Gagal menyimpan harga mitra')
-    } finally {
-      setIsSaving(false)
-    }
-  }
-
-  // Auto HPP Mitra in Drawer (takeout OPEX; khusus Cileungsi +10% HPP Pusat)
-  const handleAutoCalculateDrawer = (baseHpp: number | null) => {
-    if (!baseHpp || baseHpp <= 0) return toast.error('HPP Pusat belum tersedia')
-    if (!confirm('Auto-isi semua HPP Mitra sesuai rumus aktif (HPP Murni + 10% tanpa OPEX; khusus Cileungsi +10% HPP Pusat)?')) return
-
-    setLocalOutletPrices(prev => {
-      const next = { ...prev }
-      Object.keys(next).forEach(oId => {
-        next[oId] = { ...next[oId], hpp_override: hitungHppMitraUi(baseHpp, oId) }
-      })
-      return next
-    })
-    toast.success('HPP Mitra berhasil dihitung otomatis. Silakan periksa dan Simpan.')
-  }
+  // HANYA BACA (keputusan owner 16 Des 2026): Resep & HPP di app manager tidak
+  // menyediakan jalur tulis. HPP Pusat hanya boleh diubah owner/admin lewat RPC
+  // `ubah_hpp_menu` di admin-dashboard; harga & HPP mitra per outlet juga dikelola
+  // di sana. Dulu tombol edit/simpan/auto-HPP ada di sini tetapi selalu gagal untuk
+  // RM/spv (RLS & RPC menolak), dan "Auto Set HPP Semua Mitra" berisiko menulis
+  // ulang harga outlet dari data yang terpotong batas 1.000 baris.
 
   const selectedMenu = items.find(i => i.id === selectedMenuId)
   const activeBOM = selectedMenu ? (selectedMenu.hppOverride !== null ? selectedMenu.hppOverride : selectedMenu.hpp) : null
-
-  // Bulk Auto HPP Semua Menu
-  const handleBulkAutoCalculate = async () => {
-    if (!confirm('PENTING: Ini akan menghitung dan menimpa HPP semua Mitra (HPP Murni + 10% tanpa OPEX; khusus Cileungsi +10% HPP Pusat) untuk SEMUA MENU yang sudah memiliki HPP. Lanjutkan?')) return;
-    
-    setIsSaving(true)
-    try {
-      const userUpdater = outletStaff?.name
-        ? `${outletStaff.name} (${outletStaff.role === 'regional_manager' ? 'RM' : outletStaff.role.replace('_', ' ').toUpperCase()})`
-        : 'Manager'
-
-      const payload: any[] = []
-      
-      items.forEach(menu => {
-        const effHpp = menu.hppOverride !== null ? menu.hppOverride : menu.hpp
-        if (effHpp !== null && effHpp > 0) {
-          outlets.forEach(o => {
-            const autoHpp = hitungHppMitraUi(effHpp, o.id)
-            // Cek apakah sudah ada config sebelumnya
-            const existing = allOutletPrices.find(p => p.menu_item_id === menu.id && p.outlet_id === o.id)
-            
-            payload.push({
-              menu_item_id: menu.id,
-              outlet_id: o.id,
-              price: existing ? existing.price : null,
-              hpp_override: autoHpp,
-              is_available: existing ? existing.is_available : true,
-              updated_by: userUpdater,
-              updated_at: new Date().toISOString()
-            })
-          })
-        }
-      })
-
-      if (payload.length > 0) {
-        // Upsert in chunks to avoid large payload errors
-        const chunkSize = 500
-        for (let i = 0; i < payload.length; i += chunkSize) {
-          const chunk = payload.slice(i, i + chunkSize)
-          const { error } = await supabase.from('menu_outlet_prices').upsert(chunk, { onConflict: 'menu_item_id,outlet_id' })
-          if (error) throw error
-        }
-        
-        toast.success(`Berhasil! ${payload.length} harga mitra telah diupdate otomatis.`)
-        
-        // Refresh local state by fetching again
-        const { data: priceData } = await supabase.from('menu_outlet_prices').select('*')
-        if (priceData) setAllOutletPrices(priceData)
-      } else {
-        toast.info('Tidak ada menu yang memiliki HPP untuk diupdate.')
-      }
-    } catch (e: any) {
-      console.error(e)
-      toast.error(e.message || 'Gagal melakukan bulk update')
-    } finally {
-      setIsSaving(false)
-    }
-  }
 
   return (
     <div className="space-y-6 relative overflow-hidden">
@@ -570,14 +381,6 @@ export default function HppDashboardView({ items, channels }: HppDashboardViewPr
             title="SS Online ditutup permanen per 1 Des 2026; data HPP historis tetap disimpan sebagai arsip"
           >
             {showArchivedSsOnline ? 'Sembunyikan Arsip SS Online' : 'Arsip: SS Online'}
-          </button>
-          <button
-            onClick={handleBulkAutoCalculate}
-            disabled={isSaving || isLoadingOutlets}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-xl text-sm font-bold border border-amber-200 transition-colors disabled:opacity-50"
-          >
-            {isSaving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Calculator className="w-4 h-4" />}
-            Auto Set HPP Semua Mitra
           </button>
           <div className="text-sm font-bold text-gray-500 border-l pl-4">
             Total: <span className="text-gray-900">{filteredItems.length} Menu</span>
@@ -833,51 +636,13 @@ export default function HppDashboardView({ items, channels }: HppDashboardViewPr
                       <td className="py-4 text-right align-middle">
                         <div className="flex flex-col">
                           {channelRows.map((ch, cIdx) => {
-                            const editKey = `${row.id}_${ch.channelKey}`
-                            const isEditingThis = editingPusatId === editKey
                             return (
                               <div key={`hpp-pst-${cIdx}`} className={`${rowClasses} justify-end gap-1.5 px-5 group/cell`}>
-                                {isEditingThis ? (
-                                  <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                                    <input
-                                      type="number"
-                                      placeholder={ch.hppPusat ? String(ch.hppPusat) : 'HPP...'}
-                                      value={pusatHppValue}
-                                      onChange={(e) => setPusatHppValue(e.target.value)}
-                                      className="w-20 px-1.5 py-0.5 text-xs text-right border rounded focus:ring-1 focus:ring-suka-primary"
-                                    />
-                                    <input
-                                      type="date"
-                                      value={berlakuMulai}
-                                      min={batasAwalBerlaku(hariIniWib())}
-                                      max={hariIniWib()}
-                                      onChange={(e) => setBerlakuMulai(e.target.value)}
-                                      title="Berlaku mulai (HPP penjualan sebelum tanggal ini tidak berubah)"
-                                      className="w-[7.5rem] px-1 py-0.5 text-[10px] border rounded focus:ring-1 focus:ring-suka-primary"
-                                    />
-                                    <button onClick={() => handleSavePusatHpp(row, ch.channelKey)} disabled={isSaving} className="p-1 text-white bg-green-500 hover:bg-green-600 rounded">
-                                      <Check className="w-3 h-3" />
-                                    </button>
-                                    <button onClick={() => setEditingPusatId(null)} disabled={isSaving} className="p-1 text-gray-500 bg-gray-100 hover:bg-gray-200 rounded">
-                                      <X className="w-3 h-3" />
-                                    </button>
+                                <div className="text-right">
+                                  <div className={`font-bold ${ch.hppPusat !== null ? (ch.isSsOnline ? 'text-rose-600' : 'text-amber-600') : 'text-gray-400'}`}>
+                                    {ch.hppPusat !== null ? rupiah(ch.hppPusat) : <span className="text-red-400 text-xs italic">Belum Set</span>}
                                   </div>
-                                ) : (
-                                  <div className="flex items-center justify-end gap-1.5">
-                                    <div className="text-right">
-                                      <div className={`font-bold ${ch.hppPusat !== null ? (ch.isSsOnline ? 'text-rose-600' : 'text-amber-600') : 'text-gray-400'}`}>
-                                        {ch.hppPusat !== null ? rupiah(ch.hppPusat) : <span className="text-red-400 text-xs italic">Belum Set</span>}
-                                      </div>
-                                    </div>
-                                    <button
-                                      onClick={() => { setEditingPusatId(editKey); setPusatHppValue(ch.hppPusat !== null ? String(ch.hppPusat) : ''); setBerlakuMulai(hariIniWib()); }}
-                                      className="opacity-0 group-hover/cell:opacity-100 p-0.5 text-gray-400 hover:text-suka-primary transition-opacity rounded hover:bg-gray-100"
-                                      title={`Edit HPP Pusat (${ch.label})`}
-                                    >
-                                      <Edit2 className="w-3 h-3" />
-                                    </button>
-                                  </div>
-                                )}
+                                </div>
                               </div>
                             )
                           })}
@@ -1139,12 +904,6 @@ export default function HppDashboardView({ items, channels }: HppDashboardViewPr
                     <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-2">
                       <Store className="w-4 h-4 text-suka-primary" /> Distribusi & HPP Mitra
                     </h3>
-                    <button
-                      onClick={() => handleAutoCalculateDrawer(activeBOM)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-lg text-[11px] font-bold border border-amber-200 transition-colors"
-                    >
-                      <Calculator className="w-3.5 h-3.5" /> Auto HPP Mitra
-                    </button>
                   </div>
                   
                   <div className="bg-white border rounded-2xl overflow-hidden shadow-sm">
@@ -1164,29 +923,13 @@ export default function HppDashboardView({ items, channels }: HppDashboardViewPr
                           return (
                             <tr key={o.id} className={conf.is_available ? 'bg-white' : 'bg-gray-50/50'}>
                               <td className="px-4 py-3 text-center align-middle">
-                                <label className="relative inline-flex items-center cursor-pointer">
-                                  <input 
-                                    type="checkbox" 
-                                    className="sr-only peer" 
-                                    checked={conf.is_available}
-                                    onChange={(e) => setLocalOutletPrices(prev => ({ ...prev, [o.id]: { ...conf, is_available: e.target.checked } }))}
-                                  />
-                                  <div className="w-8 h-4 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-green-500"></div>
-                                </label>
+                                <span className={`inline-block w-2.5 h-2.5 rounded-full ${conf.is_available ? 'bg-green-500' : 'bg-gray-300'}`} title={conf.is_available ? 'Aktif' : 'Nonaktif'} />
                               </td>
                               <td className="px-4 py-3 font-bold text-gray-900">{o.name.replace('MITRA ', '')}</td>
                               <td className="px-4 py-3 text-right">
-                                <div className="relative w-32 ml-auto">
-                                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 font-medium">Rp</span>
-                                  <input
-                                    type="number"
-                                    value={conf.hpp_override !== null ? conf.hpp_override : ''}
-                                    onChange={(e) => setLocalOutletPrices(prev => ({ ...prev, [o.id]: { ...conf, hpp_override: e.target.value === '' ? null : Number(e.target.value) } }))}
-                                    placeholder="Ikut Pusat"
-                                    disabled={!conf.is_available}
-                                    className="w-full text-xs rounded-lg border-gray-200 shadow-inner focus:border-suka-primary focus:ring-suka-primary pl-8 pr-2 py-1.5 disabled:bg-gray-100 disabled:cursor-not-allowed"
-                                  />
-                                </div>
+                                <span className={conf.hpp_override !== null ? 'font-bold text-gray-900' : 'text-xs text-gray-400 italic'}>
+                                  {conf.hpp_override !== null ? rupiah(Number(conf.hpp_override)) : 'Ikut Pusat'}
+                                </span>
                               </td>
                             </tr>
                           )
@@ -1198,22 +941,14 @@ export default function HppDashboardView({ items, channels }: HppDashboardViewPr
                 
               </div>
 
-              {/* Drawer Footer */}
-              <div className="p-5 bg-white border-t flex justify-end gap-3 shadow-[0_-10px_20px_rgba(0,0,0,0.03)] z-10 relative">
+              {/* Drawer Footer — hanya baca */}
+              <div className="p-5 bg-white border-t flex items-center justify-between gap-3 shadow-[0_-10px_20px_rgba(0,0,0,0.03)] z-10 relative">
+                <p className="text-[11px] text-gray-400">Hanya baca. Perubahan HPP &amp; harga mitra dilakukan di Admin Dashboard.</p>
                 <button
                   onClick={handleCloseDrawer}
-                  disabled={isSaving}
                   className="px-5 py-2.5 rounded-xl text-sm font-bold text-gray-500 hover:bg-gray-100 transition-colors"
                 >
-                  Batal
-                </button>
-                <button
-                  onClick={handleSaveDrawer}
-                  disabled={isSaving}
-                  className="flex items-center gap-2 px-6 py-2.5 bg-suka-primary hover:bg-suka-primary/90 text-white rounded-xl text-sm font-bold shadow-lg shadow-suka-primary/30 transition-all active:scale-95 disabled:opacity-50"
-                >
-                  {isSaving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                  Simpan Perubahan
+                  Tutup
                 </button>
               </div>
             </>

@@ -1,16 +1,9 @@
 'use client'
 import { useState, useMemo } from 'react'
-import { useRouter } from 'next/navigation'
-import { toast } from 'sonner'
-import { createClient } from '@/lib/supabase'
-import { useAuth } from '@suka/auth'
-import { Plus, Trash2, Save, UserCheck } from 'lucide-react'
+import { UserCheck } from 'lucide-react'
 import { computeResepHpp, type HppBahan } from '@/lib/hpp'
 
 export function ResepEditor({ menu, bahanBakuList, existingRecipe, comboBOMData }: any) {
-  const router = useRouter()
-  const supabase = createClient()
-  const { outletStaff } = useAuth()
 
   // State for recipe items
   const [items, setItems] = useState<any[]>(
@@ -24,7 +17,6 @@ export function ResepEditor({ menu, bahanBakuList, existingRecipe, comboBOMData 
   const [catatan, setCatatan] = useState<string>(existingRecipe?.catatan ?? '')
   const [hargaJual, setHargaJual] = useState<number>(Number(menu.price) || 0)
   const [hppOverride, setHppOverride] = useState<string>(menu.hpp_override !== null && menu.hpp_override !== undefined ? menu.hpp_override.toString() : '')
-  const [isSaving, setIsSaving] = useState(false)
 
   const buffer = Number(existingRecipe?.buffer_amount) || 0
 
@@ -68,14 +60,6 @@ export function ResepEditor({ menu, bahanBakuList, existingRecipe, comboBOMData 
           ? { label: 'CUKUP', cls: 'bg-amber-500 text-white' }
           : { label: 'TIPIS', cls: 'bg-red-500 text-white' }
 
-  const addItem = () => {
-    setItems([...items, { id: crypto.randomUUID(), bahan_baku_id: '', qty_per_porsi: 0 }])
-  }
-
-  const removeItem = (id: string) => {
-    setItems(items.filter((item) => item.id !== id))
-  }
-
   const updateItem = (id: string, field: string, value: any) => {
     setItems(items.map((item) => {
       if (item.id !== id) return item
@@ -90,104 +74,20 @@ export function ResepEditor({ menu, bahanBakuList, existingRecipe, comboBOMData 
     }))
   }
 
-  const handleSave = async () => {
-    try {
-      setIsSaving(true)
-
-      if (items.some((i) => !i.bahan_baku_id || i.qty_per_porsi <= 0)) {
-        toast.error('Pastikan semua bahan baku dipilih dan jumlah lebih dari 0')
-        return
-      }
-
-      const userUpdater = outletStaff?.name
-        ? `${outletStaff.name} (${outletStaff.role === 'regional_manager' ? 'RM' : outletStaff.role.replace('_', ' ').toUpperCase()})`
-        : 'Manager'
-
-      const resepPayload = {
-        menu_item_ref: menu.id,
-        nama: existingRecipe?.nama || `Resep ${menu.name}`,
-        scope: 'global',
-        is_active: isActive,
-        catatan: catatan || null,
-        updated_by: userUpdater,
-        updated_at: new Date().toISOString(),
-      }
-
-      let resepId = existingRecipe?.id
-
-      if (!menu.is_package) {
-        if (resepId) {
-          const { error } = await supabase.from('resep').update(resepPayload).eq('id', resepId)
-          if (error) throw error
-        } else {
-          const { data, error } = await supabase.from('resep').insert(resepPayload).select().single()
-          if (error) throw error
-          resepId = data.id
-        }
-
-        const { error: delError } = await supabase.from('resep_item').delete().eq('resep_id', resepId)
-        if (delError) throw delError
-
-        if (items.length > 0) {
-          const itemsPayload = items.map((i) => {
-            const bb = bahanBakuList.find((b: any) => b.id === i.bahan_baku_id)
-            const satuan = i.satuan || bb?.kemasan_satuan || ''
-            return {
-              resep_id: resepId,
-              bahan_baku_id: i.bahan_baku_id,
-              qty_per_porsi: i.qty_per_porsi,
-              satuan,
-            }
-          })
-          const { error: insError } = await supabase.from('resep_item').insert(itemsPayload)
-          if (insError) throw insError
-        }
-      }
-
-      // Update Harga Jual and HPP Override in menu_items
-      const hppLama = menu.hpp_override === null || menu.hpp_override === undefined || menu.hpp_override === ('' as any)
-        ? null
-        : Number(menu.hpp_override)
-      const overrideVal = hppOverride.trim() === '' ? null : Number(hppOverride)
-      if (overrideVal !== null && (!Number.isFinite(overrideVal) || overrideVal < 0)) {
-        throw new Error('HPP override harus angka 0 atau lebih')
-      }
-      const hppBerubah = overrideVal !== hppLama
-      if (hppBerubah) {
-        // HPP lewat RPC riwayat (berlaku hari ini). Perubahan mundur dilakukan di layar HPP.
-        const { error: hppError } = await supabase.rpc('ubah_hpp_menu', {
-          p_menu_item_id: menu.id,
-          p_perubahan: { hpp_override: overrideVal },
-        })
-        if (hppError) throw hppError
-      }
-      if (hargaJual !== Number(menu.price) || hppBerubah) {
-        const { error: menuError } = await supabase
-          .from('menu_items')
-          .update({
-            price: hargaJual,
-            updated_by: userUpdater,
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', menu.id)
-        if (menuError) throw menuError
-      }
-
-      toast.success('Resep dan Harga berhasil disimpan!')
-      router.refresh()
-    } catch (e: any) {
-      console.error(e)
-      toast.error(e.message || 'Terjadi kesalahan')
-    } finally {
-      setIsSaving(false)
-    }
-  }
+  // HANYA BACA (keputusan owner 16 Des 2026): resep, HPP override & harga jual
+  // diubah di admin-dashboard. RLS `resep_write`/`resep_item_write` dan RPC
+  // `ubah_hpp_menu` memang hanya mengizinkan owner/admin/developer, sehingga tombol
+  // simpan di sini dulu selalu gagal bagi RM/spv/korlap.
 
   const lastUpdaterName = existingRecipe?.updated_by || menu.updated_by
   const lastUpdateTime = existingRecipe?.updated_at || existingRecipe?.created_at || menu.updated_at || menu.created_at
 
   return (
     <div className="space-y-6">
+      <div className="px-4 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+        Hanya baca. Perubahan resep, HPP &amp; harga jual dilakukan di Admin Dashboard.
+      </div>
+      <fieldset disabled className="contents">
       {/* Last update notice banner */}
       {(lastUpdaterName || lastUpdateTime) && (
         <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-amber-50/80 border border-amber-200/70 text-xs text-amber-900 shadow-sm">
@@ -456,13 +356,6 @@ export function ResepEditor({ menu, bahanBakuList, existingRecipe, comboBOMData 
                       {!item.bahan_baku_id ? '—' : rupiah(line?.subtotal || 0)}
                     </td>
                     <td className="px-4 py-3 text-right align-middle">
-                      <button
-                        onClick={() => removeItem(item.id)}
-                        className="p-1.5 text-red-500 hover:bg-red-50 rounded-md transition-colors"
-                        title="Hapus Bahan"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
                     </td>
                   </tr>
                 )
@@ -497,16 +390,6 @@ export function ResepEditor({ menu, bahanBakuList, existingRecipe, comboBOMData 
           </table>
           )}
           
-          {!menu.is_package && (
-            <div className="p-4 border-t">
-              <button
-                onClick={addItem}
-                className="w-full py-2.5 border-2 border-dashed border-gray-200 text-gray-500 hover:border-suka-primary hover:text-suka-primary hover:bg-orange-50/50 rounded-lg font-medium text-sm flex items-center justify-center gap-2 transition-all"
-              >
-                <Plus className="w-4 h-4" /> Tambah Bahan Baku
-              </button>
-            </div>
-          )}
           
           {hpp.anyMissingPrice && (
             <div className="px-4 py-3 text-xs text-amber-600 bg-amber-50 font-medium border-t">
@@ -522,22 +405,14 @@ export function ResepEditor({ menu, bahanBakuList, existingRecipe, comboBOMData 
                value={catatan}
                onChange={(e) => setCatatan(e.target.value)}
                rows={2}
-               placeholder="Catatan resep / COGS (opsional). Disimpan saat klik Simpan Resep BOM."
+               placeholder="Catatan resep / COGS (opsional). "
                className="w-full text-sm rounded-md border-gray-300 shadow-sm focus:border-suka-primary focus:ring-suka-primary"
              />
           </div>
           
-          <div className="flex justify-end pt-2">
-            <button
-              onClick={handleSave}
-              disabled={isSaving}
-              className="px-6 py-2.5 bg-suka-primary text-white rounded-md font-medium text-sm hover:bg-suka-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-suka-primary disabled:opacity-50 flex items-center gap-2 shadow-sm transition-all"
-            >
-              {isSaving ? 'Menyimpan...' : <><Save className="w-4 h-4" /> {menu.is_package ? 'Simpan Perubahan' : 'Simpan Resep BOM'}</>}
-            </button>
-          </div>
         </div>
       </div>
+      </fieldset>
     </div>
   )
 }

@@ -61,10 +61,19 @@ export interface AllPlatformSettlementsResult {
   byOutletPlatform: Record<string, PlatformSettlementAggregate>
 }
 
+/**
+ * Daftar outlet Laba Rugi — saringannya sama dengan admin `lib/outletsOperasional.ts`
+ * (bawaan laporan): tanpa marketplace, tanpa outlet tes, tanpa outlet Persiapan
+ * (`status <> 'pending'`). Outlet yang sudah tutup TETAP dimuat: laporan bulan lalu
+ * butuh angkanya, dan aturan tampil s.d. akhir bulan tutup ada di `outletTutup.ts`.
+ */
 export async function fetchOutletsCore(supabase: SupabaseClient): Promise<Outlet[]> {
   const { data, error } = await supabase
     .from('outlets')
     .select('id, name, slug, type, region, is_active, status, nonaktif_at')
+    .neq('type', 'marketplace')
+    .neq('id', TEST_OUTLET_ID)
+    .neq('status', 'pending')
     .order('name', { ascending: true })
 
   if (error) throw new Error(error.message)

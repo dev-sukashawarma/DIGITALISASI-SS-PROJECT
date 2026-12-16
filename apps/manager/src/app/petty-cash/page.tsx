@@ -13,7 +13,7 @@ import { PengeluaranKasirPanel, usePengeluaranMenunggu } from './PengeluaranKasi
 import { motion, AnimatePresence } from 'framer-motion'
 import { useSearchParams } from 'next/navigation'
 import { createSupabaseBrowserClient } from '@suka/auth'
-import { labelStatusPettyCash, sedangBerjalan } from '@/lib/pettyCash/tahap'
+import { labelStatusPettyCash, sedangBerjalan, STATUS_DANA_DI_LACI } from '@/lib/pettyCash/tahap'
 
 function createClient() {
   return createSupabaseBrowserClient()
@@ -252,7 +252,7 @@ function PettyCashContent() {
   const [activeTab, setActiveTab] = useState<'review' | 'pengeluaran' | 'history'>('review')
   const pengeluaran = usePengeluaranMenunggu(globalOutletId)
   const [reviewFilter, setReviewFilter] = useState<'all' | 'menunggu_finance' | 'menunggu_leader'>('all')
-  const [historyFilter, setHistoryFilter] = useState<'all' | 'acc_finance' | 'forwarded_leader' | 'completed' | 'rejected'>('all')
+  const [historyFilter, setHistoryFilter] = useState<'all' | 'completed' | 'rejected'>('all')
 
   // Additional Filters
   const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'yesterday' | '7days' | '30days'>('all')
@@ -374,8 +374,10 @@ function PettyCashContent() {
   })
 
   const filteredHistory = allHistory.filter(r => {
-    if (historyFilter === 'acc_finance' && r.status !== 'forwarded_to_finance') return false
-    if (historyFilter === 'completed' && !['forwarded_by_leader', 'completed'].includes(r.status)) return false
+    // Status 'forwarded_to_finance' masih berjalan → tampil di tab Review, tidak pernah
+    // di Riwayat; chip "Proses Finance" dulu selalu kosong, jadi dihapus.
+    // 'approved' = status lama yang juga berarti dana sudah di laci (lib/pettyCash/tahap.ts).
+    if (historyFilter === 'completed' && !STATUS_DANA_DI_LACI.includes(r.status)) return false
     if (historyFilter === 'rejected' && r.status !== 'rejected') return false
 
     if (!isDateInRange(r.created_at, dateFilter)) return false
@@ -471,7 +473,6 @@ function PettyCashContent() {
             <>
               {[
                 { id: 'all', label: 'Semua Riwayat' },
-                { id: 'acc_finance', label: 'Proses Finance' },
                 { id: 'completed', label: 'Selesai' },
                 { id: 'rejected', label: 'Ditolak' },
               ].map(f => (

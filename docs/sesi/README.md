@@ -3,6 +3,7 @@
 Catatan per sesi kerja: apa yang diubah, migration, gotcha, dan sisa pekerjaan.
 Dipindah dari `CLAUDE.md` pada 2026-12-09. Log per commit ada di [CHANGELOG.md](../../CHANGELOG.md).
 
+- [2026-12-16: Bug hunt apps/manager — paritas angka, lubang akses, Resep & HPP hanya baca (manager + HR + CI)](2026-12-16-bug-hunt-manager-paritas-akses.md)
 - [2026-12-15: HPP Mitra = HPP + overhead pusat 10% mulai 1 Des, markup 12% dihapus (DB + 6 app)](2026-12-15-hpp-mitra-sama-pusat-desember.md)
 - [2026-12-14: Dashboard Mitra — HPP & Admin Fee dipisah, bahasa awam, Panduan & FAQ (apps/admin-dashboard)](2026-12-14-dashboard-mitra-hpp-admin-fee-faq.md)
 - [2026-12-12: Promo 12.12 — B1G1 offline, kuota per pcs, POS native v1.3.41 (DB + admin-dashboard + marcom + pos-kasir + native)](2026-12-12-promo-1212-b1g1-offline-kuota-per-pcs-native-v1341.md)

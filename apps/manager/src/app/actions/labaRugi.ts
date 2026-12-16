@@ -9,6 +9,7 @@ import { ambilPengeluaranMentah, type FilterPengeluaran } from '@/lib/laba-rugi/
 import { ambilBiayaRab, type BiayaRabRow } from '@/lib/laba-rugi/biayaRab'
 import { fetchHppRows, type HppRow } from '@/lib/laba-rugi/hpp/fetchHpp'
 import { ambilVersiRiwayatHpp } from '@/lib/laba-rugi/hpp/riwayatHpp'
+import { ambilBiayaXenditHarian, type BiayaXenditHarian } from '@/lib/laba-rugi/labaRugi/biayaXendit'
 import {
   fetchProrataAuxiliaryDataCore,
   type ProrataAuxiliaryData,
@@ -103,6 +104,21 @@ export async function getLabaRugiHppAction(filter: PeriodFilterValue): Promise<H
 export async function getLabaRugiWasteAction(filter: PeriodFilterValue): Promise<WasteRow[]> {
   const { supabase } = await requireManagerLabaRugiAccess()
   return fetchWasteCore(supabase, filter)
+}
+
+/**
+ * Biaya Xendit pesanan website per outlet per tanggal (potongan seperti fee food apps).
+ * Klien service role dan pemanggil sudah lolos requireManagerLabaRugiAccess(), jadi cek
+ * boleh_baca_xendit dilewati — sama dengan jalur server admin (lib/labaRugi/muatServer.ts).
+ * Yang keluar hanya total biaya per outlet per hari, bukan rincian pembayaran.
+ */
+export async function getLabaRugiBiayaXenditAction(filter: {
+  from: string
+  to: string
+  outletId?: string
+}): Promise<BiayaXenditHarian[]> {
+  const { supabase } = await requireManagerLabaRugiAccess()
+  return ambilBiayaXenditHarian(supabase, filter, { layananServer: true })
 }
 
 export async function getLabaRugiPendapatanLainAction(filter: {

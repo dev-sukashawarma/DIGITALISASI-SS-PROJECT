@@ -125,7 +125,12 @@ export default async function DashboardOverview(props: { searchParams?: Promise<
     let from = 0;
     while (true) {
       const { data, error } = await buildQuery().range(from, from + PAGE - 1);
-      if (error || !data || data.length === 0) break;
+      if (error) {
+        // Jangan ditelan diam-diam: error query = angka Beranda kurang tanpa tanda.
+        console.error('[beranda] query gagal:', error.message);
+        break;
+      }
+      if (!data || data.length === 0) break;
       all = all.concat(data);
       if (data.length < PAGE) break;
       from += PAGE;
@@ -202,10 +207,13 @@ export default async function DashboardOverview(props: { searchParams?: Promise<
   const buildEcommerceQuery = (startDate: string, endDate: string) =>
     supabaseAdmin
       .from('ecommerce_sales')
-      .select('*')
-      .gte('tanggal', startDate)
-      .lte('tanggal', endDate)
-      .order('tanggal', { ascending: true })
+      // Kolomnya `order_date` (bukan `tanggal`) — dulu query ini error dan hasilnya
+      // ditelan fetchAllPages, sehingga omzet SS Online hilang dari Beranda.
+      // Kolom & join disamakan dengan reports/page.tsx.
+      .select('id, order_id, channel_id, total_amount, order_date, raw_data, ecommerce_sale_items(id, menu_id, quantity, price, subtotal, menu_items:menu_id(id, name))')
+      .gte('order_date', `${startDate}T00:00:00+07:00`)
+      .lte('order_date', `${endDate}T23:59:59.999+07:00`)
+      .order('order_date', { ascending: true })
       .order('id', { ascending: true });
 
   const qAttendance = applyOutletFilter(

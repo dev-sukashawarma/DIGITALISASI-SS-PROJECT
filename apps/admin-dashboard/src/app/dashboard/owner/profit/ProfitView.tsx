@@ -1098,6 +1098,12 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
             channels={adminFeeRincian.channels}
             adjustments={adminFeeRincian.adjustments}
             outlets={adminFeeRincian.outlets}
+            periode={{ from: filter.from, to: filter.to }}
+            scopeOutletIds={
+              !isAllOutlets
+                ? [filter.outletId]
+                : scope === 'all' ? null : outletBreakdown.map(o => o.id)
+            }
           />
 
           {/* 2. Modal Rincian Beban Pokok (HPP & Waste) (Card 3) */}

@@ -261,6 +261,12 @@ export default function PlatformSettlementPage() {
     refreshStatus();
   }, [refreshStatus]);
 
+  // ?tab=history dari tautan halaman lain (mis. rincian Admin Fee Laba Rugi).
+  // Dibaca dari window, bukan useSearchParams, supaya halaman tak butuh Suspense.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('tab') === 'history') setActiveTab('history');
+  }, []);
+
   // Set default outlets when loaded
   useEffect(() => {
     if (outlets.length > 0 && selectedOutlets.length === 0) {

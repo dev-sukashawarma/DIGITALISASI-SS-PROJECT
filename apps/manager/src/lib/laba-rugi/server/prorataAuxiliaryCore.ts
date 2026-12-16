@@ -44,6 +44,11 @@ export interface ProrataAuxiliaryData {
   officePayrollRecords?: OfficePayrollRecord[]
   /** Total gaji bulanan master staf kantor aktif (cadangan bulan berjalan). */
   officeStaffMonthlyTotal?: number
+  /**
+   * Bagian data yang tetap gagal dimuat (mis. bonus crew timeout). Layar mengabaikannya
+   * seperti sebelumnya; alat MCP laba_rugi menampilkannya agar angka tak tampak pasti.
+   */
+  peringatan?: string[]
 }
 
 /**
@@ -188,14 +193,24 @@ export async function fetchProrataAuxiliaryDataCore(
     .eq('outlet_staff.is_active', true)
 
   // 5. Crew bonus RPC
+  // RPC ini berat dan sesekali kena statement timeout (57014) saat database sibuk —
+  // tanpa bonus crew, laba bulan itu tampil terlalu tinggi. Coba ulang dua kali dulu.
+  // (Sama dengan admin lib/server/dataProrata.ts.)
+  const peringatan: string[] = []
   const bonusPromises = uniqueYearMonths.map(async ({ year, month }) => {
-    const { data, error } = await supabase.rpc('get_monthly_crew_bonus', {
-      p_month: month,
-      p_year: year,
-      p_outlet_id: null,
-    })
+    let data: any = null
+    let error: any = null
+    for (let percobaan = 0; percobaan < 3; percobaan++) {
+      ;({ data, error } = await supabase.rpc('get_monthly_crew_bonus', {
+        p_month: month,
+        p_year: year,
+        p_outlet_id: null,
+      }))
+      if (!error || error.code !== '57014') break
+    }
     if (error) {
       console.warn(`Gagal memuat crew bonus (${year}-${month}):`, error.message)
+      peringatan.push(`Bonus crew ${year}-${String(month).padStart(2, '0')} gagal dimuat (${error.message}); beban bonus crew bulan itu tidak ikut terhitung.`)
       return []
     }
     const rows = (data ?? []) as any[]
@@ -473,6 +488,7 @@ export async function fetchProrataAuxiliaryDataCore(
     payrollRecords,
     staffFinancials,
     crewBonusRecords,
+    peringatan,
     lastMonthExpenses,
     managerAssignments,
     operationalOutletIds,

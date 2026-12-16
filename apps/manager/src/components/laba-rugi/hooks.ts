@@ -21,6 +21,7 @@ import {
   getLabaRugiHppAction,
   getLabaRugiWasteAction,
   getLabaRugiPendapatanLainAction,
+  getLabaRugiBiayaXenditAction,
   getMitraInvestmentsAction,
   getProrataAuxiliaryDataAction,
   getHRPayrollSummaryAction,
@@ -33,6 +34,8 @@ import {
   type WasteRow,
   type HppRow,
 } from '@/app/actions/labaRugi'
+// Tipe diimpor langsung dari lib, bukan dari berkas 'use server' (CLAUDE.md § Akses & keamanan).
+import type { BiayaXenditHarian } from '@/lib/laba-rugi/labaRugi/biayaXendit'
 
 export type {
   ExpenseRow,
@@ -43,6 +46,7 @@ export type {
   TikTokSettlementSummary,
   WasteRow,
   HppRow,
+  BiayaXenditHarian,
 }
 
 export function useScopedFilter() {
@@ -273,5 +277,18 @@ export function usePendapatanLain(filter: PeriodFilterValue, enabled: boolean) {
     queryKey: ['pendapatan_lain', filter.from, filter.to],
     enabled: enabled && Boolean(filter.from && filter.to),
     queryFn: () => getLabaRugiPendapatanLainAction({ from: filter.from, to: filter.to }),
+  })
+}
+
+/**
+ * Biaya Xendit pesanan website per outlet per tanggal untuk Laba Rugi
+ * (padanan admin hooks/useBiayaXenditLabaRugi.ts; kunci query sama).
+ */
+export function useBiayaXenditLabaRugi(filter: { from: string; to: string; outletId?: string }) {
+  return useQuery<BiayaXenditHarian[]>({
+    queryKey: ['biaya-xendit-laba-rugi', filter.from, filter.to, filter.outletId ?? 'all'],
+    enabled: Boolean(filter.from && filter.to),
+    queryFn: () => getLabaRugiBiayaXenditAction(filter),
+    staleTime: 60_000,
   })
 }

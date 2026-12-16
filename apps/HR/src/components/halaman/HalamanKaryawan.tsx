@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useMemo } from 'react'
+import dynamic from 'next/dynamic'
 import { bisaDitugaskan } from '@/lib/outletPenugasan'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -12,13 +13,7 @@ import { useStaffMutations } from '@/hooks/useStaffMutations'
 import { useOutlets } from '@/hooks/useOutlets'
 import { StaffFilters } from '@/components/modules/StaffFilters'
 import { StaffTable } from '@/components/modules/StaffTable'
-import { StaffAuditLogView } from '@/components/modules/StaffAuditLogView'
-import { DeactivateStaffModal } from '@/components/modules/DeactivateStaffModal'
-import { MutateOutletModal } from '@/components/modules/MutateOutletModal'
-import { AMOutletRotationModal } from '@/components/modules/AMOutletRotationModal'
-import { StaffForm } from '@/components/modules/StaffForm'
 import { ResetPasswordDialog } from '@/components/modules/ResetPasswordDialog'
-import { BulkImportStaffModal } from '@/components/modules/BulkImportStaffModal'
 import { filterStaff } from '@/lib/filterStaff'
 import { isRendyOrDeveloperStaff, KANTOR_PUSAT_ID } from '@/lib/staffFilters'
 import { exportCsv } from '@/lib/exportCsv'
@@ -26,6 +21,15 @@ import { useRole } from '@/components/layout/RoleContext'
 import { useEntitas } from '@/hooks/useEntitas'
 import { saringPerPt, ENTITAS_SPB_KODE } from '@/lib/entitas'
 import type { StaffRow, StaffFilterValues, StaffFormValues, StaffStatus, StaffSortKey } from '@/lib/types'
+
+// Modal & tab besar (StaffForm 1,2rb baris, impor massal membawa xlsx+papaparse, dst.) hanya
+// dirender saat dibuka — muat terpisah supaya tidak membebani bundle awal halaman karyawan.
+const StaffAuditLogView = dynamic(() => import('@/components/modules/StaffAuditLogView').then((m) => m.StaffAuditLogView))
+const DeactivateStaffModal = dynamic(() => import('@/components/modules/DeactivateStaffModal').then((m) => m.DeactivateStaffModal))
+const MutateOutletModal = dynamic(() => import('@/components/modules/MutateOutletModal').then((m) => m.MutateOutletModal))
+const AMOutletRotationModal = dynamic(() => import('@/components/modules/AMOutletRotationModal').then((m) => m.AMOutletRotationModal))
+const StaffForm = dynamic(() => import('@/components/modules/StaffForm').then((m) => m.StaffForm))
+const BulkImportStaffModal = dynamic(() => import('@/components/modules/BulkImportStaffModal').then((m) => m.BulkImportStaffModal))
 
 /**
  * Database karyawan satu PT pemberi kerja. `/staff` = PT Suka Profit Berkah (SPB);
@@ -217,9 +221,15 @@ export function HalamanKaryawan({ ptKode }: { ptKode: string }) {
       atas_nama: s.financials?.bank_account_name || '-',
     }))
 
-    exportCsv(
-      flat,
-      [
+    // Tanpa izin gaji, staff_financials terkunci RLS → kolom gaji & rekening akan
+    // terisi 0/"-" palsu. Kolom itu dibuang saja dari berkas.
+    const KOLOM_GAJI = new Set([
+      'gaji_pokok', 'tunjangan_makan', 'tunjangan_transportasi', 'tunjangan_telekomunikasi',
+      'sales_bonus', 'tunjangan_jabatan', 'potongan_kasbon', 'potongan_bpjs',
+      'bank', 'no_rekening', 'atas_nama',
+    ])
+    type Kolom = { key: keyof (typeof flat)[number]; label: string }
+    const semuaKolom: Kolom[] = [
         { key: 'nip', label: 'NIP' },
         { key: 'nama', label: 'Nama Lengkap' },
         { key: 'username', label: 'Username' },
@@ -241,7 +251,12 @@ export function HalamanKaryawan({ ptKode }: { ptKode: string }) {
         { key: 'bank', label: 'Bank' },
         { key: 'no_rekening', label: 'No Rekening' },
         { key: 'atas_nama', label: 'Nama Pemilik' },
-      ],
+    ]
+    const kolom = semuaKolom.filter((k) => bolehLihatGaji || !KOLOM_GAJI.has(k.key))
+
+    exportCsv(
+      flat,
+      kolom,
       `Database_Staf_${ptKode}_${new Date().toISOString().split('T')[0]}`
     )
     toast.success('Data karyawan berhasil diexport ke CSV')

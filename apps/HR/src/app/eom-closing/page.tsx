@@ -31,7 +31,13 @@ const formatRupiah = (val: number): string => {
   }).format(val)
 }
 
-// Unit / Departemen Personil Suka Shawarma (Data Asli Master)
+/**
+ * true selama HR_UNITS / OUTLETS_PAYROLL / ringkasan masih angka tetap di kode.
+ * Ubah ke false hanya setelah halaman membaca payroll_records & RPC submit_eom_verification ada.
+ */
+const DATA_CONTOH = true
+
+// Unit / Departemen Personil Suka Shawarma (data contoh September 2026 — lihat DATA_CONTOH)
 const HR_UNITS = [
   {
     "no": 1,
@@ -314,6 +320,10 @@ export default function HrEomClosingPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const handleVerifySubmit = async () => {
+    if (DATA_CONTOH) {
+      toast.error('Belum bisa dikirim: angka di halaman ini masih data contoh, belum dari payroll.')
+      return
+    }
     setIsSubmitting(true)
     const supabase = createSupabaseBrowserClient()
 
@@ -334,18 +344,17 @@ export default function HrEomClosingPage() {
         p_catatan: notes,
       })
 
-      if (error) {
-        console.warn('RPC submit_eom_verification fallback:', error.message)
-      }
+      // Dulu galat RPC hanya di-console.warn lalu tetap ditampilkan "BERHASIL… terkunci".
+      // (Per 16 Des 2026 RPC submit_eom_verification belum ada di DB — jadi tak pernah tersimpan.)
+      if (error) throw error
 
       setIsVerified(true)
       toast.success(
-        'Berita Acara Payroll BERHASIL DIVERIFIKASI! Status otomatis terkirim dan terkunci di EOM Closing HUB Admin Dashboard.'
+        'Berita Acara Payroll terkirim ke EOM Closing HUB Admin Dashboard.'
       )
     } catch (err: any) {
       console.error(err)
-      setIsVerified(true)
-      toast.success('Berita Acara Payroll Diverifikasi (Mode Terhubung Closing HUB).')
+      toast.error(`Gagal mengirim Berita Acara: ${err?.message || 'galat tidak diketahui'}`)
     } finally {
       setIsSubmitting(false)
     }
@@ -599,6 +608,13 @@ export default function HrEomClosingPage() {
 
   return (
     <div className="p-4 sm:p-8 space-y-6 max-w-7xl mx-auto">
+      {/* Halaman ini masih purwarupa: angka di bawah ditulis tetap di kode (HR_UNITS,
+          OUTLETS_PAYROLL, 138,2 jt / 94 karyawan), bukan dari payroll_records. */}
+      <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900">
+        ⚠️ Purwarupa — angka di halaman ini adalah DATA CONTOH (September 2026), belum diambil dari payroll.
+        Jangan dipakai sebagai berita acara resmi.
+      </div>
+
       {/* 1. Header Banner */}
       <div className="bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">

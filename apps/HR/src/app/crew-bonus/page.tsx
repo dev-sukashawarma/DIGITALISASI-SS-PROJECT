@@ -4,6 +4,7 @@ import { useState, useMemo, useRef, useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useOutlets } from '@/hooks/useOutlets'
 import { useStaff } from '@/hooks/useStaff'
+import dynamic from 'next/dynamic'
 import {
   useMonthlyBonusSummary,
   useMonthlyCrewBonus,
@@ -33,9 +34,22 @@ import {
 } from 'lucide-react'
 import { DailyOutletBonusView } from '@/components/modules/DailyOutletBonusView'
 import { CrewDailyBonusModal } from '@/components/modules/CrewDailyBonusModal'
-import { AMOutletRotationModal } from '@/components/modules/AMOutletRotationModal'
+import type { AMOutletRotationModal as AMOutletRotationModalT } from '@/components/modules/AMOutletRotationModal'
 import { toast } from 'sonner'
 import { exportBonusExcel } from '@/lib/exportBonusExcel'
+
+const AMOutletRotationModal = dynamic(() =>
+  import('@/components/modules/AMOutletRotationModal').then((m) => m.AMOutletRotationModal)
+)
+
+/**
+ * Daftar staf (select lebar + staff_financials) hanya dibutuhkan modal rotasi AM —
+ * diambil saat modal dibuka, bukan setiap kali /crew-bonus dimuat.
+ */
+function ModalRotasiAM(props: Omit<React.ComponentProps<typeof AMOutletRotationModalT>, 'staffList'>) {
+  const { data: staffList = [] } = useStaff()
+  return <AMOutletRotationModal staffList={staffList} {...props} />
+}
 
 const MONTH_OPTIONS = [
   { label: 'Januari', value: '1' },
@@ -86,7 +100,6 @@ type ActiveTab = 'crew' | 'daily_outlet' | 'am' | 'rm'
 export default function CrewBonusPage() {
   const queryClient = useQueryClient()
   const { data: outlets = [], isLoading: loadingOutlets } = useOutlets()
-  const { data: staffList = [] } = useStaff()
   const [amRotationOpen, setAmRotationOpen] = useState(false)
 
   const [month, setMonth] = useState<number>(() => new Date().getMonth() + 1)
@@ -1059,8 +1072,7 @@ export default function CrewBonusPage() {
 
       {/* ── AM Outlet Rotation Modal ── */}
       {amRotationOpen && (
-        <AMOutletRotationModal
-          staffList={staffList}
+        <ModalRotasiAM
           outlets={outlets}
           onClose={() => setAmRotationOpen(false)}
           onSuccess={(msg) => {

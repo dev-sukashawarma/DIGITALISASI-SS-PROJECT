@@ -2,7 +2,7 @@
 
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
-import { assertAdmin, validateCreateInput } from "../_shared/admin-guard.ts";
+import { assertAdmin, validateCreateInput, CALLER_COLUMNS, assertBolehKelolaAkun, assertIzinGajiBila } from "../_shared/admin-guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -24,11 +24,13 @@ serve(async (req) => {
     if (userError || !user) throw new Error("Invalid token");
 
     const { data: caller } = await admin
-      .from("outlet_staff").select("role").eq("id", user.id).single();
+      .from("outlet_staff").select(CALLER_COLUMNS).eq("id", user.id).maybeSingle();
     assertAdmin(caller);
 
     const body = await req.json();
     validateCreateInput(body);
+    assertBolehKelolaAkun(caller!, user.id, { peranBaru: body.role });
+    assertIzinGajiBila(caller!, body, null);
     const {
       name, username, password, role, outlet_id, outlet_ids,
       nik, email: personal_email, phone, address_ktp, address_domicile,

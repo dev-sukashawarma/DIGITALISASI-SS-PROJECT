@@ -22,17 +22,19 @@ export function useRoster(outletId: string, startDate: string, endDate: string) 
       const staffList = (rawStaffList ?? []).filter((s) => !isTestOrDevStaff(s))
       if (!staffList.length) return []
 
-      // 2. Fetch attendance logs to see existing logged shifts or generated roster items
-      const { data: attLogs } = await supabase
-        .from('attendance_logs')
-        .select('id, staff_id, outlet_id, date, status, notes')
+      // 2. Jadwal tersimpan. Tabel sendiri — BUKAN attendance_logs: baris di sana
+      //    dihitung sebagai kehadiran oleh pool bonus crew & rekap payroll.
+      const { data: jadwal, error: jadwalErr } = await supabase
+        .from('shift_roster')
+        .select('staff_id, date, shift')
         .eq('outlet_id', outletId)
         .gte('date', startDate)
         .lte('date', endDate)
+      if (jadwalErr) throw jadwalErr
 
       const logMap = new Map<string, string>()
-      ;(attLogs ?? []).forEach((l) => {
-        logMap.set(`${l.staff_id}_${l.date}`, l.notes || 'Pagi')
+      ;(jadwal ?? []).forEach((l) => {
+        logMap.set(`${l.staff_id}_${l.date}`, l.shift || 'Pagi')
       })
 
       const items: ShiftRosterItem[] = []
@@ -69,29 +71,11 @@ export function useRoster(outletId: string, startDate: string, endDate: string) 
       date: string
       shift: ShiftType
     }) => {
-      // Upsert into attendance_logs notes or roster
-      const { data: existing } = await supabase
-        .from('attendance_logs')
-        .select('id')
-        .eq('staff_id', staff_id)
-        .eq('date', date)
-        .maybeSingle()
-
-      if (existing) {
-        await supabase
-          .from('attendance_logs')
-          .update({ notes: shift })
-          .eq('id', existing.id)
-      } else {
-        await supabase.from('attendance_logs').insert({
-          staff_id,
-          outlet_id: outletId,
-          date,
-          status: shift === 'Off' ? 'libur' : 'hadir',
-          notes: shift,
-          late_minutes: 0,
-        })
-      }
+      const { error } = await supabase.from('shift_roster').upsert(
+        { staff_id, outlet_id: outletId, date, shift, updated_at: new Date().toISOString() },
+        { onConflict: 'staff_id,date' }
+      )
+      if (error) throw error
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['roster'] })

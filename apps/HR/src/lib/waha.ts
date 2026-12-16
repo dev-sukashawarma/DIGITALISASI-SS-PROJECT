@@ -88,22 +88,25 @@ export function getWahaConfig(config?: {
   session?: string
   apiKey?: string
 }) {
-  const targetBaseUrl = (
-    config?.baseUrl ||
+  const serverBaseUrl = (
     process.env.WAHA_BASE_URL ||
     process.env.NEXT_PUBLIC_WAHA_BASE_URL ||
     DEFAULT_WAHA_BASE_URL
   ).replace(/\/+$/, '')
+  const targetBaseUrl = (config?.baseUrl || serverBaseUrl).replace(/\/+$/, '')
 
   const targetSession =
     config?.session ||
     process.env.WAHA_SESSION ||
     DEFAULT_WAHA_SESSION
 
+  // Kunci server hanya dikirim ke server WAHA milik sendiri. Bila pengguna mengisi
+  // URL lain di form, kunci wajib diketik juga — tanpa ini kunci server bocor ke
+  // host mana pun yang diisikan (audit HR 16 Des 2026).
+  const pakaiKunciServer = targetBaseUrl === serverBaseUrl
   const targetApiKey =
     config?.apiKey ||
-    process.env.WAHA_API_KEY ||
-    DEFAULT_WAHA_API_KEY
+    (pakaiKunciServer ? process.env.WAHA_API_KEY || DEFAULT_WAHA_API_KEY : '')
 
   return { targetBaseUrl, targetSession, targetApiKey }
 }

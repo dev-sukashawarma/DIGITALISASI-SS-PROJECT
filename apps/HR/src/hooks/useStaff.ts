@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useId } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase'
 import type { StaffRow } from '@/lib/types'
@@ -11,42 +11,38 @@ export function useStaff(options?: { includeAllCategories?: boolean }) {
   const supabase = createClient()
   const queryClient = useQueryClient()
 
-  // Realtime subscription for staff database and financials changes
+  // Realtime: perubahan staf/gaji/outlet binaan → refetch daftar staf.
+  // - Nama channel unik per pemakai (useId): hook ini sering terpasang bersamaan
+  //   (halaman + modal form); nama tetap membuat unmount yang satu mencabut langganan yang lain.
+  // - Event beruntun (impor massal, sinkron) digabung: satu refetch 1,5 dtk setelah event terakhir.
+  const channelId = useId()
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const jadwalkan = () => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => {
+        timer = null
+        queryClient.invalidateQueries({ queryKey: ['staff'] })
+      }, 1500)
+    }
     const channel = supabase
-      .channel('staff-realtime-channel')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'outlet_staff' },
-        () => {
-          queryClient.invalidateQueries({ queryKey: ['staff'] })
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'staff_financials' },
-        () => {
-          queryClient.invalidateQueries({ queryKey: ['staff'] })
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'staff_outlets' },
-        () => {
-          queryClient.invalidateQueries({ queryKey: ['staff'] })
-        }
-      )
+      .channel(`staff-realtime-${channelId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'outlet_staff' }, jadwalkan)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'staff_financials' }, jadwalkan)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'staff_outlets' }, jadwalkan)
       .subscribe()
 
     return () => {
+      if (timer) clearTimeout(timer)
       supabase.removeChannel(channel)
     }
-  }, [supabase, queryClient])
+  }, [supabase, queryClient, channelId])
 
   return useQuery<StaffRow[]>({
     queryKey: ['staff', { includeAll }],
-    staleTime: 30_000,
-    refetchInterval: 60_000, // realtime sudah meng-invalidate; select-nya lebar (staff_financials)
+    // Tanpa refetchInterval: realtime di atas sudah meng-invalidate, dan select-nya lebar
+    // (staff_financials) — polling 60 dtk di 6 tempat pemakai hanya membebani DB.
+    staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('outlet_staff')

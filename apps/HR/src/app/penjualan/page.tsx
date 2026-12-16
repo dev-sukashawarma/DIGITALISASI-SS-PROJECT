@@ -59,6 +59,9 @@ export default async function HrRangkumanPenjualanPage() {
     channels: ['all'],
     paymentMethod: 'all',
     receiptFilter: 'all',
+    // Wajib ada: ReportsView selalu mengirim xenditFilter. Tanpa kunci ini skipKey
+    // tak pernah cocok dan laporan sebulan dihitung DUA kali (server lalu browser).
+    xenditFilter: 'all',
     search: '',
     page: 1,
     pageSize: 10,

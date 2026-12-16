@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase'
-import type { PayrollStatus, CashAdvanceStatus } from '@/lib/types'
+import type { PayrollStatus } from '@/lib/types'
 import { cekPotonganKasbonSlip, potonganKasbonSlip } from '@/lib/kasbon/potonganSlip'
 import { LATE_FEE_PER_MINUTE, dendaTelatBerlaku, getPayrollBreakdown } from '@/lib/payrollBreakdown'
 import { hitungRewardAbsensiStaf } from '@/lib/rewardAbsensi'
@@ -41,39 +41,38 @@ async function fetchMonthlyAttendanceRekap(
     if (r.hari_masuk > 0) attendanceDaysMap.set(r.staff_id, r.hari_masuk)
   }
 
-  // 2. Query attendance_logs table (used by manual / synced logs)
-  try {
-    const { data: logs } = await supabase
+  // 2. attendance_logs (log manual/sinkron lama). Jumlahkan telat per staf lalu ambil yang
+  //    lebih besar dari rekap — dulu yang dibandingkan SATU baris log vs total bulanan,
+  //    galat diabaikan, dan tanpa paginasi (terpotong diam-diam di 1.000 baris).
+  const telatLog = new Map<string, number>()
+  const logsDaySet = new Map<string, Set<string>>()
+  const HALAMAN = 1000
+  for (let dari = 0; ; dari += HALAMAN) {
+    const { data: logs, error: logsErr } = await supabase
       .from('attendance_logs')
-      .select('staff_id, late_minutes, status, date')
+      .select('id, staff_id, late_minutes, status, date')
       .gte('date', startDay)
       .lte('date', endDay)
-
-    const logsDaySet = new Map<string, Set<string>>()
-    logs?.forEach((l: any) => {
+      .order('id', { ascending: true })
+      .range(dari, dari + HALAMAN - 1)
+    if (logsErr) throw new Error(`Gagal membaca log absensi: ${logsErr.message}`)
+    for (const l of (logs ?? []) as { staff_id: string; late_minutes: number | null; status: string | null; date: string | null }[]) {
       const mins = Number(l.late_minutes) || 0
-      if (mins > 0) {
-        const staffId = l.staff_id
-        const current = lateMinutesMap.get(staffId) || 0
-        if (mins > current) {
-          lateMinutesMap.set(staffId, mins)
-        }
-      }
+      if (mins > 0) telatLog.set(l.staff_id, (telatLog.get(l.staff_id) ?? 0) + mins)
       if (l.status === 'hadir' && l.date) {
         if (!logsDaySet.has(l.staff_id)) logsDaySet.set(l.staff_id, new Set())
         logsDaySet.get(l.staff_id)!.add(l.date)
       }
-    })
-
-    logsDaySet.forEach((dates, staffId) => {
-      const existingDays = attendanceDaysMap.get(staffId) || 0
-      if (dates.size > existingDays) {
-        attendanceDaysMap.set(staffId, dates.size)
-      }
-    })
-  } catch (e) {
-    // Ignore
+    }
+    if (!logs || logs.length < HALAMAN) break
   }
+
+  telatLog.forEach((total, staffId) => {
+    if (total > (lateMinutesMap.get(staffId) || 0)) lateMinutesMap.set(staffId, total)
+  })
+  logsDaySet.forEach((dates, staffId) => {
+    if (dates.size > (attendanceDaysMap.get(staffId) || 0)) attendanceDaysMap.set(staffId, dates.size)
+  })
 
   return { lateMinutesMap, attendanceDaysMap }
 }
@@ -94,6 +93,13 @@ async function fetchMonthlySalesBonuses(
       supabase.rpc('get_monthly_am_bonus', { p_month: month, p_year: year }),
       supabase.rpc('get_monthly_rm_bonus', { p_month: month, p_year: year }),
     ])
+
+    // RPC Supabase MENGEMBALIKAN error (tidak melempar). Bila ditelan, generate/sinkron
+    // menulis bonus 0 sambil menampilkan "berhasil" — lebih baik gagal & diulang.
+    const rpcGagal = [crewRes, amRes, rmRes].find((r) => r.error)
+    if (rpcGagal?.error) {
+      throw new Error(`Gagal mengambil bonus penjualan: ${rpcGagal.error.message}`)
+    }
 
     // 1. Crew & Leader Bonuses (mendukung akumulasi multi-outlet bagi crew backup)
     if (crewRes.data && Array.isArray(crewRes.data)) {
@@ -159,9 +165,49 @@ async function fetchMonthlySalesBonuses(
     }
   } catch (e) {
     console.error('Error fetching monthly sales bonuses:', e)
+    throw e
   }
 
   return bonusMap
+}
+
+/**
+ * Satu rumus bonus untuk Generate, Sync Gaji dari DB, dan kedua tombol Sinkron:
+ * bonus penjualan POS (hanya staf aktif) → kalau nol, reward absensi staf office →
+ * kalau tetap nol, sales_bonus manual di master gaji. Dulu tiap jalur punya versi
+ * sendiri: sinkron membuang bonus manual, Sync Gaji tak memberi reward absensi.
+ */
+function tentukanBonusSlip({
+  staff,
+  salesBonusMap,
+  basicSalary,
+  attendanceDays,
+  rawLateMinutes,
+  manualSalesBonus,
+}: {
+  staff: { id: string; role?: string | null; status?: string | null }
+  salesBonusMap: Map<string, { bonus: number; note: string }>
+  basicSalary: number
+  attendanceDays: number
+  rawLateMinutes: number
+  manualSalesBonus: number
+}): { amount: number; note: string | null } {
+  const aktif = !staff.status || staff.status === 'active'
+  const autoBonusInfo = aktif ? salesBonusMap.get(staff.id) : undefined
+  const rewardAbsensiInfo = hitungRewardAbsensiStaf({
+    role: staff.role,
+    status: staff.status,
+    basicSalary,
+    attendanceDays,
+    lateMinutes: rawLateMinutes,
+  })
+  const resolved = autoBonusInfo?.bonus ? autoBonusInfo : rewardAbsensiInfo
+  const otomatis = resolved?.bonus || 0
+  if (otomatis > 0) return { amount: otomatis, note: resolved?.note || null }
+  if (manualSalesBonus > 0) {
+    return { amount: manualSalesBonus, note: `Sales Bonus: Rp ${manualSalesBonus.toLocaleString('id-ID')}` }
+  }
+  return { amount: 0, note: null }
 }
 
 function buildPayrollRecordRow({
@@ -200,7 +246,8 @@ function buildPayrollRecordRow({
   const allowancePosition = Number(fin?.allowance_position) || 0
   const staffSalesBonus = Number(fin?.sales_bonus) || 0
 
-  const lateMinutes = dendaTelatBerlaku(staff) ? (lateMinutesMap.get(staff.id) || 0) : 0
+  const rawLateMinutes = lateMinutesMap.get(staff.id) || 0
+  const lateMinutes = dendaTelatBerlaku(staff) ? rawLateMinutes : 0
   const lateDeduction = lateMinutes * LATE_FEE_PER_MINUTE
   const kasbonActive = kasbonMap.get(staff.id) || 0
   const kasbonDeduction = kasbonActive // hanya kasbon yang sudah dicairkan finance; nilai manual master tak dipakai
@@ -218,10 +265,14 @@ function buildPayrollRecordRow({
     deductionNotes.push(`Telat (${lateMinutes} mnt x Rp 1.000): Rp ${lateDeduction.toLocaleString('id-ID')}`)
   }
 
-  const autoBonusInfo = salesBonusMap.get(staff.id)
-  const autoBonusAmount = autoBonusInfo?.bonus || 0
-  const finalSalesBonus = autoBonusAmount > 0 ? autoBonusAmount : staffSalesBonus
-  const bonusNote = autoBonusInfo?.note || (staffSalesBonus > 0 ? `Sales Bonus: Rp ${staffSalesBonus.toLocaleString('id-ID')}` : null)
+  const { amount: finalSalesBonus, note: bonusNote } = tentukanBonusSlip({
+    staff,
+    salesBonusMap,
+    basicSalary,
+    attendanceDays,
+    rawLateMinutes,
+    manualSalesBonus: staffSalesBonus,
+  })
 
   const totalEarnings =
     basicSalary +
@@ -415,18 +466,15 @@ export function usePayrollMutations() {
           deductionNotes.push(`Telat (${lateMinutes} mnt x Rp 1.000): Rp ${lateDeduction.toLocaleString('id-ID')}`)
         }
 
-        const autoBonusInfo = s.status === 'active' ? salesBonusMap.get(s.id) : undefined
-        const rewardAbsensiInfo = hitungRewardAbsensiStaf({
-          role: s.role,
-          status: s.status,
+        // Status kosong dianggap aktif di helper; di Generate hanya status 'active' yang dapat bonus POS.
+        const { amount: finalSalesBonus, note: bonusNote } = tentukanBonusSlip({
+          staff: { id: s.id, role: s.role, status: s.status ?? 'inactive' },
+          salesBonusMap,
           basicSalary,
           attendanceDays,
-          lateMinutes: rawLateMinutes,
+          rawLateMinutes,
+          manualSalesBonus: staffSalesBonus,
         })
-        const resolvedAutoBonus = autoBonusInfo?.bonus ? autoBonusInfo : rewardAbsensiInfo
-        const autoBonusAmount = resolvedAutoBonus?.bonus || 0
-        const finalSalesBonus = autoBonusAmount > 0 ? autoBonusAmount : staffSalesBonus
-        const bonusNote = resolvedAutoBonus?.note || (staffSalesBonus > 0 ? `Sales Bonus: Rp ${staffSalesBonus.toLocaleString('id-ID')}` : null)
 
         const totalEarnings =
           basicSalary +
@@ -459,14 +507,25 @@ export function usePayrollMutations() {
         }
       })
 
-      /* 6. Bulk upsert */
-      const { error: upsertErr } = await supabase
+      /* 6. Hanya buat slip yang BELUM ada. Upsert lama menimpa slip final/dibayar
+       *    kembali ke draft (lembur manual hilang, kasbon terpotong ulang saat finalisasi). */
+      const { data: sudahAda, error: sudahAdaErr } = await supabase
         .from('payroll_records')
-        .upsert(rows, { onConflict: 'staff_id,period_month,period_year' })
+        .select('staff_id')
+        .eq('period_month', month)
+        .eq('period_year', year)
+      // (Bila daftar ini terpotong batas 1.000 baris, insert gagal karena bentrok unik —
+      //  gagal aman, tidak ada slip yang tertimpa.)
+      if (sudahAdaErr) throw sudahAdaErr
+      const adaSet = new Set((sudahAda ?? []).map((r: any) => r.staff_id))
+      const baru = rows.filter((r: any) => !adaSet.has(r.staff_id))
+      if (baru.length === 0) return 0
 
-      if (upsertErr) throw upsertErr
+      const { error: insertErr } = await supabase.from('payroll_records').insert(baru)
 
-      return rows.length
+      if (insertErr) throw insertErr
+
+      return baru.length
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payroll'] })
@@ -488,7 +547,7 @@ export function usePayrollMutations() {
             onboarding_stage,
             sub_role,
             contract_type,
-            staff_financials(basic_salary)
+            staff_financials(basic_salary, sales_bonus)
           )
         `)
         .eq('period_month', month)
@@ -540,17 +599,16 @@ export function usePayrollMutations() {
 
         // Sync sales bonus & reward absensi while preserving overtime, transport, and communication notes
         const currentOvertime = prevBd.overtime
-        const isActiveStaff = !stafSlip?.status || stafSlip.status === 'active'
-        const autoBonusInfo = isActiveStaff ? salesBonusMap.get(slip.staff_id) : undefined
-        const rewardAbsensiInfo = hitungRewardAbsensiStaf({
-          role: stafSlip?.role,
-          status: stafSlip?.status,
+        const finSlipRaw = stafSlip?.staff_financials
+        const finSlip = Array.isArray(finSlipRaw) ? finSlipRaw[0] : finSlipRaw
+        const { amount: autoBonusAmount, note: autoBonusNote } = tentukanBonusSlip({
+          staff: { id: slip.staff_id, role: stafSlip?.role, status: stafSlip?.status },
+          salesBonusMap,
           basicSalary,
           attendanceDays,
-          lateMinutes: rawLateMinutes,
+          rawLateMinutes,
+          manualSalesBonus: Number((finSlip as any)?.sales_bonus) || 0,
         })
-        const resolvedAutoBonus = autoBonusInfo?.bonus ? autoBonusInfo : rewardAbsensiInfo
-        const autoBonusAmount = resolvedAutoBonus?.bonus || 0
         const totalBonus = currentOvertime + autoBonusAmount
 
         const bonusNotes: string[] = []
@@ -561,7 +619,7 @@ export function usePayrollMutations() {
         if ((Number(slip.allowance_communication) || 0) > 0) {
           bonusNotes.push(`Komunikasi: Rp ${(Number(slip.allowance_communication) || 0).toLocaleString('id-ID')}`)
         }
-        if (resolvedAutoBonus?.note) bonusNotes.push(resolvedAutoBonus.note)
+        if (autoBonusNote) bonusNotes.push(autoBonusNote)
 
         const tunjanganMakan = Number(slip.allowance_meal) || Number(slip.allowance_presence) || 0
         const totalEarnings =
@@ -608,7 +666,7 @@ export function usePayrollMutations() {
     mutationFn: async ({ month, year }: { month: number; year: number }) => {
       const { data: slips, error: slipsErr } = await supabase
         .from('payroll_records')
-        .select('*, outlet_staff:staff_id(id, name, role, status, outlet_id)')
+        .select('*, outlet_staff:staff_id(id, name, role, status, outlet_id, staff_financials(sales_bonus))')
         .eq('period_month', month)
         .eq('period_year', year)
         .eq('status', 'draft')
@@ -633,18 +691,20 @@ export function usePayrollMutations() {
         const attendanceDays = attendanceDaysMap.get(slip.staff_id) || 0
         const basicSalary = Number(slip.basic_salary) || 0
 
+        const finSlipRaw = (stafSlip as any)?.staff_financials
+        const finSlip = Array.isArray(finSlipRaw) ? finSlipRaw[0] : finSlipRaw
         const autoBonusInfo = salesBonusMap.get(slip.staff_id)
-        const rewardAbsensiInfo = hitungRewardAbsensiStaf({
-          role: stafSlip?.role,
-          status: stafSlip?.status,
+        const resolved = tentukanBonusSlip({
+          staff: { id: slip.staff_id, role: stafSlip?.role, status: stafSlip?.status },
+          salesBonusMap,
           basicSalary,
           attendanceDays,
-          lateMinutes: rawLateMinutes,
+          rawLateMinutes,
+          manualSalesBonus: Number(finSlip?.sales_bonus) || 0,
         })
-        const resolved = autoBonusInfo?.bonus ? autoBonusInfo : rewardAbsensiInfo
-        if (rewardAbsensiInfo && !autoBonusInfo?.bonus) rewardCount++
+        if (resolved.amount > 0 && !autoBonusInfo?.bonus && /^reward absensi/i.test(resolved.note ?? '')) rewardCount++
 
-        const newSalesBonus = resolved?.bonus || 0
+        const newSalesBonus = resolved.amount
         const currentOvertime = prevBd.overtime
         const newBonus = currentOvertime + newSalesBonus
 
@@ -654,7 +714,7 @@ export function usePayrollMutations() {
           .map((p: string) => p.trim())
           .filter(Boolean)
           .filter((p: string) => !/^(sales bonus|reward absensi)/i.test(p))
-        if (resolved?.note) preservedParts.push(resolved.note)
+        if (resolved.note) preservedParts.push(resolved.note)
         const newBonusNote = preservedParts.join(' | ') || null
 
         const totalEarnings =
@@ -757,12 +817,19 @@ export function usePayrollMutations() {
       if (deduction_kasbon !== undefined) patch.deduction_kasbon = deduction_kasbon
       if (deduction_bpjs !== undefined) patch.deduction_bpjs = deduction_bpjs
 
-      const { error } = await supabase
+      // UI hanya mengizinkan edit slip non-final; jaga juga di query supaya slip yang
+      // difinalisasi user lain saat modal masih terbuka tidak tertimpa.
+      const { data: diubah, error } = await supabase
         .from('payroll_records')
         .update(patch)
         .eq('id', id)
+        .neq('status', 'finalized')
+        .select('id')
 
       if (error) throw error
+      if (!diubah || diubah.length === 0) {
+        throw new Error('Slip sudah difinalisasi — muat ulang halaman, perubahan tidak disimpan')
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payroll'] })
@@ -784,77 +851,21 @@ export function usePayrollMutations() {
         throw new Error('Tidak ada slip draft untuk difinalisasi.')
       }
 
-      const paymentDate = new Date().toISOString().split('T')[0]
-      let settledKasbonCount = 0
-
-      // 2a. Potongan kasbon hanya dari kasbon yang sudah dicairkan finance (batal utuh bila ada yang tidak sah).
+      // 2a. Cek awal agar pesan galat menyebut SEMUA staf bermasalah sekaligus.
       await pastikanPotonganKasbonSah(supabase, draftSlips)
 
-      // 2. Process kasbon settlement for each draft slip
-      for (const slip of draftSlips) {
-        const kasbonAmount = potonganKasbonSlip(slip)
-
-        if (kasbonAmount > 0) {
-          const { data: activeKasbons } = await supabase
-            .from('cash_advances')
-            .select('id, amount, remaining')
-            .eq('staff_id', slip.staff_id)
-            .eq('status', 'active')
-            .eq('status_hr', 'approved')
-            .order('created_at', { ascending: true })
-
-          if (activeKasbons && activeKasbons.length > 0) {
-            let remainingToDeduct = kasbonAmount
-            for (const adv of activeKasbons) {
-              if (remainingToDeduct <= 0) break
-              const advRemaining = Number(adv.remaining) || 0
-              if (advRemaining <= 0) continue
-
-              const deduct = Math.min(remainingToDeduct, advRemaining)
-              const newRemaining = Math.max(0, advRemaining - deduct)
-
-              const { error: errBayar } = await supabase.from('cash_advance_payments').insert({
-                cash_advance_id: adv.id,
-                amount: deduct,
-                payment_date: paymentDate,
-                note: `Potong Slip Payroll Periode ${month}/${year}`,
-              })
-              if (errBayar) throw errBayar
-
-              const updatePayload: { remaining: number; status?: CashAdvanceStatus } = {
-                remaining: newRemaining,
-              }
-              if (newRemaining <= 0) {
-                updatePayload.status = 'paid_off'
-              }
-
-              const { error: errUpd } = await supabase
-                .from('cash_advances')
-                .update(updatePayload)
-                .eq('id', adv.id)
-
-              if (errUpd) throw errUpd
-
-              remainingToDeduct -= deduct
-              settledKasbonCount++
-            }
-          }
-        }
-      }
-
-      // 3. Mark all draft slips as finalized
-      const { error } = await supabase
-        .from('payroll_records')
-        .update({ status: 'finalized' as PayrollStatus })
-        .eq('period_month', month)
-        .eq('period_year', year)
-        .eq('status', 'draft')
-
-      if (error) throw error
+      // 2b. Potong kasbon + tandai final dalam SATU transaksi DB (migration 20261216140000).
+      //     Dulu dikerjakan slip demi slip dari browser: gagal di tengah / klik ganda →
+      //     kasbon terpotong dua kali. RPC mengunci slip & kasbon, semua-atau-tidak-sama-sekali.
+      const { data: hasil, error: errFinal } = await supabase.rpc('finalisasi_slip_payroll', {
+        p_slip_ids: draftSlips.map((s: any) => s.id),
+      })
+      if (errFinal) throw errFinal
+      const h = (hasil ?? {}) as { finalized?: number; kasbon_dipotong?: number }
 
       return {
-        finalizedCount: draftSlips.length,
-        settledKasbonCount,
+        finalizedCount: h.finalized ?? 0,
+        settledKasbonCount: h.kasbon_dipotong ?? 0,
       }
     },
     onSuccess: () => {
@@ -879,59 +890,14 @@ export function usePayrollMutations() {
 
       await pastikanPotonganKasbonSah(supabase, [slip])
 
-      const paymentDate = new Date().toISOString().split('T')[0]
-      const kasbonAmount = potonganKasbonSlip(slip)
-
-      if (kasbonAmount > 0) {
-        const { data: activeKasbons } = await supabase
-          .from('cash_advances')
-          .select('id, amount, remaining')
-          .eq('staff_id', slip.staff_id)
-          .eq('status', 'active')
-          .eq('status_hr', 'approved')
-          .order('created_at', { ascending: true })
-
-        if (activeKasbons && activeKasbons.length > 0) {
-          let remainingToDeduct = kasbonAmount
-          for (const adv of activeKasbons) {
-            if (remainingToDeduct <= 0) break
-            const advRemaining = Number(adv.remaining) || 0
-            if (advRemaining <= 0) continue
-
-            const deduct = Math.min(remainingToDeduct, advRemaining)
-            const newRemaining = Math.max(0, advRemaining - deduct)
-
-            const { error: errBayar } = await supabase.from('cash_advance_payments').insert({
-              cash_advance_id: adv.id,
-              amount: deduct,
-              payment_date: paymentDate,
-              note: `Potong Slip Payroll Periode ${slip.period_month}/${slip.period_year}`,
-            })
-            if (errBayar) throw errBayar
-
-            const updatePayload: { remaining: number; status?: CashAdvanceStatus } = {
-              remaining: newRemaining,
-            }
-            if (newRemaining <= 0) updatePayload.status = 'paid_off'
-
-            const { error: errUpd } = await supabase
-              .from('cash_advances')
-              .update(updatePayload)
-              .eq('id', adv.id)
-
-            if (errUpd) throw errUpd
-
-            remainingToDeduct -= deduct
-          }
-        }
+      // Potong kasbon + final dalam satu transaksi (lihat finalizeAll).
+      const { data: hasil, error: errFinal } = await supabase.rpc('finalisasi_slip_payroll', {
+        p_slip_ids: [id],
+      })
+      if (errFinal) throw errFinal
+      if (((hasil ?? {}) as { finalized?: number }).finalized !== 1) {
+        throw new Error('Slip sudah difinalisasi oleh pengguna lain — muat ulang halaman.')
       }
-
-      const { error: updErr } = await supabase
-        .from('payroll_records')
-        .update({ status: 'finalized' as PayrollStatus })
-        .eq('id', id)
-
-      if (updErr) throw updErr
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payroll'] })

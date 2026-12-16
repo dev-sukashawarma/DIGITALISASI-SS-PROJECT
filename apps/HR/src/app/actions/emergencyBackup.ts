@@ -28,10 +28,16 @@ export interface GetEmergencyAssignmentsParams {
   month?: string // YYYY-MM
 }
 
+/** Peran yang boleh membuka app HR (cermin RoleContext). */
+const PERAN_BACA = ['admin', 'admin_hr', 'owner']
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export async function getEmergencyAssignments(
   params?: GetEmergencyAssignmentsParams
 ): Promise<{ ok: boolean; data?: EmergencyCrewAssignment[]; error?: string }> {
   try {
+    // Server Action = endpoint publik; data memuat nama & no. HP staf.
+    await requireRole(PERAN_BACA)
     const admin = getAdminSupabase()
 
     let query = admin
@@ -90,6 +96,7 @@ export async function getEmergencyAssignments(
     }
 
     if (params?.outletId && params.outletId !== 'all') {
+      if (!UUID_RE.test(params.outletId)) return { ok: false, error: 'Outlet tidak valid' }
       query = query.or(`origin_outlet_id.eq.${params.outletId},target_outlet_id.eq.${params.outletId}`)
     }
 
@@ -102,44 +109,74 @@ export async function getEmergencyAssignments(
 
     const rows = (data || []) as any[]
 
-    // Fetch attendance logs for these staff members on their assignment dates at target outlets
-    // to determine whether the crew actually attended at the backup location
-    const assignmentsWithAttendance: EmergencyCrewAssignment[] = await Promise.all(
-      rows.map(async (row) => {
+    // Kehadiran kru di outlet tujuan pada tanggal penugasan. Dulu 1 query per baris
+    // (ratusan query paralel di tampilan bulanan, diulang tiap 60 dtk); kini satu query
+    // berpaginasi untuk semua staf & outlet tujuan, lalu dicocokkan per baris di JS.
+    // Jendela per tanggal: 00:00 WIB s/d 04:00 WIB hari berikutnya (shift malam).
+    const jendela = (tgl: string) => {
+      const besok = new Date(`${tgl}T12:00:00+07:00`)
+      besok.setDate(besok.getDate() + 1)
+      const besokStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(besok)
+      return { mulai: `${tgl}T00:00:00+07:00`, akhir: `${besokStr}T04:00:00+07:00` }
+    }
+    type LogAbsen = { outlet_staff_id: string; outlet_id: string; type: string; ts_server: string | null; created_at: string | null }
+    const logPerStafOutlet = new Map<string, LogAbsen[]>()
+    if (rows.length > 0) {
+      const tanggal = rows.map((r) => r.assignment_date as string).sort()
+      const mulai = jendela(tanggal[0]).mulai
+      const akhir = jendela(tanggal[tanggal.length - 1]).akhir
+      const stafIds = [...new Set(rows.map((r) => r.staff_id as string))]
+      const outletIds = [...new Set(rows.map((r) => r.target_outlet_id as string))]
+      const HALAMAN = 1000
+      for (let dari = 0; ; dari += HALAMAN) {
+        const { data: halaman, error: errAbsen } = await admin
+          .from('attendance')
+          .select('id, outlet_staff_id, outlet_id, type, ts_server, created_at')
+          .in('outlet_staff_id', stafIds)
+          .in('outlet_id', outletIds)
+          .gte('ts_server', mulai)
+          .lte('ts_server', akhir)
+          .order('ts_server', { ascending: true })
+          .order('id', { ascending: true })
+          .range(dari, dari + HALAMAN - 1)
+        if (errAbsen) {
+          console.error('[getEmergencyAssignments] gagal memuat kehadiran:', errAbsen)
+          break // status kehadiran default "belum hadir", daftar tetap tampil
+        }
+        for (const log of (halaman ?? []) as LogAbsen[]) {
+          const kunci = `${log.outlet_staff_id}|${log.outlet_id}`
+          const daftar = logPerStafOutlet.get(kunci)
+          if (daftar) daftar.push(log)
+          else logPerStafOutlet.set(kunci, [log])
+        }
+        if (!halaman || halaman.length < HALAMAN) break
+      }
+    }
+
+    const assignmentsWithAttendance: EmergencyCrewAssignment[] = rows.map((row) => {
         let todayAttendance = {
           has_attended: false,
           first_in: null as string | null,
           last_out: null as string | null,
         }
 
-        try {
-          const startDate = `${row.assignment_date}T00:00:00+07:00`
-          const nextDayDate = new Date(`${row.assignment_date}T12:00:00+07:00`)
-          nextDayDate.setDate(nextDayDate.getDate() + 1)
-          const nextDayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(nextDayDate)
-          const endDate = `${nextDayStr}T04:00:00+07:00`
+        const { mulai, akhir } = jendela(row.assignment_date)
+        const tMulai = Date.parse(mulai)
+        const tAkhir = Date.parse(akhir)
+        const attLogs = (logPerStafOutlet.get(`${row.staff_id}|${row.target_outlet_id}`) ?? []).filter((a) => {
+          const t = a.ts_server ? Date.parse(a.ts_server) : NaN
+          return t >= tMulai && t <= tAkhir
+        })
 
-          const { data: attLogs } = await admin
-            .from('attendance')
-            .select('id, type, ts_server, created_at')
-            .eq('outlet_staff_id', row.staff_id)
-            .eq('outlet_id', row.target_outlet_id)
-            .gte('ts_server', startDate)
-            .lte('ts_server', endDate)
-            .order('ts_server', { ascending: true })
+        if (attLogs.length > 0) {
+          const inLogs = attLogs.filter((a) => a.type === 'in' || a.type === 'masuk')
+          const outLogs = attLogs.filter((a) => a.type === 'out' || a.type === 'pulang')
 
-          if (attLogs && attLogs.length > 0) {
-            const inLogs = attLogs.filter((a) => a.type === 'in' || a.type === 'masuk')
-            const outLogs = attLogs.filter((a) => a.type === 'out' || a.type === 'pulang')
-
-            todayAttendance = {
-              has_attended: inLogs.length > 0,
-              first_in: inLogs[0]?.ts_server || inLogs[0]?.created_at || null,
-              last_out: outLogs[outLogs.length - 1]?.ts_server || outLogs[outLogs.length - 1]?.created_at || null,
-            }
+          todayAttendance = {
+            has_attended: inLogs.length > 0,
+            first_in: inLogs[0]?.ts_server || inLogs[0]?.created_at || null,
+            last_out: outLogs[outLogs.length - 1]?.ts_server || outLogs[outLogs.length - 1]?.created_at || null,
           }
-        } catch {
-          // Ignore attendance check failure, default to false
         }
 
         return {
@@ -160,7 +197,6 @@ export async function getEmergencyAssignments(
           today_attendance: todayAttendance,
         }
       })
-    )
 
     return { ok: true, data: assignmentsWithAttendance }
   } catch (err: any) {
@@ -342,6 +378,7 @@ export async function getEligibleRegularCrews(search?: string): Promise<{
   error?: string
 }> {
   try {
+    await requireRole(PERAN_BACA)
     const admin = getAdminSupabase()
 
     // Fetch active regular crew
@@ -365,8 +402,10 @@ export async function getEligibleRegularCrews(search?: string): Promise<{
       .order('name', { ascending: true })
 
     if (search && search.trim()) {
-      const q = search.trim()
-      query = query.or(`name.ilike.%${q}%,nik.ilike.%${q}%`)
+      // Buang karakter sintaks filter PostgREST (koma, kurung, titik dua, wildcard)
+      // supaya teks pencarian tak bisa menyisipkan filter tambahan ke .or().
+      const q = search.trim().replace(/[,()*%:\\"]/g, ' ').trim()
+      if (q) query = query.or(`name.ilike.%${q}%,nik.ilike.%${q}%`)
     }
 
     const { data, error } = await query.limit(100)
@@ -400,6 +439,7 @@ export async function getEmergencyOutlets(): Promise<{
   error?: string
 }> {
   try {
+    await requireRole(PERAN_BACA)
     const admin = getAdminSupabase()
     const { data, error } = await admin
       .from('outlets')

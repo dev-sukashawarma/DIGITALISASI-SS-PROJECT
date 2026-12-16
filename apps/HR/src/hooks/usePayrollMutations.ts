@@ -95,6 +95,13 @@ async function fetchMonthlySalesBonuses(
       supabase.rpc('get_monthly_rm_bonus', { p_month: month, p_year: year }),
     ])
 
+    // RPC Supabase MENGEMBALIKAN error (tidak melempar). Bila ditelan, generate/sinkron
+    // menulis bonus 0 sambil menampilkan "berhasil" — lebih baik gagal & diulang.
+    const rpcGagal = [crewRes, amRes, rmRes].find((r) => r.error)
+    if (rpcGagal?.error) {
+      throw new Error(`Gagal mengambil bonus penjualan: ${rpcGagal.error.message}`)
+    }
+
     // 1. Crew & Leader Bonuses (mendukung akumulasi multi-outlet bagi crew backup)
     if (crewRes.data && Array.isArray(crewRes.data)) {
       const crewAggMap = new Map<string, { total: number; details: string[] }>()
@@ -159,6 +166,7 @@ async function fetchMonthlySalesBonuses(
     }
   } catch (e) {
     console.error('Error fetching monthly sales bonuses:', e)
+    throw e
   }
 
   return bonusMap
@@ -459,14 +467,25 @@ export function usePayrollMutations() {
         }
       })
 
-      /* 6. Bulk upsert */
-      const { error: upsertErr } = await supabase
+      /* 6. Hanya buat slip yang BELUM ada. Upsert lama menimpa slip final/dibayar
+       *    kembali ke draft (lembur manual hilang, kasbon terpotong ulang saat finalisasi). */
+      const { data: sudahAda, error: sudahAdaErr } = await supabase
         .from('payroll_records')
-        .upsert(rows, { onConflict: 'staff_id,period_month,period_year' })
+        .select('staff_id')
+        .eq('period_month', month)
+        .eq('period_year', year)
+      // (Bila daftar ini terpotong batas 1.000 baris, insert gagal karena bentrok unik —
+      //  gagal aman, tidak ada slip yang tertimpa.)
+      if (sudahAdaErr) throw sudahAdaErr
+      const adaSet = new Set((sudahAda ?? []).map((r: any) => r.staff_id))
+      const baru = rows.filter((r: any) => !adaSet.has(r.staff_id))
+      if (baru.length === 0) return 0
 
-      if (upsertErr) throw upsertErr
+      const { error: insertErr } = await supabase.from('payroll_records').insert(baru)
 
-      return rows.length
+      if (insertErr) throw insertErr
+
+      return baru.length
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payroll'] })
@@ -757,12 +776,19 @@ export function usePayrollMutations() {
       if (deduction_kasbon !== undefined) patch.deduction_kasbon = deduction_kasbon
       if (deduction_bpjs !== undefined) patch.deduction_bpjs = deduction_bpjs
 
-      const { error } = await supabase
+      // UI hanya mengizinkan edit slip non-final; jaga juga di query supaya slip yang
+      // difinalisasi user lain saat modal masih terbuka tidak tertimpa.
+      const { data: diubah, error } = await supabase
         .from('payroll_records')
         .update(patch)
         .eq('id', id)
+        .neq('status', 'finalized')
+        .select('id')
 
       if (error) throw error
+      if (!diubah || diubah.length === 0) {
+        throw new Error('Slip sudah difinalisasi — muat ulang halaman, perubahan tidak disimpan')
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payroll'] })

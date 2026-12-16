@@ -28,10 +28,16 @@ export interface GetEmergencyAssignmentsParams {
   month?: string // YYYY-MM
 }
 
+/** Peran yang boleh membuka app HR (cermin RoleContext). */
+const PERAN_BACA = ['admin', 'admin_hr', 'owner']
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export async function getEmergencyAssignments(
   params?: GetEmergencyAssignmentsParams
 ): Promise<{ ok: boolean; data?: EmergencyCrewAssignment[]; error?: string }> {
   try {
+    // Server Action = endpoint publik; data memuat nama & no. HP staf.
+    await requireRole(PERAN_BACA)
     const admin = getAdminSupabase()
 
     let query = admin
@@ -90,6 +96,7 @@ export async function getEmergencyAssignments(
     }
 
     if (params?.outletId && params.outletId !== 'all') {
+      if (!UUID_RE.test(params.outletId)) return { ok: false, error: 'Outlet tidak valid' }
       query = query.or(`origin_outlet_id.eq.${params.outletId},target_outlet_id.eq.${params.outletId}`)
     }
 
@@ -342,6 +349,7 @@ export async function getEligibleRegularCrews(search?: string): Promise<{
   error?: string
 }> {
   try {
+    await requireRole(PERAN_BACA)
     const admin = getAdminSupabase()
 
     // Fetch active regular crew
@@ -365,8 +373,10 @@ export async function getEligibleRegularCrews(search?: string): Promise<{
       .order('name', { ascending: true })
 
     if (search && search.trim()) {
-      const q = search.trim()
-      query = query.or(`name.ilike.%${q}%,nik.ilike.%${q}%`)
+      // Buang karakter sintaks filter PostgREST (koma, kurung, titik dua, wildcard)
+      // supaya teks pencarian tak bisa menyisipkan filter tambahan ke .or().
+      const q = search.trim().replace(/[,()*%:\\"]/g, ' ').trim()
+      if (q) query = query.or(`name.ilike.%${q}%,nik.ilike.%${q}%`)
     }
 
     const { data, error } = await query.limit(100)
@@ -400,6 +410,7 @@ export async function getEmergencyOutlets(): Promise<{
   error?: string
 }> {
   try {
+    await requireRole(PERAN_BACA)
     const admin = getAdminSupabase()
     const { data, error } = await admin
       .from('outlets')

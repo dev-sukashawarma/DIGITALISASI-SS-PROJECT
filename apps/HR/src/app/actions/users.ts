@@ -3,6 +3,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { requireIzinGaji, requireRole } from '@/lib/authz'
 import { adaFieldGaji, perubahanPeranButuhIzinGaji } from '@/lib/izinGaji'
+import { alasanTolakKelolaAkun } from '@/lib/peranAkun'
 import type { StaffFormValues } from '@/lib/types'
 
 
@@ -22,6 +23,33 @@ function getAdminSupabase() {
   return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } })
 }
 
+/**
+ * Tolak bila pemanggil tidak boleh mengelola akun target (lihat lib/peranAkun.ts):
+ * admin_hr tak boleh menyentuh/memberi peran owner/admin/developer, tak ada yang
+ * boleh mengubah peran/status/menghapus akun sendiri.
+ */
+async function jagaKelolaAkun(
+  admin: any,
+  pemanggil: { userId: string; role: string },
+  target: { id?: string | null; peranBaru?: string | null; aksiAkses?: boolean }
+) {
+  let peranLama: string | null = null
+  if (target.id) {
+    const { data, error } = await admin.from('outlet_staff').select('role').eq('id', target.id).maybeSingle()
+    if (error) throw new Error(error.message)
+    peranLama = data?.role ?? null
+  }
+  const alasan = alasanTolakKelolaAkun({
+    pemanggilId: pemanggil.userId,
+    pemanggilPeran: pemanggil.role,
+    targetId: target.id,
+    targetPeranLama: peranLama,
+    targetPeranBaru: target.peranBaru,
+    aksiAkses: target.aksiAkses,
+  })
+  if (alasan) throw new Error(`Forbidden: ${alasan}`)
+}
+
 export async function createStaffSync(values: StaffFormValues): Promise<{ ok: boolean; staff_id?: string; error?: string }> {
   try {
     const authUser = await requireRole(['admin', 'owner', 'admin_hr'])
@@ -31,6 +59,7 @@ export async function createStaffSync(values: StaffFormValues): Promise<{ ok: bo
     ) await requireIzinGaji()
 
     const admin = getAdminSupabase()
+    await jagaKelolaAkun(admin, authUser, { peranBaru: values.role })
   
   const KANTOR_PUSAT_ID = 'ffffffff-ffff-ffff-ffff-ffffffffffff'
 
@@ -235,6 +264,12 @@ export async function updateStaffSync(vars: { staff_id: string } & Partial<Staff
     const admin = getAdminSupabase()
     const { staff_id, ...values } = vars
     if (!staff_id) return { ok: false, error: 'ID staf tidak valid' }
+    await jagaKelolaAkun(admin, authUser, {
+      id: staff_id,
+      peranBaru: values.role,
+      // status bukan bagian StaffFormValues, tapi dibaca di bawah (values as any) — jaga juga.
+      aksiAkses: (values as any).status !== undefined && (values as any).status !== 'active',
+    })
     if (adaFieldGaji(values as unknown as Record<string, unknown>)) await requireIzinGaji()
     if (values.role !== undefined) {
       const { data: lama } = await admin.from('outlet_staff').select('role').eq('id', staff_id).maybeSingle()
@@ -550,10 +585,11 @@ export async function deleteStaffSync(
   error?: string
 }> {
   try {
-    await requireRole(['admin', 'owner', 'admin_hr'])
+    const authUser = await requireRole(['admin', 'owner', 'admin_hr'])
 
     if (!staffId) return { ok: false, message: 'ID staf tidak valid', error: 'ID staf tidak valid' }
     const admin = getAdminSupabase()
+    await jagaKelolaAkun(admin, authUser, { id: staffId, aksiAkses: true })
 
     // 1. Fetch staff info
     const { data: staff, error: staffErr } = await admin
@@ -690,11 +726,12 @@ export async function hardDeleteStaffSync(staffId: string): Promise<{
   error?: string
 }> {
   try {
-    // Hanya admin, owner, dan admin_hr yang boleh melakukan hard delete paksa
-    await requireRole(['admin', 'owner', 'admin_hr'])
+    // Hanya admin & owner (developer ikut lolos) — menghapus jejak staff_id di orders/payroll/kasbon.
+    const authUser = await requireRole(['admin', 'owner'])
 
     if (!staffId) return { ok: false, message: 'ID staf tidak valid', error: 'ID staf tidak valid' }
     const admin = getAdminSupabase()
+    await jagaKelolaAkun(admin, authUser, { id: staffId, aksiAkses: true })
 
     // 1. Fetch staff name for response message
     const { data: staff, error: staffErr } = await admin
@@ -926,6 +963,7 @@ export async function deactivateStaffWithSettlementAction(params: {
     if (!params.staffId) return { ok: false, message: 'ID staf tidak valid', error: 'ID staf tidak valid' }
 
     const admin = getAdminSupabase()
+    await jagaKelolaAkun(admin, authUser, { id: params.staffId, aksiAkses: true })
     const { data: staff, error: staffErr } = await admin
       .from('outlet_staff')
       .select('id, name, status, outlet_id, resign_date')

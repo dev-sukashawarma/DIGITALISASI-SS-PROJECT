@@ -37,6 +37,23 @@ interface FeedRow {
   supplier_nama: string | null;
 }
 
+interface RingkasanRow {
+  tipe: 'IN' | 'OUT';
+  bahan_baku_id: string;
+  trx_count: number;
+  total_qty: number;
+  harga_satuan: number | null;
+  bahan_nama: string;
+  bahan_satuan: string;
+  satuan_tengah: string | null;
+  faktor_tengah: number | null;
+  satuan_kecil: string | null;
+  faktor_tampilan: number | null;
+  satuan_distribusi: string | null;
+}
+
+const MAX_PARALLEL_HALAMAN = 3;
+
 const FEED_COLUMNS = `
   id, outlet_id, bahan_baku_id, tipe, sumber, kategori, qty, harga_satuan, saldo_sesudah,
   catatan, created_by, created_at, pencatat_nama,
@@ -75,6 +92,35 @@ function toInboundOutbound(row: FeedRow): InboundOutbound {
       satuan_distribusi: row.satuan_distribusi,
     },
     outlet_staff: row.pencatat_nama ? { name: row.pencatat_nama } : null,
+  };
+}
+
+/** Ubah baris agregat RPC menjadi bentuk InboundOutbound sintetis untuk summary. */
+function ringkasanToInboundOutbound(row: RingkasanRow): InboundOutbound {
+  return {
+    id: `${row.tipe}-${row.bahan_baku_id}`,
+    outlet_id: 'ALL',
+    bahan_baku_id: row.bahan_baku_id,
+    tipe: row.tipe,
+    sumber: row.tipe === 'OUT' ? 'kirim_outlet' : 'vendor_po',
+    kategori: row.tipe === 'OUT' ? 'Kirim ke Outlet' : 'Pembelian Vendor',
+    qty: Number(row.total_qty ?? 0),
+    harga_satuan: row.harga_satuan,
+    saldo_sesudah: null,
+    catatan: null,
+    created_by: null,
+    created_at: '',
+    trxCount: Number(row.trx_count ?? 1),
+    bahan_baku: {
+      nama: row.bahan_nama,
+      satuan: row.bahan_satuan,
+      satuan_tengah: row.satuan_tengah,
+      faktor_tengah: row.faktor_tengah,
+      satuan_kecil: row.satuan_kecil,
+      faktor_tampilan: row.faktor_tampilan,
+      satuan_distribusi: row.satuan_distribusi,
+    },
+    outlet_staff: null,
   };
 }
 
@@ -145,23 +191,47 @@ export function useInboundOutbound(
       setData(rows);
 
       // Kartu ringkasan menjumlah SELURUH periode sesuai filter (termasuk filter IN/OUT),
-      // bukan hanya 100 baris halaman aktif. PostgREST memotong tiap request di 1000
-      // baris (.limit(2000) pun jadi 1000), jadi seluruh halaman ditarik -- paralel,
-      // karena jumlah barisnya sudah diketahui dari count.
+      // bukan hanya 100 baris halaman aktif. Utamakan 1 panggilan RPC agregasi di DB
+      // agar tidak memicu burst puluhan request paralel yang menyebabkan 503/timeout.
       if (exactCount > pageSize) {
-        const halaman = await Promise.all(
-          rentangHalaman(exactCount, 1000).map(([from, to]) =>
-            terapkanFilter(supabase.from('inbound_outbound_feed').select(FEED_COLUMNS)).range(from, to)
-          )
-        );
-        const semua: FeedRow[] = [];
-        for (const h of halaman as { data: unknown; error: any }[]) {
-          if (h.error) throw h.error;
-          semua.push(...((h.data as FeedRow[]) || []));
+        let terisiDariRpc = false;
+        if (typeof (supabase as any).rpc === 'function') {
+          const { data: ringkasan, error: rpcErr } = await (supabase as any).rpc('inbound_outbound_ringkasan', {
+            p_outlet_id: outletId !== 'ALL' ? outletId : null,
+            p_tipe: filterTipe && filterTipe !== 'ALL' ? filterTipe : null,
+            p_bahan_baku_id: bahanId && bahanId !== 'ALL' ? bahanId : null,
+            p_start_at: startDate ? `${startDate}T00:00:00` : null,
+            p_end_at: endDate ? `${endDate}T23:59:59` : null,
+            p_search: searchQuery?.trim() ? searchQuery.trim() : null,
+          });
+          if (!rpcErr && Array.isArray(ringkasan)) {
+            setSummaryData((ringkasan as RingkasanRow[]).map(ringkasanToInboundOutbound));
+            terisiDariRpc = true;
+          } else if (rpcErr && rpcErr.code !== 'PGRST202') {
+            throw rpcErr;
+          }
         }
-        // Halaman paralel bisa tumpang-tindih bila ada baris baru di tengah penarikan.
-        const unik = new Map(semua.map((r) => [r.id, r]));
-        setSummaryData([...unik.values()].map(toInboundOutbound).filter(cocokCari));
+
+        if (!terisiDariRpc) {
+          const rentang = rentangHalaman(exactCount, 1000);
+          const semua: FeedRow[] = [];
+          // Batasi konkurensi agar tidak memenuhi pool koneksi PostgREST.
+          for (let i = 0; i < rentang.length; i += MAX_PARALLEL_HALAMAN) {
+            const batch = rentang.slice(i, i + MAX_PARALLEL_HALAMAN);
+            const halaman = await Promise.all(
+              batch.map(([from, to]) =>
+                terapkanFilter(supabase.from('inbound_outbound_feed').select(FEED_COLUMNS)).range(from, to)
+              )
+            );
+            for (const h of halaman as { data: unknown; error: any }[]) {
+              if (h.error) throw h.error;
+              semua.push(...((h.data as FeedRow[]) || []));
+            }
+          }
+          // Halaman paralel bisa tumpang-tindih bila ada baris baru di tengah penarikan.
+          const unik = new Map(semua.map((r) => [r.id, r]));
+          setSummaryData([...unik.values()].map(toInboundOutbound).filter(cocokCari));
+        }
       } else {
         setSummaryData(rows);
       }

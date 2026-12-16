@@ -18,15 +18,19 @@ const mockQueryBuilder: any = {
   range: mockRange,
 };
 
+let activeRpc: ((fn: string, params: any) => Promise<any>) | undefined;
+
 vi.mock('@/lib/supabase', () => ({
   createClient: () => ({
     from: vi.fn(() => mockQueryBuilder),
+    ...(activeRpc ? { rpc: activeRpc } : {}),
   }),
 }));
 
 describe('useInboundOutbound hook', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    activeRpc = undefined;
     mockSelect.mockReturnValue(mockQueryBuilder);
     mockEq.mockReturnValue(mockQueryBuilder);
     mockGte.mockReturnValue(mockQueryBuilder);
@@ -175,5 +179,75 @@ describe('useInboundOutbound hook', () => {
     expect(mockEq.mock.calls.filter((c) => c[0] === 'tipe' && c[1] === 'IN').length).toBe(4);
     // baris dari ketiga halaman ringkasan terkumpul (r-0 dari halaman daftar & ringkasan dedup by id)
     expect(result.current.summaryData?.map((r) => r.id).sort()).toEqual(['r-0', 'r-1000', 'r-2000']);
+  });
+
+  it('memakai 1 panggilan RPC inbound_outbound_ringkasan bila tersedia saat totalCount > pageSize (tanpa burst range)', async () => {
+    const rpcSpy = vi.fn().mockResolvedValue({
+      data: [
+        {
+          tipe: 'IN',
+          bahan_baku_id: 'bahan-kulit-16',
+          trx_count: 1,
+          total_qty: 5000,
+          harga_satuan: 300000,
+          bahan_nama: 'KULIT 16',
+          bahan_satuan: 'Dus',
+          satuan_tengah: 'Pack',
+          faktor_tengah: 25,
+          satuan_kecil: 'Lembar',
+          faktor_tampilan: 500,
+          satuan_distribusi: 'Pack',
+        },
+        {
+          tipe: 'OUT',
+          bahan_baku_id: 'bahan-kulit-16',
+          trx_count: 3,
+          total_qty: 600,
+          harga_satuan: 300000,
+          bahan_nama: 'KULIT 16',
+          bahan_satuan: 'Dus',
+          satuan_tengah: 'Pack',
+          faktor_tengah: 25,
+          satuan_kecil: 'Lembar',
+          faktor_tampilan: 500,
+          satuan_distribusi: 'Pack',
+        },
+      ],
+      error: null,
+    });
+    activeRpc = rpcSpy;
+
+    mockRange.mockResolvedValueOnce({
+      data: [],
+      count: 20707,
+      error: null,
+    });
+
+    const { result } = renderHook(() =>
+      useInboundOutbound('ALL', 0, undefined, '2026-12-01', '2026-12-16', 'ALL', 'ALL')
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    // Hanya 1x .range() untuk halaman aktif, tidak ada burst 21 halaman
+    expect(mockRange).toHaveBeenCalledTimes(1);
+    expect(rpcSpy).toHaveBeenCalledWith('inbound_outbound_ringkasan', {
+      p_outlet_id: null,
+      p_tipe: null,
+      p_bahan_baku_id: null,
+      p_start_at: '2026-12-01T00:00:00',
+      p_end_at: '2026-12-16T23:59:59',
+      p_search: null,
+    });
+    expect(result.current.summaryData).toHaveLength(2);
+    expect(result.current.summaryData?.[0]).toMatchObject({
+      tipe: 'IN',
+      qty: 5000,
+      trxCount: 1,
+    });
+    expect(result.current.summaryData?.[1]).toMatchObject({
+      tipe: 'OUT',
+      qty: 600,
+      trxCount: 3,
+    });
   });
 });

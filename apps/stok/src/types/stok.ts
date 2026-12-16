@@ -151,6 +151,8 @@ export interface InboundOutbound {
   catatan: string | null;
   created_by: string | null;
   created_at: string;
+  /** Jumlah transaksi teragregasi saat baris berasal dari RPC ringkasan (default 1). */
+  trxCount?: number;
   bahan_baku?: {
     nama: string;
     satuan: string;

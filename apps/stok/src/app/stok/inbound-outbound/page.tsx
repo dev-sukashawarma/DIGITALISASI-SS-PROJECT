@@ -157,9 +157,10 @@ export default function InboundOutboundPage() {
       const unit = (calc.unitLabel || '').toLowerCase().trim();
       const isKg = unit === 'kg' || unit === 'gram' || unit === 'gr';
       const kgVal = (unit === 'gram' || unit === 'gr') ? calc.qtyNumber / 1000 : calc.qtyNumber;
+      const trxCount = item.trxCount ?? 1;
 
       if (item.tipe === 'IN') {
-        inCount++;
+        inCount += trxCount;
         inTotalNilai += nilai;
         if (isKg || isSingleBahan) {
           inKg += kgVal;
@@ -169,7 +170,7 @@ export default function InboundOutboundPage() {
           otherUnitLabel = calc.unitLabel;
         }
       } else if (item.tipe === 'OUT') {
-        outCount++;
+        outCount += trxCount;
         outTotalNilai += nilai;
         if (isKg || isSingleBahan) {
           outKg += kgVal;

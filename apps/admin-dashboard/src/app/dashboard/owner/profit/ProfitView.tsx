@@ -31,7 +31,8 @@ import {
   Search,
   Download,
   Clock,
-  RefreshCw
+  RefreshCw,
+  BadgePercent
 } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { isTestOutlet } from '@/lib/outletFilters'
@@ -366,6 +367,10 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
   const penyesuaianPotongan = penyesuaianLabaKotor?.potongan ?? 0
   const komisiTiktokKedua = penyesuaianLabaKotor?.komisiTiktokKedua ?? 0
   const labelPenyesuaianClosing = `Penyesuaian closing ${penyesuaianLabaKotor?.label ?? ''}`.trim()
+  // Bagian Admin Fee yang bukan promo/komisi/Xendit live = penyesuaian angka closing
+  // (potongan + komisi TikTok kedua). Diturunkan dari selisih supaya rincian di card
+  // Admin Fee selalu berjumlah persis `totalDeductions`.
+  const adminFeePenyesuaianClosing = totalDeductions - (totalPotongan + totalPlatformFee + totalBiayaXendit)
 
   // Rincian Omzet Kotor per Channel Penjualan (POS, Food Apps, Online Marketplace)
   const grossRevenueBreakdown = useMemo(() => {
@@ -692,16 +697,16 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
       )}
 
       {loading ? (
-        <StatTilesSkeleton count={4} />
+        <StatTilesSkeleton count={5} />
       ) : (
         <div className="space-y-8">
-          
-          {/* 1. TOP EXECUTIVE HERO METRICS (Balanced 4-Column Grid) */}
+
+          {/* 1. TOP EXECUTIVE HERO METRICS (5 kartu: Omzet, Admin Fee, HPP, OPEX, Laba) */}
           <motion.div
             initial="hidden"
             animate="visible"
             variants={{ visible: { transition: { staggerChildren: 0.05 } }, hidden: {} }}
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4"
           >
             {/* Card 1: Omzet Penjualan (Kotor) */}
             <div 
@@ -746,8 +751,8 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
                   )}
                 </div>
                 <div className="mt-2.5 pt-2 border-t border-suka-gray-100 flex items-center justify-between">
-                  <span className="text-[10px] font-semibold text-rose-600">
-                    Admin Fee: -{rupiah(totalDeductions)}
+                  <span className="text-[10px] font-semibold text-suka-gray-400">
+                    Sebelum Admin Fee
                   </span>
                   <button
                     type="button"
@@ -763,7 +768,56 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
               </div>
             </div>
 
-            {/* Card 2: Beban Pokok (COGS + Waste) */}
+            {/* Card 2: Admin Fee (Promo + Komisi Platform + Biaya Xendit) — permintaan
+                manajemen: dulu hanya satu baris kecil di card Omzet. Angkanya sama persis
+                dengan `totalDeductions` (rumus di lib/labaRugi/hitung.ts), jadi
+                Net Masuk = Omzet − card ini. */}
+            <div
+              onClick={() => setActiveBreakdownModal('sales')}
+              className="bg-white/85 backdrop-blur-xl p-5 rounded-3xl border border-suka-brown/10 shadow-sm hover:shadow-md hover:border-purple-300 transition-all relative overflow-hidden flex flex-col justify-between cursor-pointer group"
+            >
+              <div className="absolute top-0 left-0 w-2 h-full bg-purple-500 rounded-l-3xl" />
+              <div className="flex justify-between items-start pl-2">
+                <div>
+                  <p className="text-xs font-bold text-suka-gray-500 uppercase tracking-wider group-hover:text-purple-700 transition-colors">Admin Fee</p>
+                  <p className="text-[11px] text-suka-gray-400 font-medium mt-0.5">Promo, komisi aplikasi & biaya bayar</p>
+                </div>
+                <div className="p-2.5 rounded-2xl bg-purple-50 text-purple-600 group-hover:scale-105 transition-transform">
+                  <BadgePercent className="w-5 h-5" />
+                </div>
+              </div>
+              <div className="mt-4 pl-2">
+                <h3 className="text-2xl font-black text-suka-brown tracking-tight">
+                  <span className="text-base font-semibold text-purple-800">-Rp </span>
+                  <CountUp end={totalDeductions} duration={1} separator="." />
+                </h3>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1.5 text-[11px] text-suka-gray-500 font-semibold">
+                  <span>Promo: {rupiah(totalPotongan)}</span>
+                  <span>Komisi: {rupiah(totalPlatformFee)}</span>
+                  {totalBiayaXendit > 0 && <span>Xendit: {rupiah(totalBiayaXendit)}</span>}
+                  {Math.abs(adminFeePenyesuaianClosing) >= 0.5 && (
+                    <span title={labelPenyesuaianClosing}>Closing: {rupiah(adminFeePenyesuaianClosing)}</span>
+                  )}
+                </div>
+                <div className="mt-2.5 pt-2 border-t border-suka-gray-100 flex items-center justify-between">
+                  <span className="text-[10px] font-semibold text-purple-800">
+                    {actualGrossRevenue > 0 ? `${(totalDeductions / actualGrossRevenue * 100).toFixed(1)}% dari Omzet` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setActiveBreakdownModal('sales')
+                    }}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-purple-700 hover:text-purple-800 underline decoration-dotted underline-offset-2 transition-colors active:scale-95 cursor-pointer ml-auto"
+                  >
+                    <Search className="w-3 h-3" /> Lihat rincian
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Card 3: Beban Pokok (COGS + Waste) */}
             <div 
               onClick={() => setActiveBreakdownModal('cogs')}
               className="bg-white/85 backdrop-blur-xl p-5 rounded-3xl border border-suka-brown/10 shadow-sm hover:shadow-md hover:border-amber-300 transition-all relative overflow-hidden flex flex-col justify-between cursor-pointer group"
@@ -805,7 +859,7 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
               </div>
             </div>
 
-            {/* Card 3: Beban Operasional (OPEX) */}
+            {/* Card 4: Beban Operasional (OPEX) */}
             <div 
               onClick={() => setActiveBreakdownModal('opex')}
               className="bg-white/85 backdrop-blur-xl p-5 rounded-3xl border border-suka-brown/10 shadow-sm hover:shadow-md hover:border-rose-300 transition-all relative overflow-hidden flex flex-col justify-between cursor-pointer group"
@@ -868,7 +922,7 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
               </div>
             </div>
 
-            {/* Card 4: Laba Bersih (Net Profit) - Hero Highlight */}
+            {/* Card 5: Laba Bersih (Net Profit) - Hero Highlight */}
             <div 
               onClick={() => setActiveBreakdownModal('net')}
               className={`p-5 rounded-3xl border shadow-sm hover:shadow-md transition-all relative overflow-hidden flex flex-col justify-between cursor-pointer group ${

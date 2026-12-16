@@ -51,4 +51,12 @@ describe('buatPenentuSkala', () => {
     expect(skala.barisSkalaBesar(O, B, null)).toBe(false)
     expect(skala.barisSkalaBesar(O, 'sapi', null)).toBe(true)
   })
+
+  it('pasangan baru berskala kecil sejak awal (epoch 1970) selalu dibaca satuan kecil', () => {
+    const skala = buatPenentuSkala([
+      { outlet_id: O, bahan_baku_id: 'kulit16', transisi_at: '1970-01-01 00:00:00+00' },
+    ])
+    expect(skala.barisSkalaBesar(O, 'kulit16', '2026-12-15 16:47:36.49707+07')).toBe(false)
+    expect(skala.saldoSebelumSkalaBesar(O, 'kulit16', '2026-12-15 16:47:36.49707+07')).toBe(false)
+  })
 })

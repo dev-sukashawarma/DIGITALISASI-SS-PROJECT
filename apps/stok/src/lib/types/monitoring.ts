@@ -68,6 +68,7 @@ export interface DetailItem extends MonitoringItem {
     qty: number;
     notes: string;
     created_at: string;
+    saldo_is_gram?: boolean;
   }[];
   discrepancy_details?: {
     type: 'qty_mismatch' | 'damaged' | 'lost';

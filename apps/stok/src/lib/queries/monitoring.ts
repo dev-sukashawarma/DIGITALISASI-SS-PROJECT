@@ -5,6 +5,7 @@ import { pemakaianPosPeriode } from '@/lib/stok/mutasiOrder';
 import { ambilWaktuTutupOpname, pilihOpnameSebelumValid } from '@/lib/stok/waktuTutupOpname';
 import { isOutletPapan, saringItemPapan, type OutletTypeStatus } from '@/lib/stok/outletPapan';
 import { awalHariWIBIso } from '@/lib/stok/waktuWIB';
+import { fetchPenentuSkalaLedger } from '@/lib/stok/skalaLedgerBrowser';
 
 type SupabaseBrowserClient = ReturnType<typeof createSupabaseBrowserClient>;
 
@@ -362,6 +363,7 @@ export async function fetchItemDetail(outletId: string, bahan_baku_id: string) {
     // so recency is taken from the parent opname row (ordering directly by
     // created_at returns HTTP 400).
     { data: opnameRow },
+    skalaLedger,
   ] = await Promise.all([
     supabase
       .from('bahan_baku')
@@ -389,9 +391,15 @@ export async function fetchItemDetail(outletId: string, bahan_baku_id: string) {
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle(),
+    fetchPenentuSkalaLedger(supabase, [outletId], [bahan_baku_id]),
   ]);
 
   if (ledgerError) throw ledgerError;
+
+  const ledgerWithScale = (ledgerData || []).map((row) => ({
+    ...row,
+    saldo_is_gram: !skalaLedger.barisSkalaBesar(outletId, bahan_baku_id, row.created_at),
+  }));
 
   const opnameItem = (opnameRow?.opname_item as any[] | undefined)?.[0];
   const opnameData = opnameItem
@@ -425,7 +433,7 @@ export async function fetchItemDetail(outletId: string, bahan_baku_id: string) {
     satuan_tengah: bahanExtra?.satuan_tengah ?? null,
     faktor_tampilan: bahanExtra?.faktor_tampilan ?? null,
     faktor_tengah: bahanExtra?.faktor_tengah ?? null,
-    recent_ledger: ledgerData || [],
+    recent_ledger: ledgerWithScale,
     discrepancy_details: discrepancyDetails,
   };
 }
@@ -489,30 +497,21 @@ export interface LedgerFeedEntry {
 }
 
 /**
- * saldo_is_gram = computed column di stok_balance, per (outlet, bahan) --
- * ledger_feed_spv tidak membawanya (murni join ledger_stok+outlets+bahan_baku,
- * tanpa stok_balance). Beda dari attachSatuanKecil (key: bahan_baku_id saja),
- * ini WAJIB di-key per pasangan (outlet_id, bahan_baku_id) karena baris yang
- * sama bisa gram-scale di satu outlet dan besar-scale di outlet lain.
+ * Skala per baris untuk feed ledger lintas outlet memakai `transisi_skala_ledger`,
+ * bukan `stok_balance.saldo_is_gram` saat ini, agar kiriman sebelum opname pertama
+ * tidak ikut terbaca satuan kecil setelah outlet melakukan opname.
  */
-async function attachSaldoIsGram<T extends { outlet_id: string; bahan_baku_id: string }>(
+async function attachSkalaBarisLedger<T extends { outlet_id: string; bahan_baku_id: string; created_at: string }>(
   supabase: SupabaseBrowserClient,
   items: T[]
 ): Promise<(T & { saldo_is_gram: boolean })[]> {
   if (items.length === 0) return items as (T & { saldo_is_gram: boolean })[];
   const outletIds = [...new Set(items.map((i) => i.outlet_id))];
   const bahanIds = [...new Set(items.map((i) => i.bahan_baku_id))];
-
-  const { data } = await supabase
-    .from('stok_balance')
-    .select('outlet_id, bahan_baku_id, saldo_is_gram')
-    .in('outlet_id', outletIds)
-    .in('bahan_baku_id', bahanIds);
-
-  const map = new Map((data ?? []).map((b) => [`${b.outlet_id}:${b.bahan_baku_id}`, b.saldo_is_gram as boolean]));
+  const skala = await fetchPenentuSkalaLedger(supabase, outletIds, bahanIds);
   return items.map((item) => ({
     ...item,
-    saldo_is_gram: map.get(`${item.outlet_id}:${item.bahan_baku_id}`) ?? false,
+    saldo_is_gram: !skala.barisSkalaBesar(item.outlet_id, item.bahan_baku_id, item.created_at),
   }));
 }
 
@@ -531,7 +530,7 @@ export async function fetchRecentLedger(limit = 50): Promise<LedgerFeedEntry[]> 
 
   if (error) throw error;
   const withSatuan = await attachSatuanKecil(supabase, (data || []) as LedgerFeedEntry[]);
-  return await attachSaldoIsGram(supabase, withSatuan) as LedgerFeedEntry[];
+  return await attachSkalaBarisLedger(supabase, withSatuan) as LedgerFeedEntry[];
 }
 
 export interface WasteTodaySummary {

@@ -246,7 +246,7 @@ export function MonitoringDetailModal({ item, onClose, isOpen }: MonitoringDetai
                           </p>
                         </div>
                         <p className={`font-black text-sm ml-4 whitespace-nowrap ${ledger.qty > 0 ? 'text-suka-success-deep' : 'text-suka-danger'}`}>
-                          {formatCompositeDeltaAdaptive(ledger.qty, detail.saldo_is_gram, detail.satuan ?? '', detail.satuan_kecil, detail.faktor_tampilan)}
+                          {formatCompositeDeltaAdaptive(ledger.qty, ledger.saldo_is_gram ?? detail.saldo_is_gram, detail.satuan ?? '', detail.satuan_kecil, detail.faktor_tampilan)}
                         </p>
                       </div>
                     ))}

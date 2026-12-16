@@ -9,6 +9,7 @@ import { useLedgerTransaksiDetail, useOrderDetails } from '@/hooks/useLedger';
 import { useOutletScope } from '@/hooks/useOutletScope';
 import { createClient } from '@/lib/supabase';
 import { formatCompositeSaldoAdaptive, formatCompositeDeltaAdaptive } from '@/lib/format/compositeUnit';
+import { fetchPenentuSkalaLedger } from '@/lib/stok/skalaLedgerBrowser';
 import {
   Search, Download, Upload, Receipt, Trash2, Scale, FileText,
   Clock, Package, PackageOpen, ChevronDown, ChevronUp, CheckCircle2, BookOpen
@@ -270,23 +271,17 @@ export function LedgerList({ items }: { items: LedgerTransaksiSummary[] }) {
     return map;
   }, [bahanBaku]);
 
-  // saldo_is_gram per bahan di outlet ini -- ledger_transaksi_ringkas tidak
-  // membawa kolom ini (bukan bahan_baku), jadi di-lookup terpisah dari
-  // stok_balance untuk baris manual (single_*) di daftar ringkas ini.
+  // Skala per baris berdasarkan waktu transisi masing-masing pasangan
+  // (outlet, bahan) agar baris sebelum opname pertama tetap berskala besar.
   const manualBahanIds = useMemo(
     () => [...new Set(items.map(t => t.single_bahan_baku_id).filter((id): id is string => !!id))],
     [items]
   );
-  const { data: gramMap } = useQuery({
-    queryKey: ['ledger-list-saldo-is-gram', selectedOutletId, manualBahanIds],
+  const { data: skalaLedger } = useQuery({
+    queryKey: ['ledger-list-skala-transisi', selectedOutletId, manualBahanIds],
     queryFn: async () => {
       const supabase = createClient();
-      const { data } = await supabase
-        .from('stok_balance')
-        .select('bahan_baku_id, saldo_is_gram')
-        .eq('outlet_id', selectedOutletId as string)
-        .in('bahan_baku_id', manualBahanIds);
-      return new Map((data ?? []).map((b: any) => [b.bahan_baku_id, b.saldo_is_gram as boolean]));
+      return fetchPenentuSkalaLedger(supabase, [selectedOutletId as string], manualBahanIds);
     },
     enabled: !!selectedOutletId && manualBahanIds.length > 0,
     staleTime: 60000,
@@ -379,7 +374,11 @@ export function LedgerList({ items }: { items: LedgerTransaksiSummary[] }) {
           const relativeTime = getRelativeTimeString(t.created_at);
           const isExpanded = expandedKey === t.transaksi_key;
           const detailId = `transaksi-detail-${t.transaksi_key}`;
-          const isGram = isPending ? false : (t.single_bahan_baku_id ? (gramMap?.get(t.single_bahan_baku_id) ?? false) : false);
+          const isGram = isPending
+            ? false
+            : (t.single_bahan_baku_id && selectedOutletId && skalaLedger
+                ? !skalaLedger.barisSkalaBesar(selectedOutletId, t.single_bahan_baku_id, t.created_at)
+                : false);
 
           const { icon: TransIcon, iconColor, bgClass } = transaksiVisual(t);
           const bahan = t.single_bahan_baku_id ? bahanMap[t.single_bahan_baku_id] : undefined;

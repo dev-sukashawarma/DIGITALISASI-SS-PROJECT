@@ -191,6 +191,8 @@ export default function ReportsView({ initialOutlets: rawInitialOutlets, initial
     return new Date(from) < new Date(PAWOON_CUTOFF)
   }, [range, dateStrRange.from])
 
+  // SS Online ditutup permanen per 1 Des 2026: jika periode mulai >= 2026-12-01,
+  // reset pilihan 'ss-online' agar tidak menampilkan layar kosong.
   const isSsOnlineVisible = ssOnlineTampilDiPeriode(dateStrRange.from)
   useEffect(() => {
     if (!isSsOnlineVisible && selectedOutlets.includes('ss-online')) {

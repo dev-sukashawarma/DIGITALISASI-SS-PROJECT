@@ -1,9 +1,30 @@
 'use client'
 
 import React, { useState, useEffect, useMemo } from 'react'
-import { X, BadgePercent, Search, HelpCircle } from 'lucide-react'
+import { X, BadgePercent, Search, HelpCircle, ChevronDown, Calculator } from 'lucide-react'
 import { rupiah } from '@/lib/format'
 import { ChannelLogo } from './ChannelLogo'
+import { PLATFORM_DETAILS, type SupportedPlatform } from './AdminFeeBreakdownTooltip'
+
+// sales_source Laba Rugi → kunci penjelasan potongan file asli (komponen Rincian File Laporan POS).
+const PLATFORM_DARI_KANAL: Record<string, SupportedPlatform> = {
+  gofood: 'gofood', grabfood: 'grabfood', shopeefood: 'shopeefood', tiktok: 'tiktokgo',
+}
+
+// Keterangan singkat saluran non-food-app (tak punya file settlement).
+const KETERANGAN_KANAL: Record<string, string> = {
+  pos: 'Diskon/promo yang diberikan kasir di outlet. Tidak ada komisi.',
+  online: 'Diskon/voucher website + biaya Xendit per pembayaran (Rp 4.440 processing fee + MDR QRIS ≥ Rp 100 rb 0,63% + PPN / VA Rp 9.990).',
+  app: 'Voucher & promo Aplikasi SukaShawarma.',
+  tiktok_shop: 'Voucher penjual + komisi & biaya layanan TikTok Shop.',
+  shopee_shop: 'Voucher penjual + komisi & biaya layanan Shopee.',
+}
+
+const LABEL_JENIS: Record<'deduction' | 'commission' | 'subsidy', { teks: string; kelas: string }> = {
+  deduction: { teks: 'Beban Toko', kelas: 'bg-rose-50 text-rose-700 border-rose-200' },
+  commission: { teks: 'Beban Platform', kelas: 'bg-amber-50 text-amber-800 border-amber-200' },
+  subsidy: { teks: 'Subsidi Aplikasi', kelas: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+}
 
 /** Admin Fee satu saluran penjualan (GoFood, GrabFood, Website, ...). */
 export interface AdminFeeChannelItem {
@@ -16,6 +37,19 @@ export interface AdminFeeChannelItem {
   /** Komisi aplikasi (`platform_fee`). */
   komisi: number
   /** Biaya payment gateway (Xendit, khusus pesanan website). */
+  biayaBayar: number
+  total: number
+  orderCount: number
+  /** Rincian saluran ini per outlet (dibuka saat baris saluran diklik). */
+  outlets: AdminFeeChannelOutlet[]
+}
+
+export interface AdminFeeChannelOutlet {
+  id: string
+  name: string
+  gross: number
+  promo: number
+  komisi: number
   biayaBayar: number
   total: number
   orderCount: number
@@ -57,6 +91,113 @@ interface AdminFeeBreakdownModalProps {
 const pct = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0)
 const minus = (n: number) => (Math.abs(n) < 0.5 ? <span className="text-suka-gray-300">–</span> : `-${rupiah(n)}`)
 
+/** Isi baris saluran yang dibuka: komponen potongan (+ arti kolom file asli platform) dan rincian per outlet. */
+function RincianKanal({ ch }: { ch: AdminFeeChannelItem }) {
+  const meta = PLATFORM_DARI_KANAL[ch.key] ? PLATFORM_DETAILS[PLATFORM_DARI_KANAL[ch.key]] : null
+  const setelahPromo = ch.gross - ch.promo
+  const adaXendit = ch.biayaBayar >= 0.5
+  const komponen = [
+    { label: 'Promo / Diskon', nilai: ch.promo, ket: `${pct(ch.promo, ch.gross).toFixed(1)}% dari omzet kotor` },
+    { label: 'Komisi Aplikasi', nilai: ch.komisi, ket: `${pct(ch.komisi, setelahPromo).toFixed(1)}% dari penjualan setelah promo` },
+    ...(adaXendit ? [{ label: 'Biaya Xendit', nilai: ch.biayaBayar, ket: `${pct(ch.biayaBayar, ch.gross).toFixed(1)}% dari omzet kotor` }] : []),
+  ]
+  const outlets = ch.outlets.filter((o) => Math.abs(o.total) >= 0.5 || o.gross >= 0.5)
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 cursor-default" onClick={(e) => e.stopPropagation()}>
+      {/* Komponen potongan */}
+      <div className="lg:col-span-2 space-y-3">
+        <div className="bg-white rounded-2xl border border-purple-200/70 divide-y divide-suka-gray-100">
+          {komponen.map((k) => (
+            <div key={k.label} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-suka-brown">{k.label}</p>
+                <p className="text-[10.5px] text-suka-gray-400 font-medium">{k.ket}</p>
+              </div>
+              <span className="text-sm font-black text-rose-600 tabular-nums whitespace-nowrap">{minus(k.nilai)}</span>
+            </div>
+          ))}
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-purple-50/60 rounded-b-2xl">
+            <p className="text-xs font-black text-purple-800 uppercase tracking-wide">Total {ch.label}</p>
+            <span className="text-sm font-black text-purple-800 tabular-nums whitespace-nowrap">
+              {minus(ch.total)} <span className="text-[11px] font-bold">({pct(ch.total, ch.gross).toFixed(1)}%)</span>
+            </span>
+          </div>
+        </div>
+
+        {meta ? (
+          <div className="bg-white rounded-2xl border border-suka-gray-200/80 p-3.5 space-y-2">
+            <p className="text-[10.5px] font-bold text-suka-gray-500 uppercase tracking-wider">
+              Isi potongan di file {meta.label} <span className="normal-case font-semibold text-suka-gray-400">· {meta.fileName}</span>
+            </p>
+            {meta.potonganList.map((p) => (
+              <div key={p.title} className="text-[11px] leading-snug">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-suka-brown">{p.title}</span>
+                  <span className={`text-[9.5px] font-bold px-1.5 py-0.5 rounded-md border whitespace-nowrap ${LABEL_JENIS[p.type].kelas}`}>
+                    {LABEL_JENIS[p.type].teks}
+                  </span>
+                </div>
+                <p className="text-suka-gray-500">
+                  <span className="font-mono text-[10px] text-suka-gray-600">{p.colName}</span> — {p.desc}
+                </p>
+              </div>
+            ))}
+            <div className="flex items-start gap-1.5 pt-2 border-t border-suka-gray-100 text-[10.5px] text-suka-brown">
+              <Calculator className="w-3.5 h-3.5 shrink-0 mt-0.5 text-purple-600" />
+              <span className="font-mono font-semibold">{meta.formula}</span>
+            </div>
+          </div>
+        ) : KETERANGAN_KANAL[ch.key] ? (
+          <p className="text-[11px] text-suka-gray-500 bg-white rounded-2xl border border-suka-gray-200/80 p-3.5 leading-snug">
+            {KETERANGAN_KANAL[ch.key]}
+          </p>
+        ) : null}
+      </div>
+
+      {/* Per outlet */}
+      <div className="lg:col-span-3 bg-white rounded-2xl border border-suka-gray-200/80 overflow-hidden">
+        <p className="px-3.5 pt-3 pb-2 text-[10.5px] font-bold text-suka-gray-500 uppercase tracking-wider">
+          {ch.label} per Outlet ({outlets.length})
+        </p>
+        <div className="overflow-x-auto max-h-80 overflow-y-auto">
+          <table className="w-full text-left text-[11px]">
+            <thead className="sticky top-0 bg-white">
+              <tr className="border-b border-suka-gray-200 text-suka-gray-400 font-bold uppercase tracking-wider text-[9.5px]">
+                <th className="py-2 pl-3.5">Outlet</th>
+                <th className="py-2 text-right">Omzet</th>
+                <th className="py-2 text-right">Promo</th>
+                <th className="py-2 text-right">Komisi</th>
+                {adaXendit && <th className="py-2 text-right">Xendit</th>}
+                <th className="py-2 text-right">Total</th>
+                <th className="py-2 text-right pr-3.5">%</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-suka-gray-100">
+              {outlets.map((o) => (
+                <tr key={o.id} className="hover:bg-suka-gray-50/80">
+                  <td className="py-2 pl-3.5 font-bold text-suka-brown whitespace-nowrap">
+                    {o.name}
+                    {o.orderCount > 0 && <span className="ml-1.5 text-[10px] font-medium text-suka-gray-400">{o.orderCount.toLocaleString('id-ID')} psn</span>}
+                  </td>
+                  <td className="py-2 text-right text-suka-gray-600 tabular-nums whitespace-nowrap">{rupiah(o.gross)}</td>
+                  <td className="py-2 text-right text-rose-600 tabular-nums whitespace-nowrap">{minus(o.promo)}</td>
+                  <td className="py-2 text-right text-rose-600 tabular-nums whitespace-nowrap">{minus(o.komisi)}</td>
+                  {adaXendit && <td className="py-2 text-right text-rose-600 tabular-nums whitespace-nowrap">{minus(o.biayaBayar)}</td>}
+                  <td className="py-2 text-right font-black text-purple-800 tabular-nums whitespace-nowrap">{minus(o.total)}</td>
+                  <td className="py-2 text-right pr-3.5 font-bold text-suka-brown tabular-nums">
+                    {o.gross > 0 ? `${pct(o.total, o.gross).toFixed(1)}%` : '–'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function AdminFeeBreakdownModal({
   isOpen,
   onClose,
@@ -73,6 +214,7 @@ export function AdminFeeBreakdownModal({
 }: AdminFeeBreakdownModalProps) {
   const [activeTab, setActiveTab] = useState<'channel' | 'outlet'>('channel')
   const [outletQuery, setOutletQuery] = useState('')
+  const [kanalTerbuka, setKanalTerbuka] = useState<string | null>(null)
 
   useEffect(() => {
     if (!isOpen) return
@@ -236,18 +378,24 @@ export function AdminFeeBreakdownModal({
                 <tbody className="divide-y divide-suka-gray-100 font-medium">
                   {channels.map((ch) => {
                     const porsi = pct(ch.total, totalAdminFee)
+                    const terbuka = kanalTerbuka === ch.key
                     return (
-                      <tr key={ch.key} className="hover:bg-suka-gray-50/80 transition-colors">
+                      <React.Fragment key={ch.key}>
+                      <tr
+                        onClick={() => setKanalTerbuka(terbuka ? null : ch.key)}
+                        aria-expanded={terbuka}
+                        className={`cursor-pointer transition-colors ${terbuka ? 'bg-purple-50/50' : 'hover:bg-suka-gray-50/80'}`}
+                      >
                         <td className="py-3 pl-3">
                           <div className="flex items-center gap-3">
+                            <ChevronDown className={`w-4 h-4 shrink-0 text-suka-gray-400 transition-transform ${terbuka ? 'rotate-180 text-purple-700' : ''}`} />
                             <ChannelLogo channelKey={ch.key} size="md" />
                             <div className="flex flex-col min-w-0">
                               <span className="font-bold text-suka-brown text-sm tracking-tight">{ch.label}</span>
-                              {ch.orderCount > 0 && (
-                                <span className="text-[11px] text-suka-gray-400 font-medium mt-0.5">
-                                  {ch.orderCount.toLocaleString('id-ID')} pesanan
-                                </span>
-                              )}
+                              <span className="text-[11px] text-suka-gray-400 font-medium mt-0.5">
+                                {ch.orderCount > 0 ? `${ch.orderCount.toLocaleString('id-ID')} pesanan · ` : ''}
+                                {terbuka ? 'tutup rincian' : 'klik untuk rincian'}
+                              </span>
                             </div>
                           </div>
                         </td>
@@ -268,6 +416,14 @@ export function AdminFeeBreakdownModal({
                           </div>
                         </td>
                       </tr>
+                      {terbuka && (
+                        <tr className="bg-purple-50/30">
+                          <td colSpan={8} className="px-3 pb-4 pt-1">
+                            <RincianKanal ch={ch} />
+                          </td>
+                        </tr>
+                      )}
+                      </React.Fragment>
                     )
                   })}
                   {adjustments.map((a) => (

@@ -473,6 +473,16 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
       if (!m) { m = new Map(); perOutlet.set(outletId, m) }
       m.set(k, (m.get(k) ?? 0) + n)
     }
+    // Rincian saluran × outlet (isi baris saluran yang dibuka di modal).
+    const namaOutlet = new Map(outletBreakdown.map(o => [o.id, o.name] as const))
+    const kanalOutlet = new Map<string, Map<string, { gross: number; promo: number; komisi: number; biayaBayar: number; orderCount: number }>>()
+    const sel = (k: string, outletId: string) => {
+      let m = kanalOutlet.get(k)
+      if (!m) { m = new Map(); kanalOutlet.set(k, m) }
+      let v = m.get(outletId)
+      if (!v) { v = { gross: 0, promo: 0, komisi: 0, biayaBayar: 0, orderCount: 0 }; m.set(outletId, v) }
+      return v
+    }
 
     salesRows
       .filter(r => !isTestOutlet(r.outlet_id))
@@ -480,21 +490,39 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
         const k = r.sales_source || 'pos'
         const promo = Number(r.total_deductions) || 0
         const komisi = Number((r as any).platform_fee) || 0
-        const v = kanal(k)
-        v.gross += (Number(r.omzet) || 0) + promo
-        v.promo += promo
-        v.komisi += komisi
-        v.orderCount += Number(r.jumlah_order_completed) || 0
+        const gross = (Number(r.omzet) || 0) + promo
+        const pesanan = Number(r.jumlah_order_completed) || 0
+        for (const v of [kanal(k), sel(k, r.outlet_id)]) {
+          v.gross += gross
+          v.promo += promo
+          v.komisi += komisi
+          v.orderCount += pesanan
+        }
+        if (!namaOutlet.has(r.outlet_id) && r.outlet_name) namaOutlet.set(r.outlet_id, r.outlet_name)
         tambahOutlet(r.outlet_id, k, promo + komisi)
       })
     ;(hasil.biayaXenditRows ?? []).forEach(b => {
       const biaya = Number(b.biaya) || 0
       kanal(KUNCI_WEBSITE).biayaBayar += biaya
+      sel(KUNCI_WEBSITE, b.outlet_id).biayaBayar += biaya
       tambahOutlet(b.outlet_id, KUNCI_WEBSITE, biaya)
     })
 
     const channels = [...perKanal.entries()]
-      .map(([key, v]) => ({ key, label: getSourceLabel(key), ...v, total: v.promo + v.komisi + v.biayaBayar }))
+      .map(([key, v]) => ({
+        key,
+        label: getSourceLabel(key),
+        ...v,
+        total: v.promo + v.komisi + v.biayaBayar,
+        outlets: [...(kanalOutlet.get(key) ?? new Map()).entries()]
+          .map(([id, o]) => ({
+            id,
+            name: namaOutlet.get(id) ?? (id === 'ss-online' ? 'SS ONLINE' : 'Outlet Tidak Dikenal'),
+            ...o,
+            total: o.promo + o.komisi + o.biayaBayar,
+          }))
+          .sort((a, b) => b.total - a.total || b.gross - a.gross),
+      }))
       .filter(c => Math.abs(c.total) >= 0.5)
       .sort((a, b) => b.total - a.total)
 

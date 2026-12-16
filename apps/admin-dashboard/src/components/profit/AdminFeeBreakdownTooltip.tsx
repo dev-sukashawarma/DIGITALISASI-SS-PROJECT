@@ -34,7 +34,8 @@ interface PlatformMeta {
   formula: string;
 }
 
-const PLATFORM_DETAILS: Record<SupportedPlatform, PlatformMeta> = {
+// Diekspor: dipakai juga oleh rincian per aplikasi di AdminFeeBreakdownModal (Laba Rugi).
+export const PLATFORM_DETAILS: Record<SupportedPlatform, PlatformMeta> = {
   gofood: {
     id: 'gofood',
     label: 'GoFood',

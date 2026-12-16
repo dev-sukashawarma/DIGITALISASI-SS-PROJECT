@@ -7,9 +7,9 @@ tangan — jalankan ulang `python scripts/changelog/bangkitkan_changelog.py`.
 Konteks & keputusan di balik perubahan besar ada di [docs/sesi/](docs/sesi/README.md),
 desain di `docs/superpowers/specs/`, keputusan arsitektur di `docs/adr/`.
 
-Total 4323 perubahan.
+Total 4338 perubahan.
 
-## Desember 2026 (148)
+## Desember 2026 (163)
 
 ### admin-dashboard
 
@@ -67,6 +67,8 @@ Total 4323 perubahan.
 
 ### db
 
+- 16 · **Perbaikan** — finalisasi slip payroll & bayar cicilan kasbon atomik (`6217b4c4c`)
+- 16 · **Perbaikan** — kunci peran target di fungsi edge akun & tabel shift_roster (`14495919a`)
 - 15 · **Baru** — HPP mitra = HPP pusat mulai 1 Des 2026 (`010332206`)
 - 15 · **Performa** — RLS mutasi antar-outlet dihitung sekali per query (`79aafde66`)
 - 15 · **Baru** — RPC get_daily_outlet_bonus_detail_multi untuk bonus harian semua outlet sekali panggil (`082e6a19d`)
@@ -106,6 +108,22 @@ Total 4323 perubahan.
 - 03 · **Baru** — halaman Siklus & Audit Bahan end-to-end (4 lensa, PDF/CSV) & rapikan format PDF opname HQ (`87d8de1ba`)
 - 03 · **Baru** — filter waktu riwayat opname, analisa selisih HQ, export PDF & mutasi bulanan HQ (`9056dac2b`)
 
+### HR
+
+- 16 · **Perbaikan** — sinkronkan biayaXendit & ReportsView dengan admin-dashboard (paritas Rangkuman Penjualan) (`3e13dcd3d`)
+- 16 · **Perbaikan** — impor massal karyawan tak menimpa orang/slip yang salah (`3bb755b8f`)
+- 16 · **Perbaikan** — payroll atomik, bonus manual, paginasi, kunci WAHA, CSV gaji (`26b20d2bd`)
+- 16 · **Performa** — cangkang tak menunggu getSession, loading.tsx, bundle & realtime lebih ringan (`0ee41abfc`)
+- 16 · **Perbaikan** — tutup lubang akses akun, payroll tertimpa, roster & EOM palsu (`9d4996c56`)
+- 11 · **Baru** — grup Akbar Capital & Barmen di bawah Operasional Outlet dengan garis pemisah (`70d0788f6`)
+- 11 · **Baru** — navbar & halaman per PT — Akbar Capital dan Barmen (`fb6f5ae98`)
+- 11 · **Baru** — payroll per PT — nama PT di slip, daftar PT dari entitas, ekspor per PT (`994454a7a`)
+- 11 · **Baru** — PT pemberi kerja di form, tabel, filter & impor karyawan (`f82d127c6`)
+- 11 · **Baru** — menu & aksi gaji hanya untuk pemegang izin gaji (`f3c616f89`)
+- 11 · **Baru** — master entitas di klien, alokasi payroll jadi sisi-baca (`cfe811ca7`)
+- 04 · **Perbaikan** — tampilkan outlet Persiapan (pending) pada penugasan kru & akses absen (`f7b9fdb29`)
+- 01 · **Baru** — pisahkan kolom Gapok, Gaji Rutin, dan Sales Bonus di Rekap Beban Gaji per PT (`b8c5dcada`)
+
 ### finance
 
 - 15 · **Perbaikan** — sinkronkan ringkasanPayrollHr dengan admin-dashboard (abaikan slip draft kosong) (`fae691041`)
@@ -130,16 +148,15 @@ Total 4323 perubahan.
 - 04 · **Baru** — alat MCP gaji_per_outlet (agregat per outlet, izin owner) (`12ceda552`)
 - 04 · **Baru** — alat MCP stok_waste_periode & mitra_management_fee untuk P&L bulanan (`0898c9891`)
 
-### HR
+### manager
 
-- 11 · **Baru** — grup Akbar Capital & Barmen di bawah Operasional Outlet dengan garis pemisah (`70d0788f6`)
-- 11 · **Baru** — navbar & halaman per PT — Akbar Capital dan Barmen (`fb6f5ae98`)
-- 11 · **Baru** — payroll per PT — nama PT di slip, daftar PT dari entitas, ekspor per PT (`994454a7a`)
-- 11 · **Baru** — PT pemberi kerja di form, tabel, filter & impor karyawan (`f82d127c6`)
-- 11 · **Baru** — menu & aksi gaji hanya untuk pemegang izin gaji (`f3c616f89`)
-- 11 · **Baru** — master entitas di klien, alokasi payroll jadi sisi-baca (`cfe811ca7`)
-- 04 · **Perbaikan** — tampilkan outlet Persiapan (pending) pada penugasan kru & akses absen (`f7b9fdb29`)
-- 01 · **Baru** — pisahkan kolom Gapok, Gaji Rutin, dan Sales Bonus di Rekap Beban Gaji per PT (`b8c5dcada`)
+- 16 · **Perbaikan** — CI menjalankan tes HR & manager; catatan sesi bug hunt manager (`b0599a7b1`)
+- 16 · **Baru** — Resep & HPP hanya baca (`521212f70`)
+- 16 · **Perbaikan** — omzet SS Online di Beranda, subsidi platform, markup outlet mitra tutup, Buku Kas (`1c118876b`)
+- 16 · **Perbaikan** — Laba Rugi sama dengan admin — biaya Xendit, gaji HR, retry bonus crew, tes paritas (`40d74f54d`)
+- 16 · **Perbaikan** — persetujuan bypass/void & sidak wajib cek peran, outlet, dan pemohon (`1119c5263`)
+- 15 · **Perbaikan** — abaikan slip draft kosong di ringkasan payroll HR (`fbcb687ef`)
+- 15 · **Performa** — bonus harian payroll lewat 1 RPC multi + memo bulan yang sudah lewat (`50f5eb7a4`)
 
 ### pos-kasir
 
@@ -196,9 +213,10 @@ Total 4323 perubahan.
 - 04 · **Baru** — fase 3 arsipkan halaman import e-commerce & kunci endpoint 410 Gone (`da71f9d91`)
 - 01 · **Baru** — implementasi penutupan permanen SS Online Fase 1 & 2 (efektif 1 Des 2026) (`8f3e9248c`)
 
-### manager
+### sukashawarma
 
-- 15 · **Performa** — bonus harian payroll lewat 1 RPC multi + memo bulan yang sudah lewat (`50f5eb7a4`)
+- 16 · **Perbaikan** — perbarui email footer ke sukaprofitberkah@sukashawarma.com (`9ef8ebbcb`)
+- 16 · **Perbaikan** — perbarui nomor telepon ke 0251 8579146 (`e3212668d`)
 
 ### mcp-connector
 

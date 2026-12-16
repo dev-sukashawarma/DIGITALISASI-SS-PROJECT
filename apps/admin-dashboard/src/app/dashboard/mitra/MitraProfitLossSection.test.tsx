@@ -251,3 +251,27 @@ describe('MitraProfitLossSection — rincian harian ala settlement', () => {
     expect(blok.queryByRole('button', { name: /Lihat per hari/ })).toBeNull()
   })
 })
+
+describe('MitraProfitLossSection — fee manajemen saat rugi', () => {
+  it('menampilkan fee manajemen Rp 0 dengan keterangan belum untung (bukan BEP 100%) saat rugi', () => {
+    const base = buatPnl()
+    tampilkan(buatPnl({
+      profitSharingPct: 100,
+      summary: {
+        ...base.summary,
+        isBep: false,
+        managementFeePct: 0,
+        managementFeeAmount: 0,
+        netProfit: -500_000,
+        mitraShare: 0,
+      },
+    }))
+    expect(screen.getByText(/Fee manajemen Rp 0 — outlet belum untung/)).toBeInTheDocument()
+    expect(screen.queryByText(/Bebas fee manajemen — sudah BEP 100%/)).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Lihat rincian bagi hasil/ }))
+    const modal = within(screen.getByRole('dialog'))
+    expect(modal.getByText(/tidak dipotong saat rugi/)).toBeInTheDocument()
+    expect(modal.queryByText(/Bebas Fee BEP 100%/)).toBeNull()
+  })
+})

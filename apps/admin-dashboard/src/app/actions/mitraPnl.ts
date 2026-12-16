@@ -8,7 +8,7 @@ import { TEST_OUTLET_ID, isExcludedOutlet } from '@/lib/outletFilters'
 import { fetchAllPages } from '@/lib/fetchAllPages'
 import { adalahJointExpenseDisembunyikan, adalahHppKolMarcomDisembunyikan, adalahOpexCabangNolOktober2026 } from '@/lib/pengeluaran/jointExpense'
 import { cleanItemName } from '@/lib/order-item-name'
-import { resolveMitraPolicy, calculateMitraBepStatus } from '@/lib/mitraPolicy'
+import { resolveMitraPolicy, calculateMitraBepStatus, hitungFeeManajemenOutlet } from '@/lib/mitraPolicy'
 import { getMitraClosingMonth, isClosingBerlaku, rencanaPeriodeClosing } from './mitraPnlClosingData'
 import { gabungkanPnlMitra } from '@/lib/mitraPnlGabung'
 import {
@@ -1344,14 +1344,19 @@ async function hitungPnlMitra(
     const waste = outletWasteMap.get(oid) || 0
 
     const closing = closingAktif ? closingOf(oid) : undefined
+    const labaSebelumFee = fin.gross - fin.deductions - fin.cogs - opex - waste
     let mgmtFee = 0
     if (closing) {
       mgmtFee = Math.round(closing.totals.managementFeeAmount)
-    } else if (policy.managementFeePct > 0) {
-      mgmtFee = Math.round((fin.gross * policy.managementFeePct) / 100)
+    } else {
+      mgmtFee = hitungFeeManajemenOutlet({
+        grossRevenue: fin.gross,
+        managementFeePct: policy.managementFeePct,
+        labaSebelumFee,
+      })
     }
 
-    let outletNetProfit = fin.gross - fin.deductions - fin.cogs - opex - waste - mgmtFee
+    let outletNetProfit = labaSebelumFee - mgmtFee
     let outletMitraShare = sharingActive && outletNetProfit > 0
       ? Math.round((outletNetProfit * policy.profitSharingPct) / 100)
       : 0
@@ -1377,7 +1382,7 @@ async function hitungPnlMitra(
     if (targetOutletIds.length === 1) {
       singlePolicyStatus = sharingActive ? policy.statusLabel : 'Bagi Hasil Nonaktif'
       singleIsBep = policy.isBep
-      singleManagementFeePct = policy.managementFeePct
+      singleManagementFeePct = mgmtFee > 0 ? policy.managementFeePct : 0
       singleProfitSharingPct = sharingActive ? policy.profitSharingPct : 0
       singleSharingActive = sharingActive
       if (closing && closingPenuh) {

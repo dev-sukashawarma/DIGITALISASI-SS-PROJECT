@@ -144,3 +144,50 @@ describe('calculateMitraBepStatus', () => {
     expect(bepInfo.isBep).toBe(true)
   })
 })
+
+import { hitungFeeManajemenOutlet } from './mitraPolicy'
+
+describe('hitungFeeManajemenOutlet', () => {
+  it('memotong fee penuh bila outlet masih untung setelah dipotong fee', () => {
+    expect(hitungFeeManajemenOutlet({
+      grossRevenue: 22_014_506,
+      managementFeePct: 5,
+      labaSebelumFee: 5_000_000,
+    })).toBe(1_100_725)
+  })
+
+  it('mengembalikan 0 bila outlet sudah rugi atau impas sebelum fee', () => {
+    expect(hitungFeeManajemenOutlet({
+      grossRevenue: 22_014_506,
+      managementFeePct: 5,
+      labaSebelumFee: -500_000,
+    })).toBe(0)
+    expect(hitungFeeManajemenOutlet({
+      grossRevenue: 22_014_506,
+      managementFeePct: 5,
+      labaSebelumFee: 0,
+    })).toBe(0)
+  })
+
+  it('mengembalikan 0 bila untung tipis dan akan berubah jadi rugi kalau dipotong fee', () => {
+    // Contoh Condet: laba sebelum fee Rp 600 rb, fee 5% = Rp 1.100.725 → kalau dipotong jadi minus.
+    expect(hitungFeeManajemenOutlet({
+      grossRevenue: 22_014_506,
+      managementFeePct: 5,
+      labaSebelumFee: 600_000,
+    })).toBe(0)
+  })
+
+  it('mengembalikan 0 bila tarif fee 0% atau omzet 0', () => {
+    expect(hitungFeeManajemenOutlet({
+      grossRevenue: 22_014_506,
+      managementFeePct: 0,
+      labaSebelumFee: 5_000_000,
+    })).toBe(0)
+    expect(hitungFeeManajemenOutlet({
+      grossRevenue: 0,
+      managementFeePct: 5,
+      labaSebelumFee: 5_000_000,
+    })).toBe(0)
+  })
+})

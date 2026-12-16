@@ -160,3 +160,22 @@ export function calculateMitraBepStatus(
 
   return { isBep, profitMitraSebelumnya, modalInvestasi }
 }
+
+/**
+ * Menghitung nominal management fee outlet untuk Laporan Laba Rugi Mitra.
+ * Bila outlet sudah rugi sebelum fee (labaSebelumFee <= 0), atau akan berubah
+ * menjadi rugi bila dipotong fee (labaSebelumFee - fee < 0), fee dibuat Rp 0
+ * supaya mitra tidak merasa tetap dipotong saat sedang rugi.
+ */
+export function hitungFeeManajemenOutlet(params: {
+  grossRevenue: number
+  managementFeePct: number
+  labaSebelumFee: number
+}): number {
+  const { grossRevenue, managementFeePct, labaSebelumFee } = params
+  if (managementFeePct <= 0 || grossRevenue <= 0) return 0
+  const feeKandidat = Math.round((grossRevenue * managementFeePct) / 100)
+  if (feeKandidat <= 0) return 0
+  if (labaSebelumFee <= 0 || labaSebelumFee - feeKandidat < 0) return 0
+  return feeKandidat
+}

@@ -517,6 +517,10 @@ export function MitraProfitLossSection({
                   <div className="text-xs text-emerald-300 font-normal mt-1">
                     Bebas fee manajemen — sudah BEP 100%
                   </div>
+                ) : isDeficit ? (
+                  <div className="text-xs text-slate-300 font-normal mt-1">
+                    Fee manajemen Rp 0 — outlet belum untung
+                  </div>
                 ) : null}
                 <span className="mt-2 inline-flex items-center gap-1 text-white/70 text-xs font-semibold bg-white/10 px-2 py-0.5 rounded-full">
                   Rincian <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
@@ -986,12 +990,21 @@ export function MitraProfitLossSection({
                         </span>
                         <span className="text-amber-700 font-semibold">-{formatRp(summary.managementFeeAmount || 0)}</span>
                       </div>
-                    ) : (
+                    ) : summary.isBep ? (
                       <div className="flex justify-between py-1.5 px-2 border-b border-dashed border-emerald-200 bg-emerald-50/50 rounded-lg">
                         <span className="text-emerald-800 font-medium">
-                          6. Management Fee Pusat (0% - Bebas Fee BEP 100%)
+                          6. Management Fee Pusat (0% — Bebas Fee BEP 100%)
                         </span>
                         <span className="text-emerald-700 font-semibold">Rp 0</span>
+                      </div>
+                    ) : (
+                      <div className="flex justify-between py-1.5 px-2 border-b border-dashed border-slate-200 bg-slate-50 rounded-lg">
+                        <span className="text-slate-700 font-medium">
+                          {isDeficit
+                            ? '6. Management Fee Pusat (0% — tidak dipotong saat rugi)'
+                            : '6. Management Fee Pusat (0% — tidak dipotong periode ini)'}
+                        </span>
+                        <span className="text-slate-700 font-semibold">Rp 0</span>
                       </div>
                     )}
                   </div>

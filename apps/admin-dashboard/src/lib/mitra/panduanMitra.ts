@@ -81,7 +81,7 @@ export const ISTILAH: Record<IdIstilah, Istilah> = {
   'fee-manajemen': {
     id: 'fee-manajemen', nama: 'Fee Manajemen Pusat', namaLain: 'Management Fee',
     artiSingkat: 'Biaya pengelolaan pusat, persen dari omzet, hanya selama outlet belum balik modal.',
-    penjelasan: 'Selama outlet belum mencapai BEP, pusat memotong fee sesuai tarif di kontrak kemitraan (umumnya 3% dari omzet). Setelah BEP tercapai, fee tidak dipotong lagi. Pada bulan tertentu fee bisa dibebaskan oleh manajemen.',
+    penjelasan: 'Selama outlet belum mencapai BEP, pusat memotong fee sesuai tarif di kontrak kemitraan (umumnya 3% dari omzet). Bila outlet sedang rugi (atau akan jadi rugi setelah dipotong fee), fee manajemen tidak dipotong (Rp 0). Setelah BEP tercapai, fee tidak dipotong lagi.',
   },
   'bagi-hasil': {
     id: 'bagi-hasil', nama: 'Bagian Anda (Bagi Hasil)', namaLain: 'Profit Sharing',

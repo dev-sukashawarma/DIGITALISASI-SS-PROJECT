@@ -20,6 +20,21 @@ const KETERANGAN_KANAL: Record<string, string> = {
   shopee_shop: 'Voucher penjual + komisi & biaya layanan Shopee.',
 }
 
+// Baris penjelasan file asli → angka Laba Rugi tempat nilainya masuk.
+// Unggahan settlement (lib/platformSettlement/*) hanya menyimpan omzet, promo_merchant,
+// dan commission per outlet per hari, jadi nilai per kolom file TIDAK tersimpan:
+// beberapa kolom tergabung dalam satu angka. Bawaan mengikuti jenis baris;
+// pengecualian di bawah.
+type MasukKe = 'promo' | 'komisi' | 'tidak_dihitung' | 'belum_dihitung' | 'aturan'
+const MASUK_KE_KHUSUS: Record<string, MasukKe> = {
+  // shopeefood.ts sengaja mengabaikan sheet "Adjustment".
+  'Penyesuaian Saldo / Komplain Pelanggan': 'belum_dihitung',
+  // Penyaring baris yang dihitung, bukan nilai potongan.
+  'Status Transferred': 'aturan',
+}
+const masukKe = (p: { title: string; type: 'deduction' | 'commission' | 'subsidy' }): MasukKe =>
+  MASUK_KE_KHUSUS[p.title] ?? (p.type === 'deduction' ? 'promo' : p.type === 'commission' ? 'komisi' : 'tidak_dihitung')
+
 const LABEL_JENIS: Record<'deduction' | 'commission' | 'subsidy', { teks: string; kelas: string }> = {
   deduction: { teks: 'Beban Toko', kelas: 'bg-rose-50 text-rose-700 border-rose-200' },
   commission: { teks: 'Beban Platform', kelas: 'bg-amber-50 text-amber-800 border-amber-200' },
@@ -130,19 +145,47 @@ function RincianKanal({ ch }: { ch: AdminFeeChannelItem }) {
             <p className="text-[10.5px] font-bold text-suka-gray-500 uppercase tracking-wider">
               Isi potongan di file {meta.label} <span className="normal-case font-semibold text-suka-gray-400">· {meta.fileName}</span>
             </p>
-            {meta.potonganList.map((p) => (
-              <div key={p.title} className="text-[11px] leading-snug">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-suka-brown">{p.title}</span>
-                  <span className={`text-[9.5px] font-bold px-1.5 py-0.5 rounded-md border whitespace-nowrap ${LABEL_JENIS[p.type].kelas}`}>
-                    {LABEL_JENIS[p.type].teks}
-                  </span>
+            <p className="text-[10.5px] text-suka-gray-400 leading-snug">
+              Angka dari file settlement yang sudah diunggah.{' '}
+              {ch.key === 'tiktok'
+                ? 'Hari yang filenya belum diunggah: promo & komisi Rp 0.'
+                : 'Hari yang filenya belum diunggah memakai diskon tercatat di kasir, dan komisinya Rp 0.'}
+            </p>
+            {meta.potonganList.map((p) => {
+              const ke = masukKe(p)
+              const nilai = ke === 'promo' ? ch.promo : ke === 'komisi' ? ch.komisi : null
+              // Kolom lain yang tergabung dalam angka yang sama.
+              const temanGabung = nilai === null ? [] : meta.potonganList.filter((q) => q.title !== p.title && masukKe(q) === ke).map((q) => q.title)
+              return (
+                <div key={p.title} className="text-[11px] leading-snug">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="font-bold text-suka-brown">{p.title}</span>
+                      <span className={`ml-1.5 text-[9.5px] font-bold px-1.5 py-0.5 rounded-md border whitespace-nowrap ${LABEL_JENIS[p.type].kelas}`}>
+                        {LABEL_JENIS[p.type].teks}
+                      </span>
+                    </div>
+                    <div className="text-right shrink-0">
+                      {nilai !== null ? (
+                        <span className="font-black text-rose-600 tabular-nums whitespace-nowrap">{minus(nilai)}</span>
+                      ) : (
+                        <span className="text-[10.5px] font-semibold text-suka-gray-400 whitespace-nowrap">
+                          {ke === 'belum_dihitung' ? 'belum dihitung sistem' : ke === 'aturan' ? 'aturan baris, bukan potongan' : 'bukan beban toko · tidak dihitung'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {temanGabung.length > 0 && (
+                    <p className="text-[10px] font-semibold text-amber-700">
+                      digabung dengan {temanGabung.join(' + ')} (angka {ke === 'promo' ? 'Promo' : 'Komisi'} yang sama)
+                    </p>
+                  )}
+                  <p className="text-suka-gray-500">
+                    <span className="font-mono text-[10px] text-suka-gray-600">{p.colName}</span> — {p.desc}
+                  </p>
                 </div>
-                <p className="text-suka-gray-500">
-                  <span className="font-mono text-[10px] text-suka-gray-600">{p.colName}</span> — {p.desc}
-                </p>
-              </div>
-            ))}
+              )
+            })}
             <div className="flex items-start gap-1.5 pt-2 border-t border-suka-gray-100 text-[10.5px] text-suka-brown">
               <Calculator className="w-3.5 h-3.5 shrink-0 mt-0.5 text-purple-600" />
               <span className="font-mono font-semibold">{meta.formula}</span>

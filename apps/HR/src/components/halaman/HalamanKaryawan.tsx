@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useMemo } from 'react'
+import dynamic from 'next/dynamic'
 import { bisaDitugaskan } from '@/lib/outletPenugasan'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -12,13 +13,7 @@ import { useStaffMutations } from '@/hooks/useStaffMutations'
 import { useOutlets } from '@/hooks/useOutlets'
 import { StaffFilters } from '@/components/modules/StaffFilters'
 import { StaffTable } from '@/components/modules/StaffTable'
-import { StaffAuditLogView } from '@/components/modules/StaffAuditLogView'
-import { DeactivateStaffModal } from '@/components/modules/DeactivateStaffModal'
-import { MutateOutletModal } from '@/components/modules/MutateOutletModal'
-import { AMOutletRotationModal } from '@/components/modules/AMOutletRotationModal'
-import { StaffForm } from '@/components/modules/StaffForm'
 import { ResetPasswordDialog } from '@/components/modules/ResetPasswordDialog'
-import { BulkImportStaffModal } from '@/components/modules/BulkImportStaffModal'
 import { filterStaff } from '@/lib/filterStaff'
 import { isRendyOrDeveloperStaff, KANTOR_PUSAT_ID } from '@/lib/staffFilters'
 import { exportCsv } from '@/lib/exportCsv'
@@ -26,6 +21,15 @@ import { useRole } from '@/components/layout/RoleContext'
 import { useEntitas } from '@/hooks/useEntitas'
 import { saringPerPt, ENTITAS_SPB_KODE } from '@/lib/entitas'
 import type { StaffRow, StaffFilterValues, StaffFormValues, StaffStatus, StaffSortKey } from '@/lib/types'
+
+// Modal & tab besar (StaffForm 1,2rb baris, impor massal membawa xlsx+papaparse, dst.) hanya
+// dirender saat dibuka — muat terpisah supaya tidak membebani bundle awal halaman karyawan.
+const StaffAuditLogView = dynamic(() => import('@/components/modules/StaffAuditLogView').then((m) => m.StaffAuditLogView))
+const DeactivateStaffModal = dynamic(() => import('@/components/modules/DeactivateStaffModal').then((m) => m.DeactivateStaffModal))
+const MutateOutletModal = dynamic(() => import('@/components/modules/MutateOutletModal').then((m) => m.MutateOutletModal))
+const AMOutletRotationModal = dynamic(() => import('@/components/modules/AMOutletRotationModal').then((m) => m.AMOutletRotationModal))
+const StaffForm = dynamic(() => import('@/components/modules/StaffForm').then((m) => m.StaffForm))
+const BulkImportStaffModal = dynamic(() => import('@/components/modules/BulkImportStaffModal').then((m) => m.BulkImportStaffModal))
 
 /**
  * Database karyawan satu PT pemberi kerja. `/staff` = PT Suka Profit Berkah (SPB);

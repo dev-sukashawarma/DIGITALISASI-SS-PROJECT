@@ -1,11 +1,21 @@
 'use client'
 
-import React, { createContext, useContext, useState, useEffect } from 'react'
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react'
 import { useAuth } from '@suka/auth'
 import { createClient } from '@/lib/supabase'
 import { punyaIzinGaji } from '@/lib/izinGaji'
 
 type Role = 'ADMIN_HR' | 'OWNER' | 'ADMIN' | 'DEVELOPER'
+const PERAN_HR: Role[] = ['OWNER', 'ADMIN', 'ADMIN_HR', 'DEVELOPER']
+
+function keLaluPortal() {
+  const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com'
+  let url = portalUrl
+  if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
+    url = 'http://localhost:3010'
+  }
+  window.location.href = url
+}
 
 interface RoleContextType {
   role: Role
@@ -21,8 +31,20 @@ const RoleContext = createContext<RoleContextType | undefined>(undefined)
 
 export function RoleProvider({ children }: { children: React.ReactNode }) {
   const { outletStaff, loading } = useAuth()
-  const [role, setRole] = useState<Role | null>(null)
-  const [outletId, setOutletId] = useState<string | null>(null)
+  // Peran dihitung langsung dari outletStaff (sudah terisi dari initialStaff yang
+  // diambil layout server) — dulu menunggu getSession() + useEffect dulu, sehingga
+  // seluruh cangkang & query halaman baru mulai setelah beberapa render/round-trip.
+  const role = useMemo<Role | null>(() => {
+    if (!outletStaff?.role) return null
+    if (outletStaff.status && outletStaff.status !== 'active') return null
+    const mapped = outletStaff.role.toUpperCase() as Role
+    return PERAN_HR.includes(mapped) ? mapped : null
+  }, [outletStaff?.role, outletStaff?.status])
+  const outletId = outletStaff?.outlet_id ?? null
+  // Server & render pertama klien sama-sama spinner (tanpa risiko hydration mismatch);
+  // langsung setelah hydrate, cangkang dirender tanpa menunggu getSession().
+  const [terpasang, setTerpasang] = useState(false)
+  useEffect(() => setTerpasang(true), [])
   const [bolehLihatGaji, setBolehLihatGaji] = useState(false)
   const [izinGajiSiap, setIzinGajiSiap] = useState(false)
 
@@ -53,33 +75,11 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (loading) return
+    // Profil tidak ada, peran bukan HR, atau akun nonaktif → kembali ke Portal.
+    if (outletStaff === null || (outletStaff?.role && !role)) keLaluPortal()
+  }, [outletStaff, loading, role])
 
-    if (outletStaff?.role) {
-      const mappedRole = outletStaff.role.toUpperCase() as Role
-      if (['OWNER', 'ADMIN', 'ADMIN_HR', 'DEVELOPER'].includes(mappedRole)) {
-        setRole(mappedRole)
-        setOutletId(outletStaff.outlet_id ?? null)
-      } else {
-        // Redirect to Portal if the role is not allowed in HR App
-        const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com'
-        let url = portalUrl
-        if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
-          url = 'http://localhost:3010'
-        }
-        window.location.href = url
-      }
-    } else if (outletStaff === null) {
-      // Redirect to Portal if no staff profile is found
-      const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com'
-      let url = portalUrl
-      if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
-        url = 'http://localhost:3010'
-      }
-      window.location.href = url
-    }
-  }, [outletStaff, loading])
-
-  if (loading || !role) {
+  if (!terpasang || !role) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-[#FDF9F3]">
         <div className="flex flex-col items-center gap-3">

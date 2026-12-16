@@ -16,7 +16,6 @@ import {
   UserCheck,
   X,
 } from 'lucide-react'
-import * as XLSX from 'xlsx'
 import { Select } from '@/components/ui/Select'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { todayWib } from '@/lib/dateIso'
@@ -257,8 +256,10 @@ export function DailyOutletBonusView({
   }, [filteredDailyRows])
 
   // Export to Excel function
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (!filteredDailyRows || filteredDailyRows.length === 0) return
+    // xlsx (±400 KB) dimuat hanya saat ekspor, bukan di bundle awal /crew-bonus.
+    const XLSX = await import('xlsx')
 
     const exportData = filteredDailyRows.map((r) => {
       const crewNames = r.crew_list

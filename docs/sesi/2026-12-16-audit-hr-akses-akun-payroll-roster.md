@@ -19,8 +19,16 @@ Audit read-only 4 agen atas seluruh halaman `apps/HR` (performa + bug), lalu blo
 - Edge functions di-deploy via CLI (`--use-api`): admin-* v18, delete-staff v19, `verify_jwt` tetap true. Smoke: tanpa login → 401.
 - 1 baris roster lama di `attendance_logs` (15 Sep 2026, `hadir`, notes label shift) **sengaja dibiarkan** — bulan sudah closing.
 
+## Performa (lanjutan sesi yang sama)
+- `RoleProvider` tidak lagi menunggu `getSession()`: peran dihitung dari `initialStaff` layout server, cangkang tampil begitu hydrate (server tetap spinner → tanpa risiko hydration mismatch). Akun nonaktif kini diarahkan ke Portal. `AuthProvider` (@suka/auth, dipakai semua app) sengaja tidak diubah.
+- `src/app/loading.tsx` — kerangka halaman untuk semua rute (root layout dinamis karena cookie).
+- `/penjualan`: `initialRequest` server kini memuat `xenditFilter` → laporan awal tak dihitung 2×. **Bug yang sama ada di page admin-dashboard & finance** (belum disentuh).
+- Realtime `usePayroll` & `useStaff`: debounce (2 dtk / 1,5 dtk), channel unik `useId`, event slip periode lain diabaikan; `refetchInterval` 60 dtk `useStaff` dihapus.
+- Bundle: modal halaman karyawan via `next/dynamic`, `xlsx` di bonus harian via `await import`, `useStaff` di /crew-bonus hanya saat modal rotasi AM dibuka. Diukur dari `page_client-reference-manifest` build webpack: **/staff & /pt/*/karyawan 1.248 → 602 KB, /crew-bonus 1.060 → 636 KB**.
+- Emergency Backup: N+1 query kehadiran → satu query berpaginasi (`.range`) lalu dicocokkan di JS.
+
 ## Sisa (temuan audit, belum dikerjakan)
-- Performa: `AuthProvider`/`RoleProvider` selalu spinner dulu (SSR terbuang); tak ada `loading.tsx`; `/penjualan` memuat laporan 2× (kunci `xenditFilter`); realtime payroll refetch storm; `xlsx` & modal besar import statis; beranda 3 query `outlet_staff`.
+- Performa: beranda 3 query `outlet_staff` (`useStaff` + `useContracts('all')` + direktori); onboarding & payroll await berurutan; lencana sidebar menunggu direktori.
 - Bug: finalisasi payroll tidak atomik (kasbon bisa terpotong 2×); sinkron membuang `sales_bonus` manual; bulk import (cocok nama → timpa orang lain, default tulis payroll Jan 2026 FINAL/PAID, desimal ×100); semua jenis cuti memotong kuota tahunan (butuh keputusan owner); kartu "Kontrak segera habis" menghitung mantan karyawan; zona waktu UTC di banyak "hari ini"; batas 1.000 baris (rekap absensi payroll, `cash_advances`, onboarding); Bot HRD auto-eksekusi persetujuan.
 - Salinan `biayaXendit.ts` & `ReportsView` HR menyimpang dari admin (tes paritas gagal) dan CI tidak menjalankan tes HR.
 - Omzet Food Apps sejak 11 Des: gross pakai `total_amount` (sudah net promo POS) — kode bersama admin/finance/HR, perlu dicek terpisah.

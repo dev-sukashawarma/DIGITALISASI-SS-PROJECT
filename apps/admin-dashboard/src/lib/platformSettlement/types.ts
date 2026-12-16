@@ -36,6 +36,10 @@ export interface SettlementRow {
  * scraper SCRAPE DATA/settlement_pipeline.py). `penyesuaian_info` = Penyesuaian Saldo
  * bulan yang sudah closing (Sep–Nov 2026) yang sengaja TIDAK dimasukkan ke commission.
  * `flash_sale` hanya informasi (subsidi platform).
+ *
+ * TikTok Go: `komisi_kreator` + `pajak_wht` termasuk di `commission` (sisanya = biaya
+ * platform). `subsidi_platform` (Platform incentive) sudah di omzet, hanya informasi.
+ * GrabFood: `penyesuaian` = Adjustment/kompensasi, termasuk di `commission`.
  */
 export type KunciRincianPotongan =
   | 'voucher_makanan'
@@ -45,7 +49,10 @@ export type KunciRincianPotongan =
   | 'lainnya'
   | 'flash_sale'
   | 'penyesuaian'
-  | 'penyesuaian_info';
+  | 'penyesuaian_info'
+  | 'komisi_kreator'
+  | 'pajak_wht'
+  | 'subsidi_platform';
 export type RincianPotongan = Partial<Record<KunciRincianPotongan, number>>;
 
 /** Kunci yang menyusun `promoMerchant`. */

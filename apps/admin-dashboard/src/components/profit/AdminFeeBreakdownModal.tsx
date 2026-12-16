@@ -4,11 +4,12 @@ import React, { useState, useEffect, useMemo } from 'react'
 import { X, BadgePercent, Search, HelpCircle, ChevronDown, Calculator } from 'lucide-react'
 import { rupiah } from '@/lib/format'
 import { ChannelLogo } from './ChannelLogo'
-import { PLATFORM_DETAILS, type SupportedPlatform } from './AdminFeeBreakdownTooltip'
 import type { KunciRincianPotongan, RincianPotongan } from '@/lib/platformSettlement/types'
 
-// sales_source Laba Rugi → kunci penjelasan potongan file asli (komponen Rincian File Laporan POS).
-const PLATFORM_DARI_KANAL: Record<string, SupportedPlatform> = {
+type Platform = 'gofood' | 'grabfood' | 'shopeefood' | 'tiktokgo'
+
+// sales_source Laba Rugi → platform file settlement.
+const PLATFORM_DARI_KANAL: Record<string, Platform> = {
   gofood: 'gofood', grabfood: 'grabfood', shopeefood: 'shopeefood', tiktok: 'tiktokgo',
 }
 
@@ -21,31 +22,112 @@ const KETERANGAN_KANAL: Record<string, string> = {
   shopee_shop: 'Voucher penjual + komisi & biaya layanan Shopee.',
 }
 
-// Baris penjelasan file asli → angka Laba Rugi tempat nilainya masuk.
-// Unggahan settlement menyimpan promo_merchant & commission per outlet per hari; parser
-// yang sudah merinci (baru ShopeeFood) juga menyimpan `rincian_potongan` per kolom file.
-// Tanpa rincian, beberapa kolom tergabung dalam satu angka. Bawaan mengikuti jenis
-// baris; pengecualian di bawah.
-type MasukKe = 'promo' | 'komisi' | 'tidak_dihitung' | 'aturan'
-const MASUK_KE_KHUSUS: Record<string, MasukKe> = {
-  // Penyesuaian Saldo masuk ke angka Komisi (commission) sejak perbaikan scraper 16 Des 2026.
-  'Penyesuaian Saldo / Komplain Pelanggan': 'komisi',
-  // Penyaring baris yang dihitung, bukan nilai potongan.
-  'Status Transferred': 'aturan',
+/**
+ * Satu baris "isi potongan" file settlement. Nama kolom = header file asli yang dibaca
+ * scraper (SCRAPE DATA/settlement_pipeline.py); nilai dari `rincian_potongan`
+ * (lib/platformSettlement/types.ts) atau angka gabungan Promo/Komisi.
+ *   kunci        → jumlah kunci rincian
+ *   promo        → seluruh Promo saluran (platform dengan satu kolom promo)
+ *   sisa_komisi  → Komisi saluran dikurangi kunci komisi baris lain (komisi pokok)
+ *   aturan       → bukan angka
+ */
+interface BarisFile {
+  judul: string
+  kolom: string
+  ket: string
+  jenis: 'deduction' | 'commission' | 'subsidy'
+  nilai: { dari: 'kunci'; kunci: KunciRincianPotongan[] } | { dari: 'promo' } | { dari: 'sisa_komisi' } | { dari: 'aturan'; teks: string }
+  /** potong (bawaan) = beban merah; bertanda = bisa refund (+); info = tidak dihitung. */
+  tampil?: 'potong' | 'bertanda' | 'info'
+  status?: string
 }
-const JUDUL_PENYESUAIAN = 'Penyesuaian Saldo / Komplain Pelanggan'
-const masukKe = (p: { title: string; type: 'deduction' | 'commission' | 'subsidy' }): MasukKe =>
-  MASUK_KE_KHUSUS[p.title] ?? (p.type === 'deduction' ? 'promo' : p.type === 'commission' ? 'komisi' : 'tidak_dihitung')
+interface AturanFile {
+  label: string
+  file: string
+  baris: BarisFile[]
+  /** Kunci rincian yang sudah termasuk di Komisi (dikurangkan dari baris sisa_komisi). */
+  kunciKomisi: KunciRincianPotongan[]
+  /** Promo dirinci per kolom (sisanya ditampilkan sebagai "Promo tanpa rincian file"). */
+  promoTerinci?: boolean
+  rumus: string
+  hariKosong: string
+}
 
-// Baris penjelasan file → kunci `rincian_potongan` (lib/platformSettlement/types.ts).
-const KUNCI_KOLOM: Record<string, KunciRincianPotongan[]> = {
-  'shopeefood|Voucher Toko / Diskon Menu': ['voucher_makanan', 'voucher_deals', 'diskon_langsung'],
-  'shopeefood|Beban Gratis Ongkir Toko': ['voucher_ongkir'],
-  'shopeefood|Penyesuaian Saldo / Komplain Pelanggan': ['penyesuaian'],
-  'shopeefood|Subsidi Flash Sale Platform': ['flash_sale'],
+const ATURAN_FILE: Record<Platform, AturanFile> = {
+  shopeefood: {
+    label: 'ShopeeFood',
+    file: 'SUKA SHAWARMA KITCHEN_Settlements_*.xlsx',
+    kunciKomisi: ['penyesuaian'],
+    promoTerinci: true,
+    baris: [
+      { judul: 'Voucher Toko / Diskon Menu', kolom: 'Merchant Food Voucher Subsidy + Voucher Deals + Food Direct Discount', jenis: 'deduction',
+        ket: 'Voucher & diskon menu yang dibebankan ke restoran.', nilai: { dari: 'kunci', kunci: ['voucher_makanan', 'voucher_deals', 'diskon_langsung'] } },
+      { judul: 'Beban Gratis Ongkir Toko', kolom: 'Merchant Shipping Fee Voucher Subsidy', jenis: 'deduction',
+        ket: 'Subsidi gratis ongkir yang ditanggung restoran.', nilai: { dari: 'kunci', kunci: ['voucher_ongkir'] } },
+      { judul: 'Komisi Platform ShopeeFood', kolom: 'Commission', jenis: 'commission',
+        ket: 'Komisi ShopeeFood atas pesanan selesai.', nilai: { dari: 'sisa_komisi' } },
+      { judul: 'Penyesuaian Saldo / Komplain Pelanggan', kolom: 'Shopeefood_Adjustment_Details · Balance Adjustment Amount', jenis: 'deduction',
+        ket: 'Potongan saldo karena komplain/menu kurang (−) atau refund dari Shopee (+).', nilai: { dari: 'kunci', kunci: ['penyesuaian'] },
+        tampil: 'bertanda', status: 'sudah di angka Komisi' },
+      { judul: 'Subsidi Flash Sale Platform', kolom: 'Platform Flash Sale Subsidy', jenis: 'subsidy',
+        ket: 'Subsidi promo dari Shopee, bukan beban restoran.', nilai: { dari: 'kunci', kunci: ['flash_sale'] }, tampil: 'info', status: 'bukan beban toko' },
+    ],
+    rumus: 'Net Cair = Order Amount − Voucher Toko − Voucher Ongkir − Commission ± Penyesuaian Saldo',
+    hariKosong: 'Hari yang filenya belum ada memakai diskon tercatat di kasir, dan komisinya Rp 0.',
+  },
+  grabfood: {
+    label: 'GrabFood',
+    file: 'Transaction_Store_*.csv',
+    kunciKomisi: ['penyesuaian'],
+    baris: [
+      { judul: 'Diskon Promo Resto', kolom: 'Discount (Merchant-Funded)', jenis: 'deduction',
+        ket: 'Diskon promo yang ditanggung restoran.', nilai: { dari: 'promo' } },
+      { judul: 'Komisi Platform Grab', kolom: 'Order commission', jenis: 'commission',
+        ket: 'Komisi layanan GrabFood per pesanan.', nilai: { dari: 'sisa_komisi' } },
+      { judul: 'Penyesuaian / Kompensasi Grab', kolom: 'Category = Adjustment · Total', jenis: 'deduction',
+        ket: 'Potongan (−) atau kompensasi pesanan dari Grab (+).', nilai: { dari: 'kunci', kunci: ['penyesuaian'] },
+        tampil: 'bertanda', status: 'sudah di angka Komisi' },
+      { judul: 'Status Transferred', kolom: 'Status', jenis: 'subsidy',
+        ket: 'Hanya pesanan yang sudah dicairkan (Transferred) yang dihitung.', nilai: { dari: 'aturan', teks: 'aturan baris, bukan potongan' } },
+    ],
+    rumus: 'Total (cair) = Amount − Discount (Merchant-Funded) − Order commission ± Adjustment',
+    hariKosong: 'Hari yang filenya belum ada memakai diskon tercatat di kasir, dan komisinya Rp 0.',
+  },
+  gofood: {
+    label: 'GoFood',
+    file: 'GoBiz_Settlement_*.xlsx',
+    kunciKomisi: [],
+    baris: [
+      { judul: 'Diskon Promo Merchant', kolom: 'Promo contribution', jenis: 'deduction',
+        ket: 'Promo yang ditanggung restoran.', nilai: { dari: 'promo' } },
+      { judul: 'Komisi Platform Gojek', kolom: 'Commission fee', jenis: 'commission',
+        ket: 'Komisi GoFood per pesanan.', nilai: { dari: 'sisa_komisi' } },
+      { judul: 'Gopay promo', kolom: 'Gopay promo', jenis: 'deduction',
+        ket: 'Nilainya selalu sama dengan Promo contribution (kolom kembar), bukan subsidi tambahan.',
+        nilai: { dari: 'aturan', teks: 'sama dengan Promo · tidak dihitung dua kali' } },
+    ],
+    rumus: 'Net Amount = Amount − Promo contribution − Commission fee',
+    hariKosong: 'Hari yang filenya belum ada memakai diskon tercatat di kasir, dan komisinya Rp 0.',
+  },
+  tiktokgo: {
+    label: 'TikTok Go',
+    file: 'EarningsReports-OrderDetails-*.xlsx',
+    kunciKomisi: ['komisi_kreator', 'pajak_wht'],
+    baris: [
+      { judul: 'Biaya Platform TikTok', kolom: 'Total platform fees', jenis: 'commission',
+        ket: 'Biaya layanan TikTok dari Commission base.', nilai: { dari: 'sisa_komisi' } },
+      { judul: 'Komisi Afiliasi Kreator', kolom: 'Creator commission', jenis: 'commission',
+        ket: 'Komisi kreator bila voucher dibeli lewat konten kreator.', nilai: { dari: 'kunci', kunci: ['komisi_kreator'] } },
+      { judul: 'Pajak WHT', kolom: 'WHT amount', jenis: 'commission',
+        ket: 'Pajak penghasilan yang dipotong TikTok.', nilai: { dari: 'kunci', kunci: ['pajak_wht'] } },
+      { judul: 'Subsidi Voucher TikTok', kolom: 'Platform incentive', jenis: 'subsidy',
+        ket: 'Voucher dari TikTok: sudah termasuk di omzet dan dibayar penuh ke restoran.', nilai: { dari: 'kunci', kunci: ['subsidi_platform'] },
+        tampil: 'info', status: 'bukan beban toko' },
+    ],
+    rumus: 'Total settlement = Commission base − Platform fees − Creator commission − WHT',
+    hariKosong: 'Hari yang laporannya belum turun memakai perkiraan dari data pesanan portal.',
+  },
 }
-// Platform yang parsernya sudah merinci per kolom — selain ini selalu angka gabungan.
-const PLATFORM_BERINCIAN = new Set<SupportedPlatform>(['shopeefood'])
 
 const LABEL_JENIS: Record<'deduction' | 'commission' | 'subsidy', { teks: string; kelas: string }> = {
   deduction: { teks: 'Beban Toko', kelas: 'bg-rose-50 text-rose-700 border-rose-200' },
@@ -122,132 +204,94 @@ interface AdminFeeBreakdownModalProps {
 const pct = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0)
 const minus = (n: number) => (Math.abs(n) < 0.5 ? <span className="text-suka-gray-300">–</span> : `-${rupiah(n)}`)
 
-/** Isi baris saluran yang dibuka: komponen potongan (+ arti kolom file asli platform) dan rincian per outlet. */
+/** Isi baris saluran yang dibuka: isi potongan file asli platform dan rincian per outlet.
+ * Angka Promo/Komisi/Total saluran sudah ada di baris induknya, jadi tidak diulang. */
 function RincianKanal({ ch }: { ch: AdminFeeChannelItem }) {
-  const platform: SupportedPlatform | null = PLATFORM_DARI_KANAL[ch.key] ?? null
-  const meta = platform ? PLATFORM_DETAILS[platform] : null
-  const adaRincian = !!platform && PLATFORM_BERINCIAN.has(platform) && !!ch.rincian && Object.keys(ch.rincian).length > 0
-  // Bagian promo yang tidak tercakup kolom yang dikenali, supaya baris promo tetap berjumlah = Promo.
-  const sisaPromo = [
-    { label: 'Potongan lain di file', nilai: Number(ch.rincian?.lainnya) || 0, ket: 'Selisih Order Amount − Total yang tidak berasal dari kolom subsidi yang dikenali.' },
-    { label: 'Promo tanpa rincian file', nilai: ch.promo - (ch.promoTerinci ?? 0), ket: 'Hari yang filenya belum diunggah ulang atau belum ada: memakai diskon tercatat di kasir / angka gabungan.' },
-  ].filter((b) => Math.abs(b.nilai) >= 0.5)
-  // `penyesuaian` = bagian Komisi dari Penyesuaian Saldo; `penyesuaian_info` = bulan closing
-  // (Sep–Nov 2026) yang tidak dimasukkan ke Komisi.
-  const penyesuaian = Number(ch.rincian?.penyesuaian) || 0
-  const penyesuaianInfo = Number(ch.rincian?.penyesuaian_info) || 0
-  const setelahPromo = ch.gross - ch.promo
+  const platform = PLATFORM_DARI_KANAL[ch.key]
+  const aturan = platform ? ATURAN_FILE[platform] : null
+  const r = (k: KunciRincianPotongan) => Number(ch.rincian?.[k]) || 0
+  const jumlahKunci = (ks: KunciRincianPotongan[]) => ks.reduce((t, k) => t + r(k), 0)
+  // Sisa promo, supaya baris-baris promo tetap berjumlah = Promo saluran.
+  const sisaPromo = aturan?.promoTerinci
+    ? [
+        { label: 'Potongan lain di file', nilai: r('lainnya'), ket: 'Selisih Order Amount − Total yang tidak berasal dari kolom subsidi yang dikenali.' },
+        { label: 'Promo tanpa rincian file', nilai: ch.promo - (ch.promoTerinci ?? 0), ket: 'Hari yang file settlement-nya belum ada: memakai diskon tercatat di kasir.' },
+      ].filter((b) => Math.abs(b.nilai) >= 0.5)
+    : []
+  // Penyesuaian bulan closing (Sep–Nov 2026) yang sengaja tidak masuk Komisi.
+  const penyesuaianInfo = r('penyesuaian_info')
   const adaXendit = ch.biayaBayar >= 0.5
-  const komponen = [
-    { label: 'Promo / Diskon', nilai: ch.promo, ket: `${pct(ch.promo, ch.gross).toFixed(1)}% dari omzet kotor` },
-    { label: 'Komisi Aplikasi', nilai: ch.komisi, ket: `${pct(ch.komisi, setelahPromo).toFixed(1)}% dari penjualan setelah promo` },
-    ...(adaXendit ? [{ label: 'Biaya Xendit', nilai: ch.biayaBayar, ket: `${pct(ch.biayaBayar, ch.gross).toFixed(1)}% dari omzet kotor` }] : []),
-  ]
   const outlets = ch.outlets.filter((o) => Math.abs(o.total) >= 0.5 || o.gross >= 0.5)
-  // Satu outlet saja: tabel per outlet hanya mengulang angka komponen — tidak ditampilkan.
+  // Satu outlet saja: tabel per outlet hanya mengulang angka baris induk — tidak ditampilkan.
   const tampilPerOutlet = outlets.length > 1
+
+  const nilaiBaris = (b: BarisFile): number | null => {
+    switch (b.nilai.dari) {
+      case 'kunci': return jumlahKunci(b.nilai.kunci)
+      case 'promo': return ch.promo
+      case 'sisa_komisi': return ch.komisi - jumlahKunci(aturan?.kunciKomisi ?? [])
+      default: return null
+    }
+  }
 
   return (
     <div
-      className={`grid grid-cols-1 gap-4 items-start cursor-default ${tampilPerOutlet ? 'lg:grid-cols-5' : 'lg:grid-cols-2'}`}
+      className={`grid grid-cols-1 gap-4 items-start cursor-default ${tampilPerOutlet ? 'lg:grid-cols-5' : ''}`}
       onClick={(e) => e.stopPropagation()}
     >
-      {/* Komponen potongan. Tanpa panel per outlet, kedua kotaknya berdampingan (lg:contents). */}
-      <div className={tampilPerOutlet ? 'lg:col-span-2 space-y-3' : 'space-y-3 lg:contents'}>
-        <div className="bg-white rounded-2xl border border-purple-200/70 divide-y divide-suka-gray-100">
-          {komponen.map((k) => (
-            <div key={k.label} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-suka-brown">{k.label}</p>
-                <p className="text-[10.5px] text-suka-gray-400 font-medium">{k.ket}</p>
-              </div>
-              <span className="text-sm font-black text-rose-600 tabular-nums whitespace-nowrap">{minus(k.nilai)}</span>
-            </div>
-          ))}
-          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-purple-50/60 rounded-b-2xl">
-            <p className="text-xs font-black text-purple-800 uppercase tracking-wide">Total {ch.label}</p>
-            <span className="text-sm font-black text-purple-800 tabular-nums whitespace-nowrap">
-              {minus(ch.total)} <span className="text-[11px] font-bold">({pct(ch.total, ch.gross).toFixed(1)}%)</span>
-            </span>
-          </div>
-        </div>
-
-        {meta ? (
+      <div className={tampilPerOutlet ? 'lg:col-span-2' : ''}>
+        {aturan ? (
           <div className="bg-white rounded-2xl border border-suka-gray-200/80 p-3.5 space-y-2">
             <p className="text-[10.5px] font-bold text-suka-gray-500 uppercase tracking-wider">
-              Isi potongan di file {meta.label} <span className="normal-case font-semibold text-suka-gray-400">· {meta.fileName}</span>
+              Isi potongan di file {aturan.label} <span className="normal-case font-semibold text-suka-gray-400">· {aturan.file}</span>
             </p>
-            <p className="text-[10.5px] text-suka-gray-400 leading-snug">
-              Angka dari file settlement yang sudah diunggah.{' '}
-              {platform && PLATFORM_BERINCIAN.has(platform) && !adaRincian && 'Angka per kolom muncul setelah file periode ini diunggah ulang. '}
-              {ch.key === 'tiktok'
-                ? 'Hari yang filenya belum diunggah: promo & komisi Rp 0.'
-                : 'Hari yang filenya belum diunggah memakai diskon tercatat di kasir, dan komisinya Rp 0.'}
-            </p>
-            {meta.potonganList.map((p) => {
-              const ke = masukKe(p)
-              const kunci = adaRincian ? KUNCI_KOLOM[`${platform}|${p.title}`] : undefined
-              // Ada rincian per kolom: angka kolom itu sendiri. Tanpa rincian: angka gabungan.
-              // Komisi di DB sudah termasuk Penyesuaian Saldo → baris Komisi = komisi murni.
-              const nilai = kunci
-                ? kunci.reduce((t, k) => t + (Number(ch.rincian?.[k]) || 0), 0)
-                : ke === 'promo' ? ch.promo : ke === 'komisi' ? ch.komisi - (adaRincian ? penyesuaian : 0) : null
-              const nilaiInfo = !!kunci && ke !== 'promo' && ke !== 'komisi'
-              const barisPenyesuaian = adaRincian && p.title === JUDUL_PENYESUAIAN
-              // Kolom lain yang tergabung dalam angka yang sama.
-              const temanGabung = nilai === null || kunci || adaRincian
-                ? []
-                : meta.potonganList.filter((q) => q.title !== p.title && masukKe(q) === ke).map((q) => q.title)
+            <p className="text-[10.5px] text-suka-gray-400 leading-snug">{aturan.hariKosong}</p>
+            {aturan.baris.map((b) => {
+              const nilai = nilaiBaris(b)
+              const tampil = b.tampil ?? 'potong'
+              const adaPenyesuaianInfo = b.nilai.dari === 'kunci' && b.nilai.kunci.includes('penyesuaian') && Math.abs(penyesuaianInfo) >= 0.5
               return (
-                <div key={p.title} className="text-[11px] leading-snug">
+                <div key={b.judul} className="text-[11px] leading-snug">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <span className="font-bold text-suka-brown">{p.title}</span>
-                      <span className={`ml-1.5 text-[9.5px] font-bold px-1.5 py-0.5 rounded-md border whitespace-nowrap ${LABEL_JENIS[p.type].kelas}`}>
-                        {LABEL_JENIS[p.type].teks}
+                      <span className="font-bold text-suka-brown">{b.judul}</span>
+                      <span className={`ml-1.5 text-[9.5px] font-bold px-1.5 py-0.5 rounded-md border whitespace-nowrap ${LABEL_JENIS[b.jenis].kelas}`}>
+                        {LABEL_JENIS[b.jenis].teks}
                       </span>
                     </div>
                     <div className="text-right shrink-0">
-                      {barisPenyesuaian ? (
+                      {nilai === null ? (
+                        <span className="text-[10.5px] font-semibold text-suka-gray-400 whitespace-nowrap">
+                          {b.nilai.dari === 'aturan' ? b.nilai.teks : ''}
+                        </span>
+                      ) : (
                         <>
-                          <span className={`block font-black tabular-nums whitespace-nowrap ${penyesuaian < -0.5 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                            {penyesuaian < -0.5 ? `+${rupiah(-penyesuaian)}` : minus(penyesuaian)}
+                          <span className={`block font-black tabular-nums whitespace-nowrap ${
+                            tampil === 'info' ? 'text-suka-gray-500' : tampil === 'bertanda' && nilai < -0.5 ? 'text-emerald-600' : 'text-rose-600'
+                          }`}>
+                            {tampil === 'bertanda' && nilai < -0.5 ? `+${rupiah(-nilai)}` : minus(nilai)}
                           </span>
-                          <span className="block text-[10px] font-semibold text-suka-gray-400 whitespace-nowrap">
-                            {Math.abs(penyesuaian) >= 0.5 ? 'sudah di angka Komisi' : 'tidak ada'}
-                          </span>
-                          {Math.abs(penyesuaianInfo) >= 0.5 && (
+                          {b.status && Math.abs(nilai) >= 0.5 && (
+                            <span className="block text-[10px] font-semibold text-suka-gray-400 whitespace-nowrap">
+                              {tampil === 'info' ? `${b.status} · tidak dihitung` : b.status}
+                            </span>
+                          )}
+                          {adaPenyesuaianInfo && (
                             <span className="block text-[10px] font-semibold text-amber-700 whitespace-nowrap">
                               {penyesuaianInfo < 0 ? '+' : '-'}{rupiah(Math.abs(penyesuaianInfo))} bulan closing, tidak dihitung
                             </span>
                           )}
                         </>
-                      ) : nilaiInfo && nilai !== null ? (
-                        <>
-                          <span className="block font-black tabular-nums whitespace-nowrap text-suka-gray-500">{minus(nilai)}</span>
-                          <span className="block text-[10px] font-semibold text-suka-gray-400 whitespace-nowrap">tidak dihitung</span>
-                        </>
-                      ) : nilai !== null ? (
-                        <span className="font-black text-rose-600 tabular-nums whitespace-nowrap">{minus(nilai)}</span>
-                      ) : (
-                        <span className="text-[10.5px] font-semibold text-suka-gray-400 whitespace-nowrap">
-                          {ke === 'aturan' ? 'aturan baris, bukan potongan' : 'bukan beban toko · tidak dihitung'}
-                        </span>
                       )}
                     </div>
                   </div>
-                  {temanGabung.length > 0 && (
-                    <p className="text-[10px] font-semibold text-amber-700">
-                      digabung dengan {temanGabung.join(' + ')} (angka {ke === 'promo' ? 'Promo' : 'Komisi'} yang sama)
-                    </p>
-                  )}
                   <p className="text-suka-gray-500">
-                    <span className="font-mono text-[10px] text-suka-gray-600">{p.colName}</span> — {p.desc}
+                    <span className="font-mono text-[10px] text-suka-gray-600">{b.kolom}</span> — {b.ket}
                   </p>
                 </div>
               )
             })}
-            {adaRincian && sisaPromo.map((b) => (
+            {sisaPromo.map((b) => (
               <div key={b.label} className="text-[11px] leading-snug">
                 <div className="flex items-start justify-between gap-2">
                   <span className="font-bold text-suka-brown">{b.label}</span>
@@ -258,7 +302,7 @@ function RincianKanal({ ch }: { ch: AdminFeeChannelItem }) {
             ))}
             <div className="flex items-start gap-1.5 pt-2 border-t border-suka-gray-100 text-[10.5px] text-suka-brown">
               <Calculator className="w-3.5 h-3.5 shrink-0 mt-0.5 text-purple-600" />
-              <span className="font-mono font-semibold">{meta.formula}</span>
+              <span className="font-mono font-semibold">{aturan.rumus}</span>
             </div>
           </div>
         ) : KETERANGAN_KANAL[ch.key] ? (

@@ -13,5 +13,12 @@
 
     <style name="Theme.Suka.Utama" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/suka_cream</item>
+        <!--
+          Redesign v2: header terang di semua layar, jadi ikon status bar
+          gelap. Tanpa ini splash sistem, saat selesai, memasang ulang
+          tampilan status bar dari tema dasar (ikon putih) dan menimpa
+          enableEdgeToEdge di MainActivity.
+        -->
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

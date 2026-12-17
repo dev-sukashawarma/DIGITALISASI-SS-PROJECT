@@ -1,16 +1,42 @@
 import SwiftUI
 
-/// Padanan `ui/home/HomeScreen.kt` — tab Beranda.
+/// Jumlah rel kategori di bawah Menu Terlaris; sisanya ada di tab Menu.
+private let jumlahRelKategori = 3
+
+/// Batas kartu per rel kategori, supaya Beranda tetap ringan digulir.
+private let kartuPerRel = 8
+
+/// Sapaan untuk pelanggan yang belum masuk.
+let sapaanTamu = "Hai, Pencinta Shawarma!"
+
+/// "Hai, Rizky!" dari nama sesi (kata pertama, huruf depan kapital);
+/// tamu/nama kosong memakai `sapaanTamu`. Padanan `sapaanPelanggan` (HomeScreen.kt).
+func sapaanPelanggan(_ nama: String?) -> String {
+    guard let depan = nama?.split(whereSeparator: \.isWhitespace).first, !depan.isEmpty else {
+        return sapaanTamu
+    }
+    let kecil = depan.lowercased()
+    return "Hai, \(kecil.prefix(1).uppercased())\(kecil.dropFirst())!"
+}
+
+/// Padanan `ui/home/HomeScreen.kt` — tab Beranda (Redesign v2, Des 2026).
+///
+/// Urutan: kepala → spanduk info → kolom cari → hero (banner admin, atau
+/// kartu merek) → kategori bulat → Menu Terlaris → kartu Voucher → rel per
+/// kategori. Kategori dihitung dari `semuaItem`, BUKAN `vm.kategori` (yang
+/// ikut tersaring kata kunci pencarian di tab Menu).
 struct HomeView: View {
     let vm: CatalogViewModel
     var unreadCount = 0
+    var sapaan = sapaanTamu
     let onGantiOutlet: () -> Void
-    let onBukaProfil: () -> Void
     let onBukaMenu: () -> Void
+    /// Ketukan lingkaran kategori / "Lihat Semua" rel: tab Menu digulir ke
+    /// kategori itu (`KategoriMenu.kunci`).
+    let onBukaKategori: (String) -> Void
     let onPilihItem: (MenuItemDto) -> Void
     let onBukaNotifikasi: () -> Void
     var onBukaVoucher: () -> Void = {}
-    var inisial = "?"
     /// Ketukan banner carousel. Popup promo ditangani shell (`AppShell`) agar
     /// latar gelapnya menutupi SELURUH layar termasuk bilah bawah, seperti
     /// `Dialog` di Android.
@@ -23,6 +49,7 @@ struct HomeView: View {
             Color.sukaCream.ignoresSafeArea()
             isi
         }
+        // Kepala ikut tergulir: pita krem menjaga jam & baterai tetap terbaca.
         .latarBilahStatus()
     }
 
@@ -47,224 +74,282 @@ struct HomeView: View {
     }
 
     private var daftar: some View {
-        ScrollView {
-            LazyVStack(spacing: 8) {
+        let terlaris = pilihMenuTerlaris(vm.semuaItem, kurasiIds: config.menuTerlarisIds)
+        let kategori = kelompokkanPerKategori(vm.semuaItem)
+        return ScrollView {
+            LazyVStack(spacing: 16) {
                 if let outlet = vm.outlet {
-                    HomeBrandHeader(namaOutlet: outlet.name, buka: outlet.bolehPesan,
+                    HomeBrandHeader(sapaan: sapaan, namaOutlet: outlet.name, buka: outlet.bolehPesan,
                                     keteranganTutup: labelOutletTutup(outlet),
-                                    unreadCount: unreadCount, inisial: inisial,
-                                    onGantiOutlet: onGantiOutlet, onBukaProfil: onBukaProfil,
-                                    onBukaNotifikasi: onBukaNotifikasi)
+                                    unreadCount: unreadCount,
+                                    onGantiOutlet: onGantiOutlet,
+                                    onBukaNotifikasi: onBukaNotifikasi,
+                                    onBukaVoucher: onBukaVoucher)
+
+                    // Pengingat ringan bila outlet dipilih otomatis (onboarding tanpa cegat).
                     if vm.outletOtomatis {
-                        Button(action: onGantiOutlet) {
-                            HStack(spacing: 8) {
-                                Text("Menampilkan menu \(outlet.name). Pilih outlet terdekatmu")
-                                    .font(SukaFont.jakarta(12, weight: .medium))
-                                    .foregroundStyle(Color.sukaInk)
-                                    .multilineTextAlignment(.leading)
-                                Spacer(minLength: 4)
-                                Text("Ganti →")
-                                    .font(SukaFont.jakarta(12, weight: .bold))
-                                    .foregroundStyle(Color.sukaBrown)
-                            }
-                            .padding(.horizontal, 12).padding(.vertical, 10)
-                            .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
-                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.sukaOrange.opacity(0.45), lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
-                        .padding(.horizontal, 16).padding(.top, 4)
+                        SpandukInfo(teks: "Menampilkan menu \(outlet.name). Pilih outlet terdekatmu.",
+                                    teksAksi: "Ganti", labelAksi: "Ganti outlet", onAksi: onGantiOutlet)
                     }
                 }
-                // Tidak dirender sama sekali saat kosong: Beranda tanpa banner
-                // aktif langsung ke menu tanpa ruang kosong.
+
+                if vm.keranjangDikosongkan {
+                    SpandukInfo(teks: "Keranjang dikosongkan karena kamu berpindah outlet.",
+                                teksAksi: "Tutup", labelAksi: "Tutup pemberitahuan",
+                                onAksi: { vm.akuiKeranjangDikosongkan() })
+                }
+
+                KolomCariBeranda(onKetuk: onBukaMenu)
+
+                // Hero: banner dari admin bila ada; tanpa banner aktif, kartu
+                // merek supaya puncak Beranda tidak langsung jatuh ke daftar menu.
                 if !vm.bannerCarousel.isEmpty {
                     BannerCarousel(slides: vm.bannerCarousel) { b in
                         onKetukBanner(tujuanBanner(aksi: b.aksi, targetMenuItemId: b.targetMenuItemId))
                     }
-                    .padding(.top, 12)
+                } else {
+                    HeroMerek(fotoUrl: terlaris.first(where: { !($0.imageUrl ?? "").trimmingCharacters(in: .whitespaces).isEmpty })?.imageUrl,
+                              onPesan: onBukaMenu)
+                        .masukBertahap(0)
                 }
 
-                // Jalan masuk ke layar Voucher. Kartu tunggal, bukan carousel:
-                // cukup jadi pintu, isinya dibaca di layar Voucher.
-                KartuMasukVoucher(onKetuk: onBukaVoucher).padding(.horizontal, 16)
+                if kategori.count > 1 {
+                    BarisKategoriBulat(kategori: kategori, onSemua: onBukaMenu, onPilih: onBukaKategori)
+                }
 
-                let terlaris = pilihMenuTerlaris(vm.semuaItem, kurasiIds: config.menuTerlarisIds)
                 if !terlaris.isEmpty {
-                    BagianTerlaris(items: terlaris, onLihatSemua: onBukaMenu, onPilih: onPilihItem)
+                    VStack(spacing: 4) {
+                        JudulSeksi(judul: "Menu Terlaris", onAksi: onBukaMenu)
+                        HStack(alignment: .top, spacing: 12) {
+                            ForEach(Array(terlaris.enumerated()), id: \.element.id) { i, item in
+                                KartuMenuTegak(item: item, lencana: "TERLARIS", onKlik: onPilihItem)
+                                    .frame(maxWidth: .infinity)
+                                    .masukBertahap(i + 1)
+                            }
+                            if terlaris.count == 1 { Color.clear.frame(maxWidth: .infinity) }
+                        }
+                        .padding(.horizontal, 16)
+                    }
                 }
-                BannerKisahRasa(onKetuk: onBukaMenu).padding(.horizontal, 16)
-                KartuJelajahMenu(onKetuk: onBukaMenu).padding(.horizontal, 16)
+
+                KartuPromoVoucher(onBukaVoucher: onBukaVoucher)
+
+                // Rel per kategori: isi nyata dari katalog outlet ini, bukan
+                // ajakan kosong ke tab Menu.
+                ForEach(kategori.prefix(jumlahRelKategori), id: \.kunci) { kat in
+                    RelKategori(kategori: kat, onLihatSemua: { onBukaKategori(kat.kunci) }, onPilih: onPilihItem)
+                }
             }
-            .padding(.bottom, 96)
+            .padding(.bottom, 24)
         }
         .scrollIndicators(.hidden)
         .refreshable { await vm.muat() }
     }
 }
 
-private struct BagianTerlaris: View {
-    let items: [MenuItemDto]
+/// Spanduk informasi ringan (outlet otomatis, keranjang dikosongkan).
+private struct SpandukInfo: View {
+    let teks: String
+    let teksAksi: String
+    /// Label VoiceOver tombol aksi ("Ganti" saja kurang jelas tanpa konteks).
+    let labelAksi: String
+    let onAksi: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(teks)
+                .font(SukaFont.jakarta(12, weight: .medium))
+                .foregroundStyle(Color.sukaInk)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: onAksi) {
+                Text(teksAksi)
+                    .font(SukaFont.jakarta(13, weight: .bold))
+                    .foregroundStyle(Color.sukaBrown)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.mentul(0.95))
+            .accessibilityLabel(labelAksi)
+        }
+        .padding(.leading, 14).padding(.trailing, 4)
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.sukaBorder, lineWidth: 1))
+        .padding(.horizontal, 16)
+    }
+}
+
+/// Kartu hero merek, tampil saat admin belum memasang banner. Teksnya hanya
+/// tagline & cara pesan (tanpa klaim promo/diskon karangan).
+private struct HeroMerek: View {
+    let fotoUrl: String?
+    let onPesan: () -> Void
+
+    var body: some View {
+        Button(action: onPesan) {
+            Color.sukaBrown
+                .aspectRatio(1.75, contentMode: .fit)
+                .overlay {
+                    GeometryReader { g in
+                        let diameter = g.size.height * 0.95
+                        ZStack(alignment: .leading) {
+                            // Foto menu terlaris menyembul dari kanan.
+                            if let fotoUrl {
+                                GambarJarak(url: fotoUrl, ikonCadangan: "fork.knife")
+                                    .frame(width: diameter, height: diameter)
+                                    .clipShape(Circle())
+                                    .overlay(Circle().stroke(Color.white.opacity(0.14), lineWidth: 6))
+                                    .position(x: g.size.width - diameter / 2 + 40, y: g.size.height / 2)
+                                    .accessibilityHidden(true)
+                            }
+                            teks
+                                .padding(.leading, 20).padding(.trailing, 8)
+                                .frame(width: fotoUrl == nil ? g.size.width : g.size.width * 0.62, alignment: .leading)
+                        }
+                        .frame(width: g.size.width, height: g.size.height, alignment: .leading)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 24))
+                .bayanganHangat(10)
+                .dynamicTypeSize(...DynamicTypeSize.large)
+        }
+        .buttonStyle(.mentul(0.98))
+        .padding(.horizontal, 16)
+        .accessibilityLabel("Pesan Sekarang")
+        .accessibilityHint("Besar dan nikmat. Pesan dari aplikasi, tinggal ambil di outlet.")
+    }
+
+    private var teks: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("BESAR")
+                    .font(SukaFont.lilita(34))
+                    .foregroundStyle(.white)
+                // Oranye membawa teks besar di atas cokelat (bukan teks putih di atas oranye).
+                Text("DAN NIKMAT.")
+                    .font(SukaFont.lilita(34))
+                    .foregroundStyle(Color.sukaOrange)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            Text("Pesan dari aplikasi, tinggal ambil di outlet.")
+                .font(SukaFont.jakarta(12))
+                .foregroundStyle(.white.opacity(0.88))
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+            HStack(spacing: 8) {
+                Text("Pesan Sekarang")
+                    .font(SukaFont.jakarta(13, weight: .bold))
+                    .foregroundStyle(Color.sukaBrown)
+                    .lineLimit(1)
+                Image(systemName: "arrow.right")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 28, height: 28)
+                    .background(Color.sukaBrown, in: Circle())
+            }
+            .padding(.leading, 16).padding(.trailing, 4).padding(.vertical, 4)
+            .background(Color.white, in: Capsule())
+            .padding(.top, 4)
+        }
+    }
+}
+
+/// Baris kategori bulat: "Semua" berlogo (→ tab Menu), lalu tiap kategori
+/// (→ tab Menu, tergulir ke kategori itu).
+private struct BarisKategoriBulat: View {
+    let kategori: [KategoriMenu]
+    let onSemua: () -> Void
+    let onPilih: (String) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 4) {
+                KategoriBulat(nama: "Semua", gambarUrl: nil, terpilih: true, pakaiLogo: true, aksi: onSemua)
+                ForEach(kategori, id: \.kunci) { kat in
+                    KategoriBulat(nama: kat.nama, gambarUrl: fotoPertama(kat), terpilih: false) {
+                        onPilih(kat.kunci)
+                    }
+                }
+            }
+            // Ruang bayangan: ScrollView memotong isinya.
+            .padding(.horizontal, 12).padding(.vertical, 6)
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private func fotoPertama(_ kat: KategoriMenu) -> String? {
+        kat.items.first { !($0.imageUrl ?? "").trimmingCharacters(in: .whitespaces).isEmpty }?.imageUrl
+    }
+}
+
+/// Satu rel kategori: judul + "Lihat Semua", lalu kartu tegak bergulir menyamping.
+private struct RelKategori: View {
+    let kategori: KategoriMenu
     let onLihatSemua: () -> Void
     let onPilih: (MenuItemDto) -> Void
 
     var body: some View {
-        VStack(spacing: 8) {
-            HStack {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("🔥 Menu Terlaris (Best Seller)").font(SukaFont.jakarta(15, weight: .bold)).foregroundStyle(Color.sukaInk)
-                    Text("Paling dicari & favorit pelanggan").font(SukaFont.jakarta(11)).foregroundStyle(Color.sukaMuted)
-                }
-                Spacer()
-                Button(action: onLihatSemua) {
-                    HStack(spacing: 2) {
-                        Text("Lihat Semua").font(SukaFont.jakarta(11, weight: .bold))
-                        Image(systemName: "arrow.right").font(.system(size: 10, weight: .bold))
+        VStack(spacing: 4) {
+            JudulSeksi(judul: kategori.nama, onAksi: onLihatSemua)
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: 12) {
+                    ForEach(kategori.items.prefix(kartuPerRel)) { menu in
+                        KartuMenuTegak(item: menu, onKlik: onPilih)
+                            .frame(width: 164)
                     }
-                    .foregroundStyle(Color.sukaOrangeTeks)
-                    .frame(minHeight: 44)
-                    .padding(.horizontal, 8)
                 }
+                .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 12)
             }
-            .padding(.horizontal, 16)
-
-            HStack(alignment: .top, spacing: 12) {
-                ForEach(Array(items.prefix(2).enumerated()), id: \.element.id) { i, item in
-                    KartuTerlaris(item: item, peringkat: i + 1, onKlik: onPilih)
-                        .frame(maxWidth: .infinity)
-                }
-                if items.count == 1 { Color.clear.frame(maxWidth: .infinity) }
-            }
-            .padding(.horizontal, 16)
+            .scrollIndicators(.hidden)
         }
     }
 }
 
-private struct KartuTerlaris: View {
-    let item: MenuItemDto
-    let peringkat: Int
-    let onKlik: (MenuItemDto) -> Void
+/// Pintu masuk layar Voucher, berbentuk kartu promo.
+private struct KartuPromoVoucher: View {
+    let onBukaVoucher: () -> Void
 
     var body: some View {
-        Button { onKlik(item) } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                GambarJarak(url: item.imageUrl)
-                    .frame(height: 82)
-                    .overlay(alignment: .topLeading) {
-                        Text("Best Seller #\(peringkat)").font(SukaFont.jakarta(11, weight: .bold)).foregroundStyle(.white)
-                            .padding(.horizontal, 8).padding(.vertical, 2)
-                            .background(Color.sukaBrown.opacity(0.88), in: RoundedRectangle(cornerRadius: 6))
-                            .padding(8)
+        Button(action: onBukaVoucher) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Voucher untukmu")
+                        .font(SukaFont.lilita(20))
+                        .foregroundStyle(Color.sukaInk)
+                    Text("Cek promo yang bisa kamu pakai saat bayar.")
+                        .font(SukaFont.jakarta(12))
+                        .foregroundStyle(Color.sukaInk.opacity(0.75))
+                    HStack(spacing: 6) {
+                        Text("Lihat Voucher").font(SukaFont.jakarta(12, weight: .bold))
+                        Image(systemName: "arrow.right").font(.system(size: 12, weight: .bold))
                     }
-                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 16, topTrailingRadius: 16))
-
-                VStack(alignment: .leading, spacing: 2) {
-                    // Rating sengaja tidak ditampilkan: aplikasi belum punya
-                    // ulasan pelanggan, dan angka karangan menyesatkan.
-                    Text(item.name).font(SukaFont.jakarta(12, weight: .bold)).foregroundStyle(Color.sukaInk).lineLimit(1)
-                    if let d = item.description {
-                        Text(d).font(SukaFont.jakarta(11)).foregroundStyle(Color.sukaMuted).lineLimit(1)
-                    }
-                    HStack {
-                        Text(rupiah(item.price)).font(SukaFont.jakarta(12, weight: .bold)).foregroundStyle(Color.sukaBrown)
-                        Spacer()
-                        Image(systemName: "plus").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.sukaInk)
-                            .frame(width: 32, height: 32).background(Color.sukaOrange, in: Circle())
-                            .frame(width: 44, height: 44)
-                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(Color.sukaBrown, in: Capsule())
+                    .padding(.top, 6)
                 }
-                .padding(8)
-            }
-            .kartuSuka(sudut: 16, elevasi: 3)
-        }
-        .buttonStyle(.mentul(0.97))
-        .accessibilityLabel("Best seller \(peringkat): \(item.name), \(rupiah(item.price))")
-    }
-}
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-/// Padanan kartu "Voucher untukmu" di `HomeScreen.kt`.
-private struct KartuMasukVoucher: View {
-    let onKetuk: () -> Void
-
-    var body: some View {
-        Button(action: onKetuk) {
-            HStack {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("🎟️ Voucher untukmu").font(SukaFont.jakarta(14, weight: .bold)).foregroundStyle(Color.sukaInk)
-                    Text("Lihat promo yang bisa kamu pakai").font(SukaFont.jakarta(12)).foregroundStyle(Color.sukaMuted)
-                }
-                Spacer()
-                Image(systemName: "arrow.right").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.sukaOrange)
+                // Ikon ink di atas oranye (teks/ikon putih di atas oranye dilarang).
+                Image(systemName: "tag.fill")
+                    .font(.system(size: 32))
+                    .foregroundStyle(Color.sukaInk)
+                    .frame(width: 76, height: 76)
+                    .background(Color.sukaOrange, in: Circle())
+                    .accessibilityHidden(true)
             }
-            .padding(.horizontal, 16).padding(.vertical, 14)
-            .background(Color.sukaTint, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.sukaOrange.opacity(0.35), lineWidth: 1))
+            .padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 16)
+            .background(Color.sukaTint, in: RoundedRectangle(cornerRadius: 20))
+            .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.sukaOrange.opacity(0.35), lineWidth: 1))
+            .bayanganHangat(6)
         }
         .buttonStyle(.mentul(0.98))
+        .padding(.horizontal, 16)
+        .accessibilityLabel("Voucher untukmu. Cek promo yang bisa kamu pakai saat bayar.")
+        .accessibilityHint("Membuka daftar voucher")
         .accessibilityIdentifier("kartu-voucher-beranda")
-    }
-}
-
-/// `SecondaryMediaBanner` — cerita merek, sengaja statis (keputusan owner).
-private struct BannerKisahRasa: View {
-    let onKetuk: () -> Void
-
-    var body: some View {
-        Button(action: onKetuk) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text("⭐ JAMINAN KUALITAS SUKA").font(SukaFont.jakarta(11, weight: .bold)).tracking(0.5)
-                        .foregroundStyle(Color.sukaOrange)
-                        .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(Color.sukaOrange.opacity(0.25), in: RoundedRectangle(cornerRadius: 8))
-                    Spacer()
-                    HStack(spacing: 2) {
-                        Text("Kisah Rasa").font(SukaFont.jakarta(11, weight: .bold))
-                        Image(systemName: "arrow.right").font(.system(size: 10, weight: .bold))
-                    }
-                    .foregroundStyle(Color.sukaOrange)
-                }
-                Text("100% Daging Segar & Rempah Asli Dipanggang")
-                    .font(SukaFont.jakarta(14, weight: .bold)).foregroundStyle(Color.sukaCreamTeks)
-                Text("Flatbread hangat & saus garlic toum otentik tanpa pengawet.")
-                    .font(SukaFont.jakarta(11)).foregroundStyle(Color.sukaCreamTeks.opacity(0.85))
-            }
-            .multilineTextAlignment(.leading)
-            .padding(.horizontal, 16).padding(.vertical, 12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.sukaBrown, in: RoundedRectangle(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.sukaBrownTepi.opacity(0.6), lineWidth: 1))
-            .bayangan(4)
-        }
-        .buttonStyle(.mentul(0.98))
-    }
-}
-
-private struct KartuJelajahMenu: View {
-    let onKetuk: () -> Void
-
-    var body: some View {
-        Button(action: onKetuk) {
-            HStack {
-                HStack(spacing: 12) {
-                    Image(systemName: "fork.knife").font(.system(size: 19)).foregroundStyle(Color.sukaOrange)
-                        .frame(width: 44, height: 44).background(Color.sukaTint, in: Circle())
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("Jelajahi Menu Lengkap").font(SukaFont.jakarta(14, weight: .bold)).foregroundStyle(Color.sukaInk)
-                        Text("Pilih shawarma, kombo, & minuman").font(SukaFont.jakarta(11)).foregroundStyle(Color.sukaMuted)
-                    }
-                }
-                Spacer()
-                HStack(spacing: 4) {
-                    Text("Buka Menu").font(SukaFont.jakarta(11, weight: .bold))
-                    Image(systemName: "arrow.right").font(.system(size: 10, weight: .bold))
-                }
-                .foregroundStyle(Color.sukaInk)
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(Color.sukaOrange, in: RoundedRectangle(cornerRadius: 12))
-            }
-            .padding(16)
-            .kartuSuka(sudut: 20, elevasi: 2)
-        }
-        .buttonStyle(.mentul(0.98))
     }
 }

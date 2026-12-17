@@ -4,6 +4,8 @@ import SwiftUI
 struct HistoryView: View {
     @State var vm: HistoryViewModel
     let onBukaPesanan: (String) -> Void
+    /// Avatar profil sudah dibuang dari kepala (Profil ada di navigasi bawah);
+    /// `inisial` & `onBukaProfil` dipertahankan seperti Android, tak dipakai.
     var inisial = "?"
     let onBukaProfil: () -> Void
     let onMasuk: () -> Void
@@ -11,10 +13,11 @@ struct HistoryView: View {
     var body: some View {
         VStack(spacing: 0) {
             PageBrandHeader(judul: "Riwayat Pesanan", subjudul: "Pantau status & riwayat pesananmu") {
-                AvatarProfil(inisial: inisial, aksi: onBukaProfil)
+                TombolIkonBundar(ikon: "arrow.clockwise", keterangan: "Segarkan riwayat") {
+                    Task { await vm.muat() }
+                }
             } bawah: {
-                // Filter menyatu di dalam kepala cokelat — sama seperti kategori
-                // di tab Menu, bukan baris terpisah di latar krem.
+                // Filter menyatu di dalam kepala — sama seperti kategori di tab Menu.
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
                         ForEach(FilterRiwayat.allCases, id: \.self) { f in

@@ -21,12 +21,15 @@ struct BilahBawah<Isi: View>: View {
     }
 }
 
-/// Tombol oranye aksi utama di bilah bawah ("Lanjut Pembayaran", "Bayar Sekarang").
+/// Tombol aksi utama di bilah bawah. Bawaan oranye berteks ink; `cokelat`
+/// = SukaBrown berteks putih — Redesign v2 (Des 2026) untuk CTA alur pesan
+/// ("Lanjut Pembayaran", "Bayar Sekarang"), sama dengan Android.
 struct TombolAksi: View {
     let label: String
     var ikonKiri: String?
     var ikonKanan: String?
     var aktif = true
+    var cokelat = false
     let aksi: () -> Void
 
     var body: some View {
@@ -37,10 +40,12 @@ struct TombolAksi: View {
                     .lineLimit(1).minimumScaleFactor(0.75)
                 if let ikonKanan { Image(systemName: ikonKanan).font(.system(size: 14, weight: .bold)) }
             }
-            .foregroundStyle(aktif ? Color.sukaInk : Color(white: 0.35))
+            .foregroundStyle(aktif ? (cokelat ? Color.white : Color.sukaInk) : Color(white: 0.35))
             .padding(.horizontal, 20).padding(.vertical, 14)
             .background {
-                if aktif {
+                if aktif && cokelat {
+                    Capsule().fill(Color.sukaBrown).bayanganHangat(6)
+                } else if aktif {
                     Capsule().fill(SukaGradien.oranyePrimer)
                         .shadow(color: Color.sukaOrange.opacity(0.35), radius: 6, y: 2)
                 } else {
@@ -53,53 +58,24 @@ struct TombolAksi: View {
     }
 }
 
-/// Satu baris label–nilai di kartu ringkasan pembayaran.
+/// Padanan `BarisRingkasan` (SukaUi.kt, Redesign v2 tahap 2): satu baris
+/// label–nilai di kartu ringkasan — label muted 13 kiri, nilai tebal 13 kanan.
+/// Baris total memakai `KotakTotal` (SukaUi.swift), bukan baris ini.
 struct BarisRingkasan: View {
     let label: String
     let nilai: String
     var warnaLabel: Color = .sukaMuted
     var warnaNilai: Color = .sukaInk
-    var tebal = false
-
-    var body: some View {
-        HStack {
-            Text(label).font(SukaFont.jakarta(tebal ? 13 : 12, weight: tebal ? .bold : .regular))
-                .foregroundStyle(tebal ? Color.sukaInk : warnaLabel)
-            Spacer()
-            Text(nilai).font(tebal ? SukaFont.lilita(18) : SukaFont.jakarta(13, weight: .bold)).foregroundStyle(warnaNilai)
-        }
-    }
-}
-
-/// Kartu info "ambil di outlet" di atas keranjang & checkout.
-struct KartuPickup: View {
-    let judul: String
-    /// Nama outlet wajib terlihat sebelum bayar: pelanggan memilih dari puluhan
-    /// outlet dan salah outlet berarti datang ke tempat yang salah.
-    var namaOutlet: String? = nil
-    let keterangan: String
 
     var body: some View {
         HStack(spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 11)
-                    .fill(Color.sukaOrange.opacity(0.15))
-                    .frame(width: 36, height: 36)
-                Image(systemName: "mappin.and.ellipse")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(Color.sukaOrange)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(judul).font(SukaFont.jakarta(10, weight: .bold)).tracking(0.6).foregroundStyle(Color.sukaOrangeTeks)
-                if let namaOutlet {
-                    Text(namaOutlet).font(SukaFont.jakarta(14, weight: .bold)).foregroundStyle(Color.sukaInk)
-                }
-                Text(keterangan).font(SukaFont.jakarta(11)).foregroundStyle(Color.sukaMuted)
-            }
+            Text(label).font(SukaFont.jakarta(13))
+                .foregroundStyle(warnaLabel)
             Spacer(minLength: 0)
+            Text(nilai).font(SukaFont.jakarta(13, weight: .bold)).foregroundStyle(warnaNilai)
         }
-        .padding(14)
-        .kartuElegan(sudut: 16, elevasi: 1, latar: .white)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 }
 

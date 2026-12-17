@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -62,6 +64,10 @@ import androidx.compose.ui.platform.LocalContext
 import com.sukashawarma.customer.ui.notifications.NotificationSettingsDialog
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sukashawarma.customer.data.SessionData
@@ -69,6 +75,11 @@ import com.sukashawarma.customer.ui.components.BottomNavTab
 import com.sukashawarma.customer.ui.components.PageBrandHeader
 import com.sukashawarma.customer.ui.components.SukaBottomNavBar
 import com.sukashawarma.customer.ui.components.bounceClick
+import com.sukashawarma.customer.ui.components.IkonBulatLembut
+import com.sukashawarma.customer.ui.components.KartuPutih
+import com.sukashawarma.customer.ui.components.TombolUtamaPenuh
+import com.sukashawarma.customer.ui.components.bayanganHangat
+import com.sukashawarma.customer.ui.components.masukBertahap
 import com.sukashawarma.customer.ui.config.LocalConfigApp
 import com.sukashawarma.customer.ui.config.tautanWa
 import com.sukashawarma.customer.ui.config.urlKebijakanPrivasi
@@ -164,6 +175,17 @@ fun ProfileScreen(
     }
 
     val inisial = remember(sesi?.nama, sesi?.email) { inisialNama(sesi?.nama, sesi?.email) }
+    val tautanCs = tautanWa(config.waCs, "Halo CS Suka Shawarma")
+    val tautanPrivasi = urlKebijakanPrivasi(config.urlPrivasi)
+    val tautanSyarat = urlSyaratKetentuan(config.urlSyarat)
+
+    fun bukaTautan(url: String) {
+        try {
+            konteks.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: ActivityNotFoundException) {
+            // Tidak ada aplikasi/browser yang bisa membuka; diamkan, jangan crash.
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -172,8 +194,8 @@ fun ProfileScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             PageBrandHeader(
-                judul = "Akun Saya",
-                subjudul = "Profil & Pengaturan Akun",
+                judul = "Profil",
+                subjudul = null,
                 onKembali = onKembali
             )
         }
@@ -183,310 +205,240 @@ fun ProfileScreen(
                 .padding(padding)
                 .fillMaxSize()
                 .verticalScroll(scrollState)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 1. Profile Header Card
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, SukaBorder),
-                shadowElevation = 3.dp
+            // 1. Kartu identitas
+            KartuPutih(
+                modifier = Modifier.masukBertahap(0),
+                padding = 18.dp
             ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .let { if (sesi != null) it.clickable(onClick = onBukaInfoAkun) else it },
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .bayanganHangat(elevasi = 6.dp, bentuk = CircleShape)
+                            .clip(CircleShape)
+                            .background(if (sesi != null) SukaBrown else SukaTint),
+                        contentAlignment = Alignment.Center
                     ) {
-                        // Deep Brown Avatar
-                        Box(
-                            modifier = Modifier
-                                .size(60.dp)
-                                .clip(CircleShape)
-                                .background(SukaBrown),
-                            contentAlignment = Alignment.Center
-                        ) {
+                        if (sesi != null) {
                             Text(
                                 text = inisial,
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    fontFamily = LilitaOne,
-                                    color = Color.White,
-                                    fontSize = 22.sp
-                                )
+                                fontFamily = LilitaOne,
+                                color = Color.White,
+                                fontSize = 24.sp
                             )
-                        }
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = sesi?.nama ?: "Pelanggan Suka",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = SukaInk,
-                                    fontSize = 16.sp
-                                )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Filled.Person,
+                                contentDescription = null,
+                                tint = SukaBrown,
+                                modifier = Modifier.size(32.dp)
                             )
-                            Text(
-                                text = sesi?.email ?: "Belum ada email",
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    color = SukaMuted,
-                                    fontSize = 12.sp
-                                )
-                            )
-
                         }
                     }
 
-                    if (sesi == null) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Masuk untuk melihat riwayat pesanan, klaim voucher, dan mempercepat pembayaran.",
-                            style = MaterialTheme.typography.bodySmall.copy(
+                            text = sesi?.nama ?: "Hai, Tamu!",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.ExtraBold,
                                 color = SukaInk,
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp
-                            )
+                                fontSize = 18.sp
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Button(
-                            onClick = onMasuk,
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = SukaOrange,
-                                contentColor = SukaInk
-                            )
-                        ) {
-                            Text("Masuk dengan Google", fontWeight = FontWeight.ExtraBold)
-                        }
-                    } else if (!sesi.telepon.isNullOrBlank()) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFFDCFCE7).copy(alpha = 0.6f),
-                            border = BorderStroke(1.dp, Color(0xFF86EFAC))
-                        ) {
+                        Text(
+                            text = when {
+                                sesi == null -> "Belum masuk"
+                                else -> sesi.email ?: "Belum ada email"
+                            },
+                            style = MaterialTheme.typography.bodySmall.copy(color = SukaMuted, fontSize = 13.sp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (sesi != null && !sesi.telepon.isNullOrBlank()) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier = Modifier.padding(top = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Phone,
-                                        contentDescription = null,
-                                        tint = SukaGreen,
-                                        modifier = Modifier.size(16.dp)
+                                Icon(
+                                    imageVector = Icons.Filled.Phone,
+                                    contentDescription = null,
+                                    tint = SukaGreen,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = sesi.telepon,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = SukaGreen,
+                                        fontSize = 12.sp
                                     )
-                                    Text(
-                                        text = sesi.telepon,
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF15803D),
-                                            fontSize = 11.sp
-                                        )
-                                    )
-                                }
+                                )
                             }
                         }
-                    } else {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            color = SukaTint,
-                            border = BorderStroke(1.dp, SukaBorder)
-                        ) {
-                            Text(
-                                text = "Nomor HP belum ditambahkan. Tidak wajib untuk memesan; nanti diperlukan saat program referral dibuka.",
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    color = SukaInk,
-                                    fontSize = 11.sp,
-                                    lineHeight = 15.sp
-                                ),
-                                modifier = Modifier.padding(10.dp)
-                            )
-                        }
                     }
 
+                    if (sesi != null) {
+                        Icon(
+                            imageVector = Icons.Filled.ChevronRight,
+                            contentDescription = "Ubah informasi akun",
+                            tint = SukaMuted,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
 
+                if (sesi == null) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = "Masuk untuk melihat riwayat pesanan, klaim voucher, dan mempercepat pembayaran.",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = SukaInk,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp
+                        )
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    TombolUtamaPenuh(teks = "Masuk dengan Google", onClick = onMasuk)
+                } else if (sesi.telepon.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "Nomor HP belum ditambahkan. Tidak wajib untuk memesan; nanti diperlukan saat program referral dibuka.",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = SukaInk,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(SukaTint)
+                            .padding(12.dp)
+                    )
                 }
             }
 
-            // 2. Pengaturan Akun (hanya saat sudah masuk)
+            // 2. Pintasan (hanya saat sudah masuk)
             if (sesi != null) {
-                Text(
-                    text = "PENGATURAN AKUN",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Black,
-                        color = SukaMuted,
-                        fontSize = 10.sp,
-                        letterSpacing = 0.5.sp
-                    ),
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
-
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, SukaBorder)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .masukBertahap(1),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column {
-                        ProfileMenuItem(
-                            icon = Icons.AutoMirrored.Filled.ReceiptLong,
-                            title = "Riwayat Pesanan",
-                            subtitle = "Pantau status & pesanan sebelumnya",
-                            onClick = onLihatRiwayat
-                        )
-                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFF8EFE7)))
-                        ProfileMenuItem(
-                            icon = Icons.Filled.LocalOffer,
-                            title = "Voucher Saya",
-                            subtitle = "Promo yang bisa kamu pakai",
-                            onClick = onBukaVoucher
-                        )
-                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFF8EFE7)))
-                        ProfileMenuItem(
-                            icon = Icons.Filled.Person,
-                            title = "Informasi Akun",
-                            subtitle = sesi.email ?: "Akun Pelanggan",
-                            onClick = onBukaInfoAkun
-                        )
-                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFF8EFE7)))
-                        ProfileMenuItem(
-                            icon = Icons.Filled.Notifications,
-                            title = "Pengaturan Notifikasi",
-                            subtitle = "Preferensi status pesanan & promo",
-                            onClick = { tampilkanDialogNotifikasi = true }
-                        )
-                    }
+                    UbinPintas(
+                        ikon = Icons.AutoMirrored.Filled.ReceiptLong,
+                        label = "Pesanan",
+                        onClick = onLihatRiwayat,
+                        modifier = Modifier.weight(1f)
+                    )
+                    UbinPintas(
+                        ikon = Icons.Filled.LocalOffer,
+                        label = "Voucher",
+                        onClick = onBukaVoucher,
+                        modifier = Modifier.weight(1f)
+                    )
+                    UbinPintas(
+                        ikon = Icons.Filled.Notifications,
+                        label = "Notifikasi",
+                        onClick = { tampilkanDialogNotifikasi = true },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                GrupMenu(judul = "Akun", modifier = Modifier.masukBertahap(2)) {
+                    ProfileMenuItem(
+                        icon = Icons.Filled.Person,
+                        title = "Informasi Akun",
+                        subtitle = "Ubah nama & nomor WhatsApp, hapus akun",
+                        onClick = onBukaInfoAkun
+                    )
                 }
             }
 
             // 3. Bantuan & Informasi
-            Text(
-                text = "BANTUAN & INFORMASI",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Black,
-                    color = SukaMuted,
-                    fontSize = 10.sp,
-                    letterSpacing = 0.5.sp
-                ),
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
-
-            val tautanCs = tautanWa(config.waCs, "Halo CS Suka Shawarma")
-            val tautanPrivasi = urlKebijakanPrivasi(config.urlPrivasi)
-            val tautanSyarat = urlSyaratKetentuan(config.urlSyarat)
-
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, SukaBorder)
-            ) {
-                Column {
+            GrupMenu(judul = "Bantuan & Informasi", modifier = Modifier.masukBertahap(3)) {
+                ProfileMenuItem(
+                    icon = Icons.AutoMirrored.Filled.HelpOutline,
+                    title = "Pusat Bantuan & FAQ",
+                    subtitle = "Pertanyaan seputar order & ambil pesanan",
+                    onClick = { tampilkanDialogFaq = true }
+                )
+                if (tautanCs != null) {
+                    PemisahMenu()
                     ProfileMenuItem(
-                        icon = Icons.AutoMirrored.Filled.HelpOutline,
-                        title = "Pusat Bantuan & FAQ",
-                        subtitle = "Pertanyaan seputar order & ambil pesanan",
-                        onClick = { tampilkanDialogFaq = true }
-                    )
-
-                    if (tautanCs != null) {
-                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFF8EFE7)))
-                        ProfileMenuItem(
-                            icon = Icons.Filled.SupportAgent,
-                            title = "Hubungi CS",
-                            subtitle = "Chat lewat WhatsApp",
-                            onClick = {
-                                try {
-                                    konteks.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(tautanCs)))
-                                } catch (e: ActivityNotFoundException) {
-                                    // Tidak ada aplikasi WhatsApp terpasang; diamkan, jangan crash.
-                                }
-                            }
-                        )
-                    }
-
-                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFF8EFE7)))
-                    ProfileMenuItem(
-                        icon = Icons.Filled.Security,
-                        title = "Kebijakan Privasi",
-                        subtitle = "Keamanan data pelanggan Suka Shawarma",
-                        onClick = {
-                            try {
-                                konteks.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(tautanPrivasi)))
-                            } catch (e: ActivityNotFoundException) {
-                                // Tidak ada browser tersedia; diamkan, jangan crash.
-                            }
-                        }
-                    )
-
-                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFF8EFE7)))
-                    ProfileMenuItem(
-                        icon = Icons.Filled.Description,
-                        title = "Syarat & Ketentuan",
-                        subtitle = "Ketentuan pemesanan & pengambilan",
-                        onClick = {
-                            try {
-                                konteks.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(tautanSyarat)))
-                            } catch (e: ActivityNotFoundException) {
-                                // Tidak ada browser tersedia; diamkan, jangan crash.
-                            }
-                        }
+                        icon = Icons.Filled.SupportAgent,
+                        title = "Hubungi CS",
+                        subtitle = "Chat lewat WhatsApp",
+                        onClick = { bukaTautan(tautanCs) }
                     )
                 }
+                PemisahMenu()
+                ProfileMenuItem(
+                    icon = Icons.Filled.Security,
+                    title = "Kebijakan Privasi",
+                    subtitle = "Keamanan data pelanggan Suka Shawarma",
+                    onClick = { bukaTautan(tautanPrivasi) }
+                )
+                PemisahMenu()
+                ProfileMenuItem(
+                    icon = Icons.Filled.Description,
+                    title = "Syarat & Ketentuan",
+                    subtitle = "Ketentuan pemesanan & pengambilan",
+                    onClick = { bukaTautan(tautanSyarat) }
+                )
             }
 
-            // 4. Logout Button (hanya saat sudah masuk)
+            // 4. Keluar (hanya saat sudah masuk)
             if (sesi != null) {
-                Surface(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .bounceClick(scaleDown = 0.98f) { konfirmasiKeluar = true },
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFFCA5A5))
+                        .height(52.dp)
+                        .clip(CircleShape)
+                        .border(BorderStroke(1.5.dp, Color(0xFFFCA5A5)), CircleShape)
+                        .background(Color.White)
+                        .bounceClick(scaleDown = 0.97f) { konfirmasiKeluar = true },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(vertical = 14.dp, horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Logout,
-                            contentDescription = null,
-                            tint = Color(0xFFDC2626),
-                            modifier = Modifier.size(18.dp)
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Logout,
+                        contentDescription = null,
+                        tint = Color(0xFFDC2626),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Keluar dari Akun",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFFDC2626),
+                            fontSize = 14.sp
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Keluar dari Akun",
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFDC2626),
-                                fontSize = 14.sp
-                            )
-                        )
-                    }
+                    )
                 }
             }
 
-            // Version Footer
+            // Versi
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 12.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Suka Shawarma Mobile v${BuildConfig.VERSION_NAME}",
+                    text = "Suka Shawarma v${BuildConfig.VERSION_NAME}",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.Bold,
                         color = SukaMuted,
@@ -494,7 +446,7 @@ fun ProfileScreen(
                     )
                 )
                 Text(
-                    text = "Rasa Autentik Cepat Saji",
+                    text = "Besar dan Nikmat",
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = SukaMuted.copy(alpha = 0.7f),
                         fontSize = 10.sp
@@ -503,6 +455,67 @@ fun ProfileScreen(
             }
         }
     }
+}
+
+/** Ubin pintasan persegi: ikon di lingkaran lembut + label. */
+@Composable
+private fun UbinPintas(
+    ikon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .bayanganHangat(elevasi = 6.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color.White)
+            .bounceClick(scaleDown = 0.95f, onClick = onClick)
+            .semantics(mergeDescendants = true) { role = Role.Button }
+            .padding(vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        IkonBulatLembut(ikon = ikon, ukuran = 44.dp)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = FontWeight.Bold,
+                color = SukaInk,
+                fontSize = 13.sp
+            ),
+            maxLines = 1
+        )
+    }
+}
+
+/** Kelompok baris menu dengan judul di atas kartu putih. */
+@Composable
+private fun GrupMenu(
+    judul: String,
+    modifier: Modifier = Modifier,
+    isi: @Composable () -> Unit
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = judul,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = FontWeight.ExtraBold,
+                color = SukaInk,
+                fontSize = 16.sp
+            ),
+            modifier = Modifier.padding(start = 4.dp)
+        )
+        KartuPutih(padding = 0.dp) { isi() }
+    }
+}
+
+@Composable
+private fun PemisahMenu() {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = 68.dp, end = 16.dp),
+        color = SukaBorder.copy(alpha = 0.5f)
+    )
 }
 
 @Composable
@@ -579,24 +592,11 @@ private fun ProfileMenuItem(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 13.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(Color(0xFFFFF4EB)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = SukaOrange,
-                modifier = Modifier.size(18.dp)
-            )
-        }
+        IkonBulatLembut(ikon = icon, ukuran = 40.dp)
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -604,14 +604,14 @@ private fun ProfileMenuItem(
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontWeight = FontWeight.Bold,
                     color = SukaInk,
-                    fontSize = 13.sp
+                    fontSize = 14.sp
                 )
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall.copy(
                     color = SukaMuted,
-                    fontSize = 11.sp
+                    fontSize = 12.sp
                 )
             )
         }
@@ -620,7 +620,7 @@ private fun ProfileMenuItem(
             imageVector = Icons.Filled.ChevronRight,
             contentDescription = null,
             tint = SukaMuted,
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier.size(20.dp)
         )
     }
 }

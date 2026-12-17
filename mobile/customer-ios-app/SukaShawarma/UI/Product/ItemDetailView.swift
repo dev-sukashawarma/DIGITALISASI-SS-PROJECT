@@ -27,16 +27,13 @@ struct ItemDetailView: View {
     var body: some View {
         VStack(spacing: 0) {
             PageBrandHeader(judul: "Detail Menu", subjudul: item.name, onKembali: onKembali) {
+                // Padanan `TombolIkonBundar` Android; ShareLink sendiri yang
+                // jadi tombolnya, jadi dipakai tampilan `IkonBundar`.
                 ShareLink(item: teksBagikanMenu(item), subject: Text(item.name)) {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Color.sukaCreamTeks)
-                        .frame(width: 36, height: 36)
-                        .background(Color.white.opacity(0.15), in: Circle())
-                        .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 1))
-                        .frame(width: 44, height: 44)
+                    IkonBundar(ikon: "square.and.arrow.up")
                 }
-                .accessibilityLabel("Bagikan Menu")
+                .buttonStyle(.mentul(0.92))
+                .accessibilityLabel("Bagikan menu")
             }
             ScrollView {
                 VStack(spacing: 16) {
@@ -229,12 +226,12 @@ struct ItemDetailView: View {
                 Button(action: tambah) {
                     Text(!item.isAvailable ? "Habis" : !outletBolehPesan ? "Tutup" : "+ Keranjang")
                         .font(SukaFont.jakarta(14, weight: .bold))
-                        .foregroundStyle(bolehTambah ? Color.sukaInk : Color(white: 0.35))
+                        .foregroundStyle(bolehTambah ? Color.white : Color(white: 0.35))
                         .padding(.horizontal, 24).padding(.vertical, 14)
                         .background {
+                            // Redesign v2: CTA alur pesan SukaBrown berteks putih.
                             if bolehTambah {
-                                Capsule().fill(SukaGradien.oranyePrimer)
-                                    .shadow(color: Color.sukaOrange.opacity(0.35), radius: 6, y: 2)
+                                Capsule().fill(Color.sukaBrown).bayanganHangat(6)
                             } else {
                                 Capsule().fill(Color(white: 0.88))
                             }

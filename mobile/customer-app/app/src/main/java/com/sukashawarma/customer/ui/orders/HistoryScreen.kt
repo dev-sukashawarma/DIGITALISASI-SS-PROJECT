@@ -63,6 +63,7 @@ import com.sukashawarma.customer.ui.components.ErrorState
 import com.sukashawarma.customer.ui.components.HeaderChip
 import com.sukashawarma.customer.ui.components.MemuatState
 import com.sukashawarma.customer.ui.components.PageBrandHeader
+import com.sukashawarma.customer.ui.components.TombolIkonBundar
 import com.sukashawarma.customer.ui.components.SukaBottomNavBar
 import com.sukashawarma.customer.ui.components.bounceClick
 import com.sukashawarma.customer.ui.format.rupiah
@@ -121,43 +122,11 @@ fun HistoryScreen(
                 subjudul = "Pantau status & riwayat pesananmu",
                 onKembali = null,
                 aksiKanan = {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.16f))
-                                .bounceClick(scaleDown = 0.94f) { viewModel.muat() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Refresh,
-                                contentDescription = "Segarkan Riwayat",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(SukaOrange)
-                                .bounceClick(scaleDown = 0.94f) { onBukaProfil() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = inisial,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = SukaInk,
-                                    fontSize = 11.sp
-                                )
-                            )
-                        }
-                    }
+                    TombolIkonBundar(
+                        ikon = Icons.Filled.Refresh,
+                        keterangan = "Segarkan riwayat",
+                        onClick = { viewModel.muat() }
+                    )
                 },
                 // Kategori "Semua / Sedang Berjalan / Selesai / Dibatalkan"
                 // menyatu di dalam header cokelat -- sama seperti kategori

@@ -101,10 +101,8 @@ struct LoginView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
-            container.ikonBilahStatusGelap = true
             withAnimation { animasiMasuk = true }
         }
-        .onDisappear { container.ikonBilahStatusGelap = false }
         .onChange(of: vm.berhasil) { _, ok in if ok { onBerhasil() } }
     }
 

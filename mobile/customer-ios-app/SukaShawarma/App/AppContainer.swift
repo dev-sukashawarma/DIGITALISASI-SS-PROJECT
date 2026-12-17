@@ -17,10 +17,6 @@ final class AppContainer {
     let notificationStore: NotificationStore
     let lokasiPelanggan: LokasiPelanggan
     let repository: Repository
-    /// Layar berlatar terang (Masuk) menyalakan ini agar ikon bilah status
-    /// gelap; selebihnya putih di atas kepala cokelat. Dibaca `SukaShawarmaApp`.
-    var ikonBilahStatusGelap = false
-
     /// Masih ada sesi yang layak dipakai? (Hanya kemudahan — gateway tetap penentu, lewat 401.)
     func sesiBerlaku() -> Bool {
         #if DEBUG

@@ -125,11 +125,13 @@ export type InboundOutboundTipe = 'IN' | 'OUT';
 
 /**
  * Sumber arus barang, dipakai untuk badge di tab Inbound/Outbound.
- * - vendor_po     : penerimaan lewat modul PO (jalur resmi sejak 28 Agt 2026)
- * - vendor_manual : adjustment positif -- barang masuk yang melewati PO
- * - kirim_outlet  : transfer keluar gudang lewat surat jalan
+ * Hanya perpindahan antar lokasi (surat jalan & mutasi), bukan pergerakan internal outlet.
+ * - kirim_outlet  : OUT -- gudang mengirim ke outlet lewat surat jalan
+ * - terima_gudang : IN  -- outlet menerima kiriman gudang (surat jalan terverifikasi)
+ * - mutasi_keluar : OUT -- outlet mengirim ke outlet lain
+ * - mutasi_masuk  : IN  -- outlet menerima mutasi dari outlet lain
  */
-export type InboundOutboundSumber = 'vendor_po' | 'vendor_manual' | 'kirim_outlet';
+export type InboundOutboundSumber = 'kirim_outlet' | 'terima_gudang' | 'mutasi_keluar' | 'mutasi_masuk';
 
 export interface InboundOutbound {
   id: string;

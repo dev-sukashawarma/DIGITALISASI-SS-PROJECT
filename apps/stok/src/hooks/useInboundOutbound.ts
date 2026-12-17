@@ -14,7 +14,7 @@ interface FeedRow {
   outlet_id: string;
   bahan_baku_id: string;
   tipe: 'IN' | 'OUT';
-  sumber: 'vendor_po' | 'vendor_manual' | 'kirim_outlet';
+  sumber: 'kirim_outlet' | 'terima_gudang' | 'mutasi_keluar' | 'mutasi_masuk';
   kategori: string;
   qty: number;
   harga_satuan: number | null;
@@ -102,8 +102,8 @@ function ringkasanToInboundOutbound(row: RingkasanRow): InboundOutbound {
     outlet_id: 'ALL',
     bahan_baku_id: row.bahan_baku_id,
     tipe: row.tipe,
-    sumber: row.tipe === 'OUT' ? 'kirim_outlet' : 'vendor_po',
-    kategori: row.tipe === 'OUT' ? 'Kirim ke Outlet' : 'Pembelian Vendor',
+    sumber: row.tipe === 'OUT' ? 'kirim_outlet' : 'terima_gudang',
+    kategori: row.tipe === 'OUT' ? 'Kirim ke Outlet' : 'Terima dari Gudang',
     qty: Number(row.total_qty ?? 0),
     harga_satuan: row.harga_satuan,
     saldo_sesudah: null,

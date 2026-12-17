@@ -331,7 +331,7 @@ describe('InboundOutbound Pricing & Satuan Kirim (Opsi A)', () => {
       const item: InboundOutbound = {
         id: 'in-1',
         tipe: 'IN',
-        sumber: 'vendor_po',
+        sumber: 'terima_gudang',
         kategori: 'Pembelian Vendor',
         qty: 1200, // 5 Dus = 1200 lembar basis = 120 pack
         harga_satuan: 289056,
@@ -367,7 +367,7 @@ describe('InboundOutbound Pricing & Satuan Kirim (Opsi A)', () => {
       const item: InboundOutbound = {
         id: 'in-2',
         tipe: 'IN',
-        sumber: 'vendor_po',
+        sumber: 'terima_gudang',
         kategori: 'Pembelian Vendor',
         qty: 120000, // 10 Dus = 120.000 gram = 120 kg
         harga_satuan: 141000,
@@ -402,7 +402,7 @@ describe('InboundOutbound Pricing & Satuan Kirim (Opsi A)', () => {
       const item: InboundOutbound = {
         id: 'in-3',
         tipe: 'IN',
-        sumber: 'vendor_po',
+        sumber: 'terima_gudang',
         kategori: 'Pembelian Vendor',
         qty: 32000, // 2 kompan = 32.000 gram
         harga_satuan: 376000,
@@ -437,7 +437,7 @@ describe('InboundOutbound Pricing & Satuan Kirim (Opsi A)', () => {
       const item: InboundOutbound = {
         id: 'in-4',
         tipe: 'IN',
-        sumber: 'vendor_po',
+        sumber: 'terima_gudang',
         kategori: 'Pembelian Vendor',
         qty: 72960, // 2 Dus = 96 roll (72960 cm)
         harga_satuan: 554592,
@@ -470,7 +470,7 @@ describe('InboundOutbound Pricing & Satuan Kirim (Opsi A)', () => {
       const item: InboundOutbound = {
         id: 'in-5',
         tipe: 'IN',
-        sumber: 'vendor_po',
+        sumber: 'terima_gudang',
         kategori: 'Pembelian Vendor',
         qty: 20000, // 20.000 gram = 20 kg
         harga_satuan: 51000,
@@ -539,7 +539,7 @@ describe('InboundOutbound Pricing & Satuan Kirim (Opsi A)', () => {
       const item: InboundOutbound = {
         id: 'in-saus-keju',
         tipe: 'IN',
-        sumber: 'vendor_po',
+        sumber: 'terima_gudang',
         kategori: 'Pembelian Vendor',
         qty: 72000, // 12 Dus * 6000 Gram
         harga_satuan: 210000,

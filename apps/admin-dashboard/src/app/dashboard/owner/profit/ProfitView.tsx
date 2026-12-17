@@ -1752,8 +1752,11 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
                                     0% (BEP)
                                   </span>
                                 ) : row.mgmtFee > 0 ? (
-                                  <span className="text-xs font-semibold text-rose-500" title={`Management Fee ${row.mgmtFeePct}% dari Gross Sales`}>
-                                    -{rupiah(row.mgmtFee)}
+                                  <span title={`Management Fee ${row.mgmtFeePct}% dari Gross Sales (tarif kontrak)`}>
+                                    <span className="block text-xs font-semibold text-rose-500">-{rupiah(row.mgmtFee)}</span>
+                                    <span className={`block text-[10px] font-bold ${row.mgmtFeePct === 3 ? 'text-suka-gray-400' : 'text-amber-700'}`}>
+                                      {row.mgmtFeePct}% omzet
+                                    </span>
                                   </span>
                                 ) : (
                                   <span className="text-xs text-suka-gray-400" title={row.mgmtFeePct > 0 ? `Belum BEP - Fee ${row.mgmtFeePct}%` : 'Skema Historis (Sebelum Sept 2026)'}>

@@ -2772,14 +2772,14 @@ export function OpexCardDetailModals({
                   </span>
                   <p className="text-xs text-rose-700 mt-1">
                     {feeDed && feeDed.appliedDeduction > 0
-                      ? `Beban OPEX Kotor ${rupiah(grossTotalBase)} dikurangi Potongan Fee Management 3% (${rupiah(feeDed.appliedDeduction)}).`
+                      ? `Beban OPEX Kotor ${rupiah(grossTotalBase)} dikurangi Potongan Fee Management (${rupiah(feeDed.appliedDeduction)}).`
                       : 'Akumulasi beban gaji staf/crew ditambah seluruh biaya operasional berjalan.'}
                   </p>
                 </div>
                 <div className="flex flex-col items-start sm:items-end gap-1.5 self-start sm:self-center">
                   {feeDed && feeDed.appliedDeduction > 0 ? (
                     <span className="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-2xs">
-                      Potongan Fee Management 3%: -{rupiah(feeDed.appliedDeduction)}
+                      Potongan Fee Management: -{rupiah(feeDed.appliedDeduction)}
                     </span>
                   ) : (
                     <span className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-rose-200/70 text-rose-800 border border-rose-300/60">
@@ -3033,7 +3033,7 @@ export function OpexCardDetailModals({
                             </div>
                             <div>
                               <div className="font-extrabold text-emerald-900 text-xs sm:text-sm flex items-center gap-1.5 flex-wrap">
-                                <span>Potongan Fee Management 3%</span>
+                                <span>Potongan Fee Management</span>
                                 {totalOpexData.isProrated && totalOpexData.prorataInfo && (
                                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
                                     Omzet {totalOpexData.prorataInfo.overlapDays} Hari
@@ -3076,7 +3076,7 @@ export function OpexCardDetailModals({
                         {feeDed.outlets.length > 0 && (
                           <details className="rounded-xl border border-emerald-200/80 bg-white/90 px-3 py-2 text-xs">
                             <summary className="cursor-pointer select-none font-bold text-emerald-900 flex items-center justify-between">
-                              <span>Rincian Potongan Fee Management 3% per Outlet Mitra ({feeDed.outlets.length} Outlet)</span>
+                              <span>Rincian Potongan Fee Management per Outlet Mitra ({feeDed.outlets.length} Outlet)</span>
                               <span className="text-[11px] text-emerald-700 font-semibold">Klik untuk lihat</span>
                             </summary>
                             <div className="mt-2 divide-y divide-emerald-100/80 max-h-44 overflow-y-auto pr-1">

@@ -250,7 +250,7 @@ export function OpexBreakdownModal({
                 {centralFeeDeduction > 0 ? (
                   <div className="mt-1 space-y-0.5">
                     <p className="text-xs font-extrabold text-emerald-700 truncate">
-                      Potongan Fee Management 3%: -{rupiah(centralFeeDeduction)}
+                      Potongan Fee Management: -{rupiah(centralFeeDeduction)}
                     </p>
                     <p className="text-[11px] font-semibold text-purple-700/80 truncate">
                       Kotor: <span className="line-through">{rupiah(rawCentralExpense ?? (centralExpense + centralFeeDeduction))}</span>

@@ -1907,7 +1907,7 @@ export default function BukuKasPage() {
               <div className="mt-2 rounded-xl bg-white/18 border border-white/35 px-2.5 py-1.5 backdrop-blur-xs shadow-2xs">
                 <div className="flex items-center justify-between gap-2 text-xs sm:text-sm font-extrabold text-emerald-200 leading-tight">
                   <span className="truncate">
-                    Potongan Fee Management 3%
+                    Potongan Fee Management
                   </span>
                   <span className="tabular-nums shrink-0">
                     {mitraSales.loading && hoFeeOffset.availableFee === 0

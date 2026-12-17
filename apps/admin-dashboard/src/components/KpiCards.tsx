@@ -119,7 +119,7 @@ export function KpiCards({
       color: '#ef4444', // Rose / Red
       subtext: opexAcuanLabaRugi
         ? curHoFeeDeduction > 0
-          ? `Potongan Fee Management 3% -${rupiah(curHoFeeDeduction)} · sama dengan Laba Rugi`
+          ? `Potongan Fee Management -${rupiah(curHoFeeDeduction)} · sama dengan Laba Rugi`
           : 'Gaji, operasional & kas kecil — sama dengan Laba Rugi'
         : 'Biaya operasional & petty cash',
     },

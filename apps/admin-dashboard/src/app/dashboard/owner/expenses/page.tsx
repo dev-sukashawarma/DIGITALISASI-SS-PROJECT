@@ -407,7 +407,7 @@ export default function ExpensesPage() {
                 hoFeeOffset.appliedDeduction > 0 ? (
                   <div className="space-y-1">
                     <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs sm:text-sm font-extrabold">
-                      <span>Potongan Fee Management 3%: -{rupiah(hoFeeOffset.appliedDeduction)}</span>
+                      <span>Potongan Fee Management: -{rupiah(hoFeeOffset.appliedDeduction)}</span>
                     </div>
                     <div className="text-[11px] font-bold text-suka-gray-500">
                       Kotor: <span className="line-through">{rupiah(rawTotalBeban)}</span> · {totalTransaksi.toLocaleString('id-ID')} transaksi
@@ -530,7 +530,7 @@ export default function ExpensesPage() {
               {hoHrFeeOffset.appliedDeduction > 0 && (
                 <div className="mt-1 space-y-0.5 text-right">
                   <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-extrabold">
-                    <span>Potongan Fee Management 3%: -{rupiah(hoHrFeeOffset.appliedDeduction)}</span>
+                    <span>Potongan Fee Management: -{rupiah(hoHrFeeOffset.appliedDeduction)}</span>
                   </div>
                   <div className="text-[11px] font-semibold text-suka-gray-500">
                     Gaji Kotor: <span className="line-through">{rupiah(hrPayroll?.totalSalary || 0)}</span>

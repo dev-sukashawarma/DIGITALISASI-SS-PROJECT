@@ -1012,7 +1012,7 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
       list.push({
         key: 'pusat',
         label: hoFeeOffset.appliedDeduction > 0
-          ? `Biaya Operasional Head Office (setelah Potongan Fee Management 3% -${rupiah(hoFeeOffset.appliedDeduction)})`
+          ? `Biaya Operasional Head Office (setelah Potongan Fee Management -${rupiah(hoFeeOffset.appliedDeduction)})`
           : 'Biaya Operasional Head Office',
         amount: pengeluaranPusat,
         isProrated: false,
@@ -1035,7 +1035,7 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
       list.push({
         id: 'pusat',
         name: hoFeeOffset.appliedDeduction > 0
-          ? `Head Office (Bersih · Potongan Fee Management 3% -${rupiah(hoFeeOffset.appliedDeduction)})`
+          ? `Head Office (Bersih · Potongan Fee Management -${rupiah(hoFeeOffset.appliedDeduction)})`
           : 'Head Office',
         expense: pengeluaranPusat,
         gross: 0,
@@ -1050,7 +1050,7 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
     if (!includeCentral || hoFeeOffset.appliedDeduction <= 0) return undefined
     return [
       { label: 'Beban Operasional Head Office (Kotor)', amount: -pengeluaranPusatRaw },
-      { label: 'Potongan Fee Management 3%', amount: hoFeeOffset.appliedDeduction },
+      { label: 'Potongan Fee Management', amount: hoFeeOffset.appliedDeduction },
     ]
   }, [includeCentral, hoFeeOffset.appliedDeduction, pengeluaranPusatRaw])
 
@@ -1203,7 +1203,7 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
                     Net Masuk: {rupiah(actualGrossRevenue - totalDeductions)}
                   </span>
                   {managementFeeReceived > 0 && (
-                    <span className="text-[10px] font-bold text-blue-700 bg-blue-100/80 px-2 py-0.5 rounded-full border border-blue-200" title="Pendapatan Management Fee 3% dari kemitraan yang masuk ke kas pusat">
+                    <span className="text-[10px] font-bold text-blue-700 bg-blue-100/80 px-2 py-0.5 rounded-full border border-blue-200" title="Pendapatan Management Fee (tarif kontrak) dari kemitraan yang masuk ke kas pusat">
                       +Fee Mitra {rupiah(managementFeeReceived)}
                     </span>
                   )}
@@ -1213,7 +1213,7 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
                     </span>
                   )}
                   {scope === 'mitra' && managementFeeExpense > 0 && (
-                    <span className="text-[10px] font-bold text-blue-800 bg-blue-100/80 px-2 py-0.5 rounded-full border border-blue-300" title="Beban Management Fee 3% yang disetor ke pusat">
+                    <span className="text-[10px] font-bold text-blue-800 bg-blue-100/80 px-2 py-0.5 rounded-full border border-blue-300" title="Beban Management Fee (tarif kontrak) yang disetor ke pusat">
                       -Fee Pusat {rupiah(managementFeeExpense)}
                     </span>
                   )}
@@ -1308,7 +1308,7 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
                   </span>
                   {includeCentral && hoFeeOffset.appliedDeduction > 0 && (
                     <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                      Potongan Fee Management 3% -{rupiah(hoFeeOffset.appliedDeduction)}
+                      Potongan Fee Management -{rupiah(hoFeeOffset.appliedDeduction)}
                     </span>
                   )}
                   {isProrated && (
@@ -1720,7 +1720,7 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
                           <span className="font-medium block">Beban Operasional Head Office (Manajemen)</span>
                           {hoFeeOffset.appliedDeduction > 0 && (
                             <span className="text-xs font-bold text-emerald-700 block mt-0.5">
-                              Kotor {rupiah(pengeluaranPusatRaw)} · Potongan Fee Management 3% -{rupiah(hoFeeOffset.appliedDeduction)}
+                              Kotor {rupiah(pengeluaranPusatRaw)} · Potongan Fee Management -{rupiah(hoFeeOffset.appliedDeduction)}
                             </span>
                           )}
                         </div>
@@ -2141,7 +2141,7 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
                               <div>- Beban Operasional Head Office</div>
                               <div className="text-[10px] font-medium text-rose-700">
                                 {hoFeeOffset.appliedDeduction > 0
-                                  ? `Kotor ${rupiah(pengeluaranPusatRaw)} · Potongan Fee Management 3% -${rupiah(hoFeeOffset.appliedDeduction)}`
+                                  ? `Kotor ${rupiah(pengeluaranPusatRaw)} · Potongan Fee Management -${rupiah(hoFeeOffset.appliedDeduction)}`
                                   : 'Biaya manajemen & operasional Head Office'}
                               </div>
                             </td>

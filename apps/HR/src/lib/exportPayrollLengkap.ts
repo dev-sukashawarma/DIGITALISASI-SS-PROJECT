@@ -70,7 +70,6 @@ export function sheetEksporLengkap(
     const fin = r.outlet_staff?.financials
     return {
       No: i + 1,
-      Periode: periode,
       Nama: r.outlet_staff?.name || '-',
       Jabatan: r.outlet_staff?.role || '-',
       'Sub Role': r.outlet_staff?.sub_role || '',
@@ -186,7 +185,6 @@ const LEBAR_MIN: Record<string, number> = {
   Nama: 26,
   Outlet: 24,
   PT: 24,
-  Periode: 16,
   'Catatan Bonus': 30,
   'Catatan Potongan': 30,
 }
@@ -232,7 +230,7 @@ export async function buatWorkbookLengkap(
     const HEADER_ROW = 5
 
     const ws = wb.addWorksheet(sheet, {
-      views: [{ state: 'frozen', xSplit: isDetail ? 3 : 1, ySplit: HEADER_ROW, showGridLines: false }],
+      views: [{ state: 'frozen', xSplit: isDetail ? 2 : 1, ySplit: HEADER_ROW, showGridLines: false }],
       pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
     })
 

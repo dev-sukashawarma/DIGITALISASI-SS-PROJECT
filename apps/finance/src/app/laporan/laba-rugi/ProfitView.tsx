@@ -31,7 +31,8 @@ import {
   Search,
   Download,
   Clock,
-  RefreshCw
+  RefreshCw,
+  BadgePercent
 } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { isTestOutlet } from '@/lib/outletFilters'
@@ -40,6 +41,7 @@ import { useMitraInvestments } from '@/hooks/useMitraInvestments'
 import { NetProfitBreakdownModal } from '@/components/NetProfitBreakdownModal'
 import { overheadMitraPeriode } from '@/lib/profitWaterfall'
 import { GrossSalesBreakdownModal } from '@/components/profit/GrossSalesBreakdownModal'
+import { AdminFeeBreakdownModal } from '@/components/profit/AdminFeeBreakdownModal'
 import { CogsWasteBreakdownModal } from '@/components/profit/CogsWasteBreakdownModal'
 import { OpexBreakdownModal } from '@/components/profit/OpexBreakdownModal'
 import { DownloadProfitDataModal } from '@/components/profit/DownloadProfitDataModal'
@@ -58,6 +60,8 @@ import { getSourceLabel } from '@/lib/channels'
 import { useTikTokSettlement } from '@/hooks/useTikTokSettlement'
 import { usePendapatanLain } from '@/hooks/usePendapatanLain'
 import { useBiayaXenditLabaRugi } from '@/hooks/useBiayaXenditLabaRugi'
+import { useRincianPotonganSettlement, kunciRincianSettlement } from '@/hooks/useRincianPotonganSettlement'
+import { KUNCI_RINCIAN_PROMO, tambahRincian, type RincianPotongan } from '@/lib/platformSettlement/types'
 
 // Urutan & isi tombol preset disamakan dengan Buku Kas (OPEX).
 const PRESET_SAMA_DENGAN_BUKU_KAS: Preset[] = ['yesterday', 'today', '7d', 'this_month', 'last_month']
@@ -205,6 +209,8 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
   // Data mentah dimuat di sini; SEMUA rumus ada di lib/labaRugi/hitung.ts.
   // Penamaan outlet baris penjualan dilakukan di dalam hitungLabaRugi.
   const sales = useSalesDaily(effectiveFilter)
+  // Rincian per kolom file settlement — hanya untuk modal Admin Fee, tidak menyentuh rumus.
+  const { data: rincianSettlement } = useRincianPotonganSettlement(effectiveFilter)
   const expenses = useExpenses(effectiveFilter)
   const hpp = useHpp(effectiveFilter)
   const waste = useWaste(effectiveFilter)
@@ -325,7 +331,7 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
 
   const [isDownloadModalOpen, setIsDownloadModalOpen] = useState(false)
   const [breakdownOpen, setBreakdownOpen] = useState(false)
-  const [activeBreakdownModal, setActiveBreakdownModal] = useState<'sales' | 'cogs' | 'opex' | 'net' | null>(null)
+  const [activeBreakdownModal, setActiveBreakdownModal] = useState<'sales' | 'adminFee' | 'cogs' | 'opex' | 'net' | null>(null)
   // Rincian per kategori untuk baris "Beban Bulanan Outlet" di modal. Sumbernya
   // baris yang PERSIS sama dengan yang membentuk `pengeluaranOutletBulananMurni`,
   // supaya jumlah rinciannya tak mungkin meleset dari angka induknya.
@@ -367,6 +373,10 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
   const penyesuaianPotongan = penyesuaianLabaKotor?.potongan ?? 0
   const komisiTiktokKedua = penyesuaianLabaKotor?.komisiTiktokKedua ?? 0
   const labelPenyesuaianClosing = `Penyesuaian closing ${penyesuaianLabaKotor?.label ?? ''}`.trim()
+  // Bagian Admin Fee yang bukan promo/komisi/Xendit live = penyesuaian angka closing
+  // (potongan + komisi TikTok kedua). Diturunkan dari selisih supaya rincian di card
+  // Admin Fee selalu berjumlah persis `totalDeductions`.
+  const adminFeePenyesuaianClosing = totalDeductions - (totalPotongan + totalPlatformFee + totalBiayaXendit)
 
   // Rincian Omzet Kotor per Channel Penjualan (POS, Food Apps, Online Marketplace)
   const grossRevenueBreakdown = useMemo(() => {
@@ -448,6 +458,117 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
       .filter(item => item.gross > 0 || item.deductions > 0)
       .sort((a, b) => b.gross - a.gross)
   }, [salesRows])
+
+  // Rincian Admin Fee per saluran (GoFood, GrabFood, ...) dan per outlet × saluran.
+  // Komponennya sama dengan `totalDeductions` di lib/labaRugi/hitung.ts:
+  // promo (total_deductions) + komisi (platform_fee) + Xendit (pesanan website)
+  // + penyesuaian closing, sehingga total modal = angka di card.
+  const adminFeeRincian = useMemo(() => {
+    const KUNCI_WEBSITE = 'online'
+    const perKanal = new Map<string, { gross: number; promo: number; komisi: number; biayaBayar: number; orderCount: number }>()
+    const kanal = (k: string) => {
+      let v = perKanal.get(k)
+      if (!v) { v = { gross: 0, promo: 0, komisi: 0, biayaBayar: 0, orderCount: 0 }; perKanal.set(k, v) }
+      return v
+    }
+    const perOutlet = new Map<string, Map<string, number>>()
+    const tambahOutlet = (outletId: string, k: string, n: number) => {
+      if (!n) return
+      let m = perOutlet.get(outletId)
+      if (!m) { m = new Map(); perOutlet.set(outletId, m) }
+      m.set(k, (m.get(k) ?? 0) + n)
+    }
+    // Rincian saluran × outlet (isi baris saluran yang dibuka di modal).
+    const namaOutlet = new Map(outletBreakdown.map(o => [o.id, o.name] as const))
+    const kanalOutlet = new Map<string, Map<string, { gross: number; promo: number; komisi: number; biayaBayar: number; orderCount: number }>>()
+    const sel = (k: string, outletId: string) => {
+      let m = kanalOutlet.get(k)
+      if (!m) { m = new Map(); kanalOutlet.set(k, m) }
+      let v = m.get(outletId)
+      if (!v) { v = { gross: 0, promo: 0, komisi: 0, biayaBayar: 0, orderCount: 0 }; m.set(outletId, v) }
+      return v
+    }
+
+    // Rincian kolom file settlement per saluran food app. promoTerinci = bagian promo
+    // yang punya rincian (hari tanpa file / unggahan lama tetap angka gabungan).
+    const KANAL_SETTLEMENT = new Set(['gofood', 'grabfood', 'shopeefood', 'tiktok'])
+    const rincianKanal = new Map<string, { rincian: RincianPotongan; promoTerinci: number }>()
+
+    salesRows
+      .filter(r => !isTestOutlet(r.outlet_id))
+      .forEach(r => {
+        const k = r.sales_source || 'pos'
+        if (KANAL_SETTLEMENT.has(k)) {
+          const rinci = rincianSettlement?.get(kunciRincianSettlement(r.outlet_id, k, r.sales_date))
+          if (rinci) {
+            let v = rincianKanal.get(k)
+            if (!v) { v = { rincian: {}, promoTerinci: 0 }; rincianKanal.set(k, v) }
+            tambahRincian(v.rincian, rinci)
+            v.promoTerinci += KUNCI_RINCIAN_PROMO.reduce((t, kk) => t + (Number(rinci[kk]) || 0), 0)
+          }
+        }
+        const promo = Number(r.total_deductions) || 0
+        const komisi = Number((r as any).platform_fee) || 0
+        const gross = (Number(r.omzet) || 0) + promo
+        const pesanan = Number(r.jumlah_order_completed) || 0
+        for (const v of [kanal(k), sel(k, r.outlet_id)]) {
+          v.gross += gross
+          v.promo += promo
+          v.komisi += komisi
+          v.orderCount += pesanan
+        }
+        if (!namaOutlet.has(r.outlet_id) && r.outlet_name) namaOutlet.set(r.outlet_id, r.outlet_name)
+        tambahOutlet(r.outlet_id, k, promo + komisi)
+      })
+    ;(hasil.biayaXenditRows ?? []).forEach(b => {
+      const biaya = Number(b.biaya) || 0
+      kanal(KUNCI_WEBSITE).biayaBayar += biaya
+      sel(KUNCI_WEBSITE, b.outlet_id).biayaBayar += biaya
+      tambahOutlet(b.outlet_id, KUNCI_WEBSITE, biaya)
+    })
+
+    const channels = [...perKanal.entries()]
+      .map(([key, v]) => ({
+        key,
+        label: getSourceLabel(key),
+        ...v,
+        total: v.promo + v.komisi + v.biayaBayar,
+        rincian: rincianKanal.get(key)?.rincian,
+        promoTerinci: rincianKanal.get(key)?.promoTerinci ?? 0,
+        outlets: [...(kanalOutlet.get(key) ?? new Map()).entries()]
+          .map(([id, o]) => ({
+            id,
+            name: namaOutlet.get(id) ?? (id === 'ss-online' ? 'SS ONLINE' : 'Outlet Tidak Dikenal'),
+            ...o,
+            total: o.promo + o.komisi + o.biayaBayar,
+          }))
+          .sort((a, b) => b.total - a.total || b.gross - a.gross),
+      }))
+      .filter(c => Math.abs(c.total) >= 0.5)
+      .sort((a, b) => b.total - a.total)
+
+    const adjustments: { label: string; amount: number }[] = []
+    if (komisiTiktokKedua >= 0.5) adjustments.push({ label: 'Komisi TikTok Go — potongan kedua (closing)', amount: komisiTiktokKedua })
+    if (Math.abs(penyesuaianPotongan) >= 0.5) adjustments.push({ label: `${labelPenyesuaianClosing} (potongan)`, amount: penyesuaianPotongan })
+
+    const outletsList = outletBreakdown.map(o => {
+      const m = perOutlet.get(o.id) ?? new Map<string, number>()
+      const perChannel = Object.fromEntries(m)
+      const live = [...m.values()].reduce((s, n) => s + n, 0)
+      return {
+        id: o.id,
+        name: o.name,
+        isMitra: o.isMitra,
+        gross: o.omzet,
+        perChannel,
+        // Bulan closing: potongan outlet mengikuti laporan closing, bukan data live.
+        penyesuaian: o.deductions - live,
+        total: o.deductions,
+      }
+    })
+
+    return { channels, adjustments, outlets: outletsList }
+  }, [salesRows, rincianSettlement, hasil.biayaXenditRows, komisiTiktokKedua, penyesuaianPotongan, labelPenyesuaianClosing, outletBreakdown])
 
   // Rincian Outlet untuk Modal Omzet Penjualan
   const salesOutletList = useMemo(() => {
@@ -697,16 +818,16 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
       )}
 
       {loading ? (
-        <StatTilesSkeleton count={4} />
+        <StatTilesSkeleton count={5} />
       ) : (
         <div className="space-y-8">
-          
-          {/* 1. TOP EXECUTIVE HERO METRICS (Balanced 4-Column Grid) */}
+
+          {/* 1. TOP EXECUTIVE HERO METRICS (5 kartu: Omzet, Admin Fee, HPP, OPEX, Laba) */}
           <motion.div
             initial="hidden"
             animate="visible"
             variants={{ visible: { transition: { staggerChildren: 0.05 } }, hidden: {} }}
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4"
           >
             {/* Card 1: Omzet Penjualan (Kotor) */}
             <div 
@@ -751,8 +872,8 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
                   )}
                 </div>
                 <div className="mt-2.5 pt-2 border-t border-suka-gray-100 flex items-center justify-between">
-                  <span className="text-[10px] font-semibold text-rose-600">
-                    Admin Fee: -{rupiah(totalDeductions)}
+                  <span className="text-[10px] font-semibold text-suka-gray-400">
+                    Sebelum Admin Fee
                   </span>
                   <button
                     type="button"
@@ -768,7 +889,56 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
               </div>
             </div>
 
-            {/* Card 2: Beban Pokok (COGS + Waste) */}
+            {/* Card 2: Admin Fee (Promo + Komisi Platform + Biaya Xendit) — permintaan
+                manajemen: dulu hanya satu baris kecil di card Omzet. Angkanya sama persis
+                dengan `totalDeductions` (rumus di lib/labaRugi/hitung.ts), jadi
+                Net Masuk = Omzet − card ini. */}
+            <div
+              onClick={() => setActiveBreakdownModal('adminFee')}
+              className="bg-white/85 backdrop-blur-xl p-5 rounded-3xl border border-suka-brown/10 shadow-sm hover:shadow-md hover:border-purple-300 transition-all relative overflow-hidden flex flex-col justify-between cursor-pointer group"
+            >
+              <div className="absolute top-0 left-0 w-2 h-full bg-purple-500 rounded-l-3xl" />
+              <div className="flex justify-between items-start pl-2">
+                <div>
+                  <p className="text-xs font-bold text-suka-gray-500 uppercase tracking-wider group-hover:text-purple-700 transition-colors">Admin Fee</p>
+                  <p className="text-[11px] text-suka-gray-400 font-medium mt-0.5">Promo, komisi aplikasi & biaya bayar</p>
+                </div>
+                <div className="p-2.5 rounded-2xl bg-purple-50 text-purple-600 group-hover:scale-105 transition-transform">
+                  <BadgePercent className="w-5 h-5" />
+                </div>
+              </div>
+              <div className="mt-4 pl-2">
+                <h3 className="text-2xl font-black text-suka-brown tracking-tight">
+                  <span className="text-base font-semibold text-purple-800">-Rp </span>
+                  <CountUp end={totalDeductions} duration={1} separator="." />
+                </h3>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1.5 text-[11px] text-suka-gray-500 font-semibold">
+                  <span>Promo: {rupiah(totalPotongan)}</span>
+                  <span>Komisi: {rupiah(totalPlatformFee)}</span>
+                  {totalBiayaXendit > 0 && <span>Xendit: {rupiah(totalBiayaXendit)}</span>}
+                  {Math.abs(adminFeePenyesuaianClosing) >= 0.5 && (
+                    <span title={labelPenyesuaianClosing}>Closing: {rupiah(adminFeePenyesuaianClosing)}</span>
+                  )}
+                </div>
+                <div className="mt-2.5 pt-2 border-t border-suka-gray-100 flex items-center justify-between">
+                  <span className="text-[10px] font-semibold text-purple-800">
+                    {actualGrossRevenue > 0 ? `${(totalDeductions / actualGrossRevenue * 100).toFixed(1)}% dari Omzet` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setActiveBreakdownModal('adminFee')
+                    }}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-purple-700 hover:text-purple-800 underline decoration-dotted underline-offset-2 transition-colors active:scale-95 cursor-pointer ml-auto"
+                  >
+                    <Search className="w-3 h-3" /> Lihat rincian
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Card 3: Beban Pokok (COGS + Waste) */}
             <div 
               onClick={() => setActiveBreakdownModal('cogs')}
               className="bg-white/85 backdrop-blur-xl p-5 rounded-3xl border border-suka-brown/10 shadow-sm hover:shadow-md hover:border-amber-300 transition-all relative overflow-hidden flex flex-col justify-between cursor-pointer group"
@@ -810,7 +980,7 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
               </div>
             </div>
 
-            {/* Card 3: Beban Operasional (OPEX) */}
+            {/* Card 4: Beban Operasional (OPEX) */}
             <div 
               onClick={() => setActiveBreakdownModal('opex')}
               className="bg-white/85 backdrop-blur-xl p-5 rounded-3xl border border-suka-brown/10 shadow-sm hover:shadow-md hover:border-rose-300 transition-all relative overflow-hidden flex flex-col justify-between cursor-pointer group"
@@ -873,7 +1043,7 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
               </div>
             </div>
 
-            {/* Card 4: Laba Bersih (Net Profit) - Hero Highlight */}
+            {/* Card 5: Laba Bersih (Net Profit) - Hero Highlight */}
             <div 
               onClick={() => setActiveBreakdownModal('net')}
               className={`p-5 rounded-3xl border shadow-sm hover:shadow-md transition-all relative overflow-hidden flex flex-col justify-between cursor-pointer group ${
@@ -967,7 +1137,23 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
             outlets={salesOutletList}
           />
 
-          {/* 2. Modal Rincian Beban Pokok (HPP & Waste) (Card 2) */}
+          {/* 1b. Modal Rincian Admin Fee per aplikasi & per outlet (Card 2) */}
+          <AdminFeeBreakdownModal
+            isOpen={activeBreakdownModal === 'adminFee'}
+            onClose={() => setActiveBreakdownModal(null)}
+            periodLabel={`${filter.from} s/d ${filter.to}`}
+            scopeLabel={isAllOutlets ? SCOPE_LABEL[scope] : (outlets.find(o => o.id === filter.outletId)?.name ?? SCOPE_LABEL[scope])}
+            grossRevenue={actualGrossRevenue}
+            totalAdminFee={totalDeductions}
+            totalPromo={totalPotongan}
+            totalKomisi={totalPlatformFee}
+            totalBiayaBayar={totalBiayaXendit}
+            channels={adminFeeRincian.channels}
+            adjustments={adminFeeRincian.adjustments}
+            outlets={adminFeeRincian.outlets}
+          />
+
+          {/* 2. Modal Rincian Beban Pokok (HPP & Waste) (Card 3) */}
           <CogsWasteBreakdownModal
             isOpen={activeBreakdownModal === 'cogs'}
             onClose={() => setActiveBreakdownModal(null)}

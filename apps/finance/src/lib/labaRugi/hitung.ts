@@ -554,7 +554,7 @@ export function hitungLabaRugi(input: InputLabaRugi) {
   return {
     // cakupan & baris yang sudah disaring
     allOutlets, mitraIds, inScope, outlets,
-    salesAll, salesRows, hppRows, wasteRows, rawExpenseRows,
+    salesAll, salesRows, hppRows, wasteRows, rawExpenseRows, biayaXenditRows,
     prorataRows, isProrated, prorataMonthInfo,
     hasilClosingOpex, closingMitra, closingInternalPerOutlet, expenseRows, payrollDariHr,
     // ringkasan

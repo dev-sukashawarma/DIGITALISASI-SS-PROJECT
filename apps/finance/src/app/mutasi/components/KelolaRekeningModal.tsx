@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button, Spinner } from '@suka/design-system'
-import { X, Edit2, Plus, ChevronDown } from 'lucide-react'
+import { X, Edit2, Plus, ChevronDown, Ban } from 'lucide-react'
 import { useCashMutations } from '@/hooks/useCashMutations'
 import { rupiah } from '@/lib/format'
 import { GRUP_LABEL, URUTAN_GRUP, type GrupKas } from '@/lib/kas/grupKas'
@@ -17,8 +17,9 @@ const KOSONG: Form = { id: null, grup: '', kind: 'bank', label: '', bank: '', no
 
 /** Tambah/edit rekening pusat. Rekening baru wajib masuk salah satu dari 3 kelompok kas. */
 export function KelolaRekeningModal({ locations, onClose }: { locations: LocationWithBalance[]; onClose: () => void }) {
-  const { createLocation, updateLocation } = useCashMutations()
+  const { createLocation, updateLocation, setLocationActive } = useCashMutations()
   const [form, setForm] = useState<Form | null>(null)
+  const [konfirmasi, setKonfirmasi] = useState<LocationWithBalance | null>(null)
   const [lainTerbuka, setLainTerbuka] = useState(false)
 
   const pusat = locations.filter(l => l.grup && l.is_active)
@@ -72,12 +73,42 @@ export function KelolaRekeningModal({ locations, onClose }: { locations: Locatio
                       onClick={() => setForm({ id: l.id, grup: l.grup as GrupKas, kind: l.kind, label: l.label, bank: l.bank_name ?? '', noRek: l.account_no ?? '', holder: l.holder_name ?? '' })}
                       className="rounded-lg p-1.5 text-suka-gray-400 hover:bg-suka-orange/10 hover:text-suka-orange"
                     ><Edit2 size={15} /></button>
+                    <button
+                      title="Nonaktifkan"
+                      onClick={() => setKonfirmasi(l)}
+                      className="rounded-lg p-1.5 text-suka-gray-400 hover:bg-red-50 hover:text-red-600"
+                    ><Ban size={15} /></button>
                   </div>
                 </div>
               ))}
             </div>
           )
         })}
+
+        {konfirmasi && (
+          <div className="mt-2 rounded-xl border border-red-200 bg-red-50 p-4">
+            <p className="font-bold text-red-700">Nonaktifkan &ldquo;{konfirmasi.label}&rdquo;?</p>
+            <p className="mt-1 text-sm text-red-700">
+              Rekening hilang dari papan Rekening &amp; Mutasi dan tidak bisa dipakai transaksi baru. Riwayat tetap tersimpan.
+              {konfirmasi.saldo !== 0 && (
+                <> Saldo <b>{rupiah(konfirmasi.saldo)}</b> tidak lagi terhitung di kas pusat — pindahkan dulu lewat Transfer bila dana itu masih milik kas pusat.</>
+              )}
+            </p>
+            <div className="mt-3 flex gap-2">
+              <Button
+                disabled={setLocationActive.isPending}
+                onClick={() => setLocationActive.mutate(
+                  { id: konfirmasi.id, active: false },
+                  {
+                    onSuccess: () => { toast.success('Rekening dinonaktifkan'); setKonfirmasi(null) },
+                    onError: (e: unknown) => toast.error((e as Error).message),
+                  },
+                )}
+              >{setLocationActive.isPending ? <Spinner size={16} /> : 'Ya, nonaktifkan'}</Button>
+              <Button onClick={() => setKonfirmasi(null)} className="border-suka-gray-200 bg-white text-suka-ink hover:bg-suka-gray-50">Batal</Button>
+            </div>
+          </div>
+        )}
 
         {form ? (
           <div className="mt-2 rounded-xl border border-suka-gray-200 p-4">

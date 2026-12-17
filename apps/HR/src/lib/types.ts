@@ -293,9 +293,12 @@ export interface PayrollRecord {
   /** Relasi `entitas` (bila di-join di query). */
   entitas?: { kode: string; nama: string } | null
   status: PayrollStatus
+  /** Status pencairan oleh finance: unpaid → pending (diajukan) → paid. */
+  payment_status?: string | null
+  paid_at?: string | null
   created_at?: string
   updated_at?: string
-  outlet_staff?: { 
+  outlet_staff?: {
     name: string
     role: string
     sub_role?: CrewSubRole | null

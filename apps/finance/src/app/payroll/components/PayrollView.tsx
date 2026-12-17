@@ -39,8 +39,8 @@ export function PayrollView({
   const [location, setLocation] = useState('')
 
   const { locations } = useCashOverview(initialLocations, initialBalances)
-  // Bahan baku & payroll dibayar dari Rekening Bahan Baku (bank).
-  const bankLocations = lokasiGrup(locations, 'bahan_baku', 'bank')
+  // Gaji dibayar dari Rekening Utama (bank) — keputusan 17 Des 2026; sebelumnya Rekening Bahan Baku.
+  const bankLocations = lokasiGrup(locations, 'utama', 'bank')
   
   // Only use initial data if month and year match what was loaded initially
   const isInitialPeriod = month === currentMonth && year === currentYear
@@ -118,7 +118,7 @@ export function PayrollView({
           <div className="flex justify-center py-8"><Spinner size={28} /></div>
         ) : slips.length === 0 ? (
           <p className="py-6 text-center text-suka-gray-400">
-            Tidak ada slip <b>final</b> untuk periode ini. Slip dibuat &amp; di-finalize di Admin Dashboard (HR &rarr; Payroll).
+            Tidak ada slip <b>final</b> untuk periode ini. Slip dibuat &amp; di-finalize di app HR (menu Payroll).
           </p>
         ) : (
           <div className="overflow-x-auto">

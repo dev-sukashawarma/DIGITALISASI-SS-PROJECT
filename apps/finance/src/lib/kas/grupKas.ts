@@ -2,8 +2,8 @@ import type { CashKind, LocationWithBalance } from '../types'
 
 /**
  * Tiga rekening kas pusat (masing-masing sisi Bank & Cash). Sumber kebenaran: `cash_location.grup`.
- *   utama       — omzet transfer outlet; ditransfer ke Bahan Baku Bank
- *   bahan_baku  — omzet tunai; bayar bahan baku & payroll
+ *   utama       — omzet transfer outlet; bayar payroll (sejak 17 Des 2026); ditransfer ke Bahan Baku Bank
+ *   bahan_baku  — omzet tunai; bayar bahan baku
  *   petty_cash  — receh setoran & income lainnya; pencairan petty cash outlet
  */
 export type GrupKas = 'utama' | 'bahan_baku' | 'petty_cash'

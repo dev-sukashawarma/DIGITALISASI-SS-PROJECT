@@ -42,7 +42,7 @@ import { DEFAULT_PAYROLL_ALLOCATION, normalizePayrollAllocations, splitPayrollBr
 import { useEntitas } from '@/hooks/useEntitas'
 import { labelEntitas, saringPerPt, ENTITAS_SPB_KODE } from '@/lib/entitas'
 import { barisEksporPerPt } from '@/lib/exportPayrollPerPt'
-import { sheetEksporLengkap } from '@/lib/exportPayrollLengkap'
+import { sheetEksporLengkap, buatWorkbookLengkap } from '@/lib/exportPayrollLengkap'
 
 const MONTHS = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -557,35 +557,26 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
       return
     }
     try {
-      const XLSX = await import('xlsx')
-      const wb = XLSX.utils.book_new()
-      sheetEksporLengkap(filteredPayrollData, daftarEntitas ?? [], month, year).forEach(
-        ({ sheet, rows, kolomAngka }) => {
-          if (!rows.length) return
-          const ws = XLSX.utils.json_to_sheet(rows)
-          const kolom = Object.keys(rows[0])
-          ws['!cols'] = kolom.map((k) => ({
-            wch: Math.min(
-              40,
-              Math.max(k.length, ...rows.map((r) => String(r[k] ?? '').length)) + 2,
-            ),
-          }))
-          const rng = XLSX.utils.decode_range(ws['!ref'] as string)
-          kolom.forEach((k, c) => {
-            if (!kolomAngka.includes(k)) return
-            for (let rr = 1; rr <= rng.e.r; rr++) {
-              const cell = ws[XLSX.utils.encode_cell({ r: rr, c })]
-              if (cell && cell.t === 'n') cell.z = '#,##0'
-            }
-          })
-          ws['!freeze'] = { xSplit: 0, ySplit: 1 } as never
-          XLSX.utils.book_append_sheet(wb, ws, sheet)
-        },
-      )
-      const outletLabel = selectedOutlet
-        ? `_${(outlets.find((o) => o.id === selectedOutlet)?.name || 'Outlet').replace(/[^a-zA-Z0-9]/g, '_')}`
-        : ''
-      XLSX.writeFile(wb, `Payroll_Lengkap${outletLabel}_${MONTHS[month - 1]}_${year}.xlsx`)
+      const sheets = sheetEksporLengkap(filteredPayrollData, daftarEntitas ?? [], month, year)
+      const outletNama = selectedOutlet ? outlets.find((o) => o.id === selectedOutlet)?.name || 'Outlet' : ''
+      const wb = await buatWorkbookLengkap(sheets, {
+        periode: `${MONTHS[month - 1]} ${year}`,
+        outletLabel: outletNama || 'Semua Outlet',
+        ptLabel: selectedCompany,
+      })
+      const buf = await wb.xlsx.writeBuffer()
+      const blob = new Blob([buf], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      })
+      const outletLabel = outletNama ? `_${outletNama.replace(/[^a-zA-Z0-9]/g, '_')}` : ''
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `Payroll_Lengkap${outletLabel}_${MONTHS[month - 1]}_${year}.xlsx`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
       toast.success('Payroll lengkap berhasil diexport ke Excel')
     } catch (e: any) {
       toast.error(e?.message || 'Gagal export Excel')

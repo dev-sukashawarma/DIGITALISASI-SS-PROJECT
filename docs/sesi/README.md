@@ -3,6 +3,7 @@
 Catatan per sesi kerja: apa yang diubah, migration, gotcha, dan sisa pekerjaan.
 Dipindah dari `CLAUDE.md` pada 2026-12-09. Log per commit ada di [CHANGELOG.md](../../CHANGELOG.md).
 
+- [2026-12-17: Inbound/Outbound hanya perpindahan antar lokasi — SJ & mutasi, void keluar (DB + apps/stok)](2026-12-17-inbound-outbound-hanya-antar-lokasi-db-stok.md)
 - [2026-12-16: Bug hunt apps/manager — paritas angka, lubang akses, Resep & HPP hanya baca (manager + HR + CI)](2026-12-16-bug-hunt-manager-paritas-akses.md)
 - [2026-12-15: HPP Mitra = HPP + overhead pusat 10% mulai 1 Des, markup 12% dihapus (DB + 6 app)](2026-12-15-hpp-mitra-sama-pusat-desember.md)
 - [2026-12-14: Update Harga Menu v2.3 MARCOM — Offline, Food Apps & TikTok Go (DB + Order Online)](2026-12-14-update-harga-menu-v2-3-marcom-db.md)

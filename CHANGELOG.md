@@ -7,12 +7,27 @@ tangan — jalankan ulang `python scripts/changelog/bangkitkan_changelog.py`.
 Konteks & keputusan di balik perubahan besar ada di [docs/sesi/](docs/sesi/README.md),
 desain di `docs/superpowers/specs/`, keputusan arsitektur di `docs/adr/`.
 
-Total 4340 perubahan.
+Total 4369 perubahan.
 
-## Desember 2026 (165)
+## Desember 2026 (194)
 
 ### admin-dashboard
 
+- 17 · **Baru** — cari outlet & sort di tab Modal & Progres BEP Kelola Mitra (`55e106715`)
+- 17 · **Baru** — kolom Fee Mgmt per outlet menampilkan tarif 3%/5% (`76f01abf4`)
+- 17 · **Perbaikan** — baris "Margin Pasokan Bahan Mitra" jadi Overhead Pusat dari HPP Mitra, persen ikut periode (`c6f1ed849`)
+- 17 · **Perbaikan** — label fee manajemen mitra ikut tarif kontrak, bukan "3%" (`e8ed06309`)
+- 17 · **Perbaikan** — label Potongan Fee Management tanpa "3%" tetap (`02d969809`)
+- 16 · **Perbaikan** — label rincian Admin Fee pakai Promo/Komisi, selaras kolom induk (`b4e5cfa27`)
+- 16 · **Baru** — rincian Admin Fee GrabFood, GoFood, TikTok Go; kartu kiri dihapus (`7f3b5af89`)
+- 16 · **Perbaikan** — Penyesuaian Saldo ShopeeFood masuk Komisi di rincian Admin Fee (`d4c93ca2e`)
+- 16 · **Baru** — rincian Admin Fee ShopeeFood per kolom file settlement (`cf50a5396`)
+- 16 · **Baru** — rincian Admin Fee tanpa panel per outlet bila satu outlet (`186f5fa16`)
+- 16 · **Baru** — nilai rupiah di tiap baris potongan file asli (`519e94246`)
+- 16 · **Baru** — rincian promo & komisi langsung di baris aplikasi (`2716e9b83`)
+- 16 · **Baru** — tautan rincian Admin Fee ke Laporan POS & Settlement (`b33aaef7c`)
+- 16 · **Baru** — rincian Admin Fee per aplikasi & per outlet (`9183fe710`)
+- 16 · **Baru** — card Admin Fee terpisah di Laba Rugi (`5ed3b110a`)
 - 16 · **Perbaikan** — fee manajemen mitra Rp 0 saat outlet rugi (`7ab25c8de`)
 - 15 · **Perbaikan** — sebut HPP mitra = HPP + overhead pusat 10%, bukan = HPP pusat (`4715c5053`)
 - 15 · **Baru** — HPP mitra = HPP pusat mulai 1 Des 2026 (`2cc57ae81`)
@@ -92,6 +107,11 @@ Total 4340 perubahan.
 
 ### stok
 
+- 17 · **Perbaikan** — Inbound/Outbound hanya perpindahan antar lokasi (SJ & mutasi), void keluar (`f4aed3d03`)
+- 16 · **Perbaikan** — atasi timeout/503/CORS inbound_outbound_feed lewat optimasi view dan RPC ringkasan (`b94b95b38`)
+- 16 · **Perbaikan** — atasi timeout/503/CORS inbound_outbound_feed lewat optimasi view dan RPC ringkasan (`8bf49ba7a`)
+- 16 · **Perbaikan** — pasangan baru langsung berskala satuan kecil dan riwayat ledger per baris (`f0d323c02`)
+- 16 · **Perbaikan** — pasangan baru langsung berskala satuan kecil dan riwayat ledger per baris (`0decc158f`)
 - 15 · **Performa** — badge Mutasi disegarkan maksimal tiap 2 menit (`3951a052a`)
 - 12 · **Performa** — papan monitoring berhenti menarik saat tab di latar (`c94ed9b37`)
 - 09 · **Baru** — label "Tidak diterapkan" untuk opname rejected yang dirapikan manual (`cc18df0d6`)
@@ -111,6 +131,10 @@ Total 4340 perubahan.
 
 ### HR
 
+- 17 · **Perbaikan** — hapus kolom Periode di sheet Detail Payroll Excel (`a6ad5c761`)
+- 17 · **Baru** — Excel payroll lengkap berstyling dan rapi (`c9dc63bf9`)
+- 17 · **Baru** — Export Excel lengkap di halaman Payroll (`5a26f7d24`)
+- 17 · **Baru** — badge status bayar finance di tabel Payroll (`21a4d8c91`)
 - 16 · **Perbaikan** — sinkronkan biayaXendit & ReportsView dengan admin-dashboard (paritas Rangkuman Penjualan) (`3e13dcd3d`)
 - 16 · **Perbaikan** — impor massal karyawan tak menimpa orang/slip yang salah (`3bb755b8f`)
 - 16 · **Perbaikan** — payroll atomik, bonus manual, paginasi, kunci WAHA, CSV gaji (`26b20d2bd`)
@@ -127,6 +151,9 @@ Total 4340 perubahan.
 
 ### finance
 
+- 17 · **Perbaikan** — salin rincian Admin Fee dari admin-dashboard (perbaiki CI paritas Laba Rugi) (`87f85c3f9`)
+- 17 · **Baru** — gaji dicairkan dari Rekening Utama (`0e9409a1e`)
+- 17 · **Baru** — tombol Nonaktifkan rekening di Kelola Rekening (`93309bdc4`)
 - 15 · **Perbaikan** — sinkronkan ringkasanPayrollHr dengan admin-dashboard (abaikan slip draft kosong) (`fae691041`)
 - 15 · **Performa** — bonus harian payroll lewat 1 RPC multi + memo bulan yang sudah lewat (`48ed9d9d8`)
 - 11 · **Baru** — pencairan gaji hanya slip PT Suka Profit Berkah (`8ac5037b9`)
@@ -162,6 +189,7 @@ Total 4340 perubahan.
 
 ### pos-kasir
 
+- 17 · **Perbaikan** — log Realtime level info sementara untuk lacak badai join (`72f24c164`)
 - 12 · **Perbaikan** — B1G1 semua menu tidak lagi memotong harga Rp 2 (`ae93a6d42`)
 - 11 · **Perbaikan** — promo POS memotong total order Food Apps (`009fea3a2`)
 - 11 · **Baru** — harga promo dibulatkan ke atas sesuai pembulatan promo (`b4d04bec0`)
@@ -219,6 +247,10 @@ Total 4340 perubahan.
 
 - 16 · **Perbaikan** — perbarui email footer ke sukaprofitberkah@sukashawarma.com (`9ef8ebbcb`)
 - 16 · **Perbaikan** — perbarui nomor telepon ke 0251 8579146 (`e3212668d`)
+
+### customer-app
+
+- 17 · **Baru** — Redesign v2 tampilan aplikasi pelanggan (`3660f2577`)
 
 ### mcp-connector
 

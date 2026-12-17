@@ -3048,11 +3048,11 @@ export function OpexCardDetailModals({
                                   <span>Memuat data omzet outlet mitra sesuai tanggal filter...</span>
                                 ) : feeDed.availableFee > 0 ? (
                                   <span>
-                                    3% &times; Omzet Kotor Mitra {rupiah(feeDed.grossMitraSales ?? 0)} ({feeDed.outlets.length} outlet belum BEP) &bull; Mengurangi beban Head Office ({rupiah(feeDed.rawHoOpex)} &rarr; {rupiah(feeDed.netHoOpex)})
+                                    Tarif kontrak &times; Omzet Kotor Mitra {rupiah(feeDed.grossMitraSales ?? 0)} ({feeDed.outlets.length} outlet belum BEP) &bull; Mengurangi beban Head Office ({rupiah(feeDed.rawHoOpex)} &rarr; {rupiah(feeDed.netHoOpex)})
                                   </span>
                                 ) : (
                                   <span>
-                                    Mengikuti 3% omzet kotor outlet mitra belum BEP pada tanggal filter (belum ada transaksi tercatat di tanggal ini)
+                                    Mengikuti tarif kontrak × omzet kotor outlet mitra belum BEP pada tanggal filter (belum ada transaksi tercatat di tanggal ini)
                                   </span>
                                 )}
                               </div>

@@ -785,8 +785,8 @@ export async function generateConsolidatedPdfBlob(
     }
     if (summary.managementFeeExpense > 0) {
       const feeExpLabel = scope === 'all'
-        ? 'Beban Fee Manajemen Unit Kemitraan (3% Gross Belum BEP)'
-        : 'Beban Fee Manajemen ke Pusat (3% Gross Belum BEP)'
+        ? 'Beban Fee Manajemen Unit Kemitraan (Tarif Kontrak × Gross Belum BEP)'
+        : 'Beban Fee Manajemen ke Pusat (Tarif Kontrak × Gross Belum BEP)'
       execRows.push([feeExpLabel, { content: `-${rupiah(summary.managementFeeExpense)}`, styles: { halign: 'right', textColor: [225, 29, 72] } }])
     }
     execRows.push([
@@ -824,7 +824,7 @@ export async function generateConsolidatedPdfBlob(
     const rawHo = summary.pengeluaranPusatRaw ?? (summary.pengeluaranPusat + potonganFeeHo)
     if (potonganFeeHo > 0) {
       execRows.push(['Beban Head Office Kotor (Pengeluaran Operasional HO)', { content: `-${rupiah(rawHo)}`, styles: { halign: 'right' } }])
-      execRows.push(['Potongan Management Fee Mitra (3% Pengurang OPEX HO)', { content: `+${rupiah(potonganFeeHo)}`, styles: { halign: 'right', textColor: [5, 150, 105] } }])
+      execRows.push(['Potongan Management Fee Mitra (Pengurang OPEX HO)', { content: `+${rupiah(potonganFeeHo)}`, styles: { halign: 'right', textColor: [5, 150, 105] } }])
       execRows.push(['Beban Head Office Bersih (Net OPEX HO)', { content: summary.pengeluaranPusat > 0 ? `-${rupiah(summary.pengeluaranPusat)}` : 'Rp 0', styles: { halign: 'right', fontStyle: 'bold' } }])
     } else {
       execRows.push(['Beban Head Office (Pengeluaran Global & Operasional HO)', { content: `-${rupiah(summary.pengeluaranPusat)}`, styles: { halign: 'right' } }])
@@ -1116,7 +1116,7 @@ export function generateConsolidatedCsvString(
       const potonganFeeHo = summary.potonganFeeManajemenPusat ?? 0
       const rawHo = summary.pengeluaranPusatRaw ?? (summary.pengeluaranPusat + potonganFeeHo)
       rows.push(['"RINGKASAN KONSOLIDASI SELURUH OUTLET"', '"Konsolidasi Perusahaan"', 'KONSOLIDASI OPEX', 'BEBAN OPERASIONAL HEAD OFFICE (KOTOR)', rawHo])
-      rows.push(['"RINGKASAN KONSOLIDASI SELURUH OUTLET"', '"Konsolidasi Perusahaan"', 'KONSOLIDASI OPEX', 'POTONGAN MANAGEMENT FEE MITRA 3% (PENGURANG OPEX HO)', -potonganFeeHo])
+      rows.push(['"RINGKASAN KONSOLIDASI SELURUH OUTLET"', '"Konsolidasi Perusahaan"', 'KONSOLIDASI OPEX', 'POTONGAN MANAGEMENT FEE MITRA (PENGURANG OPEX HO)', -potonganFeeHo])
       rows.push(['"RINGKASAN KONSOLIDASI SELURUH OUTLET"', '"Konsolidasi Perusahaan"', 'KONSOLIDASI OPEX', 'BEBAN OPERASIONAL HEAD OFFICE (BERSIH)', summary.pengeluaranPusat])
     } else if (summary.pengeluaranPusat > 0) {
       rows.push(['"RINGKASAN KONSOLIDASI SELURUH OUTLET"', '"Konsolidasi Perusahaan"', 'KONSOLIDASI OPEX', 'BEBAN OPERASIONAL HEAD OFFICE (MANAJEMEN)', summary.pengeluaranPusat])

@@ -1308,11 +1308,11 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
                     {managementFeeReceived > 0 && (
                       <div className="flex justify-between items-center text-xs text-blue-700 pl-4 border-l-2 border-blue-400 bg-blue-50/50 py-1 pr-2 rounded-r-lg">
                         <div>
-                          <span className="font-semibold block">Pendapatan Management Fee Mitra (3% Gross Mitra)</span>
+                          <span className="font-semibold block">Pendapatan Management Fee Mitra (Tarif Kontrak × Gross Mitra)</span>
                           <span className="text-[10px] text-blue-600 block font-normal">
                             {isAllOutlets 
-                              ? `3% dari omzet kotor outlet mitra belum BEP (${rupiah(managementFeeData.grossMitraBelumBep)}) · Outlet BEP bebas fee`
-                              : `3% dari omzet kotor outlet kemitraan`}
+                              ? `Tarif kontrak × omzet kotor outlet mitra belum BEP (${rupiah(managementFeeData.grossMitraBelumBep)}) · Outlet BEP bebas fee`
+                              : `Tarif kontrak × omzet kotor outlet kemitraan`}
                           </span>
                         </div>
                         <span className="font-bold text-sm shrink-0">+{rupiah(managementFeeReceived)}</span>
@@ -1332,13 +1332,13 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
                     {managementFeeExpense > 0 ? (
                       <div className="flex justify-between items-center text-xs text-rose-600 pl-4 border-l-2 border-rose-300 bg-rose-50/40 py-1.5 pr-2 rounded-r-lg">
                         <div>
-                          <span className="font-semibold block">Management Fee ke Kantor Pusat (3% Gross Mitra Belum BEP)</span>
+                          <span className="font-semibold block">Management Fee ke Kantor Pusat (Tarif Kontrak × Gross Mitra Belum BEP)</span>
                           <span className="text-[10px] text-rose-500 block font-normal">
                             {isAllOutlets 
                               ? scope === 'all' && hoFeeOffset.appliedDeduction > 0
-                                ? `Dipotong 3% dari ${managementFeeData.jumlahOutletBelumBep} outlet belum BEP (${rupiah(managementFeeData.grossMitraBelumBep)}) · Sisi penerimaannya langsung mengurangi Beban Head Office di bawah (tanpa duplikasi)`
-                                : `Dipotong 3% hanya dari ${managementFeeData.jumlahOutletBelumBep} outlet belum BEP (${rupiah(managementFeeData.grossMitraBelumBep)}) · Outlet sudah BEP bebas fee`
-                              : `Dipotong 3% dari omzet kotor outlet`}
+                                ? `Dipotong sesuai tarif kontrak dari ${managementFeeData.jumlahOutletBelumBep} outlet belum BEP (${rupiah(managementFeeData.grossMitraBelumBep)}) · Sisi penerimaannya langsung mengurangi Beban Head Office di bawah (tanpa duplikasi)`
+                                : `Dipotong sesuai tarif kontrak hanya dari ${managementFeeData.jumlahOutletBelumBep} outlet belum BEP (${rupiah(managementFeeData.grossMitraBelumBep)}) · Outlet sudah BEP bebas fee`
+                              : `Dipotong sesuai tarif kontrak dari omzet kotor outlet`}
                           </span>
                         </div>
                         <span className="font-bold text-sm shrink-0">-{rupiah(managementFeeExpense)}</span>
@@ -1832,7 +1832,7 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
                             <td colSpan={2} className="py-2.5 px-4 text-left font-bold text-blue-900">
                               <div>+ Pendapatan Head Office dari Kemitraan</div>
                               <div className="text-[10px] font-medium text-blue-700">
-                                {managementFeeReceived > 0 && `Fee Mitra 3%: +${rupiah(managementFeeReceived)}`}
+                                {managementFeeReceived > 0 && `Fee Mitra: +${rupiah(managementFeeReceived)}`}
                                 {managementFeeReceived > 0 && mitraHppMarginReceived > 0 && ' · '}
                                 {mitraHppMarginReceived > 0 && `Margin Bahan 10%: +${rupiah(mitraHppMarginReceived)}`}
                                 {scope === 'all' && totalBepShareDeduction > 0 && ` · Bagi Hasil BEP: +${rupiah(totalBepShareDeduction)}`}

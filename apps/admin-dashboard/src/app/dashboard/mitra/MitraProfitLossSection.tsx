@@ -986,7 +986,7 @@ export function MitraProfitLossSection({
                     {(summary.managementFeeAmount || 0) > 0 ? (
                       <div className="flex justify-between py-1.5 px-2 border-b border-dashed border-amber-200 bg-amber-50/50 rounded-lg">
                         <span className="text-amber-800 font-medium">
-                          6. Management Fee Pusat {isConsolidated ? '(3% dari outlet belum BEP)' : `(${summary.managementFeePct}%)`}
+                          6. Management Fee Pusat {isConsolidated ? '(tarif kontrak, outlet belum BEP)' : `(${summary.managementFeePct}%)`}
                         </span>
                         <span className="text-amber-700 font-semibold">-{formatRp(summary.managementFeeAmount || 0)}</span>
                       </div>

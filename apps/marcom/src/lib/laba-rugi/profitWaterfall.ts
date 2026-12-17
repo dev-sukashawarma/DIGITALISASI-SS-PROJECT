@@ -122,12 +122,12 @@ export function buildProfitWaterfall(input: WaterfallInput): WaterfallStep[] {
     },
     ...(managementFeeIncome > 0 ? [{
       key: 'fee_manajemen_mitra',
-      label: 'Pendapatan Management Fee Mitra (3%)',
-      hint: `Fee pengelolaan 3% dari omzet kotor kemitraan (setara ${pct(managementFeeIncome).toFixed(1)}% terhadap omzet internal)`,
+      label: 'Pendapatan Management Fee Mitra',
+      hint: `Fee pengelolaan sesuai tarif kontrak dari omzet kotor kemitraan (setara ${pct(managementFeeIncome).toFixed(1)}% terhadap omzet internal)`,
       amount: managementFeeIncome,
       kind: 'base' as const,
       pctOfGross: pct(managementFeeIncome),
-      pctLabel: '3% Gross Mitra',
+      pctLabel: 'Tarif Kontrak',
     }] : []),
     ...(mitraHppMarginIncome > 0 ? [{
       key: 'margin_pasokan_mitra',
@@ -140,7 +140,7 @@ export function buildProfitWaterfall(input: WaterfallInput): WaterfallStep[] {
     }] : []),
     ...(managementFeeExpense > 0 ? [{
       key: 'fee_manajemen_pusat',
-      label: 'Beban Management Fee Mitra ke Pusat (3%)',
+      label: 'Beban Management Fee Mitra ke Pusat',
       hint: managementFeeIncome > 0
         ? 'Sisi beban dari fee yang sama — pada tampilan gabungan ia menghapus baris pendapatannya di atas'
         : 'Sisi beban unit kemitraan — sisi penerimaannya langsung mengurangi Beban Head Office di bawah (tanpa duplikasi)',
@@ -218,7 +218,7 @@ export function buildProfitWaterfall(input: WaterfallInput): WaterfallStep[] {
       key: 'biaya_pusat',
       label: 'Beban Head Office',
       hint: centralExpenseBreakdown?.length
-        ? 'Biaya manajemen bersih setelah dikurangi potongan Fee Manajemen Mitra 3%'
+        ? 'Biaya manajemen bersih setelah dikurangi potongan Fee Manajemen Mitra'
         : 'Biaya manajemen, tidak dibebankan ke satu outlet',
       amount: -centralExpense,
       kind: 'deduction',

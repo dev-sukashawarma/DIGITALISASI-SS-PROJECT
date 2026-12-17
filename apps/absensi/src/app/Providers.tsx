@@ -6,6 +6,8 @@ import type { OutletStaffProfile } from '@suka/auth'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { ToastProvider } from '@/lib/feedback/toast'
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister'
+// SEMENTARA s/d 21 Des 2026: log Realtime level info (lacak badai join). Cabut setelah pelaku ketemu.
+import '@/lib/realtimeLogInfoSementara'
 
 const queryClient = new QueryClient({
   defaultOptions: {

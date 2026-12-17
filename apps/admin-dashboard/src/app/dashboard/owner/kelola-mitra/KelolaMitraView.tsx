@@ -36,10 +36,22 @@ import {
   Sparkles,
   ArrowUpRight,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  ArrowUpDown
 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { PeriodFilterValue } from '@/lib/types'
+
+type BepSortKey = 'default' | 'nama' | 'progres_desc' | 'progres_asc' | 'sisa_desc' | 'modal_desc'
+
+const BEP_SORT_OPTIONS: { value: BepSortKey; label: string }[] = [
+  { value: 'default', label: 'Urutan bawaan' },
+  { value: 'nama', label: 'Nama outlet (A–Z)' },
+  { value: 'progres_desc', label: 'Progres BEP tertinggi' },
+  { value: 'progres_asc', label: 'Progres BEP terendah' },
+  { value: 'sisa_desc', label: 'Sisa modal terbesar' },
+  { value: 'modal_desc', label: 'Modal investasi terbesar' },
+]
 
 function formatRupiah(num: number) {
   return 'Rp ' + Math.round(num || 0).toLocaleString('id-ID')
@@ -113,6 +125,9 @@ export function KelolaMitraView({
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | 'aktif' | 'nonaktif'>('all')
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
+  // Tab "Modal & Progres BEP": pencarian outlet + urutan kartu (terpisah dari filter tab Database Mitra)
+  const [bepSearch, setBepSearch] = useState('')
+  const [bepSort, setBepSort] = useState<BepSortKey>('default')
 
   const [isMitraFormOpen, setIsMitraFormOpen] = useState(false)
   const [isTransferFormOpen, setIsTransferFormOpen] = useState(false)
@@ -195,6 +210,45 @@ export function KelolaMitraView({
       return totalModal > 0 && totalReturned >= totalModal
     }).length
   }, [mitraOutlets, realtimeBepMap, investmentMap])
+
+  // Kartu BEP: cari (nama outlet / pemilik) + urutkan. Angka progres memakai sumber yang
+  // sama dengan kartu (realtimeBepMap, fallback ke modal historis).
+  const investasiOutlets = useMemo(() => {
+    const q = bepSearch.trim().toLowerCase()
+    const rows = mitraOutlets
+      .filter((outlet: any) => {
+        if (!q) return true
+        const owner = mitraProfiles.find((m: any) => (m.outlet_ids || []).includes(outlet.id))
+        return (
+          (outlet.name || '').toLowerCase().includes(q) ||
+          (owner?.nama_mitra || '').toLowerCase().includes(q)
+        )
+      })
+      .map((outlet: any) => {
+        const inv = investmentMap[outlet.id]
+        const bepData = realtimeBepMap[outlet.id]
+        const totalModal = Number(inv?.nilai_investasi) || 0
+        const totalReturned = bepData
+          ? Number(bepData.totalDanaKembali) || 0
+          : (Number(inv?.omzet_historis) || 0) + (Number(inv?.transfer_historis) || 0)
+        const progres = totalModal > 0 ? totalReturned / totalModal : 0
+        const sisa = bepData ? Number(bepData.sisaModal) || 0 : Math.max(0, totalModal - totalReturned)
+        return { outlet, totalModal, progres, sisa }
+      })
+
+    if (bepSort !== 'default') {
+      rows.sort((a, b) => {
+        switch (bepSort) {
+          case 'nama': return (a.outlet.name || '').localeCompare(b.outlet.name || '', 'id')
+          case 'progres_desc': return b.progres - a.progres
+          case 'progres_asc': return a.progres - b.progres
+          case 'sisa_desc': return b.sisa - a.sisa
+          case 'modal_desc': return b.totalModal - a.totalModal
+        }
+      })
+    }
+    return rows.map(r => r.outlet)
+  }, [mitraOutlets, mitraProfiles, investmentMap, realtimeBepMap, bepSearch, bepSort])
 
   // Calculations for summary stats
   const totalMitra = mitraProfiles.length
@@ -871,9 +925,60 @@ export function KelolaMitraView({
             </div>
           </div>
 
+          {/* Cari outlet & urutkan */}
+          <div className="bg-white/90 backdrop-blur-md rounded-2xl p-4 border border-suka-brown/10 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+            <div className="relative w-full md:max-w-md">
+              <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none">
+                <Search className="w-4 h-4 text-suka-gray-400" />
+              </span>
+              <input
+                type="text"
+                placeholder="Cari nama outlet atau pemilik..."
+                aria-label="Cari outlet"
+                value={bepSearch}
+                onChange={(e) => setBepSearch(e.target.value)}
+                className="w-full pl-10 pr-8 py-2.5 text-xs sm:text-sm rounded-xl border border-suka-gray-200 focus:outline-none focus:ring-2 focus:ring-suka-orange/20 focus:border-suka-orange placeholder:text-suka-gray-400 bg-suka-gray-50/60 font-normal transition-all"
+              />
+              {bepSearch && (
+                <button
+                  onClick={() => setBepSearch('')}
+                  aria-label="Hapus pencarian"
+                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-suka-gray-400 hover:text-suka-ink"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3 w-full md:w-auto justify-between md:justify-end">
+              <span className="text-[11px] text-suka-gray-500 tabular-nums whitespace-nowrap">
+                {investasiOutlets.length} dari {mitraOutlets.length} outlet
+              </span>
+              <label className="relative inline-flex items-center">
+                <ArrowUpDown className="w-3.5 h-3.5 text-suka-gray-400 absolute left-3 pointer-events-none" />
+                <select
+                  value={bepSort}
+                  onChange={(e) => setBepSort(e.target.value as BepSortKey)}
+                  aria-label="Urutkan outlet"
+                  className="pl-8 pr-3 py-2.5 text-xs sm:text-sm rounded-xl border border-suka-gray-200 bg-suka-gray-50/60 text-suka-brown font-medium focus:outline-none focus:ring-2 focus:ring-suka-orange/20 focus:border-suka-orange"
+                >
+                  {BEP_SORT_OPTIONS.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </div>
+
+          {investasiOutlets.length === 0 && (
+            <div className="bg-white/90 rounded-2xl p-10 border border-dashed border-suka-gray-200 text-center text-sm text-suka-gray-500">
+              Tidak ada outlet yang cocok dengan &ldquo;{bepSearch}&rdquo;.
+            </div>
+          )}
+
           {/* Cards Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-            {mitraOutlets.map((outlet: any) => {
+            {investasiOutlets.map((outlet: any) => {
               const inv = investmentMap[outlet.id]
               const totalModal = Number(inv?.nilai_investasi) || 0
               const ownerMitra = mitraProfiles.find((m: any) => (m.outlet_ids || []).includes(outlet.id))

@@ -240,8 +240,9 @@ export default function InboundOutboundPage() {
             </div>
             <p className="text-suka-brown font-extrabold text-sm">Halaman khusus staff gudang & manajemen</p>
             <p className="text-suka-brown/60 text-xs mt-2 leading-relaxed">
-              Inbound / Outbound mencatat arus barang Gudang Pusat. Untuk riwayat stok
-              outletmu, buka halaman <span className="font-bold">Ledger Stok</span>.
+              Inbound / Outbound mencatat perpindahan barang antar lokasi (kiriman gudang
+              dan mutasi antar outlet). Untuk riwayat stok outletmu, buka halaman{' '}
+              <span className="font-bold">Ledger Stok</span>.
             </p>
           </div>
         </div>
@@ -274,7 +275,7 @@ export default function InboundOutboundPage() {
       <div className="min-h-full bg-suka-canvas text-suka-text">
         <PageHeader
           title="Audit & Pergerakan"
-          subtitle="Arus barang masuk dari vendor & keluar ke outlet"
+          subtitle="Perpindahan barang antar lokasi: kiriman gudang ↔ outlet & mutasi antar outlet"
           actions={<UserAvatarDropdown />}
         >
           <HubTabs hub="audit" />
@@ -336,7 +337,7 @@ export default function InboundOutboundPage() {
                   <Search className="w-4 h-4 text-suka-brown/40 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
-                    placeholder="Cari nomor SJ, PO, vendor, atau catatan..."
+                    placeholder="Cari nomor SJ, outlet, bahan, atau catatan..."
                     value={searchTerm}
                     onChange={(e) => {
                       setSearchTerm(e.target.value);

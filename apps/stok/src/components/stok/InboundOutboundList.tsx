@@ -4,33 +4,37 @@ import React, { useMemo } from 'react';
 import { InboundOutbound, InboundOutboundSumber } from '@/types/stok';
 import { format, isToday, isYesterday } from 'date-fns';
 import { id } from 'date-fns/locale';
-import { Calendar, ArrowDownCircle, ArrowUpCircle, PackageOpen, Store, FileCheck2, PencilLine } from 'lucide-react';
+import { Calendar, ArrowDownCircle, ArrowUpCircle, PackageOpen, Store, FileCheck2, ArrowRightLeft } from 'lucide-react';
 import { getDistribusiFactor } from '@/lib/format/compositeUnit';
 
 /**
- * Badge per sumber arus barang. Sengaja dibedakan visual supaya penerimaan yang
- * melewati modul PO (`vendor_manual`) kelihatan langsung, bukan tersembunyi
- * bercampur dengan penerimaan resmi.
+ * Badge per jenis perpindahan barang antar lokasi (surat jalan gudang↔outlet
+ * dan mutasi outlet↔outlet).
  */
 const SOURCE_BADGE: Record<InboundOutboundSumber, {
   label: string;
   className: string;
   Icon: typeof Store;
 }> = {
-  vendor_po: {
-    label: 'Vendor · PO',
+  kirim_outlet: {
+    label: 'Gudang → outlet',
+    className: 'bg-red-50 text-red-600 border-red-200',
+    Icon: Store,
+  },
+  terima_gudang: {
+    label: 'Dari gudang',
     className: 'bg-green-50 text-green-700 border-green-200',
     Icon: FileCheck2,
   },
-  vendor_manual: {
-    label: 'Vendor · manual',
-    className: 'bg-amber-50 text-amber-700 border-amber-300',
-    Icon: PencilLine,
+  mutasi_keluar: {
+    label: 'Mutasi keluar',
+    className: 'bg-orange-50 text-orange-700 border-orange-200',
+    Icon: ArrowRightLeft,
   },
-  kirim_outlet: {
-    label: 'Keluar → outlet',
-    className: 'bg-red-50 text-red-600 border-red-200',
-    Icon: Store,
+  mutasi_masuk: {
+    label: 'Mutasi masuk',
+    className: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    Icon: ArrowRightLeft,
   },
 };
 
@@ -420,7 +424,7 @@ export function InboundOutboundList({ items }: Props) {
                         const colorClass = isOut ? 'text-red-600 bg-red-50 border-red-200' : 'text-green-700 bg-green-50 border-green-200';
                         const calc = getDistribusiCalculation(item);
                         const effectivePrice = getEffectivePrice(item);
-                        const badge = SOURCE_BADGE[item.sumber] ?? SOURCE_BADGE.vendor_manual;
+                        const badge = SOURCE_BADGE[item.sumber] ?? (isOut ? SOURCE_BADGE.kirim_outlet : SOURCE_BADGE.terima_gudang);
                         const isFirstInBatch = itemIdx === 0;
                         const isNewBatch = isFirstInBatch && bIdx > 0;
                         const batchBorderClass = isNewBatch ? 'border-t-2 border-suka-brown/30' : 'border-t border-suka-brown/5';

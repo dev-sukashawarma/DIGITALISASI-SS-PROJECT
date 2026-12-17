@@ -479,10 +479,11 @@ Sebelum mengubah area yang pernah disentuh, baca berkas sesinya — banyak keput
 - [2026-12-11: Entitas PT & Pemisahan Payroll (DB + HR + finance)](docs/sesi/2026-12-11-entitas-pt-payroll-db-hr-finance.md)
 - [2026-12-12: Promo 12.12 — B1G1 offline, kuota per pcs, POS native v1.3.41 (DB + admin-dashboard + marcom + pos-kasir + native)](docs/sesi/2026-12-12-promo-1212-b1g1-offline-kuota-per-pcs-native-v1341.md)
 - [2026-12-14: Dashboard Mitra — HPP & Admin Fee dipisah, bahasa awam, Panduan & FAQ (apps/admin-dashboard)](docs/sesi/2026-12-14-dashboard-mitra-hpp-admin-fee-faq.md)
+- [2026-12-14: Update Harga Menu v2.3 MARCOM — Offline, Food Apps & TikTok Go (DB + Order Online)](docs/sesi/2026-12-14-update-harga-menu-v2-3-marcom-db.md)
 - [2026-12-15: HPP Mitra = HPP + overhead pusat 10% mulai 1 Des, markup 12% dihapus (DB + 6 app)](docs/sesi/2026-12-15-hpp-mitra-sama-pusat-desember.md)
 - [2026-12-16: Bug hunt apps/manager — paritas angka, lubang akses, Resep & HPP hanya baca (manager + HR + CI)](docs/sesi/2026-12-16-bug-hunt-manager-paritas-akses.md)
 
 ---
 
-**Last updated:** 2026-12-10  
+**Last updated:** 2026-12-14  
 **Owner:** Dev Suka Shawarma

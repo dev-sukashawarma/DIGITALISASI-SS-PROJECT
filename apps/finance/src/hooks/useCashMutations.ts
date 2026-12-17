@@ -132,5 +132,21 @@ export function useCashMutations() {
     onSuccess: invalidate,
   })
 
-  return { submit, approve, reject, markPaid, transfer, createLocation, updateLocation }
+  // Checker: nonaktifkan / aktifkan lagi rekening. Tidak menghapus baris — riwayat mutasi tetap utuh,
+  // dan trigger trg_cash_00_tolak_lokasi_nonaktif menolak transaksi baru ke lokasi nonaktif.
+  const setLocationActive = useMutation({
+    mutationFn: async (v: { id: string; active: boolean }) => {
+      const { data, error } = await supabase
+        .from('cash_location')
+        .update({ is_active: v.active })
+        .eq('id', v.id)
+        .select('id')
+      if (error) throw error
+      // RLS yang memblokir menghasilkan 0 baris tanpa error — jangan lapor sukses palsu.
+      if (!data || data.length === 0) throw new Error('Tidak punya izin mengubah rekening ini')
+    },
+    onSuccess: invalidate,
+  })
+
+  return { submit, approve, reject, markPaid, transfer, createLocation, updateLocation, setLocationActive }
 }

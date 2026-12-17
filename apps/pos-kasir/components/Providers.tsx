@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+// SEMENTARA s/d 21 Des 2026: log Realtime level info (lacak badai join). Cabut setelah pelaku ketemu.
+import '@/lib/realtimeLogInfoSementara'
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(

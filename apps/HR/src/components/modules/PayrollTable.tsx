@@ -26,6 +26,14 @@ import { isRendyOrDeveloperStaff } from '@/lib/staffFilters'
 import { isOjtStaff } from '@/lib/ojtPayrollValidation'
 import { DEFAULT_PAYROLL_ALLOCATION, normalizePayrollAllocations, splitPayrollBreakdown } from '@/lib/payrollAllocation'
 import { useEntitas } from '@/hooks/useEntitas'
+import { statusBayarSlip, type NadaBadge } from '@/lib/payroll/statusBayar'
+
+const NADA_BADGE_BAYAR: Record<NadaBadge, string> = {
+  abu: 'bg-white text-stone-500 border-stone-200',
+  kuning: 'bg-amber-50 text-amber-700 border-amber-200',
+  hijau: 'bg-emerald-600 text-white border-emerald-600',
+  netral: 'bg-white text-suka-gray-500 border-dashed border-suka-gray-300',
+}
 
 const MONTHS = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -615,6 +623,20 @@ export function PayrollTable({
                           Draft
                         </span>
                       )}
+                      {(() => {
+                        const bayar = statusBayarSlip(r)
+                        if (!bayar) return null
+                        return (
+                          <div className="mt-1">
+                            <span
+                              title={bayar.keterangan}
+                              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${NADA_BADGE_BAYAR[bayar.nada]}`}
+                            >
+                              {bayar.label}
+                            </span>
+                          </div>
+                        )
+                      })()}
                     </td>
                     <td className="px-4 py-3 align-middle text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">

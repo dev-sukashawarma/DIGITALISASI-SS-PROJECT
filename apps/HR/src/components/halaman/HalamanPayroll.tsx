@@ -42,6 +42,7 @@ import { DEFAULT_PAYROLL_ALLOCATION, normalizePayrollAllocations, splitPayrollBr
 import { useEntitas } from '@/hooks/useEntitas'
 import { labelEntitas, saringPerPt, ENTITAS_SPB_KODE } from '@/lib/entitas'
 import { barisEksporPerPt } from '@/lib/exportPayrollPerPt'
+import { sheetEksporLengkap } from '@/lib/exportPayrollLengkap'
 
 const MONTHS = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -549,6 +550,48 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
     }
   }
 
+  /** Excel lengkap: detail per karyawan (semua komponen + bank + status), ringkasan per PT & per outlet. */
+  const handleExportExcelLengkap = async () => {
+    if (!filteredPayrollData.length) {
+      toast.error('Tidak ada data payroll untuk diexport')
+      return
+    }
+    try {
+      const XLSX = await import('xlsx')
+      const wb = XLSX.utils.book_new()
+      sheetEksporLengkap(filteredPayrollData, daftarEntitas ?? [], month, year).forEach(
+        ({ sheet, rows, kolomAngka }) => {
+          if (!rows.length) return
+          const ws = XLSX.utils.json_to_sheet(rows)
+          const kolom = Object.keys(rows[0])
+          ws['!cols'] = kolom.map((k) => ({
+            wch: Math.min(
+              40,
+              Math.max(k.length, ...rows.map((r) => String(r[k] ?? '').length)) + 2,
+            ),
+          }))
+          const rng = XLSX.utils.decode_range(ws['!ref'] as string)
+          kolom.forEach((k, c) => {
+            if (!kolomAngka.includes(k)) return
+            for (let rr = 1; rr <= rng.e.r; rr++) {
+              const cell = ws[XLSX.utils.encode_cell({ r: rr, c })]
+              if (cell && cell.t === 'n') cell.z = '#,##0'
+            }
+          })
+          ws['!freeze'] = { xSplit: 0, ySplit: 1 } as never
+          XLSX.utils.book_append_sheet(wb, ws, sheet)
+        },
+      )
+      const outletLabel = selectedOutlet
+        ? `_${(outlets.find((o) => o.id === selectedOutlet)?.name || 'Outlet').replace(/[^a-zA-Z0-9]/g, '_')}`
+        : ''
+      XLSX.writeFile(wb, `Payroll_Lengkap${outletLabel}_${MONTHS[month - 1]}_${year}.xlsx`)
+      toast.success('Payroll lengkap berhasil diexport ke Excel')
+    } catch (e: any) {
+      toast.error(e?.message || 'Gagal export Excel')
+    }
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -783,6 +826,15 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
                 className="border border-suka-gray-200 font-bold rounded-xl text-xs flex items-center gap-1.5"
               >
                 <Download size={14} /> Export CSV
+              </Button>
+
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={handleExportExcelLengkap}
+                className="border border-suka-gray-200 font-bold rounded-xl text-xs flex items-center gap-1.5"
+              >
+                <Download size={14} /> Export Excel (Lengkap)
               </Button>
 
               <Button

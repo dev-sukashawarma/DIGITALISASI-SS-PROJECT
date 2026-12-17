@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
 
 /**
  * Memberikan animasi membal (bounce / tactile spring) saat elemen ditekan.
@@ -52,4 +53,36 @@ fun Modifier.bounceClick(
                 Modifier
             }
         )
+}
+
+/**
+ * Masuk bertahap (memudar + naik 16dp) saat pertama tampil. [urutan] menunda
+ * 60ms per langkah supaya kartu bersebelahan muncul berurutan. Dilewati bila
+ * animasi sistem dimatikan (Opsi Pengembang / aksesibilitas "hapus animasi").
+ */
+fun Modifier.masukBertahap(urutan: Int): Modifier = composed {
+    val konteks = androidx.compose.ui.platform.LocalContext.current
+    val animasiMati = remember {
+        android.provider.Settings.Global.getFloat(
+            konteks.contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        ) == 0f
+    }
+    if (animasiMati) return@composed this
+    val kemajuan = remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kemajuan.animateTo(
+            targetValue = 1f,
+            animationSpec = androidx.compose.animation.core.tween(
+                durationMillis = 420,
+                delayMillis = urutan * 60,
+                easing = androidx.compose.animation.core.FastOutSlowInEasing
+            )
+        )
+    }
+    this.graphicsLayer {
+        alpha = kemajuan.value
+        translationY = (1f - kemajuan.value) * 16.dp.toPx()
+    }
 }

@@ -13,11 +13,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -83,10 +87,14 @@ fun BannerCarousel(
             val slide = slides[page]
             Box(
                 modifier = Modifier
-                    // Mentok sampai tepi layar: tanpa jarak kiri-kanan dan
-                    // tanpa sudut membulat (keputusan owner 2026-09-14).
+                    // Redesign v2 (Des 2026): kartu hero membulat 24dp dengan
+                    // jarak 16dp kiri-kanan, menggantikan banner mentok tepi
+                    // (keputusan owner 2026-09-14) sesuai rancangan baru.
+                    .padding(horizontal = 16.dp)
                     .fillMaxWidth()
                     .aspectRatio(RASIO_BANNER)
+                    .bayanganHangat(elevasi = 10.dp, bentuk = RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(24.dp))
                     // Latar cokelat terlihat selama gambar dimuat atau bila
                     // banner tak punya gambar, jadi kartu tak pernah putih kosong.
                     .background(SukaBrown)
@@ -117,7 +125,7 @@ fun BannerCarousel(
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     if (!slide.badge.isNullOrBlank()) {
@@ -142,8 +150,8 @@ fun BannerCarousel(
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White,
-                            fontSize = 16.sp,
-                            lineHeight = 20.sp,
+                            fontSize = 18.sp,
+                            lineHeight = 22.sp,
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -161,19 +169,35 @@ fun BannerCarousel(
                         )
                     }
                     if (!slide.teksTombol.isNullOrBlank()) {
-                        Box(
+                        Row(
                             modifier = Modifier
-                                .padding(top = 4.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(SukaOrange)
-                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                                .padding(top = 6.dp)
+                                .clip(CircleShape)
+                                .background(Color.White)
+                                .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
                                 text = slide.teksTombol,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 11.sp,
-                                color = SukaInk,
+                                fontSize = 12.sp,
+                                color = SukaBrown,
                             )
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(SukaBrown),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -181,26 +205,26 @@ fun BannerCarousel(
         }
 
         Row(
-            modifier = Modifier.padding(top = 8.dp),
+            modifier = Modifier.padding(top = 10.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             repeat(slides.size) { index ->
                 val aktif = pagerState.currentPage == index
                 val lebar by animateDpAsState(
-                    targetValue = if (aktif) 18.dp else 5.dp,
+                    targetValue = if (aktif) 20.dp else 6.dp,
                     animationSpec = tween(250),
                     label = "lebarTitik",
                 )
                 val warna by animateColorAsState(
-                    targetValue = if (aktif) SukaOrange else SukaBorder.copy(alpha = 0.8f),
+                    targetValue = if (aktif) SukaBrown else SukaBorder,
                     animationSpec = tween(250),
                     label = "warnaTitik",
                 )
                 Box(
                     modifier = Modifier
                         .padding(horizontal = 2.dp)
-                        .height(5.dp)
+                        .height(6.dp)
                         .width(lebar)
                         .clip(CircleShape)
                         .background(warna),

@@ -48,13 +48,13 @@ struct AkarAplikasi: View {
         }
         .environment(container)
         .tint(.sukaBrown)
-        // Ikon bilah status (jam, sinyal, baterai) PUTIH di atas latar cokelat.
-        // SwiftUI menurunkan gaya bilah status dari skema warna JENDELA, jadi
-        // jendela diberi skema gelap, sementara SELURUH isi aplikasi tetap
-        // dirender terang lewat `.environment(\.colorScheme, .light)` di bawah.
+        // Redesign v2 (Des 2026): semua kepala terang di atas krem, jadi ikon
+        // bilah status (jam, sinyal, baterai) GELAP di semua layar — sama
+        // dengan Android (`SystemBarStyle.auto` bertema terang). SwiftUI
+        // menurunkan gaya bilah status dari skema warna JENDELA.
         // (Info.plist UIStatusBarStyle diabaikan iOS terbaru.)
         .environment(\.colorScheme, .light)
-        .preferredColorScheme(container.ikonBilahStatusGelap ? .light : .dark)
+        .preferredColorScheme(.light)
         .task { await jalankanSplash() }
     }
 

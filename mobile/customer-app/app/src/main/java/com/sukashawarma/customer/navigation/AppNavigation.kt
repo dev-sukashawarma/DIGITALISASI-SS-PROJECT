@@ -78,6 +78,7 @@ import com.sukashawarma.customer.ui.config.LayarPerbaruiAplikasi
 import com.sukashawarma.customer.ui.config.LocalConfigApp
 import com.sukashawarma.customer.ui.config.perluUpdate
 import com.sukashawarma.customer.ui.home.HomeScreen
+import com.sukashawarma.customer.ui.home.sapaanPelanggan
 import com.sukashawarma.customer.ui.home.OutletPickerScreen
 import com.sukashawarma.customer.ui.home.OutletPickerViewModel
 import com.sukashawarma.customer.ui.home.bolehPesan
@@ -148,6 +149,11 @@ fun CustomerAppRoot(container: AppContainer) {
     }
 
     val catalogState by catalogViewModel.state.collectAsStateWithLifecycle()
+    // Foto menu untuk kartu Keranjang & Checkout: `CartLine` tak menyimpan foto,
+    // jadi dicari dari katalog outlet aktif (null = ikon pengganti).
+    val fotoPerMenu = remember(catalogState.semuaItem) {
+        catalogState.semuaItem.associate { it.id to it.imageUrl }
+    }
     val cartState by cartViewModel.state.collectAsStateWithLifecycle()
     val unreadNotifCount by container.notificationStore.unreadCount.collectAsStateWithLifecycle()
 
@@ -278,6 +284,10 @@ fun CustomerAppRoot(container: AppContainer) {
                                 BottomNavTab.PESANAN -> bukaTabUtama(Rute.RIWAYAT)
                                 BottomNavTab.PROFIL -> bukaTabUtama(Rute.PROFIL)
                             }
+                        },
+                        porsiKeranjang = cartState.porsi,
+                        onBukaKeranjang = {
+                            navController.navigate(Rute.KERANJANG) { launchSingleTop = true }
                         }
                     )
                 }
@@ -420,8 +430,11 @@ fun CustomerAppRoot(container: AppContainer) {
                         HomeScreen(
                             viewModel = catalogViewModel,
                             onGantiOutlet = { navController.navigate(Rute.PILIH_OUTLET) },
-                            onBukaProfil = { bukaTabUtama(Rute.PROFIL) },
                             onBukaMenu = { bukaTabUtama(Rute.MENU) },
+                            onBukaKategori = { kunci ->
+                                catalogViewModel.bukaKategori(kunci)
+                                bukaTabUtama(Rute.MENU)
+                            },
                             onPilihItem = { navController.navigate(Rute.detail(it.id)) },
                             onBukaNotifikasi = {
                                 if (container.sessionStore.adaSesiBerlaku()) {
@@ -438,7 +451,9 @@ fun CustomerAppRoot(container: AppContainer) {
                                 }
                             },
                             unreadCount = if (container.sessionStore.adaSesiBerlaku()) unreadNotifCount else 0,
-                            inisial = inisialPelanggan()
+                            sapaan = sapaanPelanggan(
+                                if (container.sessionStore.adaSesiBerlaku()) container.sessionStore.baca()?.nama else null
+                            )
                         )
                     }
 
@@ -624,8 +639,8 @@ fun CustomerAppRoot(container: AppContainer) {
                                             lanjutKeCheckout()
                                         },
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = SukaOrange,
-                                            contentColor = SukaInk
+                                            containerColor = SukaBrown,
+                                            contentColor = Color.White
                                         )
                                     ) {
                                         Text("Benar, Lanjut", fontWeight = FontWeight.ExtraBold)
@@ -658,7 +673,9 @@ fun CustomerAppRoot(container: AppContainer) {
                             },
                             namaOutlet = namaOutletKeranjang(),
                             outletBolehPesan = catalogState.outlet?.bolehPesan() != false,
-                            labelOutletTutup = catalogState.outlet?.let { if (!it.bolehPesan()) labelStatusOutlet(it) else null }
+                            labelOutletTutup = catalogState.outlet?.let { if (!it.bolehPesan()) labelStatusOutlet(it) else null },
+                            fotoMenu = { id -> fotoPerMenu[id] },
+                            onTambahMenu = { bukaTabUtama(Rute.MENU) }
                         )
                     }
 
@@ -673,7 +690,8 @@ fun CustomerAppRoot(container: AppContainer) {
                             onBayar = { navController.navigate(Rute.BAYAR) { launchSingleTop = true } },
                             namaOutlet = namaOutletKeranjang(),
                             outletBolehPesan = catalogState.outlet?.bolehPesan() != false,
-                            labelOutletTutup = catalogState.outlet?.let { if (!it.bolehPesan()) labelStatusOutlet(it) else null }
+                            labelOutletTutup = catalogState.outlet?.let { if (!it.bolehPesan()) labelStatusOutlet(it) else null },
+                            fotoMenu = { id -> fotoPerMenu[id] }
                         )
                     }
 
@@ -839,7 +857,9 @@ fun CustomerAppRoot(container: AppContainer) {
 
                 // Floating Cart Pill Bar - Murni Floating Overlay di Depan dengan Z-Index
                 AnimatedVisibility(
-                    visible = (currentRoute == Rute.BERANDA || currentRoute == Rute.MENU) && cartState.porsi > 0,
+                    // Hanya di tab Menu: di Beranda tombol Keranjang tengah
+                    // (berlencana) sudah cukup, dan bilah ini menutupinya.
+                    visible = currentRoute == Rute.MENU && cartState.porsi > 0,
                     enter = slideInVertically(
                         initialOffsetY = { it },
                         animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
@@ -919,8 +939,8 @@ private fun GuestMasukGate(
                         .height(48.dp),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = SukaOrange,
-                        contentColor = SukaInk
+                        containerColor = SukaBrown,
+                        contentColor = Color.White
                     )
                 ) {
                     Text("Masuk dengan Google", fontWeight = FontWeight.ExtraBold)

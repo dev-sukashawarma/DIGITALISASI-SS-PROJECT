@@ -1,7 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// Padanan `ui/theme/Shape.kt` + warna pelengkap dan efek kartu modern yang elegan.
+/// Padanan `ui/theme/Shape.kt` + `MotionModifier.kt` (`MentulStyle` = `bounceClick`,
+/// `masukBertahap`) + warna pelengkap dan efek kartu modern yang elegan.
 extension Color {
     /// Teks krem di atas latar cokelat (0xFFFFF4EB di Android).
     static let sukaCreamTeks = Color(hex: 0xFFF7F0)
@@ -10,13 +11,6 @@ extension Color {
 }
 
 enum SukaGradien {
-    /// Gradien kepala modern yang mengalir hangat dan mewah.
-    static let kepala = LinearGradient(
-        colors: [Color(hex: 0x480C03), Color.sukaBrown, Color(hex: 0x5A1204)],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
-
     /// Gradien oranye untuk tombol aksi primer dan highlight.
     static let oranyePrimer = LinearGradient(
         colors: [Color.sukaOrange, Color(hex: 0xEA580C)],
@@ -32,16 +26,14 @@ enum SukaGradien {
     )
 }
 
-extension Color {
-    /// Warna bilah status = warna teratas gradien kepala, supaya menyatu.
-    static let sukaBilahStatus = Color(hex: 0x480C03)
-}
-
 extension View {
-    /// Mewarnai area bilah status (jam, sinyal, baterai) gradien cokelat Suka.
+    /// Pita krem (97%) di belakang bilah status (jam, sinyal, baterai). Sejak
+    /// Redesign v2 (Des 2026) semua kepala terang dengan ikon bilah status
+    /// GELAP; pita ini menutupi isi yang digulir ke bawah bilah status
+    /// (Beranda menggulir kepalanya sendiri) supaya jam tetap terbaca.
     func latarBilahStatus() -> some View {
         overlay {
-            SukaGradien.kepala
+            Color.sukaCream.opacity(0.97)
                 .frame(height: tinggiBilahStatus())
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .ignoresSafeArea()
@@ -90,6 +82,56 @@ struct MentulStyle: ButtonStyle {
 
 extension ButtonStyle where Self == MentulStyle {
     static func mentul(_ skala: CGFloat = 0.96) -> MentulStyle { MentulStyle(skala: skala) }
+}
+
+/// Padanan `Modifier.masukBertahap` (MotionModifier.kt): memudar + naik 16pt
+/// saat pertama tampil. `urutan` menunda 60 md per langkah supaya kartu
+/// bersebelahan muncul berurutan. Dilewati bila "Kurangi Gerakan" menyala
+/// (padanan animasi sistem dimatikan di Android).
+private struct MasukBertahap: ViewModifier {
+    let urutan: Int
+    @Environment(\.accessibilityReduceMotion) private var kurangiGerak
+    @State private var tampil = false
+
+    func body(content: Content) -> some View {
+        let selesai = tampil || kurangiGerak
+        content
+            .opacity(selesai ? 1 : 0)
+            .offset(y: selesai ? 0 : 16)
+            .onAppear {
+                guard !tampil, !kurangiGerak else { return }
+                withAnimation(.timingCurve(0.4, 0, 0.2, 1, duration: 0.42).delay(Double(urutan) * 0.06)) {
+                    tampil = true
+                }
+            }
+    }
+}
+
+/// Padanan `skalaLompatan` (SukaUi.kt): lencana "melompat" setiap `kunci`
+/// berubah -- umpan balik bahwa ketukan "+" berhasil, terlihat dari mana pun.
+/// Perubahan pertama (nilai awal) tidak memicu lompatan.
+private struct SkalaLompatan: ViewModifier {
+    let kunci: Int
+    @Environment(\.accessibilityReduceMotion) private var kurangiGerak
+    @State private var lompat = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(lompat ? 1.18 : 1)
+            .onChange(of: kunci) { _, _ in
+                guard !kurangiGerak else { return }
+                withAnimation(.spring(response: 0.25, dampingFraction: 0.5)) { lompat = true }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(140))
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { lompat = false }
+                }
+            }
+    }
+}
+
+extension View {
+    func masukBertahap(_ urutan: Int) -> some View { modifier(MasukBertahap(urutan: urutan)) }
+    func skalaLompatan(_ kunci: Int) -> some View { modifier(SkalaLompatan(kunci: kunci)) }
 }
 
 /// Bentuk sudut lengkung fleksibel untuk pojok tertentu.

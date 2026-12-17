@@ -65,6 +65,7 @@ import com.sukashawarma.customer.data.CartLine
 import com.sukashawarma.customer.data.PANJANG_MAKS_CATATAN
 import com.sukashawarma.customer.data.api.MenuItemDto
 import com.sukashawarma.customer.ui.components.PageBrandHeader
+import com.sukashawarma.customer.ui.components.TombolIkonBundar
 import com.sukashawarma.customer.ui.components.bounceClick
 import com.sukashawarma.customer.ui.format.rupiah
 import com.sukashawarma.customer.ui.theme.SukaBorder
@@ -115,13 +116,10 @@ fun ItemDetailScreen(
                 subjudul = item.name,
                 onKembali = onKembali,
                 aksiKanan = {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.15f))
-                            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)), CircleShape)
-                            .bounceClick(scaleDown = 0.90f) {
+                    TombolIkonBundar(
+                        ikon = Icons.Filled.Share,
+                        keterangan = "Bagikan menu",
+                        onClick = {
                                 val teksBagikan = buildString {
                                     append("Cobain ${item.name} (${rupiah(item.price)}) di Suka Shawarma!")
                                     if (!item.description.isNullOrBlank()) {
@@ -136,16 +134,8 @@ fun ItemDetailScreen(
                                 runCatching {
                                     context.startActivity(Intent.createChooser(sendIntent, "Bagikan Menu"))
                                 }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Filled.Share,
-                            contentDescription = "Bagikan",
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
+                        }
+                    )
                 }
             )
         },
@@ -279,8 +269,8 @@ fun ItemDetailScreen(
                             enabled = !sudahDitambah && item.isAvailable && outletBolehPesan,
                             interactionSource = ctaInteraction,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = SukaOrange,
-                                contentColor = SukaInk,
+                                containerColor = SukaBrown,
+                                contentColor = Color.White,
                                 disabledContainerColor = Color.LightGray,
                                 disabledContentColor = Color.DarkGray
                             ),

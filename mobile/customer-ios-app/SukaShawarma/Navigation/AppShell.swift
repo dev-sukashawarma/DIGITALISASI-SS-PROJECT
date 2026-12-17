@@ -69,14 +69,17 @@ struct AppShell: View {
             if jalur.isEmpty {
                 VStack(spacing: 10) {
                     let porsi = container.cartStore.jumlahPorsi()
-                    if (tab == .beranda || tab == .menu) && porsi > 0 {
+                    // Hanya di tab Menu: di Beranda tombol Keranjang tengah
+                    // (berlencana) sudah cukup, dan bilah ini menutupinya.
+                    if tab == .menu && porsi > 0 {
                         FloatingCartBar(porsi: porsi, subtotal: container.cartStore.subtotal()) {
                             jalur.append(.keranjang)
                         }
                         .padding(.horizontal, 16)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
-                    SukaBottomNavBar(terpilih: tab) { tab = $0 }
+                    SukaBottomNavBar(terpilih: tab, porsiKeranjang: porsi,
+                                     onBukaKeranjang: { jalur.append(.keranjang) }) { tab = $0 }
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
@@ -151,13 +154,16 @@ struct AppShell: View {
         switch tab {
         case .beranda:
             HomeView(vm: catalog, unreadCount: container.notificationStore.unreadCount,
+                     sapaan: sapaanPelanggan(container.sesiBerlaku() ? container.sessionStore.baca()?.nama : nil),
                      onGantiOutlet: { tampilPilihOutlet = true },
-                     onBukaProfil: { tab = .profil },
                      onBukaMenu: { tab = .menu },
+                     onBukaKategori: { kunci in
+                         catalog.bukaKategori(kunci)
+                         tab = .menu
+                     },
                      onPilihItem: { jalur.append(.detail(menuItemId: $0.id)) },
                      onBukaNotifikasi: { jalur.append(.notifikasi) },
                      onBukaVoucher: { jalur.append(.voucher) },
-                     inisial: inisialPelanggan(),
                      onKetukBanner: { bukaTujuan(catalog, $0) })
         case .menu:
             MenuView(vm: catalog, inisial: inisialPelanggan(),
@@ -173,8 +179,7 @@ struct AppShell: View {
             ProfilTab(onBukaInfoAkun: { jalur.append(.infoAkun) },
                       onBukaVoucher: { jalur.append(.voucher) },
                       onLihatRiwayat: { tab = .pesanan },
-                      onMasuk: { jalur.append(.masuk(tujuan: .katalog)) },
-                      namaOutlet: catalog.outlet?.name) {
+                      onMasuk: { jalur.append(.masuk(tujuan: .katalog)) }) {
                 container.sessionStore.hapus()
                 container.cartStore.kosongkan()
                 container.orderAttemptStore.selesai()
@@ -211,6 +216,7 @@ struct AppShell: View {
                 .toolbar(.hidden, for: .navigationBar)
             }
         case .keranjang:
+            let foto = fotoPerMenu(catalog.semuaItem)
             CartView(cart: container.cartStore, onKembali: kembali, onLanjutBayar: {
                 if catalog.outletOtomatis {
                     konfirmasiOutletOtomatis = true
@@ -219,15 +225,20 @@ struct AppShell: View {
                 }
             }, namaOutlet: namaOutletKeranjang(),
                outletBolehPesan: catalog.outlet?.bolehPesan != false,
-               labelOutletTutup: labelOutletTutup(catalog.outlet))
+               labelOutletTutup: labelOutletTutup(catalog.outlet),
+               fotoMenu: { foto[$0] },
+               // "Tambah Menu" / "Lihat Menu": kembali ke akar, tab Menu.
+               onTambahMenu: { jalur = []; tab = .menu })
             .task { await catalog.segarkanStatusOutlet() }
         case .checkout:
+            let foto = fotoPerMenu(catalog.semuaItem)
             CheckoutView(vm: CheckoutViewModel(repository: container.repository, cart: container.cartStore),
                          onKembali: kembali,
                          onBayar: { jalur.append(.bayar) },
                          namaOutlet: namaOutletKeranjang(),
                          outletBolehPesan: catalog.outlet?.bolehPesan != false,
                          labelOutletTutup: labelOutletTutup(catalog.outlet),
+                         fotoMenu: { foto[$0] },
                          onSesiHabis: {
                              container.sessionStore.hapus()
                              jalur.removeLast()
@@ -295,6 +306,17 @@ struct AppShell: View {
         }
     }
 
+    /// Foto menu untuk kartu Keranjang & Checkout: `CartLine` tak menyimpan foto,
+    /// jadi dicari dari katalog outlet aktif (tak ada = ikon pengganti).
+    /// Padanan `fotoPerMenu` di AppNavigation.kt.
+    private func fotoPerMenu(_ semua: [MenuItemDto]) -> [String: String] {
+        var hasil: [String: String] = [:]
+        for item in semua {
+            if let url = item.imageUrl, hasil[item.id] == nil { hasil[item.id] = url }
+        }
+        return hasil
+    }
+
     private func inisialPelanggan() -> String {
         let s = container.sessionStore.baca()
         return inisialNama(s?.nama, email: s?.email)
@@ -312,21 +334,20 @@ struct AppShell: View {
 }
 
 /// Tab Profil: membaca sesi setiap kali tampil (nama bisa baru diubah di
-/// Informasi Akun) dan menghitung pesanan selesai dari riwayat sungguhan.
+/// Informasi Akun). Statistik pesanan selesai dibuang di Redesign v2 tahap 2
+/// (sama dengan Android), jadi riwayat tak lagi diambil di sini.
 private struct ProfilTab: View {
     @Environment(AppContainer.self) private var container
     let onBukaInfoAkun: () -> Void
     let onBukaVoucher: () -> Void
     let onLihatRiwayat: () -> Void
     let onMasuk: () -> Void
-    let namaOutlet: String?
     let onKeluar: () -> Void
 
     @State private var sesi: SessionData?
-    @State private var jumlahSelesai: Int?
 
     var body: some View {
-        ProfileView(sesi: sesi, jumlahSelesai: jumlahSelesai, namaOutlet: namaOutlet,
+        ProfileView(sesi: sesi,
                     notificationStore: container.notificationStore,
                     onSimpanPreferensi: { pesanan, promo in
                         container.notificationStore.simpanPreferensi(statusPesanan: pesanan, promo: promo)
@@ -339,10 +360,6 @@ private struct ProfilTab: View {
                     })
             .task {
                 sesi = container.sesiBerlaku() ? container.sessionStore.baca() : nil
-                guard sesi != nil else { return }
-                if case .sukses(let r) = await container.repository.riwayat() {
-                    jumlahSelesai = r.filter { tampilanStatus($0.statusDapur).selesai }.count
-                }
             }
     }
 }

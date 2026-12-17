@@ -66,11 +66,10 @@ fun MenuCard(
         enabled = tersedia,
         modifier = modifier
             .fillMaxWidth()
+            .bayanganHangat(elevasi = 6.dp)
             .bounceClick(scaleDown = 0.97f),
-        shape = RoundedCornerShape(18.dp),
-        color = Color.White,
-        shadowElevation = 2.dp,
-        border = BorderStroke(1.dp, SukaBorder.copy(alpha = 0.8f))
+        shape = RoundedCornerShape(20.dp),
+        color = Color.White
     ) {
         Row(
             modifier = Modifier
@@ -82,8 +81,8 @@ fun MenuCard(
             // Gambar Produk dengan Badge
             Box(
                 modifier = Modifier
-                    .size(88.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .size(92.dp)
+                    .clip(RoundedCornerShape(16.dp))
                     .background(SukaTint),
                 contentAlignment = Alignment.Center
             ) {
@@ -92,7 +91,7 @@ fun MenuCard(
                         model = item.imageUrl,
                         contentDescription = item.name,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(88.dp)
+                        modifier = Modifier.size(92.dp)
                     )
                 } else {
                     Icon(
@@ -161,41 +160,16 @@ fun MenuCard(
                     Text(
                         text = rupiah(item.price),
                         style = MaterialTheme.typography.titleLarge.copy(
-                            color = SukaBrown,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 16.sp
+                            color = SukaInk,
+                            fontSize = 17.sp
                         )
                     )
 
                     if (tersedia) {
-                        // Circular Orange Add Button with Accessible Touch Envelope (44x44dp)
-                        val addInteraction = remember { MutableInteractionSource() }
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clickable(
-                                    interactionSource = addInteraction,
-                                    indication = null,
-                                    onClick = { onKlik(item) }
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(SukaOrange)
-                                    .bounceClick(scaleDown = 0.90f, interactionSource = addInteraction),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Filled.Add,
-                                    contentDescription = "Tambah ${item.name}",
-                                    tint = SukaInk,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
+                        TombolTambahBundar(
+                            keterangan = "Tambah ${item.name}",
+                            onClick = { onKlik(item) }
+                        )
                     }
                 }
             }

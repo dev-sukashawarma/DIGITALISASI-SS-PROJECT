@@ -8,6 +8,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,12 +50,20 @@ class MainActivity : ComponentActivity() {
             // Wajib dipanggil bila listener dipasang; tanpa ini splash sistem
             // tak pernah dilepas dari layar.
             penyedia.remove()
+            // Splash sistem memulihkan ikon status bar dari temanya sendiri
+            // (putih, di atas cokelat). Kembalikan ke ikon gelap untuk header
+            // krem Redesign v2.
+            WindowCompat.getInsetsController(window, window.decorView)
+                .isAppearanceLightStatusBars = true
             splashSistemHilang.value = true
         }
 
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+            // Redesign v2: semua header kini terang (krem), jadi ikon status
+            // bar selalu gelap -- `auto` membuatnya putih di mode gelap sistem
+            // padahal aplikasi selalu bertema terang.
+            statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
         )
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT

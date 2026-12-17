@@ -25,6 +25,10 @@ final class CatalogViewModel {
     private(set) var keranjangDikosongkan = false
     private(set) var bannerCarousel: [BannerDto] = []
     private(set) var bannerPopup: BannerDto?
+    /// Kategori yang diminta Beranda (ketukan lingkaran kategori / "Lihat
+    /// Semua" sebuah rel). Tab Menu menggulir ke sana lalu memanggil
+    /// `akuiKategoriTujuan()`. Kunci = `KategoriMenu.kunci`.
+    private(set) var kategoriTujuan: String?
 
     @ObservationIgnored private let repository: Repository
     @ObservationIgnored private let outletStore: OutletStore
@@ -114,6 +118,15 @@ final class CatalogViewModel {
     }
 
     func akuiKeranjangDikosongkan() { keranjangDikosongkan = false }
+
+    func bukaKategori(_ kunci: String) {
+        // Kategori yang dicari harus terlihat: kata kunci lama di tab Menu
+        // bisa menyembunyikannya.
+        if !kueri.isEmpty { kueri = "" }
+        kategoriTujuan = kunci
+    }
+
+    func akuiKategoriTujuan() { kategoriTujuan = nil }
 
     /// Outlet terdekat dari lokasi pelanggan; nil bila lokasi tak diizinkan /
     /// tak terdeteksi atau tak satu pun outlet punya koordinat — tanpa tebakan.

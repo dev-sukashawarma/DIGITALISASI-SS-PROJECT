@@ -1,16 +1,17 @@
 import SwiftUI
 
-/// Padanan `ui/profile/ProfileScreen.kt` — tab Profil.
+/// Padanan `ui/profile/ProfileScreen.kt` — tab Profil (Redesign v2, Des 2026):
+/// kartu identitas, tiga ubin pintasan (Pesanan, Voucher, Notifikasi) saat
+/// sudah masuk, grup "Akun" dan "Bantuan & Informasi", lalu tombol Keluar.
 ///
-/// Beda sengaja dengan Android (lihat RANCANGAN.md §8 Fase 5): statistik
-/// dihitung dari data nyata (Android membuang statistiknya karena angkanya
-/// karangan). Bagian bantuan SELALU ada (sama dengan Android sejak 15 Okt):
-/// FAQ, Hubungi CS (bila nomor diisi admin), dan Kebijakan Privasi / Syarat &
-/// Ketentuan — jatuh ke halaman resmi gateway bila tautannya belum diisi.
+/// Bagian bantuan SELALU ada (sama dengan Android sejak 15 Okt): FAQ, Hubungi
+/// CS (bila nomor diisi admin), dan Kebijakan Privasi / Syarat & Ketentuan —
+/// jatuh ke halaman resmi gateway bila tautannya belum diisi.
+///
+/// Statistik "Pesanan Selesai / Outlet Pilihan" yang dulu khas iOS dibuang
+/// bersama Android di Redesign v2: tempatnya kini ubin pintasan.
 struct ProfileView: View {
     let sesi: SessionData?
-    let jumlahSelesai: Int?
-    let namaOutlet: String?
     let notificationStore: NotificationStore
     let onSimpanPreferensi: (Bool, Bool) -> Void
     let onBukaInfoAkun: () -> Void
@@ -28,55 +29,46 @@ struct ProfileView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageBrandHeader(judul: "Akun Saya", subjudul: "Profil & Pengaturan Akun")
+            PageBrandHeader(judul: "Profil")
             ScrollView {
                 VStack(spacing: 16) {
-                    if let sesi { kartuAkun(sesi) } else { kartuTamu }
-                    if sesi != nil { statistik }
+                    kartuIdentitas.masukBertahap(0)
 
-                    bagian("PENGATURAN AKUN") {
-                        if sesi != nil {
-                            ItemMenu(ikon: "list.bullet.rectangle.portrait.fill", judul: "Riwayat Pesanan",
-                                     sub: "Pantau status & pesanan sebelumnya", aksi: onLihatRiwayat)
-                            Divider().padding(.leading, 60)
-                            ItemMenu(ikon: "tag.fill", judul: "Voucher Saya",
-                                     sub: "Promo yang bisa kamu pakai", aksi: onBukaVoucher)
-                            Divider().padding(.leading, 60)
-                            ItemMenu(ikon: "person.fill", judul: "Informasi Akun",
-                                     sub: sesi?.email ?? "Akun Pelanggan", aksi: onBukaInfoAkun)
-                            Divider().padding(.leading, 60)
+                    if sesi != nil {
+                        HStack(spacing: 12) {
+                            UbinPintas(ikon: "list.bullet.rectangle.portrait.fill", label: "Pesanan", aksi: onLihatRiwayat)
+                            UbinPintas(ikon: "tag.fill", label: "Voucher", aksi: onBukaVoucher)
+                            UbinPintas(ikon: "bell.fill", label: "Notifikasi") { tampilPengaturan = true }
                         }
-                        ItemMenu(ikon: "bell.fill", judul: "Pengaturan Notifikasi",
-                                 sub: "Preferensi status pesanan & promo") { tampilPengaturan = true }
+                        .masukBertahap(1)
+
+                        GrupMenu(judul: "Akun") {
+                            ItemMenu(ikon: "person.fill", judul: "Informasi Akun",
+                                     sub: "Ubah nama & nomor WhatsApp, hapus akun", aksi: onBukaInfoAkun)
+                        }
+                        .masukBertahap(2)
                     }
 
-                    bagian("BANTUAN & INFORMASI") {
+                    GrupMenu(judul: "Bantuan & Informasi") {
                         ItemMenu(ikon: "questionmark.circle.fill", judul: "Pusat Bantuan & FAQ",
                                  sub: "Pertanyaan seputar order & ambil pesanan") { tampilFaq = true }
                         ForEach(Array(tautanBantuan.enumerated()), id: \.offset) { _, t in
-                            Divider().padding(.leading, 60)
+                            PemisahMenu()
                             ItemMenu(ikon: t.ikon, judul: t.judul, sub: t.sub) { bukaUrl(t.url) }
                         }
                     }
+                    .masukBertahap(3)
 
-                    if sesi != nil {
-                        Button { konfirmasiKeluar = true } label: {
-                            Label("Keluar dari Akun", systemImage: "rectangle.portrait.and.arrow.right")
-                                .font(SukaFont.jakarta(14, weight: .bold)).foregroundStyle(Color.sukaMerah)
-                                .frame(maxWidth: .infinity, minHeight: 50)
-                                .background(Color(hex: 0xFEF2F2), in: RoundedRectangle(cornerRadius: 16))
-                        }
-                        .buttonStyle(.mentul(0.98))
-                    }
+                    if sesi != nil { tombolKeluar }
 
                     VStack(spacing: 2) {
-                        Text("Suka Shawarma iOS v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")")
+                        Text("Suka Shawarma v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")")
                             .font(SukaFont.jakarta(11, weight: .bold)).foregroundStyle(Color.sukaMuted)
-                        Text("Rasa Autentik Cepat Saji").font(SukaFont.jakarta(10)).foregroundStyle(Color.sukaMuted)
+                        Text("Besar dan Nikmat").font(SukaFont.jakarta(10)).foregroundStyle(Color.sukaMuted.opacity(0.7))
                     }
-                    .padding(.top, 4)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(16).padding(.bottom, 80)
+                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
             }
         }
         .background(Color.sukaCream.ignoresSafeArea())
@@ -107,90 +99,105 @@ struct ProfileView: View {
         return hasil
     }
 
-    private func kartuAkun(_ s: SessionData) -> some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 14) {
-                ZStack {
-                    Circle()
-                        .fill(SukaGradien.oranyePrimer)
-                        .frame(width: 58, height: 58)
-                        .overlay(Circle().stroke(Color.white.opacity(0.3), lineWidth: 2))
-                    Text(inisialNama(s.nama, email: s.email))
-                        .font(SukaFont.lilita(22))
-                        .foregroundStyle(Color.sukaInk)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(InformasiAkun.teksAtauNil(s.nama) ?? "Pelanggan Suka")
-                        .font(SukaFont.jakarta(17, weight: .bold))
-                        .foregroundStyle(Color.sukaInk)
-                    Text(s.email ?? "Belum ada email")
+    // MARK: - Kartu identitas
+
+    private var kartuIdentitas: some View {
+        KartuPutih(padding: 18) {
+            if let sesi {
+                // Sudah masuk: seluruh baris membuka Informasi Akun.
+                Button(action: onBukaInfoAkun) { barisIdentitas(sesi) }
+                    .buttonStyle(.mentul(0.98))
+                    .accessibilityHint("Ubah informasi akun")
+                if InformasiAkun.teksAtauNil(sesi.telepon) == nil {
+                    Text("Nomor HP belum ditambahkan. Tidak wajib untuk memesan; nanti diperlukan saat program referral dibuka.")
                         .font(SukaFont.jakarta(12))
-                        .foregroundStyle(Color.sukaMuted)
+                        .foregroundStyle(Color.sukaInk)
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.sukaTint, in: RoundedRectangle(cornerRadius: 12))
+                        .padding(.top, 12)
                 }
-                Spacer()
-            }
-            if let tel = InformasiAkun.teksAtauNil(s.telepon) {
-                HStack(spacing: 8) {
-                    Image(systemName: "phone.fill").font(.system(size: 13)).foregroundStyle(Color.sukaOrange)
-                    Text(ProfilForm.untukIsian(tel)).font(SukaFont.jakarta(13, weight: .medium)).foregroundStyle(Color.sukaInk)
-                    Spacer()
-                }
-                .padding(12)
-                .background(Color.sukaTint, in: RoundedRectangle(cornerRadius: 12))
             } else {
-                Text("Nomor HP belum ditambahkan. Tidak wajib untuk memesan; nanti diperlukan saat program referral dibuka.")
-                    .font(SukaFont.jakarta(11)).foregroundStyle(Color.sukaMuted)
-                    .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.sukaTint, in: RoundedRectangle(cornerRadius: 12))
+                barisIdentitas(nil)
+                Text("Masuk untuk melihat riwayat pesanan, klaim voucher, dan mempercepat pembayaran.")
+                    .font(SukaFont.jakarta(13))
+                    .foregroundStyle(Color.sukaInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 14)
+                // Android: "Masuk dengan Google" (satu-satunya cara masuk di sana).
+                // iOS membuka layar Masuk yang juga punya Sign in with Apple, jadi
+                // labelnya tidak menyebut Google.
+                TombolUtamaPenuh(teks: "Masuk Sekarang", aksi: onMasuk)
+                    .padding(.top, 14)
             }
         }
-        .padding(16)
-        .kartuElegan(sudut: 22, elevasi: 2, latar: .white)
     }
 
-    private var kartuTamu: some View {
-        VStack(spacing: 12) {
+    private func barisIdentitas(_ s: SessionData?) -> some View {
+        HStack(spacing: 14) {
             ZStack {
-                Circle()
-                    .fill(SukaGradien.oranyePrimer)
-                    .frame(width: 58, height: 58)
-                Text("SS").font(SukaFont.lilita(22)).foregroundStyle(Color.sukaInk)
+                Circle().fill(s != nil ? Color.sukaBrown : Color.sukaTint)
+                if let s {
+                    Text(inisialNama(s.nama, email: s.email))
+                        .font(SukaFont.lilita(24))
+                        .foregroundStyle(.white)
+                } else {
+                    Image(systemName: "person.fill")
+                        .font(.system(size: 28))
+                        .foregroundStyle(Color.sukaBrown)
+                }
             }
-            Text("Belum Masuk").font(SukaFont.jakarta(16, weight: .bold)).foregroundStyle(Color.sukaInk)
-            Text("Masuk untuk melihat riwayat pesanan dan mengatur akunmu.")
-                .font(SukaFont.jakarta(12)).foregroundStyle(Color.sukaMuted).multilineTextAlignment(.center)
-            TombolUtama(label: "Masuk Sekarang", aksi: onMasuk)
-        }
-        .padding(20).frame(maxWidth: .infinity)
-        .kartuElegan(sudut: 22, elevasi: 2, latar: .white)
-    }
+            .frame(width: 64, height: 64)
+            .bayanganHangat(6)
+            .accessibilityHidden(true)
 
-    /// Angka NYATA: jumlah pesanan selesai dari riwayat, dan outlet yang sedang
-    /// dipilih. Android menampilkan "12" dan "Bogor Pajajaran" untuk semua orang.
-    private var statistik: some View {
-        HStack(spacing: 12) {
-            kotakStat(jumlahSelesai.map(String.init) ?? "–", "Pesanan Selesai", ikon: "bag.fill")
-            kotakStat(namaOutlet ?? "–", "Outlet Pilihan", ikon: "mappin.circle.fill")
-        }
-    }
-
-    private func kotakStat(_ nilai: String, _ label: String, ikon: String) -> some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 6) {
-                Image(systemName: ikon).font(.system(size: 13)).foregroundStyle(Color.sukaOrange)
-                Text(nilai).font(SukaFont.lilita(19)).foregroundStyle(Color.sukaBrown).lineLimit(1).minimumScaleFactor(0.6)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(s.map { InformasiAkun.teksAtauNil($0.nama) ?? "Pelanggan Suka" } ?? "Hai, Tamu!")
+                    .font(SukaFont.jakarta(18, weight: .bold, relativeTo: .title3))
+                    .foregroundStyle(Color.sukaInk)
+                    .lineLimit(1)
+                Text(s == nil ? "Belum masuk" : (s?.email ?? "Belum ada email"))
+                    .font(SukaFont.jakarta(13))
+                    .foregroundStyle(Color.sukaMuted)
+                    .lineLimit(1)
+                if let tel = InformasiAkun.teksAtauNil(s?.telepon) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "phone.fill").font(.system(size: 12)).accessibilityHidden(true)
+                        Text(ProfilForm.untukIsian(tel)).font(SukaFont.jakarta(12, weight: .bold))
+                    }
+                    .foregroundStyle(Color.sukaGreen)
+                    .padding(.top, 2)
+                }
             }
-            Text(label).font(SukaFont.jakarta(11)).foregroundStyle(Color.sukaMuted)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if s != nil {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Color.sukaMuted)
+                    .accessibilityHidden(true)
+            }
         }
-        .padding(14).frame(maxWidth: .infinity)
-        .kartuElegan(sudut: 16, elevasi: 1, latar: .white)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 
-    private func bagian(_ judul: String, @ViewBuilder isi: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(judul).font(SukaFont.jakarta(11, weight: .bold)).tracking(0.6).foregroundStyle(Color.sukaMuted).padding(.leading, 4)
-            VStack(spacing: 0) { isi() }.kartuElegan(sudut: 18, elevasi: 1, latar: .white)
+    // MARK: - Keluar
+
+    private var tombolKeluar: some View {
+        Button { konfirmasiKeluar = true } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "rectangle.portrait.and.arrow.right").font(.system(size: 16, weight: .semibold))
+                Text("Keluar dari Akun").font(SukaFont.jakarta(14, weight: .bold))
+            }
+            .foregroundStyle(Color(hex: 0xDC2626))
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(Color.white, in: Capsule())
+            .overlay(Capsule().stroke(Color(hex: 0xFCA5A5), lineWidth: 1.5))
+            .contentShape(Capsule())
         }
+        .buttonStyle(.mentul(0.97))
+        .accessibilityIdentifier("tombol-keluar")
     }
 }
 
@@ -233,6 +240,63 @@ private struct FaqBantuanSheet: View {
     }
 }
 
+/// Padanan `UbinPintas`: ubin pintasan sama lebar — ikon di lingkaran lembut + label.
+private struct UbinPintas: View {
+    /// Nama SF Symbol.
+    let ikon: String
+    let label: String
+    let aksi: () -> Void
+
+    var body: some View {
+        Button(action: aksi) {
+            VStack(spacing: 8) {
+                IkonBulatLembut(ikon: ikon, ukuran: 44)
+                Text(label)
+                    .font(SukaFont.jakarta(13, weight: .bold))
+                    .foregroundStyle(Color.sukaInk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .padding(.vertical, 16)
+            .frame(maxWidth: .infinity)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 20))
+            .bayanganHangat(6)
+            .contentShape(RoundedRectangle(cornerRadius: 20))
+        }
+        .buttonStyle(.mentul(0.95))
+        .accessibilityLabel(label)
+        .accessibilityIdentifier("pintasan-\(label)")
+    }
+}
+
+/// Padanan `GrupMenu`: judul grup 16 tebal di atas kartu putih berisi baris menu.
+private struct GrupMenu<Isi: View>: View {
+    let judul: String
+    @ViewBuilder var isi: () -> Isi
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(judul)
+                .font(SukaFont.jakarta(16, weight: .bold, relativeTo: .headline))
+                .foregroundStyle(Color.sukaInk)
+                .padding(.leading, 4)
+                .accessibilityAddTraits(.isHeader)
+            KartuPutih(padding: 0) { isi() }
+        }
+    }
+}
+
+/// Garis pemisah antar-baris menu, menjorok 68pt (sejajar teks, melewati ikon).
+private struct PemisahMenu: View {
+    var body: some View {
+        Rectangle()
+            .fill(Color.sukaBorder.opacity(0.5))
+            .frame(height: 1)
+            .padding(.leading, 68).padding(.trailing, 16)
+    }
+}
+
+/// Padanan `ProfileMenuItem`.
 private struct ItemMenu: View {
     let ikon: String
     let judul: String
@@ -242,20 +306,19 @@ private struct ItemMenu: View {
     var body: some View {
         Button(action: aksi) {
             HStack(spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(Color.sukaTint)
-                        .frame(width: 36, height: 36)
-                    Image(systemName: ikon).font(.system(size: 15)).foregroundStyle(Color.sukaBrown)
-                }
+                IkonBulatLembut(ikon: ikon, ukuran: 40)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(judul).font(SukaFont.jakarta(14, weight: .bold)).foregroundStyle(Color.sukaInk)
-                    Text(sub).font(SukaFont.jakarta(11)).foregroundStyle(Color.sukaMuted).lineLimit(1)
+                    Text(sub).font(SukaFont.jakarta(12)).foregroundStyle(Color.sukaMuted)
                 }
-                Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.sukaMuted.opacity(0.7))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .multilineTextAlignment(.leading)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Color.sukaMuted)
+                    .accessibilityHidden(true)
             }
-            .padding(.horizontal, 14).padding(.vertical, 12)
+            .padding(.horizontal, 16).padding(.vertical, 14)
             .contentShape(Rectangle())
         }
         .buttonStyle(.mentul(0.98))

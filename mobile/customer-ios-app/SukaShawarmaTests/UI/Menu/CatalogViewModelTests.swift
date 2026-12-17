@@ -83,6 +83,19 @@ struct CatalogViewModelTests {
         vm.kueri = ""
         #expect(vm.kategori.count == 1)
     }
+
+    /// Beranda → tab Menu: kata kunci lama dibuang supaya kategori tujuan terlihat.
+    @Test func bukaKategoriMembuangKueriLaluDiakui() async {
+        let (vm, _, _, bersih) = rakit(outlets: outletA); defer { bersih() }
+        await vm.muat()
+        vm.kueri = "tidak ada"
+        vm.bukaKategori("c")
+        #expect(vm.kueri.isEmpty)
+        #expect(vm.kategoriTujuan == "c")
+        #expect(vm.kategori.map(\.kunci) == ["c"])
+        vm.akuiKategoriTujuan()
+        #expect(vm.kategoriTujuan == nil)
+    }
 }
 
 /// URLProtocol palsu yang membalas per jalur URL.

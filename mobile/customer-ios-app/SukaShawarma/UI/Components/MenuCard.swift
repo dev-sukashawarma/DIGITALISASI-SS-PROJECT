@@ -11,9 +11,8 @@ struct MenuCard: View {
             HStack(spacing: 14) {
                 ZStack(alignment: .bottom) {
                     GambarJarak(url: item.imageUrl, ikonCadangan: "fork.knife")
-                        .frame(width: 88, height: 88)
-                        .clipShape(RoundedRectangle(cornerRadius: 15))
-                        .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.black.opacity(0.04), lineWidth: 1))
+                        .frame(width: 92, height: 92)
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
 
                     if !item.isAvailable {
                         Text("Habis")
@@ -22,10 +21,10 @@ struct MenuCard: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 3)
                             .background(Color.black.opacity(0.7))
-                            .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 15, bottomTrailingRadius: 15))
+                            .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 16, bottomTrailingRadius: 16))
                     }
                 }
-                .frame(width: 88, height: 88)
+                .frame(width: 92, height: 92)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.name)
@@ -46,17 +45,13 @@ struct MenuCard: View {
 
                     HStack {
                         Text(rupiah(item.price))
-                            .font(SukaFont.lilita(16))
-                            .foregroundStyle(Color.sukaBrown)
+                            .font(SukaFont.lilita(17))
+                            .foregroundStyle(Color.sukaInk)
                         Spacer()
                         if item.isAvailable {
-                            Image(systemName: "plus")
-                                .font(.system(size: 15, weight: .bold))
-                                .foregroundStyle(Color.sukaInk)
-                                .frame(width: 32, height: 32)
-                                .background(SukaGradien.oranyePrimer, in: Circle())
-                                .shadow(color: Color.sukaOrange.opacity(0.35), radius: 3, y: 1)
-                                .frame(width: 44, height: 44)
+                            // Tampilan saja: seluruh kartu adalah tombolnya
+                            // (aksinya sama), jadi keduanya membal bersama.
+                            TombolTambahBundar()
                         }
                     }
                 }
@@ -64,7 +59,8 @@ struct MenuCard: View {
             }
             .padding(12)
             .opacity(item.isAvailable ? 1 : 0.55)
-            .kartuElegan(sudut: 18, elevasi: 2, latar: .white)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 20))
+            .bayanganHangat(6)
         }
         .buttonStyle(.mentul(0.97))
         .disabled(!item.isAvailable)

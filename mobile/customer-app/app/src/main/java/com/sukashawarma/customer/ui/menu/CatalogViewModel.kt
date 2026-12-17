@@ -67,6 +67,26 @@ class CatalogViewModel(
     private val _activeTab = MutableStateFlow(BottomNavTab.BERANDA)
     val activeTab: StateFlow<BottomNavTab> = _activeTab.asStateFlow()
 
+    /**
+     * Kategori yang diminta Beranda (ketukan lingkaran kategori / "Lihat
+     * Semua" sebuah rel). Tab Menu menggulir ke sana lalu memanggil
+     * [akuiKategoriTujuan]. Kunci = `KategoriMenu.kunci` (id, atau nama bila
+     * id null).
+     */
+    private val _kategoriTujuan = MutableStateFlow<String?>(null)
+    val kategoriTujuan: StateFlow<String?> = _kategoriTujuan.asStateFlow()
+
+    fun bukaKategori(kunci: String) {
+        // Kategori yang dicari harus terlihat: kata kunci lama di tab Menu
+        // bisa menyembunyikannya.
+        if (_state.value.kueri.isNotEmpty()) ubahKueri("")
+        _kategoriTujuan.value = kunci
+    }
+
+    fun akuiKategoriTujuan() {
+        _kategoriTujuan.value = null
+    }
+
     private var muatJob: Job? = null
     private var bannerJob: Job? = null
 

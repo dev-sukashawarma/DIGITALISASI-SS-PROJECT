@@ -62,6 +62,7 @@ import com.sukashawarma.customer.ui.components.MenuBrandHeader
 import com.sukashawarma.customer.ui.components.MenuCard
 import com.sukashawarma.customer.ui.home.OutletClosedScreen
 import com.sukashawarma.customer.ui.home.bolehPesan
+import com.sukashawarma.customer.ui.home.kunci
 import com.sukashawarma.customer.ui.theme.SukaBorder
 import com.sukashawarma.customer.ui.theme.SukaBrown
 import com.sukashawarma.customer.ui.theme.SukaCream
@@ -117,6 +118,18 @@ fun MenuScreen(
             }
             active.coerceIn(0, state.kategori.size - 1)
         }
+    }
+
+    // Permintaan dari Beranda: gulir ke kategori yang diketuk.
+    val kategoriTujuan by viewModel.kategoriTujuan.collectAsStateWithLifecycle()
+    LaunchedEffect(kategoriTujuan, categoryHeaderIndices) {
+        val tujuan = kategoriTujuan ?: return@LaunchedEffect
+        if (state.memuat || state.kategori.isEmpty()) return@LaunchedEffect
+        val indeks = state.kategori.indexOfFirst { it.kunci == tujuan }
+        if (indeks >= 0) {
+            listState.scrollToItem(categoryHeaderIndices.getOrElse(indeks) { 0 })
+        }
+        viewModel.akuiKategoriTujuan()
     }
 
     // 3. Auto-scroll baris chip kategori saat kategori aktif berpindah

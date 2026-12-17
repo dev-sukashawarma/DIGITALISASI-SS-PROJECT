@@ -1,9 +1,5 @@
 package com.sukashawarma.customer.ui.home
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,88 +8,96 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.RestaurantMenu
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.sukashawarma.customer.ui.components.JARAK_BAWAH_BILAH_KERANJANG
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
 import com.sukashawarma.customer.data.BannerDilihatStore
 import com.sukashawarma.customer.data.api.BannerDto
 import com.sukashawarma.customer.data.api.MenuItemDto
-import com.sukashawarma.customer.ui.config.LocalConfigApp
 import com.sukashawarma.customer.data.api.OutletDto
+import com.sukashawarma.customer.ui.components.BannerCarousel
 import com.sukashawarma.customer.ui.components.EmptyState
 import com.sukashawarma.customer.ui.components.ErrorState
-import com.sukashawarma.customer.ui.components.PerluPilihOutletState
+import com.sukashawarma.customer.ui.components.FotoMenu
 import com.sukashawarma.customer.ui.components.HomeBrandHeader
-import com.sukashawarma.customer.ui.components.RangkaBeranda
-import com.sukashawarma.customer.ui.components.OutletHeader
+import com.sukashawarma.customer.ui.components.JARAK_BAWAH_BILAH_KERANJANG
+import com.sukashawarma.customer.ui.components.JudulSeksi
+import com.sukashawarma.customer.ui.components.KartuMenuTegak
+import com.sukashawarma.customer.ui.components.KategoriBulat
+import com.sukashawarma.customer.ui.components.KolomCariBeranda
+import com.sukashawarma.customer.ui.components.PerluPilihOutletState
 import com.sukashawarma.customer.ui.components.PromoPopupDialog
-import com.sukashawarma.customer.ui.components.BannerCarousel
+import com.sukashawarma.customer.ui.components.RangkaBeranda
+import com.sukashawarma.customer.ui.components.bayanganHangat
 import com.sukashawarma.customer.ui.components.bounceClick
-import com.sukashawarma.customer.ui.format.rupiah
+import com.sukashawarma.customer.ui.components.masukBertahap
+import com.sukashawarma.customer.ui.config.LocalConfigApp
 import com.sukashawarma.customer.ui.menu.CatalogViewModel
+import com.sukashawarma.customer.ui.menu.KategoriMenu
+import com.sukashawarma.customer.ui.menu.kelompokkanPerKategori
+import com.sukashawarma.customer.ui.theme.LilitaOne
 import com.sukashawarma.customer.ui.theme.SukaBorder
 import com.sukashawarma.customer.ui.theme.SukaBrown
 import com.sukashawarma.customer.ui.theme.SukaCream
 import com.sukashawarma.customer.ui.theme.SukaInk
-import com.sukashawarma.customer.ui.theme.SukaMuted
 import com.sukashawarma.customer.ui.theme.SukaOrange
 import com.sukashawarma.customer.ui.theme.SukaTint
-import kotlin.math.roundToLong
-import kotlinx.coroutines.delay
+
+/** Jumlah rel kategori di bawah Menu Terlaris; sisanya ada di tab Menu. */
+private const val JUMLAH_REL_KATEGORI = 3
+
+/** Batas kartu per rel kategori, supaya Beranda tetap ringan digulir. */
+private const val KARTU_PER_REL = 8
 
 @Composable
 fun HomeScreen(
     viewModel: CatalogViewModel,
     onGantiOutlet: () -> Unit,
-    onBukaProfil: () -> Unit,
     onBukaMenu: () -> Unit,
+    onBukaKategori: (kunciKategori: String) -> Unit,
     onPilihItem: (MenuItemDto) -> Unit,
     onBukaNotifikasi: () -> Unit = {},
     onBukaVoucher: () -> Unit = {},
     unreadCount: Int = 0,
-    inisial: String = "?",
+    sapaan: String = SAPAAN_TAMU,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -142,11 +146,9 @@ fun HomeScreen(
         )
     }
 
-    // Header cokelat memberi jarak status bar sendiri dan Scaffold induk
-    // (AppNavigation) sudah memberi jarak navigation bar. Inset bawaan
-    // Scaffold di sini menggandakan keduanya: pita krem di bawah jam (ikon
-    // putih status bar tak terbaca) dan celah kosong di atas navigasi bawah.
-    // Keadaan tanpa header (memuat, galat, dst.) tetap diberi jarak status bar.
+    // Header memberi jarak status bar sendiri dan Scaffold induk
+    // (AppNavigation) sudah memberi jarak navigation bar. Keadaan tanpa
+    // header (memuat, galat, dst.) tetap diberi jarak status bar.
     val tampilHeader = !state.memuat && !state.tidakAdaOutlet && !state.perluPilihOutlet &&
         state.galat == null && state.outlet?.isActive == true
     Scaffold(
@@ -186,280 +188,186 @@ fun HomeScreen(
                     val bestSellerItems = remember(state.semuaItem, kurasiTerlaris) {
                         pilihMenuTerlaris(state.semuaItem, kurasiTerlaris)
                     }
+                    // Sengaja dari semuaItem, bukan state.kategori: yang kedua
+                    // ikut tersaring kata kunci pencarian di tab Menu.
+                    val kategori = remember(state.semuaItem) {
+                        kelompokkanPerKategori(state.semuaItem)
+                    }
 
+                    Box(modifier = Modifier.fillMaxSize()) {
                     HomeContentList(
                         outlet = state.outlet,
+                        sapaan = sapaan,
                         outletOtomatis = state.outletOtomatis,
                         keranjangDikosongkan = state.keranjangDikosongkan,
                         onTutupSpandukKeranjang = viewModel::akuiKeranjangDikosongkan,
                         bannerCarousel = state.bannerCarousel,
                         bestSellerItems = bestSellerItems,
+                        kategori = kategori,
                         onGantiOutlet = onGantiOutlet,
-                        onBukaProfil = onBukaProfil,
                         onBukaMenu = onBukaMenu,
+                        onBukaKategori = onBukaKategori,
                         onPilihItem = onPilihItem,
                         onKetukBanner = { banner -> bukaTujuan(tujuanBanner(banner.aksi, banner.targetMenuItemId)) },
                         onBukaNotifikasi = onBukaNotifikasi,
                         onBukaVoucher = onBukaVoucher,
-                        unreadCount = unreadCount,
-                        inisial = inisial
+                        unreadCount = unreadCount
                     )
+                    // Header ikut tergulir; pita krem di balik status bar
+                    // menjaga jam & ikon tetap terbaca di atas foto menu.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .windowInsetsTopHeight(WindowInsets.statusBars)
+                            .background(SukaCream.copy(alpha = 0.97f))
+                    )
+                    }
                 }
             }
         }
     }
 }
 
+/** Sapaan untuk pelanggan yang belum masuk. */
+const val SAPAAN_TAMU = "Hai, Pencinta Shawarma!"
+
+/** "Hai, Rizky!" dari nama sesi; tamu/nama kosong memakai [SAPAAN_TAMU]. */
+fun sapaanPelanggan(nama: String?): String {
+    val depan = nama?.trim()?.split(Regex("\\s+"))?.firstOrNull()?.takeIf { it.isNotBlank() }
+        ?: return SAPAAN_TAMU
+    return "Hai, ${depan.lowercase().replaceFirstChar { it.uppercase() }}!"
+}
+
+/** Kunci kategori yang dipakai lintas layar (Beranda → Menu). */
+val KategoriMenu.kunci: String get() = id ?: nama
+
 @Composable
 private fun HomeContentList(
     outlet: OutletDto?,
+    sapaan: String,
     outletOtomatis: Boolean,
     keranjangDikosongkan: Boolean,
     onTutupSpandukKeranjang: () -> Unit,
     bannerCarousel: List<BannerDto>,
     bestSellerItems: List<MenuItemDto>,
+    kategori: List<KategoriMenu>,
     onGantiOutlet: () -> Unit,
-    onBukaProfil: () -> Unit,
     onBukaMenu: () -> Unit,
+    onBukaKategori: (String) -> Unit,
     onPilihItem: (MenuItemDto) -> Unit,
     onKetukBanner: (BannerDto) -> Unit,
     onBukaNotifikasi: () -> Unit,
     onBukaVoucher: () -> Unit,
     unreadCount: Int,
-    inisial: String,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         contentPadding = PaddingValues(top = 0.dp, bottom = JARAK_BAWAH_BILAH_KERANJANG)
     ) {
-        // 0. Header Brand Heritage Melengkung (Stitch Option 2)
         outlet?.let {
             item(key = "home-brand-header") {
                 HomeBrandHeader(
+                    sapaan = sapaan,
                     namaOutlet = it.name,
                     buka = it.bolehPesan(),
                     onGantiOutlet = onGantiOutlet,
-                    onBukaProfil = onBukaProfil,
                     onBukaNotifikasi = onBukaNotifikasi,
+                    onBukaVoucher = onBukaVoucher,
                     unreadCount = unreadCount,
-                    inisial = inisial,
                     keteranganTutup = if (!it.bolehPesan()) labelStatusOutlet(it) else null
                 )
             }
         }
 
-        // 0b. Strip pengingat ringan bila outlet dipilih otomatis (onboarding tanpa cegat)
+        // Pengingat ringan bila outlet dipilih otomatis (onboarding tanpa cegat).
         if (outletOtomatis && outlet != null) {
             item(key = "home-auto-outlet-hint") {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                        .bounceClick(onClick = onGantiOutlet),
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, SukaOrange.copy(alpha = 0.45f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Menampilkan menu ${outlet.name}. Pilih outlet terdekatmu",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = SukaInk,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium
-                            ),
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Ganti →",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = SukaBrown,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 12.sp
-                            )
-                        )
-                    }
-                }
+                SpandukInfo(
+                    teks = "Menampilkan menu ${outlet.name}. Pilih outlet terdekatmu.",
+                    teksAksi = "Ganti",
+                    onAksi = onGantiOutlet
+                )
             }
         }
 
         if (keranjangDikosongkan) {
             item(key = "home-cart-cleared") {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = SukaTint,
-                    border = BorderStroke(1.dp, SukaBorder)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Keranjang dikosongkan karena kamu berpindah outlet.",
-                            style = MaterialTheme.typography.bodySmall.copy(color = SukaInk, fontSize = 12.sp),
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = "Tutup",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = SukaBrown,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            modifier = Modifier
-                                .clickable(onClick = onTutupSpandukKeranjang)
-                                .padding(horizontal = 8.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-            }
-        }
-        // 1. Multi-Slide Promo Media Carousel -- tidak dirender sama sekali
-        // saat kosong, supaya Beranda tanpa banner aktif langsung ke daftar
-        // menu tanpa ruang kosong.
-        if (bannerCarousel.isNotEmpty()) {
-            item(key = "home-promo-carousel") {
-                BannerCarousel(
-                    // Jarak dari lengkungan kepala halaman; tanpa ini banner
-                    // yang mentok tepi menempel ke kartu outlet.
-                    modifier = Modifier.padding(top = 12.dp),
-                    slides = bannerCarousel,
-                    onKetuk = onKetukBanner
+                SpandukInfo(
+                    teks = "Keranjang dikosongkan karena kamu berpindah outlet.",
+                    teksAksi = "Tutup",
+                    onAksi = onTutupSpandukKeranjang
                 )
             }
         }
 
-        // 2. Voucher untukmu -- jalan masuk ke layar Voucher (Task 10). Kartu
-        // tunggal, bukan carousel: cukup jadi pintu, isinya dibaca di layar Voucher.
-        item(key = "home-voucher-entry") {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .bounceClick(onClick = onBukaVoucher),
-                shape = RoundedCornerShape(16.dp),
-                color = SukaTint,
-                border = BorderStroke(1.dp, SukaOrange.copy(alpha = 0.35f))
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+        item(key = "home-search") {
+            KolomCariBeranda(onKetuk = onBukaMenu)
+        }
+
+        // Hero: banner dari admin bila ada; tanpa banner aktif, kartu merek
+        // supaya puncak Beranda tidak langsung jatuh ke daftar menu.
+        item(key = "home-hero") {
+            if (bannerCarousel.isNotEmpty()) {
+                BannerCarousel(slides = bannerCarousel, onKetuk = onKetukBanner)
+            } else {
+                HeroMerek(
+                    fotoUrl = bestSellerItems.firstOrNull { !it.imageUrl.isNullOrBlank() }?.imageUrl,
+                    onPesan = onBukaMenu,
+                    modifier = Modifier.masukBertahap(0)
+                )
+            }
+        }
+
+        if (kategori.size > 1) {
+            item(key = "home-categories") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Column {
-                        Text(
-                            text = "🎟️ Voucher untukmu",
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                color = SukaInk,
-                                fontSize = 14.sp
-                            )
-                        )
-                        Text(
-                            text = "Lihat promo yang bisa kamu pakai",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = SukaMuted,
-                                fontSize = 12.sp
-                            )
+                    item(key = "kat-semua") {
+                        KategoriBulat(
+                            nama = "Semua",
+                            gambarUrl = null,
+                            terpilih = true,
+                            pakaiLogo = true,
+                            onClick = onBukaMenu
                         )
                     }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = null,
-                        tint = SukaOrange
-                    )
+                    items(kategori, key = { "kat-${it.kunci}" }) { kat ->
+                        KategoriBulat(
+                            nama = kat.nama,
+                            gambarUrl = kat.items.firstOrNull { !it.imageUrl.isNullOrBlank() }?.imageUrl,
+                            terpilih = false,
+                            onClick = { onBukaKategori(kat.kunci) }
+                        )
+                    }
                 }
             }
         }
 
-        // 3. Section Menu Terlaris (Best Seller)
         if (bestSellerItems.isNotEmpty()) {
             item(key = "home-best-sellers") {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    // Section Header
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "🔥 Menu Terlaris (Best Seller)",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = SukaInk,
-                                    fontSize = 15.sp
-                                )
-                            )
-                            Text(
-                                text = "Paling dicari & favorit pelanggan",
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    color = SukaMuted,
-                                    fontSize = 11.sp
-                                )
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { onBukaMenu() }
-                                .padding(horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = "Lihat Semua",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = SukaBrown,
-                                    fontSize = 11.sp
-                                )
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = null,
-                                tint = SukaBrown,
-                                modifier = Modifier.size(12.dp)
-                            )
-                        }
-                    }
-
-                    // 2-Column Grid Best Seller Cards
-                    val tampilTerlaris = bestSellerItems.take(2)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    JudulSeksi(judul = "Menu Terlaris", onAksi = onBukaMenu)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        tampilTerlaris.forEachIndexed { index, item ->
-                            val rank = index + 1
-                            Box(modifier = Modifier.weight(1f)) {
-                                BestSellerCard(
-                                    item = item,
-                                    rank = rank,
-                                    onKlik = onPilihItem
-                                )
-                            }
+                        bestSellerItems.forEachIndexed { indeks, item ->
+                            KartuMenuTegak(
+                                item = item,
+                                onKlik = onPilihItem,
+                                lencana = "TERLARIS",
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .masukBertahap(indeks + 1)
+                            )
                         }
-                        if (tampilTerlaris.size == 1) {
+                        if (bestSellerItems.size == 1) {
                             Spacer(modifier = Modifier.weight(1f))
                         }
                     }
@@ -467,145 +375,25 @@ private fun HomeContentList(
             }
         }
 
-        // 4. Secondary Media / Campaign Promotional Banner
-        item(key = "home-secondary-banner") {
-            SecondaryMediaBanner(
-                onCekInfo = onBukaMenu
-            )
+        item(key = "home-voucher-entry") {
+            KartuPromoVoucher(onBukaVoucher = onBukaVoucher)
         }
 
-        // 5. Explore Full Menu Call-to-Action Card
-        item(key = "home-explore-menu-cta") {
-            ExploreMenuCtaCard(
-                onBukaMenu = onBukaMenu
-            )
-        }
-    }
-}
-
-/**
- * Kartu Best Seller Vertikal Modern
- */
-@Composable
-private fun BestSellerCard(
-    item: MenuItemDto,
-    rank: Int,
-    onKlik: (MenuItemDto) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = { onKlik(item) },
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        shadowElevation = 3.dp,
-        border = BorderStroke(1.dp, SukaBorder)
-    ) {
-        Column {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(82.dp)
-                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-                    .background(SukaTint)
-            ) {
-                // Sengaja tanpa fallback ke URL gambar mockup Stitch --
-                // disamakan dengan CatalogScreen.kt. Menu tanpa foto cukup
-                // tampil di atas latar SukaTint, bukan memakai foto menu lain
-                // sebagai penggantinya.
-                if (item.imageUrl != null) {
-                    AsyncImage(
-                        model = item.imageUrl,
-                        contentDescription = item.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                // Rank Badge
-                Box(
-                    modifier = Modifier
-                        .padding(8.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(SukaBrown.copy(alpha = 0.88f))
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = "Best Seller #$rank",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
-                            fontSize = 11.sp
-                        )
-                    )
-                }
-            }
-
-            Column(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                // Rating sengaja tidak ditampilkan: aplikasi belum punya
-                // ulasan pelanggan, dan angka karangan menyesatkan.
-                Text(
-                    text = item.name,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        color = SukaInk,
-                        fontSize = 12.sp
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                item.description?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = SukaMuted,
-                            fontSize = 11.sp
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(2.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = rupiah(item.price.roundToLong()),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            color = SukaBrown,
-                            fontSize = 12.sp
-                        )
-                    )
-
-                    // Tombol sungguhan (dulu hanya hiasan tanpa aksi). Membuka
-                    // detail menu, sama seperti "+" di MenuCard, karena topping
-                    // & catatan dipilih di sana. Area sentuh 48dp, lingkaran 32dp.
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .bounceClick(scaleDown = 0.9f) { onKlik(item) },
-                        contentAlignment = Alignment.Center
+        // Rel per kategori: memberi Beranda isi nyata dari katalog outlet ini,
+        // bukan ajakan kosong ke tab Menu.
+        kategori.take(JUMLAH_REL_KATEGORI).forEach { kat ->
+            item(key = "home-rail-${kat.kunci}") {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    JudulSeksi(judul = kat.nama, onAksi = { onBukaKategori(kat.kunci) })
+                    LazyRow(
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(SukaOrange),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Add,
-                                contentDescription = "Tambah " + item.name,
-                                tint = SukaInk,
-                                modifier = Modifier.size(18.dp)
+                        items(kat.items.take(KARTU_PER_REL), key = { it.id }) { menu ->
+                            KartuMenuTegak(
+                                item = menu,
+                                onKlik = onPilihItem,
+                                modifier = Modifier.width(164.dp)
                             )
                         }
                     }
@@ -615,87 +403,48 @@ private fun BestSellerCard(
     }
 }
 
-/**
- * Secondary Media / Campaign Promotional Banner
- */
+/** Spanduk informasi ringan (outlet otomatis, keranjang dikosongkan). */
 @Composable
-private fun SecondaryMediaBanner(
-    onCekInfo: () -> Unit,
-    modifier: Modifier = Modifier
+private fun SpandukInfo(
+    teks: String,
+    teksAksi: String,
+    onAksi: () -> Unit
 ) {
-    Surface(
-        modifier = modifier
+    Row(
+        modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .bounceClick(scaleDown = 0.98f) { onCekInfo() },
-        shape = RoundedCornerShape(18.dp),
-        color = SukaBrown,
-        shadowElevation = 4.dp,
-        border = BorderStroke(1.dp, Color(0xFF8A1D07).copy(alpha = 0.6f))
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White)
+            .border(1.dp, SukaBorder, RoundedCornerShape(16.dp))
+            .padding(start = 14.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+        Text(
+            text = teks,
+            style = MaterialTheme.typography.bodySmall.copy(
+                color = SukaInk,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
+            ),
+            modifier = Modifier
+                .weight(1f)
+                .padding(vertical = 10.dp)
+        )
+        Box(
+            modifier = Modifier
+                .heightIn(min = 44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onAksi)
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(SukaOrange.copy(alpha = 0.25f))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = "⭐ JAMINAN KUALITAS SUKA",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            color = SukaOrange,
-                            fontSize = 11.sp,
-                            letterSpacing = 0.5.sp
-                        )
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = "Kisah Rasa",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = SukaOrange,
-                            fontSize = 11.sp
-                        )
-                    )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = null,
-                        tint = SukaOrange,
-                        modifier = Modifier.size(12.dp)
-                    )
-                }
-            }
-
             Text(
-                text = "100% Daging Segar & Rempah Asli Dipanggang",
-                style = MaterialTheme.typography.titleSmall.copy(
+                text = teksAksi,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    color = SukaBrown,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFFFFF4EB),
-                    fontSize = 14.sp,
-                    lineHeight = 18.sp
-                )
-            )
-
-            Text(
-                text = "Flatbread hangat & saus garlic toum otentik tanpa pengawet.",
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = Color(0xFFFFF4EB).copy(alpha = 0.85f),
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp
+                    fontSize = 13.sp
                 )
             )
         }
@@ -703,93 +452,173 @@ private fun SecondaryMediaBanner(
 }
 
 /**
- * Kartu Ajakan Jelajah Menu Penuh
+ * Kartu hero merek, tampil saat admin belum memasang banner. Teksnya hanya
+ * tagline & cara pesan (tanpa klaim promo/diskon karangan).
  */
 @Composable
-private fun ExploreMenuCtaCard(
-    onBukaMenu: () -> Unit,
+private fun HeroMerek(
+    fotoUrl: String?,
+    onPesan: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    Box(
         modifier = modifier
-            .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .bounceClick(scaleDown = 0.98f) { onBukaMenu() },
-        shape = RoundedCornerShape(20.dp),
-        color = Color.White,
-        shadowElevation = 2.dp,
-        border = BorderStroke(1.dp, SukaBorder)
+            .fillMaxWidth()
+            .aspectRatio(1.75f)
+            .bayanganHangat(elevasi = 10.dp, bentuk = RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(24.dp))
+            .background(SukaBrown)
+            .bounceClick(scaleDown = 0.98f, onClick = onPesan)
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+        // Foto menu terlaris menyembul dari kanan.
+        if (fotoUrl != null) {
+            FotoMenu(
+                url = fotoUrl,
+                keterangan = "",
+                bentuk = CircleShape,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .offset(x = 40.dp)
+                    .fillMaxHeight(0.95f)
+                    .aspectRatio(1f)
+                    .border(6.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+            )
+        }
+        Column(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .fillMaxWidth(if (fotoUrl != null) 0.62f else 1f)
+                .padding(start = 20.dp, end = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            Text(
+                text = "BESAR",
+                fontFamily = LilitaOne,
+                fontSize = 34.sp,
+                lineHeight = 34.sp,
+                color = Color.White
+            )
+            Text(
+                text = "DAN NIKMAT.",
+                fontFamily = LilitaOne,
+                fontSize = 34.sp,
+                lineHeight = 36.sp,
+                color = SukaOrange
+            )
+            Text(
+                text = "Pesan dari aplikasi, tinggal ambil di outlet.",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = Color.White.copy(alpha = 0.88f),
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp
+                ),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
             Row(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .padding(top = 4.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                Text(
+                    text = "Pesan Sekarang",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 13.sp,
+                    color = SukaBrown
+                )
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(28.dp)
                         .clip(CircleShape)
-                        .background(SukaTint),
+                        .background(SukaBrown),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.RestaurantMenu,
-                        contentDescription = null,
-                        tint = SukaOrange,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-
-                Column {
-                    Text(
-                        text = "Jelajahi Menu Lengkap",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            color = SukaInk,
-                            fontSize = 14.sp
-                        )
-                    )
-                    Text(
-                        text = "Pilih shawarma, kombo, & minuman",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = SukaMuted,
-                            fontSize = 11.sp
-                        )
-                    )
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(SukaOrange)
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = "Buka Menu",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            color = SukaInk,
-                            fontSize = 11.sp
-                        )
-                    )
-                    Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = null,
-                        tint = SukaInk,
-                        modifier = Modifier.size(12.dp)
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }
+        }
+    }
+}
+
+/** Pintu masuk layar Voucher, berbentuk kartu promo. */
+@Composable
+private fun KartuPromoVoucher(onBukaVoucher: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .bayanganHangat(elevasi = 6.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(SukaTint)
+            .border(1.dp, SukaOrange.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+            .bounceClick(scaleDown = 0.98f, onClick = onBukaVoucher)
+            .padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = "Voucher untukmu",
+                fontFamily = LilitaOne,
+                fontSize = 20.sp,
+                lineHeight = 24.sp,
+                color = SukaInk
+            )
+            Text(
+                text = "Cek promo yang bisa kamu pakai saat bayar.",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = SukaInk.copy(alpha = 0.75f),
+                    fontSize = 12.sp
+                )
+            )
+            Row(
+                modifier = Modifier
+                    .padding(top = 6.dp)
+                    .clip(CircleShape)
+                    .background(SukaBrown)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "Lihat Voucher",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .size(76.dp)
+                .clip(CircleShape)
+                .background(SukaOrange),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Filled.LocalOffer,
+                contentDescription = null,
+                tint = SukaInk,
+                modifier = Modifier.size(36.dp)
+            )
         }
     }
 }

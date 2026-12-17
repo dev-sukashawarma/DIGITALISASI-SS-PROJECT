@@ -27,7 +27,7 @@ struct MenuView: View {
     var body: some View {
         VStack(spacing: 0) {
             if let outlet = vm.outlet {
-                MenuBrandHeader(namaOutlet: outlet.name, kueri: $vm.kueri, inisial: inisial,
+                MenuBrandHeader(namaOutlet: outlet.name, buka: outlet.bolehPesan, kueri: $vm.kueri, inisial: inisial,
                                 onGantiOutlet: onGantiOutlet, onBukaProfil: onBukaProfil) {
                     if tampilkanChip {
                         BarisChipKategori(nama: vm.kategori.map(\.nama), aktif: kategoriAktif) { i in
@@ -96,6 +96,21 @@ struct MenuView: View {
             }
             .scrollPosition(id: $posisiGulir, anchor: .top)
             .scrollDismissesKeyboard(.immediately)
+            // Permintaan dari Beranda: gulir ke kategori yang diketuk. Dipasang
+            // di ScrollView supaya baru jalan setelah katalog tampil.
+            .onAppear { gulirKeKategoriTujuan() }
+            .onChange(of: vm.kategoriTujuan) { _, _ in gulirKeKategoriTujuan() }
+        }
+    }
+
+    private func gulirKeKategoriTujuan() {
+        guard let tujuan = vm.kategoriTujuan else { return }
+        vm.akuiKategoriTujuan()
+        guard vm.kategori.contains(where: { $0.kunci == tujuan }) else { return }
+        // Satu putaran tata letak dulu: ScrollView yang baru tampil belum bisa digulir.
+        Task {
+            try? await Task.sleep(for: .milliseconds(50))
+            posisiGulir = "h:\(tujuan)"
         }
     }
 }

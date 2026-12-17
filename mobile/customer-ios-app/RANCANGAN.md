@@ -199,6 +199,7 @@ Nama tipe & fungsi mempertahankan istilah Indonesia dari Android (`CartStore.tam
 | `ui/theme/Shape.kt` + warna lepas di layar | `UI/Theme/SukaGaya.swift` (`kartuSuka`, `MentulStyle` = `bounceClick`) | — |
 | `ui/components/States.kt`, `Rangka.kt` | `UI/Components/States.swift`, `Rangka.swift` | — |
 | `ui/components/HomeHeader.kt` | `UI/Components/HomeHeader.swift` (3 kepala) | — |
+| `ui/components/SukaUi.kt` (Redesign v2, Des 2026) | `UI/Components/SukaUi.swift`; `masukBertahap`/`skalaLompatan` di `UI/Theme/SukaGaya.swift` | `SapaanTests` ← `SapaanTest.kt` (sapaan Beranda) |
 | `SukaBottomNavBar.kt`, `FloatingCartBar.kt`, `BannerCarousel.kt`, `PromoPopupDialog.kt`, `MenuCard.kt` | `UI/Components/…` (nama sama) | — |
 | `ui/home/HomeScreen.kt` | `UI/Home/HomeView.swift` | `MenuTerlarisTests` *(baru)* |
 | `ui/home/TujuanBanner.kt` | `UI/Home/TujuanBanner.swift` | `TujuanBannerTests` ← `TujuanBannerTest.kt` |

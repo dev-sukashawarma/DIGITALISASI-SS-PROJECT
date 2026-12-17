@@ -9,6 +9,43 @@
 
 export type WaterfallKind = 'base' | 'deduction' | 'subtotal' | 'total'
 
+/** Overhead pusat yang ikut ditagihkan di HPP mitra, sesuai tarif periode. */
+export interface OverheadMitraPeriode {
+  /** Label singkat persen + dasarnya, mis. "10% HPP Internal". */
+  pctLabel: string
+  /** Dasar perhitungan overhead (= `totalMitraBaseHpp`). */
+  dasar: string
+  /** Rumus HPP mitra pada periode itu. */
+  rumus: string
+}
+
+const REZIM_OVERHEAD_MITRA: { mulai: string; aturan: OverheadMitraPeriode }[] = [
+  { mulai: '2026-12-01', aturan: { pctLabel: '10% HPP Internal', dasar: 'HPP internal', rumus: 'HPP mitra = HPP internal + overhead pusat 10%' } },
+  { mulai: '2026-11-01', aturan: { pctLabel: '12% HPP + OPEX', dasar: 'HPP + OPEX', rumus: 'HPP mitra = (HPP + OPEX) × 1,12' } },
+  { mulai: '2026-10-01', aturan: { pctLabel: '10% HPP Internal', dasar: 'HPP internal', rumus: 'HPP mitra = HPP internal + overhead pusat 10% (Cileungsi: (HPP + OPEX) × 1,10)' } },
+  { mulai: '0000-01-01', aturan: { pctLabel: '10% HPP + OPEX', dasar: 'HPP + OPEX', rumus: 'HPP mitra = (HPP + OPEX) × 1,10' } },
+]
+
+/**
+ * Tarif overhead pusat di HPP mitra untuk rentang tanggal (sama dengan cabang
+ * `MITRA_MARKUP_*` di fetchHpp). Rentang yang melintasi tarif berbeda memakai
+ * label umum, karena satu persen tidak mewakili seluruh periode.
+ */
+export function overheadMitraPeriode(dari?: string | null, sampai?: string | null): OverheadMitraPeriode {
+  const indeks = (tgl: string) => REZIM_OVERHEAD_MITRA.findIndex((r) => tgl >= r.mulai)
+  const a = dari ? indeks(dari.slice(0, 10)) : 0
+  const b = sampai ? indeks(sampai.slice(0, 10)) : a
+  const lo = Math.min(a, b)
+  const hi = Math.max(a, b)
+  const aturan = REZIM_OVERHEAD_MITRA.slice(lo, hi + 1).map((r) => r.aturan)
+  if (aturan.every((x) => x.rumus === aturan[0].rumus)) return aturan[0]
+  return {
+    pctLabel: 'Tarif per Periode',
+    dasar: 'HPP dasar',
+    rumus: 'Tarif overhead pusat berbeda antar-bulan dalam rentang ini',
+  }
+}
+
 export interface WaterfallStep {
   key: string
   label: string
@@ -55,8 +92,11 @@ export interface WaterfallInput {
   pendapatanLain?: number
   /** Pendapatan management fee dari mitra (khusus scope internal). */
   managementFeeIncome?: number
-  /** Pendapatan margin pasokan bahan baku mitra (10% HPP dasar) untuk pusat/holding. */
+  /** Pendapatan overhead pusat dari HPP mitra (tarif ikut periode) untuk pusat/holding. */
   mitraHppMarginIncome?: number
+  /** Rentang laporan — menentukan tarif overhead mitra yang ditampilkan. */
+  periodFrom?: string
+  periodTo?: string
   /** Potongan management fee pusat (khusus scope mitra). */
   managementFeeExpense?: number
   /** Potongan bagi hasil ke pusat untuk outlet mitra yang sudah BEP (misal 50% laba bersih). */
@@ -82,7 +122,10 @@ export function buildProfitWaterfall(input: WaterfallInput): WaterfallStep[] {
     bepProfitShareExpense = 0,
     grossRevenueBreakdown,
     deductionsBreakdown,
+    periodFrom,
+    periodTo,
   } = input
+  const overheadMitra = overheadMitraPeriode(periodFrom, periodTo)
 
   const pct = (n: number) => (grossRevenue > 0 ? (n / grossRevenue) * 100 : 0)
 
@@ -131,12 +174,12 @@ export function buildProfitWaterfall(input: WaterfallInput): WaterfallStep[] {
     }] : []),
     ...(mitraHppMarginIncome > 0 ? [{
       key: 'margin_pasokan_mitra',
-      label: 'Pendapatan Margin Pasokan Bahan Baku Mitra (10% HPP Dasar)',
-      hint: `Margin 10% atas HPP dasar bahan baku resep untuk seluruh outlet kemitraan — selisih antara yang ditagihkan ke mitra dan modal bahan pusat (setara ${pct(mitraHppMarginIncome).toFixed(1)}% terhadap omzet kotor)`,
+      label: `Pendapatan Overhead Pusat dari HPP Mitra (${overheadMitra.pctLabel})`,
+      hint: `${overheadMitra.rumus}. Baris ini = overhead pusat tersebut, seluruh outlet kemitraan (setara ${pct(mitraHppMarginIncome).toFixed(1)}% terhadap omzet kotor)`,
       amount: mitraHppMarginIncome,
       kind: 'base' as const,
       pctOfGross: pct(mitraHppMarginIncome),
-      pctLabel: '10% HPP Dasar',
+      pctLabel: overheadMitra.pctLabel,
     }] : []),
     ...(managementFeeExpense > 0 ? [{
       key: 'fee_manajemen_pusat',

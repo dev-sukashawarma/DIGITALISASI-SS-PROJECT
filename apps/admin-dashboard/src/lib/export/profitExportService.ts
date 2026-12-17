@@ -3,6 +3,7 @@ import { LOGO_BASE64 } from '@/utils/logoBase64'
 import { resolveMitraPolicy, calculateMitraBepStatus } from '@/lib/mitraPolicy'
 import { isLemburExpense } from '@/lib/expenseCategories'
 import type { ProfitScope } from '@/lib/outletOwnership'
+import { overheadMitraPeriode } from '../profitWaterfall'
 
 // Brand Suka Shawarma Palette
 export const BRAND_COLORS = {
@@ -781,7 +782,7 @@ export async function generateConsolidatedPdfBlob(
       execRows.push(['Fee Manajemen Kemitraan (Diterima Pusat)', { content: `+${rupiah(summary.managementFeeReceived)}`, styles: { halign: 'right', textColor: [5, 150, 105] } }])
     }
     if (summary.mitraHppMarginReceived > 0) {
-      execRows.push(['Margin Pasokan Bahan Baku Mitra (10%)', { content: `+${rupiah(summary.mitraHppMarginReceived)}`, styles: { halign: 'right', textColor: [5, 150, 105] } }])
+      execRows.push([`Overhead Pusat dari HPP Mitra (${overheadMitraPeriode(ctx.filter.from, ctx.filter.to).pctLabel})`, { content: `+${rupiah(summary.mitraHppMarginReceived)}`, styles: { halign: 'right', textColor: [5, 150, 105] } }])
     }
     if (summary.managementFeeExpense > 0) {
       const feeExpLabel = scope === 'all'
@@ -1103,7 +1104,7 @@ export function generateConsolidatedCsvString(
       rows.push(['"RINGKASAN KONSOLIDASI SELURUH OUTLET"', '"Konsolidasi Perusahaan"', 'KONSOLIDASI OMZET', 'PENDAPATAN MANAGEMENT FEE MITRA (PUSAT)', summary.managementFeeReceived])
     }
     if (summary.mitraHppMarginReceived > 0) {
-      rows.push(['"RINGKASAN KONSOLIDASI SELURUH OUTLET"', '"Konsolidasi Perusahaan"', 'KONSOLIDASI OMZET', 'PENDAPATAN MARGIN PASOKAN BAHAN MITRA (10% HPP DASAR)', summary.mitraHppMarginReceived])
+      rows.push(['"RINGKASAN KONSOLIDASI SELURUH OUTLET"', '"Konsolidasi Perusahaan"', 'KONSOLIDASI OMZET', `PENDAPATAN OVERHEAD PUSAT DARI HPP MITRA (${overheadMitraPeriode(ctx.filter.from, ctx.filter.to).pctLabel.toUpperCase()})`, summary.mitraHppMarginReceived])
     }
     if (summary.managementFeeExpense > 0) {
       rows.push(['"RINGKASAN KONSOLIDASI SELURUH OUTLET"', '"Konsolidasi Perusahaan"', 'KONSOLIDASI OMZET', 'BEBAN MANAGEMENT FEE MITRA KE PUSAT (SALING HAPUS)', -summary.managementFeeExpense])

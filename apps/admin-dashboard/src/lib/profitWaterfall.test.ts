@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildProfitWaterfall } from './profitWaterfall'
+import { buildProfitWaterfall, overheadMitraPeriode } from './profitWaterfall'
 import { computeProfit, computeCompanyProfit } from './profit'
 
 const INPUT = {
@@ -438,4 +438,33 @@ describe('lembur kas toko pada opex waterfall', () => {
   })
 })
 
-
+describe('overheadMitraPeriode — tarif overhead pusat di HPP mitra ikut periode', () => {
+  it('Desember 2026 dst: 10% HPP Internal', () => {
+    expect(overheadMitraPeriode('2026-12-01', '2026-12-16').pctLabel).toBe('10% HPP Internal')
+    expect(overheadMitraPeriode('2027-01-01', '2027-01-31').dasar).toBe('HPP internal')
+  })
+  it('November 2026: 12% HPP + OPEX', () => {
+    expect(overheadMitraPeriode('2026-11-01', '2026-11-30').pctLabel).toBe('12% HPP + OPEX')
+  })
+  it('Oktober 2026: 10% HPP Internal dengan pengecualian Cileungsi', () => {
+    const r = overheadMitraPeriode('2026-10-01', '2026-10-31')
+    expect(r.pctLabel).toBe('10% HPP Internal')
+    expect(r.rumus).toContain('Cileungsi')
+  })
+  it('sebelum Oktober 2026: 10% HPP + OPEX', () => {
+    expect(overheadMitraPeriode('2026-09-01', '2026-09-30').pctLabel).toBe('10% HPP + OPEX')
+  })
+  it('rentang lintas tarif: label umum, bukan satu persen', () => {
+    expect(overheadMitraPeriode('2026-11-15', '2026-12-15').pctLabel).toBe('Tarif per Periode')
+    expect(overheadMitraPeriode('2026-10-01', '2026-12-31').pctLabel).toBe('Tarif per Periode')
+  })
+  it('label langkah waterfall memakai tarif periode', () => {
+    const nov = buildProfitWaterfall({ ...INPUT, mitraHppMarginIncome: 1_000, periodFrom: '2026-11-01', periodTo: '2026-11-30' })
+      .find((s) => s.key === 'margin_pasokan_mitra')!
+    expect(nov.label).toBe('Pendapatan Overhead Pusat dari HPP Mitra (12% HPP + OPEX)')
+    expect(nov.pctLabel).toBe('12% HPP + OPEX')
+    const des = buildProfitWaterfall({ ...INPUT, mitraHppMarginIncome: 1_000, periodFrom: '2026-12-01', periodTo: '2026-12-16' })
+      .find((s) => s.key === 'margin_pasokan_mitra')!
+    expect(des.label).toBe('Pendapatan Overhead Pusat dari HPP Mitra (10% HPP Internal)')
+  })
+})

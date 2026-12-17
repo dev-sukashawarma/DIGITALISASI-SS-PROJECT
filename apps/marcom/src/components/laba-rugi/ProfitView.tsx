@@ -38,6 +38,7 @@ import { CATEGORY_META, isLemburExpense } from '@/lib/laba-rugi/expenseCategorie
 import { useMitraInvestments } from '@/components/laba-rugi/hooks'
 import { applyHoOpexManagementFeeOffset, computeMitraManagementFees } from '@/lib/laba-rugi/managementFee'
 import { NetProfitBreakdownModal } from '@/components/laba-rugi/NetProfitBreakdownModal'
+import { overheadMitraPeriode } from '@/lib/laba-rugi/profitWaterfall'
 import { GrossSalesBreakdownModal } from '@/components/laba-rugi/GrossSalesBreakdownModal'
 import { CogsWasteBreakdownModal } from '@/components/laba-rugi/CogsWasteBreakdownModal'
 import { OpexBreakdownModal } from '@/components/laba-rugi/OpexBreakdownModal'
@@ -975,6 +976,8 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
     ]
   }, [includeCentral, hoFeeOffset.appliedDeduction, pengeluaranPusatRaw])
 
+  const overheadMitra = useMemo(() => overheadMitraPeriode(filter.from, filter.to), [filter.from, filter.to])
+
   const waterfallInput = useMemo(() => ({
     grossRevenue: actualGrossSales,
     deductions: totalDeductions,
@@ -995,11 +998,13 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
     bepProfitShareExpense: bepProfitShareExpense,
     grossRevenueBreakdown,
     deductionsBreakdown,
+    periodFrom: filter.from,
+    periodTo: filter.to,
   }), [
     actualGrossSales, totalDeductions, totalHpp, totalWaste,
     totalJointExpense, pengeluaranOutletBulananMurni, pengeluaranOutletBulanan, pengeluaranLembur, pengeluaranOutletPettyCashMurni, pengeluaranPusat, includeCentral,
     opexMonthlyBreakdown, centralExpenseBreakdown, managementFeeReceived, mitraHppMarginReceived, managementFeeExpense, bepProfitShareExpense,
-    grossRevenueBreakdown, deductionsBreakdown, pendapatanLain,
+    grossRevenueBreakdown, deductionsBreakdown, pendapatanLain, filter.from, filter.to,
   ])
 
   return (
@@ -1011,7 +1016,7 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
             ? 'Omzet, beban pokok, dan biaya operasional khusus outlet kemitraan (di luar biaya kantor pusat)'
             : scope === 'internal'
               ? 'Omzet, beban pokok, dan biaya operasional outlet milik pusat, termasuk biaya kantor pusat'
-              : 'Seluruh outlet — pusat dan kemitraan — digabung, termasuk biaya kantor pusat. Sama dengan Laba Internal + Laba Mitra: fee manajemen & margin bahan antar-kantong dibukukan kedua sisinya, jadi tidak terhitung dua kali.'
+              : 'Seluruh outlet — pusat dan kemitraan — digabung, termasuk biaya kantor pusat. Sama dengan Laba Internal + Laba Mitra: fee manajemen & overhead HPP mitra antar-kantong dibukukan kedua sisinya, jadi tidak terhitung dua kali.'
         }
         icon={Calculator}
       >
@@ -1124,8 +1129,8 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
                     </span>
                   )}
                   {mitraHppMarginReceived > 0 && (
-                    <span className="text-[10px] font-bold text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded-full border border-amber-300" title="Pendapatan Margin Pasokan Bahan Baku 10% HPP Dasar Kemitraan">
-                      +Margin Bahan Mitra {rupiah(mitraHppMarginReceived)}
+                    <span className="text-[10px] font-bold text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded-full border border-amber-300" title={`Pendapatan overhead pusat dari HPP mitra (${overheadMitra.pctLabel})`}>
+                      +Overhead Mitra {rupiah(mitraHppMarginReceived)}
                     </span>
                   )}
                   {scope === 'mitra' && managementFeeExpense > 0 && (
@@ -1509,9 +1514,9 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
                     {mitraHppMarginReceived > 0 && (
                       <div className="flex justify-between items-center text-xs text-amber-800 pl-4 border-l-2 border-amber-500 bg-amber-50/60 py-1 pr-2 rounded-r-lg">
                         <div>
-                          <span className="font-semibold block">Pendapatan Margin Pasokan Bahan Baku Mitra (10% HPP Dasar)</span>
+                          <span className="font-semibold block">Pendapatan Overhead Pusat dari HPP Mitra ({overheadMitra.pctLabel})</span>
                           <span className="text-[10px] text-amber-700 block font-normal">
-                            10% dari HPP dasar bahan baku mitra ({rupiah(totalMitraBaseHpp)}) · ditagihkan ke mitra {rupiah(totalMitraHpp)}
+                            {overheadMitra.rumus} · dasar {overheadMitra.dasar} {rupiah(totalMitraBaseHpp)} · HPP mitra ditagihkan {rupiah(totalMitraHpp)}
                           </span>
                         </div>
                         <span className="font-bold text-sm shrink-0">+{rupiah(mitraHppMarginReceived)}</span>
@@ -2022,7 +2027,7 @@ export default function ProfitView({ scope = 'all' }: { scope?: ProfitScope }) {
                               <div className="text-[10px] font-medium text-blue-700">
                                 {managementFeeReceived > 0 && `Fee Mitra: +${rupiah(managementFeeReceived)}`}
                                 {managementFeeReceived > 0 && mitraHppMarginReceived > 0 && ' · '}
-                                {mitraHppMarginReceived > 0 && `Margin Bahan 10%: +${rupiah(mitraHppMarginReceived)}`}
+                                {mitraHppMarginReceived > 0 && `Overhead Mitra: +${rupiah(mitraHppMarginReceived)}`}
                                 {scope === 'all' && totalBepShareDeduction > 0 && ` · Bagi Hasil BEP: +${rupiah(totalBepShareDeduction)}`}
                               </div>
                             </td>

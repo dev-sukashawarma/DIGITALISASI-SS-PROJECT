@@ -9,29 +9,26 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
@@ -44,7 +41,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,12 +51,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,17 +67,27 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sukashawarma.customer.data.api.OutletDto
 import com.sukashawarma.customer.ui.components.EmptyState
 import com.sukashawarma.customer.ui.components.ErrorState
+import com.sukashawarma.customer.ui.components.IkonBulatLembut
+import com.sukashawarma.customer.ui.components.KartuPutih
 import com.sukashawarma.customer.ui.components.MemuatState
+import com.sukashawarma.customer.ui.components.TombolIkonBundar
+import com.sukashawarma.customer.ui.components.bayanganHangat
 import com.sukashawarma.customer.ui.components.bounceClick
 import com.sukashawarma.customer.ui.theme.LilitaOne
-import com.sukashawarma.customer.ui.theme.SukaBorder
+import com.sukashawarma.customer.ui.theme.SukaBody
 import com.sukashawarma.customer.ui.theme.SukaBrown
 import com.sukashawarma.customer.ui.theme.SukaCream
 import com.sukashawarma.customer.ui.theme.SukaGreen
 import com.sukashawarma.customer.ui.theme.SukaInk
 import com.sukashawarma.customer.ui.theme.SukaMuted
-import com.sukashawarma.customer.ui.theme.SukaOrange
+import com.sukashawarma.customer.ui.theme.SukaTint
 
+/**
+ * Pilih Outlet (Redesign v2, Des 2026): kepala krem dengan tombol tutup bundar,
+ * judul Lilita, dan kolom cari pil putih; spanduk lokasi SukaTint; daftar
+ * outlet berupa kartu putih yang seluruhnya bisa diketuk. Outlet terpilih
+ * diberi garis cokelat 2dp dan tanda centang cokelat.
+ */
 @Composable
 fun OutletPickerScreen(
     viewModel: OutletPickerViewModel,
@@ -137,125 +146,12 @@ fun OutletPickerScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = SukaCream,
         topBar = {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = SukaCream,
-                shadowElevation = 1.dp
-            ) {
-                Column(modifier = Modifier.statusBarsPadding()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(Color.White)
-                                .bounceClick(onClick = onTutup),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = "Tutup",
-                                tint = SukaBrown,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "Pilih Outlet",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = SukaBrown,
-                                    fontSize = 17.sp
-                                )
-                            )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(SukaOrange)
-                                )
-                                Text(
-                                    text = "Khusus Ambil Sendiri (Self-Pickup)",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        color = SukaMuted,
-                                        fontSize = 11.sp
-                                    )
-                                )
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(Color.White)
-                                .bounceClick(onClick = mintaLokasi),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.MyLocation,
-                                contentDescription = "Gunakan lokasiku",
-                                tint = SukaOrange,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-
-                    // Search Pill
-                    OutlinedTextField(
-                        value = state.kueri,
-                        onValueChange = viewModel::ubahKueri,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
-                        placeholder = {
-                            Text(
-                                "Cari outlet, nama jalan, atau area...",
-                                style = MaterialTheme.typography.bodySmall.copy(color = SukaMuted)
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Filled.Search,
-                                contentDescription = null,
-                                tint = SukaOrange,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        },
-                        trailingIcon = {
-                            if (state.kueri.isNotBlank()) {
-                                IconButton(onClick = { viewModel.ubahKueri("") }) {
-                                    Icon(
-                                        Icons.Filled.Close,
-                                        contentDescription = "Hapus",
-                                        tint = SukaMuted,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(24.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color.White,
-                            unfocusedContainerColor = Color.White,
-                            focusedBorderColor = SukaOrange,
-                            unfocusedBorderColor = SukaBorder
-                        )
-                    )
-                }
-            }
+            KepalaPilihOutlet(
+                kueri = state.kueri,
+                onUbahKueri = viewModel::ubahKueri,
+                onTutup = onTutup,
+                onMintaLokasi = mintaLokasi
+            )
         }
     ) { padding ->
         Column(
@@ -263,120 +159,34 @@ fun OutletPickerScreen(
                 .padding(padding)
                 .fillMaxSize()
         ) {
-            // Location Banner
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                shape = RoundedCornerShape(16.dp),
-                color = Color.Transparent,
-                border = BorderStroke(1.dp, Color(0xFFFCDDC2))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(Color(0xFFFFF1E5), Color(0xFFFFE8D6))
-                            )
-                        )
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(SukaOrange.copy(alpha = 0.2f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.LocationOn,
-                                    contentDescription = null,
-                                    tint = SukaBrown,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            Column {
-                                Text(
-                                    text = "LOKASIMU SAAT INI",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Black,
-                                        color = Color(0xFF8A4822),
-                                        fontSize = 9.sp,
-                                        letterSpacing = 0.5.sp
-                                    )
-                                )
-                                Text(
-                                    text = when (state.statusLokasi) {
-                                        StatusLokasi.MENCARI -> "Mencari lokasimu…"
-                                        StatusLokasi.AKTIF -> "Aktif • urut dari yang terdekat"
-                                        StatusLokasi.TANPA_IZIN -> "Belum diizinkan"
-                                        StatusLokasi.TIDAK_TERSEDIA -> "Tidak terdeteksi • nyalakan lokasi"
-                                    },
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        color = SukaInk,
-                                        fontSize = 12.sp
-                                    )
-                                )
-                            }
-                        }
+            SpandukLokasi(
+                statusLokasi = state.statusLokasi,
+                onMintaLokasi = mintaLokasi
+            )
 
-                        Surface(
-                            modifier = Modifier.bounceClick(onClick = mintaLokasi),
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color.White,
-                            border = BorderStroke(1.dp, SukaOrange.copy(alpha = 0.3f))
-                        ) {
-                            Text(
-                                text = when (state.statusLokasi) {
-                                    StatusLokasi.TANPA_IZIN -> "Izinkan"
-                                    StatusLokasi.TIDAK_TERSEDIA -> "Coba lagi"
-                                    else -> "Perbarui"
-                                },
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = SukaBrown,
-                                    fontSize = 10.sp
-                                )
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Outlet List Header
+            // Judul daftar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 4.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 2.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = if (state.posisi != null) "OUTLET TERDEKAT" else "SEMUA OUTLET",
-                    style = MaterialTheme.typography.labelSmall.copy(
+                    style = MaterialTheme.typography.labelMedium.copy(
                         fontWeight = FontWeight.ExtraBold,
-                        color = SukaBrown,
-                        fontSize = 11.sp,
-                        letterSpacing = 0.5.sp
+                        color = SukaInk,
+                        fontSize = 12.sp,
+                        letterSpacing = 0.6.sp
                     )
                 )
                 Text(
                     text = "${state.tampil.size} Outlet",
-                    style = MaterialTheme.typography.labelSmall.copy(
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
                         color = SukaMuted,
-                        fontSize = 11.sp
+                        fontSize = 12.sp
                     )
                 )
             }
@@ -419,7 +229,7 @@ fun OutletPickerScreen(
                     LazyColumn(
                         state = daftarState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(state.tampil, key = { it.id }) { outlet ->
@@ -437,6 +247,211 @@ fun OutletPickerScreen(
     }
 }
 
+/**
+ * Kepala Pilih Outlet: tombol tutup bundar kiri, judul Lilita + subjudul di
+ * tengah, tombol lokasi bundar kanan, lalu kolom cari pil putih.
+ * Sengaja tidak memakai `PageBrandHeader`: tombol kirinya "Tutup" (X), bukan
+ * "Kembali", dan kolom cari harus berada di dalam kepala yang tidak tergulir.
+ */
+@Composable
+private fun KepalaPilihOutlet(
+    kueri: String,
+    onUbahKueri: (String) -> Unit,
+    onTutup: () -> Unit,
+    onMintaLokasi: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(SukaCream)
+            .statusBarsPadding()
+            .padding(top = 6.dp, bottom = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TombolIkonBundar(
+                ikon = Icons.Filled.Close,
+                keterangan = "Tutup",
+                onClick = onTutup
+            )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 8.dp)
+            ) {
+                Text(
+                    text = "Pilih Outlet",
+                    fontFamily = LilitaOne,
+                    fontSize = 20.sp,
+                    lineHeight = 24.sp,
+                    color = SukaInk,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "Khusus Ambil Sendiri (Self-Pickup)",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = SukaMuted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+            }
+            TombolIkonBundar(
+                ikon = Icons.Filled.MyLocation,
+                keterangan = "Gunakan lokasiku",
+                onClick = onMintaLokasi
+            )
+        }
+
+        // Kolom cari pil putih ber-bayangan hangat, tanpa garis tepi.
+        OutlinedTextField(
+            value = kueri,
+            onValueChange = onUbahKueri,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .bayanganHangat(elevasi = 6.dp, bentuk = CircleShape),
+            placeholder = {
+                Text(
+                    "Cari outlet, nama jalan, atau area...",
+                    style = MaterialTheme.typography.bodyMedium.copy(color = SukaMuted, fontSize = 14.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    Icons.Filled.Search,
+                    contentDescription = null,
+                    tint = SukaInk,
+                    modifier = Modifier.size(20.dp)
+                )
+            },
+            trailingIcon = {
+                if (kueri.isNotBlank()) {
+                    IconButton(onClick = { onUbahKueri("") }) {
+                        Icon(
+                            Icons.Filled.Close,
+                            contentDescription = "Hapus",
+                            tint = SukaMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            },
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = SukaInk, fontSize = 14.sp),
+            singleLine = true,
+            shape = CircleShape,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = Color.White,
+                unfocusedContainerColor = Color.White,
+                focusedBorderColor = SukaBrown.copy(alpha = 0.35f),
+                unfocusedBorderColor = Color.Transparent,
+                cursorColor = SukaBrown
+            )
+        )
+    }
+}
+
+/**
+ * Spanduk lokasi: kartu SukaTint, ikon bulat lembut di cincin putih (lingkaran
+ * SukaTint polos tak terlihat di atas kartu SukaTint), status, dan tombol pil
+ * cokelat. Area sentuh tombol 48dp walau pil yang terlihat 36dp.
+ */
+@Composable
+private fun SpandukLokasi(
+    statusLokasi: StatusLokasi,
+    onMintaLokasi: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(SukaTint)
+            .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(Color.White),
+            contentAlignment = Alignment.Center
+        ) {
+            IkonBulatLembut(ikon = Icons.Filled.LocationOn, ukuran = 40.dp)
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "LOKASIMU SAAT INI",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    color = SukaMuted,
+                    fontSize = 10.sp,
+                    letterSpacing = 0.6.sp
+                )
+            )
+            Text(
+                text = when (statusLokasi) {
+                    StatusLokasi.MENCARI -> "Mencari lokasimu…"
+                    StatusLokasi.AKTIF -> "Aktif • urut dari yang terdekat"
+                    StatusLokasi.TANPA_IZIN -> "Belum diizinkan"
+                    StatusLokasi.TIDAK_TERSEDIA -> "Tidak terdeteksi • nyalakan lokasi"
+                },
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = SukaInk,
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp
+                ),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Box(
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .bounceClick(scaleDown = 0.94f, onClick = onMintaLokasi)
+                .semantics { role = Role.Button },
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .height(36.dp)
+                    .clip(CircleShape)
+                    .background(SukaBrown)
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = when (statusLokasi) {
+                        StatusLokasi.TANPA_IZIN -> "Izinkan"
+                        StatusLokasi.TIDAK_TERSEDIA -> "Coba lagi"
+                        else -> "Perbarui"
+                    },
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        fontSize = 13.sp
+                    ),
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun BarisOutletCard(
     outlet: OutletDto,
@@ -444,142 +459,137 @@ private fun BarisOutletCard(
     terpilih: Boolean,
     onPilih: (OutletDto) -> Unit
 ) {
-    Surface(
+    val buka = outlet.bolehPesan()
+    val bentuk = RoundedCornerShape(20.dp)
+    KartuPutih(
+        padding = 14.dp,
         modifier = Modifier
-            .fillMaxWidth()
-            .bounceClick(scaleDown = 0.98f) { onPilih(outlet) },
-        shape = RoundedCornerShape(20.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, SukaBorder),
-        shadowElevation = 2.dp
+            .bounceClick(scaleDown = 0.98f) { onPilih(outlet) }
+            .semantics(mergeDescendants = true) { role = Role.Button }
+            // Garis cokelat dipasang di LUAR kartu supaya tergambar di atas
+            // latar putihnya (modifier luar menggambar setelah isi).
+            .then(if (terpilih) Modifier.border(2.dp, SukaBrown, bentuk) else Modifier)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+            IkonBulatLembut(ikon = Icons.Filled.Storefront, ukuran = 48.dp)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
                         text = outlet.name,
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.ExtraBold,
                             color = SukaInk,
-                            fontSize = 15.sp
+                            fontSize = 15.sp,
+                            lineHeight = 19.sp
                         ),
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (terpilih) {
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(SukaBrown),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = "Outlet saat ini",
+                                tint = Color.White,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (!outlet.address.isNullOrBlank()) {
+                    Text(
+                        text = outlet.address,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = SukaMuted,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(top = 4.dp)
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (outlet.bolehPesan()) Color(0xFFE8F8F0) else Color(0xFFF3F4F6)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(if (outlet.bolehPesan()) SukaGreen else SukaMuted)
-                                )
-                                Text(
-                                    text = labelStatusOutlet(outlet),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (outlet.bolehPesan()) SukaGreen else SukaMuted,
-                                        fontSize = 10.sp
-                                    )
-                                )
-                            }
-                        }
-
-                        // Jarak garis lurus, hanya kalau lokasi pelanggan DAN
-                        // koordinat outlet sama-sama diketahui -- tak pernah ditebak.
-                        if (jarak != null) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color(0xFFFFEBD8)
-                            ) {
-                                Text(
-                                    text = "📍 ${labelJarak(jarak)}",
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = SukaBrown,
-                                        fontSize = 10.sp
-                                    )
-                                )
-                            }
-                        }
-                    }
                 }
 
-                if (terpilih) {
-                    Box(
+                Row(
+                    modifier = Modifier.padding(top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    // Pil status dari gateway ("Buka", "Buka · pesan terakhir …", "Tutup").
+                    Row(
                         modifier = Modifier
-                            .size(24.dp)
+                            .weight(1f, fill = false)
                             .clip(CircleShape)
-                            .background(SukaOrange),
-                        contentAlignment = Alignment.Center
+                            .background(if (buka) SukaGreen.copy(alpha = 0.10f) else SukaBody.copy(alpha = 0.08f))
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Check,
-                            contentDescription = "Outlet saat ini",
-                            tint = SukaBrown,
-                            modifier = Modifier.size(14.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(if (buka) SukaGreen else SukaMuted)
+                        )
+                        Text(
+                            text = labelStatusOutlet(outlet),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = if (buka) SukaGreen else SukaBody,
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp
+                            ),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
+
+                    // Jarak garis lurus, hanya kalau lokasi pelanggan DAN
+                    // koordinat outlet sama-sama diketahui -- tak pernah ditebak.
+                    if (jarak != null) {
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(SukaTint)
+                                .padding(start = 8.dp, end = 10.dp, top = 5.dp, bottom = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.LocationOn,
+                                contentDescription = null,
+                                tint = SukaBrown,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = labelJarak(jarak),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = SukaBrown,
+                                    fontSize = 11.sp
+                                ),
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
-            }
-
-            if (!outlet.address.isNullOrBlank()) {
-                Text(
-                    text = outlet.address,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        color = SukaMuted,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp
-                    ),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(Color(0xFFF5EADB))
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Jam buka sengaja tidak ditampilkan: belum ada datanya per outlet.
-                Spacer(modifier = Modifier.width(1.dp))
-
-                Text(
-                    text = "Pilih Outlet →",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        color = SukaBrown,
-                        fontSize = 11.sp
-                    )
-                )
             }
         }
     }

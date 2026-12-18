@@ -1,50 +1,59 @@
 import SwiftUI
 
-/// Jam buka outlet. Nilai tetap dari sisi operasional (sama dengan Android).
-private let jamBukaOperasional = "14:00"
-
-/// Padanan `OutletClosedScreen.kt` — outlet belum melayani pesanan aplikasi.
+/// Padanan `OutletClosedScreen.kt` — outlet belum melayani pesanan aplikasi
+/// (Redesign v2, Des 2026). Komposisi tengah: medali ikon besar, judul Lilita,
+/// pil status dari gateway (`pesanStatus`), penjelasan, lalu tombol pil cokelat
+/// "Pilih Outlet Lain". Tanpa jam buka hardcode atau tombol mati (sama dengan
+/// Android).
 struct OutletClosedView: View {
     let namaOutlet: String
+    /// Kalimat status dari gateway (`pesan_status`); nil = pil tidak tampil.
+    /// Dideklarasikan sebelum `onGantiOutlet` supaya urutan init bawaan
+    /// (memberwise) cocok dengan pemanggil di HomeView & MenuView.
+    var pesanStatus: String? = nil
     let onGantiOutlet: () -> Void
 
     var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "clock").font(.system(size: 32)).foregroundStyle(Color.sukaOrange)
-                .frame(width: 68, height: 68).background(Color.sukaCreamTeks, in: Circle())
-            Text("BUKA JAM \(jamBukaOperasional) WIB").font(SukaFont.jakarta(10, weight: .bold)).tracking(0.5)
+        VStack(spacing: 0) {
+            // Medali: cakram putih ber-bayangan hangat, di dalamnya ikon bulat
+            // lembut — lingkaran SukaTint polos nyaris hilang di atas krem.
+            IkonBulatLembut(ikon: "storefront.fill", ukuran: 92)
+                .frame(width: 120, height: 120)
+                .background(Color.white, in: Circle())
+                .bayanganHangat(8)
+
+            Text("Outlet Sedang Tutup")
+                .font(SukaFont.lilita(26))
+                .foregroundStyle(Color.sukaInk)
+                .multilineTextAlignment(.center)
+                .padding(.top, 22)
+                .accessibilityAddTraits(.isHeader)
+
+            if let pesanStatus, !pesanStatus.trimmingCharacters(in: .whitespaces).isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "clock.fill").font(.system(size: 13, weight: .bold))
+                        .accessibilityHidden(true)
+                    Text(pesanStatus).font(SukaFont.jakarta(12, weight: .bold))
+                        .multilineTextAlignment(.center)
+                }
                 .foregroundStyle(Color.sukaBrown)
-                .padding(.horizontal, 12).padding(.vertical, 4)
-                .background(Color(hex: 0xFFF0E2), in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.sukaOrange.opacity(0.35), lineWidth: 1))
-            Text("Outlet Belum Buka").font(SukaFont.lilita(22)).foregroundStyle(Color.sukaBrown)
-            Text("\(namaOutlet) belum melayani pesanan aplikasi saat ini. Keranjangmu tetap kami simpan dengan aman.")
-                .font(SukaFont.jakarta(13)).foregroundStyle(Color.sukaMuted).multilineTextAlignment(.center)
-
-            Button(action: onGantiOutlet) {
-                Text("Pilih Outlet Lain").font(SukaFont.jakarta(14, weight: .bold)).foregroundStyle(Color.sukaBrown)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(Color.sukaOrange, in: Capsule())
+                .padding(.horizontal, 14).padding(.vertical, 7)
+                .background(Color.sukaTint, in: Capsule())
+                .padding(.top, 10)
             }
-            .buttonStyle(.mentul())
-            .padding(.top, 4)
 
-            HStack(spacing: 6) {
-                Image(systemName: "bell.fill").font(.system(size: 13))
-                Text("Ingatkan Saya Saat Buka").font(SukaFont.jakarta(12))
-            }
-            .foregroundStyle(Color.sukaMuted)
-            .frame(maxWidth: .infinity, minHeight: 46)
-            .overlay(Capsule().stroke(Color(hex: 0xE5E7EB), lineWidth: 1))
-            .accessibilityAddTraits(.isButton)
-            .accessibilityHint("Belum tersedia")
+            Text("\(namaOutlet) belum melayani pesanan aplikasi saat ini. Pilih outlet lain yang sedang buka untuk tetap memesan.")
+                .font(SukaFont.jakarta(14, weight: .medium))
+                .foregroundStyle(Color.sukaBody)
+                .multilineTextAlignment(.center)
+                .lineSpacing(3)
+                .padding(.top, 12)
 
-            Text("Fitur pengingat notifikasi akan hadir di pembaruan berikutnya.")
-                .font(SukaFont.jakarta(10)).foregroundStyle(Color.sukaMuted.opacity(0.8)).multilineTextAlignment(.center)
+            TombolUtamaPenuh(teks: "Pilih Outlet Lain", ikonDepan: "storefront.fill", aksi: onGantiOutlet)
+                .frame(maxWidth: 320)
+                .padding(.top, 28)
         }
-        .padding(24)
-        .kartuSuka(sudut: 26, elevasi: 4)
-        .padding(24)
+        .padding(.horizontal, 32).padding(.vertical, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.sukaCream)
     }

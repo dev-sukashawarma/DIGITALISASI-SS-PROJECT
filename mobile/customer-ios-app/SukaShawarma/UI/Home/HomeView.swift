@@ -67,7 +67,7 @@ struct HomeView: View {
                        penjelasan: "Pilih outlet tempat kamu akan mengambil pesanan untuk melihat menunya.",
                        tombol: ("Pilih Outlet", onGantiOutlet))
         } else if let outlet = vm.outlet, !outlet.isActive {
-            OutletClosedView(namaOutlet: outlet.name, onGantiOutlet: onGantiOutlet)
+            OutletClosedView(namaOutlet: outlet.name, pesanStatus: outlet.pesanStatus, onGantiOutlet: onGantiOutlet)
         } else {
             daftar
         }

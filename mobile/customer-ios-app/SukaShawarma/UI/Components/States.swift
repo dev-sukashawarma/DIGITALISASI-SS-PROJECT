@@ -1,12 +1,52 @@
 import SwiftUI
 
-/// Padanan `ui/components/States.kt`.
+/// Padanan `ui/components/States.kt` (Redesign v2, Des 2026): komposisi tengah
+/// yang seimbang — medali ikon, judul tebal, penjelasan muted, dan tombol pil
+/// cokelat bila ada aksi. Tanda tangan sengaja tetap; dipakai banyak layar.
 struct MemuatState: View {
     var body: some View {
         ProgressView()
+            .controlSize(.large)
             .tint(.sukaBrown)
             .frame(maxWidth: .infinity)
             .padding(32)
+            .accessibilityLabel("Memuat")
+    }
+}
+
+/// Medali ikon: cakram putih ber-bayangan hangat berisi ikon bulat lembut
+/// (lingkaran SukaTint polos nyaris hilang di atas latar krem).
+private struct MedaliIkon: View {
+    /// Nama SF Symbol.
+    let ikon: String
+
+    var body: some View {
+        IkonBulatLembut(ikon: ikon, ukuran: 80)
+            .frame(width: 104, height: 104)
+            .background(Color.white, in: Circle())
+            .bayanganHangat(8)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Judul + penjelasan di tengah, dipakai bersama oleh semua keadaan.
+private struct JudulDanPenjelasan: View {
+    let judul: String
+    let penjelasan: String
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Text(judul)
+                .font(SukaFont.jakarta(19, weight: .bold, relativeTo: .title3))
+                .foregroundStyle(Color.sukaInk)
+                .accessibilityAddTraits(.isHeader)
+            Text(penjelasan)
+                .font(SukaFont.jakarta(14, weight: .medium))
+                .foregroundStyle(Color.sukaMuted)
+                .lineSpacing(3)
+        }
+        .multilineTextAlignment(.center)
+        .padding(.top, 20)
     }
 }
 
@@ -16,14 +56,13 @@ struct EmptyState: View {
     var tombol: (label: String, aksi: () -> Void)?
 
     var body: some View {
-        VStack(spacing: 8) {
-            Text(judul).font(SukaFont.titleLarge).foregroundStyle(Color.sukaInk)
-            Text(penjelasan)
-                .font(SukaFont.bodyMedium)
-                .foregroundStyle(Color.sukaBody)
-                .multilineTextAlignment(.center)
+        VStack(spacing: 0) {
+            MedaliIkon(ikon: "tray.fill")
+            JudulDanPenjelasan(judul: judul, penjelasan: penjelasan)
             if let tombol {
-                TombolUtama(label: tombol.label, aksi: tombol.aksi).padding(.top, 8)
+                TombolUtamaPenuh(teks: tombol.label, aksi: tombol.aksi)
+                    .frame(width: 220)
+                    .padding(.top, 24)
             }
         }
         .frame(maxWidth: .infinity)
@@ -47,16 +86,20 @@ struct ErrorState: View {
     let onCobaLagi: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text("Gagal memuat").font(SukaFont.titleLarge).foregroundStyle(Color.sukaInk)
-            Text(pesanGalat(galat))
-                .font(SukaFont.bodyMedium)
-                .foregroundStyle(Color.sukaBody)
-                .multilineTextAlignment(.center)
-            TombolUtama(label: "Coba lagi", aksi: onCobaLagi)
+        VStack(spacing: 0) {
+            MedaliIkon(ikon: ikonGalat)
+            JudulDanPenjelasan(judul: "Gagal memuat", penjelasan: pesanGalat(galat))
+            TombolUtamaPenuh(teks: "Coba lagi", aksi: onCobaLagi)
+                .frame(width: 220)
+                .padding(.top, 24)
         }
         .frame(maxWidth: .infinity)
         .padding(32)
+    }
+
+    private var ikonGalat: String {
+        if case .sesiTidakSah = galat { return "lock.fill" }
+        return "icloud.slash.fill"
     }
 }
 

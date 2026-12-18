@@ -383,6 +383,11 @@ export function LedgerList({ items }: { items: LedgerTransaksiSummary[] }) {
           const { icon: TransIcon, iconColor, bgClass } = transaksiVisual(t);
           const bahan = t.single_bahan_baku_id ? bahanMap[t.single_bahan_baku_id] : undefined;
           const satuan = bahan?.satuan ?? '';
+          // Waste yang sudah terhitung di opname: ledger qty 0 (stok tak dipotong lagi),
+          // tampilkan jumlah dari laporan wastenya (satuan besar, seperti waste pending).
+          const wasteTerserap = t.waste_terserap ?? null;
+          const qtyTampil = wasteTerserap ? -wasteTerserap.qty : (t.single_qty ?? 0);
+          const isGramTampil = wasteTerserap ? false : isGram;
 
           const headerRow = (
             <div className="flex justify-between items-center w-full">
@@ -415,9 +420,17 @@ export function LedgerList({ items }: { items: LedgerTransaksiSummary[] }) {
               <div className="text-right flex-shrink-0 space-y-1 pl-4">
                 {isManual ? (
                   <>
-                    <p className={`font-black text-sm ${(t.single_qty ?? 0) > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                      {(isDelivery && bahan?.nama) ? (formatDeliveryUnit(t.single_qty ?? 0, bahan.nama, false) ?? formatCompositeDeltaAdaptive(t.single_qty ?? 0, isGram, satuan, bahan?.satuanKecil ?? null, bahan?.faktorTampilan ?? null)) : formatCompositeDeltaAdaptive(t.single_qty ?? 0, isGram, satuan, bahan?.satuanKecil ?? null, bahan?.faktorTampilan ?? null)}
+                    <p className={`font-black text-sm ${qtyTampil > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                      {(isDelivery && bahan?.nama) ? (formatDeliveryUnit(qtyTampil, bahan.nama, false) ?? formatCompositeDeltaAdaptive(qtyTampil, isGramTampil, satuan, bahan?.satuanKecil ?? null, bahan?.faktorTampilan ?? null)) : formatCompositeDeltaAdaptive(qtyTampil, isGramTampil, satuan, bahan?.satuanKecil ?? null, bahan?.faktorTampilan ?? null)}
                     </p>
+                    {wasteTerserap && (
+                      <p
+                        className="text-xs text-sky-700 font-bold bg-sky-50 px-2 py-0.5 rounded border border-sky-200 inline-block"
+                        title="Barang ini sudah dibuang sebelum opname dihitung, jadi saldo sudah turun lewat opname. Stok tidak dipotong lagi supaya tidak terhitung dua kali."
+                      >
+                        Sudah terhitung di opname {new Date(wasteTerserap.opname_tanggal).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}
+                      </p>
+                    )}
                     {isPending ? (
                       <p className="text-xs text-amber-700 font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200 inline-block">
                         Menunggu Verifikasi

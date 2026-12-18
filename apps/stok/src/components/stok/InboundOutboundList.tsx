@@ -278,6 +278,19 @@ function buildShipmentLabel(item: InboundOutbound): string {
   return item.nomor_sj ? `${outlet} · ${item.nomor_sj}` : outlet;
 }
 
+const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+/**
+ * Catatan mutasi ditulis RPC sebagai "Transfer keluar ke outlet <uuid>". Ganti UUID
+ * itu dengan nama outlet lawan transaksi (view sudah menyediakannya di
+ * `tujuan_outlet_nama`), termasuk untuk baris lama yang catatannya sudah tersimpan.
+ */
+export function catatanDenganNamaOutlet(item: Pick<InboundOutbound, 'catatan' | 'tujuan_outlet_nama'>): string | null {
+  const { catatan, tujuan_outlet_nama: nama } = item;
+  if (!catatan) return null;
+  return nama ? catatan.replace(UUID_RE, nama) : catatan;
+}
+
 interface DateGroup {
   dateStr: string;
   inCount: number;
@@ -401,7 +414,21 @@ export function InboundOutboundList({ items }: Props) {
             {/* Table Container for the Date Group */}
             <div className="bg-white border border-suka-brown/10 rounded-2xl shadow-xs overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm whitespace-nowrap border-collapse">
+                {/* Satu <table> per tanggal: tanpa lebar tetap, kolom mengikuti isi grup masing-masing
+                    sehingga header antar-tanggal tidak sejajar. Kunci lebar lewat colgroup. */}
+                <table className="w-full min-w-[1640px] table-fixed text-left text-sm whitespace-nowrap border-collapse [&_td]:overflow-hidden [&_td]:text-ellipsis">
+                  <colgroup>
+                    <col className="w-20" />
+                    <col className="w-[190px]" />
+                    <col className="w-[220px]" />
+                    <col className="w-[140px]" />
+                    <col className="w-[130px]" />
+                    <col className="w-[150px]" />
+                    <col className="w-[150px]" />
+                    <col className="w-[170px]" />
+                    <col className="w-[320px]" />
+                    <col className="w-[170px]" />
+                  </colgroup>
                   <thead className="bg-[#fcfaf8] border-b border-suka-brown/10 text-suka-brown/70 font-bold tracking-wider uppercase text-xs">
                     <tr>
                       <th className="px-5 py-3 w-20">Waktu</th>
@@ -559,8 +586,8 @@ export function InboundOutboundList({ items }: Props) {
                                     )}
                                   </span>
                                 ) : item.catatan ? (
-                                  <span className="text-suka-brown/70 block" title={item.catatan}>
-                                    {item.catatan}
+                                  <span className="text-suka-brown/70 block" title={catatanDenganNamaOutlet(item) ?? ''}>
+                                    {catatanDenganNamaOutlet(item)}
                                   </span>
                                 ) : (
                                   <span className="text-suka-brown/30">-</span>

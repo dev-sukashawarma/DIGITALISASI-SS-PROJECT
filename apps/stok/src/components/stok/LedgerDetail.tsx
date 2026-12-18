@@ -6,6 +6,7 @@ import { formatCompositeSaldoAdaptive, formatCompositeDeltaAdaptive } from '@/li
 import { fetchPenentuSkalaLedger } from '@/lib/stok/skalaLedgerBrowser'
 import { getWasteReportDetailsForLedger, getStaffNameForLedger } from '@/app/actions/ledgerDetailServer'
 import Image from 'next/image'
+import { infoCatatanWasteTerserap } from '@/lib/stok/wasteTerserap'
 
 const LABEL_MAP: Record<string, string> = {
   terima_kiriman: 'Terima Kiriman',
@@ -44,6 +45,7 @@ export function LedgerDetail({ ledgerId }: { ledgerId: string }) {
           
           if (wasteReport) {
             finalData.waste_photo_url = wasteReport.photo_url;
+            finalData.waste_qty = wasteReport.qty;
             finalData.waste_created_at = wasteReport.created_at;
             finalData.waste_updated_at = wasteReport.updated_at;
             
@@ -79,6 +81,10 @@ export function LedgerDetail({ ledgerId }: { ledgerId: string }) {
   if (!l) return <div className="text-center py-8 text-xs font-bold text-suka-text-muted/50 animate-pulse">Memuat Detail...</div>
 
   const isPositive = l.qty > 0;
+  // Waste yang sudah terhitung di opname: ledger qty 0 (stok tak dipotong lagi). Tampilkan jumlah
+  // waste dari laporannya, bukan "0", dan jelaskan kenapa stok tidak berubah.
+  const wasteTerserap = infoCatatanWasteTerserap({ single_tipe: l.tipe, single_qty: l.qty, single_catatan: l.catatan })
+  const qtyWaste: number | null = wasteTerserap && l.waste_qty != null && Number.isFinite(Number(l.waste_qty)) ? Number(l.waste_qty) : null;
   const unit = l.bahan_baku?.satuan || '';
   const satuanKecil = l.bahan_baku?.satuan_kecil ?? null;
   const faktorTampilan = l.bahan_baku?.faktor_tampilan ?? null;
@@ -178,11 +184,22 @@ export function LedgerDetail({ ledgerId }: { ledgerId: string }) {
         </div>
 
         <div className="flex justify-between items-center border-b border-suka-border/10 pb-3.5">
-          <span className="text-xs font-bold text-suka-text-muted/70">Jumlah Perubahan</span>
+          <span className="text-xs font-bold text-suka-text-muted/70">{qtyWaste != null ? 'Jumlah Waste' : 'Jumlah Perubahan'}</span>
           <span className={`text-sm font-bold ${isPositive ? 'text-suka-success' : 'text-suka-danger'}`}>
-            {formatCompositeDeltaAdaptive(l.qty, l.saldo_is_gram, unit, satuanKecil, faktorTampilan)}
+            {qtyWaste != null
+              ? formatCompositeDeltaAdaptive(-qtyWaste, false, unit, satuanKecil, faktorTampilan)
+              : formatCompositeDeltaAdaptive(l.qty, l.saldo_is_gram, unit, satuanKecil, faktorTampilan)}
           </span>
         </div>
+
+        {qtyWaste != null && wasteTerserap && (
+          <div className="flex justify-between items-center gap-4 border-b border-suka-border/10 pb-3.5">
+            <span className="text-xs font-bold text-suka-text-muted/70">Perubahan Stok</span>
+            <span className="text-xs font-semibold text-sky-700 text-right">
+              Tidak ada: sudah terhitung di opname {new Date(wasteTerserap.opnameTanggal).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+            </span>
+          </div>
+        )}
 
         <div className="flex justify-between items-center border-b border-suka-border/10 pb-3.5">
           <span className="text-xs font-bold text-suka-text-muted/70">Mutasi Saldo</span>

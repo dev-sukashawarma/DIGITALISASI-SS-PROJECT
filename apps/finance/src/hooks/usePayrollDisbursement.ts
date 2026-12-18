@@ -23,6 +23,7 @@ export interface PayrollSlip {
   /** Komponen gaji − potongan, dibekukan saat gaji final. */
   gaji_neto: number | null
   bonus_status: 'draft' | 'final' | null
+  bonus_final_at: string | null
   gaji_payment_status: PayrollPaymentStatus | null
   bonus_payment_status: PayrollPaymentStatus | null
   gaji_paid_at: string | null

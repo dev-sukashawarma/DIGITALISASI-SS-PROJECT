@@ -4,7 +4,9 @@ import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { Button, Spinner } from '@suka/design-system'
-import { AlertTriangle, ArrowUpRight, CalendarClock, CheckCircle2, Clock, Gift, Lock, Search, Wallet, X } from 'lucide-react'
+import { AlertTriangle, ArrowUpRight, CalendarClock, CheckCircle2, ChevronDown, Clock, Download, Gift, Lock, Search, Wallet, X } from 'lucide-react'
+import { createClient } from '@/lib/supabase'
+import { eksporPencairanExcel, KOLOM_KOMPONEN_SLIP, type KomponenSlip } from '@/lib/payroll/eksporPencairan'
 import { lokasiGrup } from '@/lib/kas/grupKas'
 import { useCashOverview } from '@/hooks/useCashData'
 import {
@@ -12,11 +14,12 @@ import {
   usePayrollCairkan,
   useBatalkanPencairan,
   usePayrollPencairan,
+  usePayrollDraftSlips,
   type PayrollSlip,
 } from '@/hooks/usePayrollDisbursement'
 import { useFinanceRole } from '@/hooks/useFinanceRole'
 import { rupiah } from '@/lib/format'
-import { catatanBukanSs } from '@/lib/payroll/slipPerPt'
+import { catatanBukanSs, dibayarRekeningSs } from '@/lib/payroll/slipPerPt'
 import { nominalTermin, tanggalRencanaCair, type TerminPayroll } from '@/lib/payroll/terminPayroll'
 import {
   bankSlip,
@@ -86,6 +89,9 @@ export function PayrollView({
   const [kecuali, setKecuali] = useState<Record<string, string[]>>({})
   const [konfirmasi, setKonfirmasi] = useState(false)
   const [catatan, setCatatan] = useState('')
+  /** Tabel per karyawan dilipat secara bawaan — halaman fokus ke total transfer. */
+  const [rincianBuka, setRincianBuka] = useState(false)
+  const [mengekspor, setMengekspor] = useState(false)
 
   const cairkan = usePayrollCairkan()
   const batalkan = useBatalkanPencairan()
@@ -107,6 +113,17 @@ export function PayrollView({
   const isInitialPeriod = month === currentMonth && year === currentYear
   const { data: slips = [], isLoading } = usePayrollSlips(month, year, isInitialPeriod ? initialSlips : undefined)
   const { data: batches = [] } = usePayrollPencairan(month, year)
+  const { data: slipDraft = [] } = usePayrollDraftSlips(month, year)
+  // Perkiraan dana: slip SPB yang gajinya masih draft di HR (tidak masuk total transfer).
+  const perkiraanDraft = useMemo(() => {
+    const ss = slipDraft.filter((s) => dibayarRekeningSs(s))
+    return {
+      jumlah: ss.length,
+      gaji: ss.reduce((a, s) => a + nominalTermin(s).gaji, 0),
+      bonus: ss.reduce((a, s) => a + nominalTermin(s).bonus, 0),
+      tanpaRek: ss.filter(rekeningKosong).length,
+    }
+  }, [slipDraft])
   const { role } = useFinanceRole()
   const bolehCatat = !!role && PERAN_PENCATAT.includes(role)
 
@@ -123,6 +140,13 @@ export function PayrollView({
   const dipilih = bisaDipilih.filter((s) => !dikecualikan.has(s.id))
   const totalDipilih = dipilih.reduce((a, s) => a + nominalTermin(s)[termin], 0)
   const bankDipilih = kelompokBank(dipilih)
+  const totalPerBank = bankDipilih.map(({ bank, jumlah }) => ({
+    bank,
+    jumlah,
+    total: dipilih.filter((s) => bankSlip(s) === bank).reduce((a, s) => a + nominalTermin(s)[termin], 0),
+  }))
+  const tidakIkut = siap.filter((s) => !dipilih.includes(s))
+  const totalTidakIkut = tidakIkut.reduce((a, s) => a + nominalTermin(s)[termin], 0)
   const bankUtama = kelompokBank(bisaDipilih)[0]?.bank ?? null
   const lainBank = bisaDipilih.filter((s) => bankSlip(s) !== bankUtama)
 
@@ -188,11 +212,33 @@ export function PayrollView({
     )
   }
 
+  const ekspor = async () => {
+    setMengekspor(true)
+    try {
+      const ids = [...slips, ...slipDraft].map((s) => s.id)
+      const komponen: KomponenSlip[] = []
+      // Potong per 200 id agar URL PostgREST tidak kepanjangan.
+      for (let i = 0; i < ids.length; i += 200) {
+        const { data, error } = await createClient()
+          .from('payroll_records')
+          .select(KOLOM_KOMPONEN_SLIP)
+          .in('id', ids.slice(i, i + 200))
+        if (error) throw error
+        komponen.push(...((data ?? []) as unknown as KomponenSlip[]))
+      }
+      await eksporPencairanExcel({ month, year, termin, slips: [...slips, ...slipDraft], dipilihIds: new Set(dipilih.map((s) => s.id)), komponen })
+    } catch (e) {
+      toast.error(`Gagal ekspor Excel: ${(e as Error).message}`)
+    } finally {
+      setMengekspor(false)
+    }
+  }
+
   const hasilCari = useMemo(() => slips.filter((s) => cocokCari(s, cari)), [slips, cari])
   const nTampilStatus = (st: StatusBaris) => hasilCari.filter((s) => statusBaris(s, termin) === st).length
 
   return (
-    <div className="space-y-6 pb-28 font-sans">
+    <div className={`space-y-6 font-sans ${rincianBuka ? 'pb-28' : 'pb-8'}`}>
       {/* Header + periode */}
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
@@ -280,6 +326,75 @@ export function PayrollView({
         })}
       </div>
 
+      {/* Yang harus ditransfer — inti halaman */}
+      <section className="rounded-2xl border border-suka-gray-200 bg-white p-5 shadow-sm" aria-labelledby="judul-transfer">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0">
+            <p id="judul-transfer" className="text-xs font-bold uppercase tracking-wider text-suka-gray-500">
+              Yang harus ditransfer · {INFO_TERMIN[termin].judul} · cair {tglPanjang(rencana)}
+            </p>
+            <p className="font-display text-5xl tabular-nums text-suka-brown">{rupiah(totalDipilih)}</p>
+            <p className="mt-1 text-sm font-semibold text-suka-gray-600">
+              {dipilih.length} orang · dari {rek ? rek.label : 'Rekening Utama'}
+            </p>
+            {alasanNonaktif && bolehCatat && (
+              <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-suka-gray-500">
+                <AlertTriangle size={12} /> {alasanNonaktif}
+              </p>
+            )}
+            {!alasanNonaktif && saldoMinus && rek && (
+              <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-amber-700">
+                <AlertTriangle size={12} /> Saldo tercatat {rek.label} akan minus {rupiah(totalDipilih - saldoTersedia)} — tetap bisa dicatat.
+              </p>
+            )}
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <Button variant="ghost" onClick={ekspor} disabled={mengekspor || slips.length + slipDraft.length === 0}
+              className="flex items-center gap-2 border border-suka-gray-200 px-4 py-3">
+              {mengekspor ? <Spinner size={16} /> : <Download size={16} />} Export Excel
+            </Button>
+            <Button onClick={() => setKonfirmasi(true)} disabled={!!alasanNonaktif} className="whitespace-nowrap px-5 py-3"
+              title={alasanNonaktif ?? undefined}>
+              {!bolehCatat && <Lock size={14} className="mr-1 inline" />}Catat sudah ditransfer
+            </Button>
+          </div>
+        </div>
+
+        {(totalPerBank.length > 0 || tidakIkut.length > 0) && (
+          <dl className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {totalPerBank.map((b) => (
+              <div key={b.bank ?? '-'} className="rounded-xl bg-suka-cream/50 px-4 py-3">
+                <dt className="text-xs font-bold text-suka-gray-500">{b.bank} · {b.jumlah} orang</dt>
+                <dd className="font-bold tabular-nums text-suka-ink">{rupiah(b.total)}</dd>
+              </div>
+            ))}
+            {tidakIkut.length > 0 && (
+              <div className="rounded-xl bg-amber-50 px-4 py-3">
+                <dt className="text-xs font-bold text-amber-800">
+                  Tidak ikut · {tidakIkut.length} orang{siapTanpaRek.length > 0 ? ` (${siapTanpaRek.length} tanpa rekening)` : ''}
+                </dt>
+                <dd className="font-bold tabular-nums text-amber-900">{rupiah(totalTidakIkut)}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+        {termin === 'bonus' && ringkas.bonus.jumlah.tertahan > 0 && (
+          <p className="mt-3 text-xs font-semibold text-sky-700">
+            {ringkas.bonus.jumlah.tertahan} bonus masih draft di HR ({rupiah(ringkas.bonus.nominal.tertahan)}) — belum masuk total ini.
+          </p>
+        )}
+        {perkiraanDraft.jumlah > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-dashed border-sky-300 bg-sky-50/60 px-4 py-2.5 text-xs text-sky-900">
+            <span className="flex items-center gap-1.5 font-bold"><Clock size={13} aria-hidden /> Perkiraan · gaji masih draft di HR</span>
+            <span>{perkiraanDraft.jumlah} slip</span>
+            <span>Gaji tgl 1 <b className="tabular-nums">{rupiah(perkiraanDraft.gaji)}</b></span>
+            <span>Bonus tgl 3 <b className="tabular-nums">{rupiah(perkiraanDraft.bonus)}</b></span>
+            {perkiraanDraft.tanpaRek > 0 && <span className="font-semibold text-amber-800">{perkiraanDraft.tanpaRek} belum punya rekening</span>}
+            <span className="text-sky-700/80">Belum masuk total di atas &amp; bisa berubah sampai HR finalisasi.</span>
+          </div>
+        )}
+      </section>
+
       {/* Batch periode ini */}
       {batches.length > 0 && (
         <div className="rounded-2xl border border-suka-gray-200 bg-white p-4 shadow-sm">
@@ -315,9 +430,20 @@ export function PayrollView({
         </div>
       )}
 
-      {/* Tabel slip */}
+      {/* Tabel slip — dilipat secara bawaan */}
       <section className="rounded-2xl border border-suka-gray-200 bg-white shadow-sm">
-        <div className="space-y-3 border-b border-suka-gray-100 p-4">
+        <button type="button" onClick={() => setRincianBuka((v) => !v)} aria-expanded={rincianBuka}
+          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left">
+          <span>
+            <span className="font-bold text-suka-ink">Rincian per karyawan</span>
+            <span className="ml-2 text-xs text-suka-gray-500">
+              {slips.length} slip · atur siapa yang ikut transfer{siapTanpaRek.length > 0 ? ` · ${siapTanpaRek.length} tanpa rekening` : ''}
+            </span>
+          </span>
+          <ChevronDown size={18} className={`text-suka-gray-400 transition-transform ${rincianBuka ? 'rotate-180' : ''}`} />
+        </button>
+        {rincianBuka && (<>
+        <div className="space-y-3 border-y border-suka-gray-100 p-4">
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative min-w-60 flex-1">
               <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-suka-gray-400" />
@@ -472,9 +598,11 @@ export function PayrollView({
             </table>
           </div>
         )}
+        </>)}
       </section>
 
-      {/* Bar aksi sticky: ringkasan batch + CTA di satu tempat */}
+      {/* Bar aksi sticky — hanya saat rincian dibuka (panel atas sudah memuat CTA) */}
+      {rincianBuka && (
       <div className="sticky bottom-4 z-20">
         <div className="flex flex-col gap-3 rounded-2xl border border-suka-gray-200 bg-white/95 p-4 shadow-lg backdrop-blur lg:flex-row lg:items-center">
           <div className="min-w-0 flex-1">
@@ -509,6 +637,7 @@ export function PayrollView({
           </Button>
         </div>
       </div>
+      )}
 
       {konfirmasi && rek && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="judul-konfirmasi">

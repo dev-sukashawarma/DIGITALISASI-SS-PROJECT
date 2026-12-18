@@ -70,6 +70,35 @@ export function usePayrollSlips(month: number, year: number, initialData?: Payro
   })
 }
 
+/**
+ * Slip yang GAJINYA masih draft di HR — hanya untuk perkiraan dana di halaman Pencairan Gaji
+ * (tidak bisa dicatat; angkanya bisa berubah sampai HR finalisasi).
+ */
+export function usePayrollDraftSlips(month: number, year: number) {
+  const supabase = useMemo(() => createClient(), [])
+  return useQuery<PayrollSlip[]>({
+    queryKey: ['payroll_slips_draft', month, year],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('payroll_records')
+        .select(
+          `${KOLOM_SLIP_TERMIN},
+           entitas_id, entitas:entitas_id(kode, nama),
+           outlet_staff:staff_id(
+             id, name, username, email, account_category, role,
+             staff_financials(bank_name, bank_account_number, bank_account_name)
+           )`
+        )
+        .eq('period_month', month)
+        .eq('period_year', year)
+        .eq('status', 'draft')
+      if (error) throw error
+      return ((data as unknown as PayrollSlip[]) ?? []).filter(s => !isTestOrDevStaff(s.outlet_staff as any))
+    },
+    enabled: !!month && !!year,
+  })
+}
+
 export interface PayrollPencairan {
   id: string
   period_month: number

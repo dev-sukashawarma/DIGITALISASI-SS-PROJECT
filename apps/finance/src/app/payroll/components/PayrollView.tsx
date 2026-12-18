@@ -1,10 +1,11 @@
 'use client'
 
-import { lokasiGrup } from '@/lib/kas/grupKas'
+import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { Button, Spinner } from '@suka/design-system'
-import { Banknote, Gift, Users, Wallet } from 'lucide-react'
+import { AlertTriangle, ArrowUpRight, CalendarClock, Gift, Lock, Search, Wallet, X } from 'lucide-react'
+import { lokasiGrup } from '@/lib/kas/grupKas'
 import { useCashOverview } from '@/hooks/useCashData'
 import {
   usePayrollSlips,
@@ -14,41 +15,47 @@ import {
 } from '@/hooks/usePayrollDisbursement'
 import { useFinanceRole } from '@/hooks/useFinanceRole'
 import { rupiah } from '@/lib/format'
-import { catatanBukanSs, slipSiapCairSs, statusTermin } from '@/lib/payroll/slipPerPt'
+import { catatanBukanSs } from '@/lib/payroll/slipPerPt'
+import { nominalTermin, tanggalRencanaCair, type TerminPayroll } from '@/lib/payroll/terminPayroll'
 import {
-  LABEL_TERMIN,
-  nominalTermin,
-  tanggalRencanaCair,
-  type TerminPayroll,
-} from '@/lib/payroll/terminPayroll'
-import { StatCard, SectionCard } from '@/components/ui'
+  bankSlip,
+  cocokCari,
+  kelompokBank,
+  rekeningKosong,
+  ringkasTermin,
+  statusBaris,
+  urutkanSlip,
+  type StatusBaris,
+} from '@/lib/payroll/tampilanPencairan'
 import type { CashLocation, CashBalance } from '@/lib/types'
 
 const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember']
 
-const PAY_META: Record<string, { label: string; cls: string }> = {
-  unpaid: { label: 'Belum cair', cls: 'bg-suka-gray-100 text-suka-gray-600' },
-  pending: { label: 'Menunggu approval', cls: 'bg-amber-100 text-amber-700' },
-  paid: { label: 'Dibayar', cls: 'bg-emerald-100 text-emerald-700' },
-}
-
-const BATCH_META: Record<string, { label: string; cls: string }> = {
-  diajukan: { label: 'Menunggu approval', cls: 'bg-amber-100 text-amber-700' },
-  dibayar: { label: 'Dibayar', cls: 'bg-emerald-100 text-emerald-700' },
-  batal: { label: 'Ditolak / batal', cls: 'bg-red-100 text-red-700' },
-}
-
 /** Peran yang lolos `kas_pencatat_ok()` di DB. */
 const PERAN_PENCATAT = ['owner', 'admin', 'admin_finance']
 
-function tanggalPendek(d: Date) {
-  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+const INFO_TERMIN: Record<TerminPayroll, { judul: string; isi: string; ikon: typeof Wallet }> = {
+  gaji: { judul: 'Termin Gaji', isi: 'Gapok + tunjangan − potongan', ikon: Wallet },
+  bonus: { judul: 'Termin Bonus', isi: 'Bonus penjualan + reward + lembur', ikon: Gift },
 }
 
-function BadgeStatus({ status }: { status: string }) {
-  const meta = PAY_META[status] ?? PAY_META.unpaid
-  return <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${meta.cls}`}>{meta.label}</span>
+const STATUS: Record<StatusBaris, { label: string; titik: string; teks: string; bar: string }> = {
+  siap: { label: 'Siap dicatat', titik: 'bg-suka-orange', teks: 'text-suka-orange', bar: 'bg-suka-orange/35' },
+  tertahan: { label: 'Bonus belum final', titik: 'bg-sky-500', teks: 'text-sky-700', bar: 'bg-sky-300' },
+  diajukan: { label: 'Menunggu approval', titik: 'bg-amber-500', teks: 'text-amber-700', bar: 'bg-amber-400' },
+  dibayar: { label: 'Dibayar', titik: 'bg-emerald-500', teks: 'text-emerald-700', bar: 'bg-emerald-500' },
+  bukan_ss: { label: 'PT lain', titik: 'bg-suka-gray-300', teks: 'text-suka-gray-500', bar: 'bg-suka-gray-200' },
 }
+const URUT_STATUS: StatusBaris[] = ['dibayar', 'diajukan', 'siap', 'tertahan']
+
+const BATCH_META: Record<string, { label: string; cls: string }> = {
+  diajukan: { label: 'Menunggu approval', cls: 'bg-amber-100 text-amber-800' },
+  dibayar: { label: 'Dibayar', cls: 'bg-emerald-100 text-emerald-800' },
+  batal: { label: 'Ditolak', cls: 'bg-red-100 text-red-700' },
+}
+
+const tglPendek = (d: Date) => d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+const tglPanjang = (d: Date) => d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 
 export function PayrollView({
   initialLocations,
@@ -65,62 +72,119 @@ export function PayrollView({
 }) {
   const [month, setMonth] = useState(currentMonth)
   const [year, setYear] = useState(currentYear)
-  const [termin, setTermin] = useState<TerminPayroll>('gaji')
+  // Termin awal: gaji, kecuali gaji sudah beres semua dan bonus masih ada pekerjaan.
+  const [termin, setTermin] = useState<TerminPayroll>(() => {
+    const s = (initialSlips ?? []) as PayrollSlip[]
+    const g = ringkasTermin(s, 'gaji').jumlah
+    const b = ringkasTermin(s, 'bonus').jumlah
+    return g.siap === 0 && (b.siap > 0 || b.tertahan > 0) ? 'bonus' : 'gaji'
+  })
   const [location, setLocation] = useState('')
+  const [cari, setCari] = useState('')
+  const [filter, setFilter] = useState<StatusBaris | 'semua'>('semua')
+  /** Slip yang dikeluarkan dari batch, disimpan per periode+termin agar tidak hilang saat berpindah. */
+  const [kecuali, setKecuali] = useState<Record<string, string[]>>({})
+  const [konfirmasi, setKonfirmasi] = useState(false)
   const [catatan, setCatatan] = useState('')
-  /** null = semua slip siap cair; Set = hanya yang dicentang (mis. karyawan beda bank menyusul). */
-  const [pilihan, setPilihan] = useState<Set<string> | null>(null)
 
+  const cairkan = usePayrollCairkan()
+  const sedangSimpan = cairkan.isPending
   const { locations } = useCashOverview(initialLocations, initialBalances)
-  // Gaji dibayar dari Rekening Utama (bank) — keputusan 17 Des 2026; sebelumnya Rekening Bahan Baku.
+  // Gaji dibayar dari Rekening Utama (bank) — keputusan 17 Des 2026.
   const bankLocations = lokasiGrup(locations, 'utama', 'bank')
+  // Hanya satu rekening sumber → pilih otomatis.
+  useEffect(() => {
+    if (!location && bankLocations.length === 1) setLocation(bankLocations[0].id)
+  }, [location, bankLocations])
+  const rek = bankLocations.find((l) => l.id === location)
+  // Esc menutup modal konfirmasi (kecuali saat sedang menyimpan).
+  useEffect(() => {
+    if (!konfirmasi) return
+    const tutup = (e: KeyboardEvent) => { if (e.key === 'Escape' && !sedangSimpan) setKonfirmasi(false) }
+    window.addEventListener('keydown', tutup)
+    return () => window.removeEventListener('keydown', tutup)
+  }, [konfirmasi, sedangSimpan])
 
   const isInitialPeriod = month === currentMonth && year === currentYear
   const { data: slips = [], isLoading } = usePayrollSlips(month, year, isInitialPeriod ? initialSlips : undefined)
   const { data: batches = [] } = usePayrollPencairan(month, year)
-
-  const cairkan = usePayrollCairkan()
   const { role } = useFinanceRole()
-  const bolehCairkan = !!role && PERAN_PENCATAT.includes(role)
+  const bolehCatat = !!role && PERAN_PENCATAT.includes(role)
 
-  // Ganti periode/termin → kembali ke "semua slip".
-  useEffect(() => { setPilihan(null) }, [month, year, termin])
+  const kunci = `${year}-${month}-${termin}`
+  useEffect(() => { setFilter('semua') }, [kunci])
+  const dikecualikan = useMemo(() => new Set(kecuali[kunci] ?? []), [kecuali, kunci])
+  const setDikecualikan = (ids: Set<string>) => setKecuali((k) => ({ ...k, [kunci]: [...ids] }))
 
-  const siap = useMemo(() => slipSiapCairSs(slips, termin), [slips, termin])
-  const siapIds = useMemo(() => new Set(siap.map((s) => s.id)), [siap])
-  const dipilih = pilihan ? siap.filter((s) => pilihan.has(s.id)) : siap
+  const ringkas = useMemo(() => ({ gaji: ringkasTermin(slips, 'gaji'), bonus: ringkasTermin(slips, 'bonus') }), [slips])
+  const siap = useMemo(() => slips.filter((s) => statusBaris(s, termin) === 'siap'), [slips, termin])
+  // Rekening kosong tidak bisa dikirim lewat payroll bank → selalu di luar batch.
+  const siapTanpaRek = siap.filter(rekeningKosong)
+  const bisaDipilih = siap.filter((s) => !rekeningKosong(s))
+  const dipilih = bisaDipilih.filter((s) => !dikecualikan.has(s.id))
   const totalDipilih = dipilih.reduce((a, s) => a + nominalTermin(s)[termin], 0)
+  const bankDipilih = kelompokBank(dipilih)
+  const bankUtama = kelompokBank(bisaDipilih)[0]?.bank ?? null
+  const lainBank = bisaDipilih.filter((s) => bankSlip(s) !== bankUtama)
 
-  const totalGaji = slips.reduce((a, s) => a + nominalTermin(s).gaji, 0)
-  const totalBonus = slips.reduce((a, s) => a + nominalTermin(s).bonus, 0)
-  const bonusBelumFinal = slips.filter((s) => s.bonus_status !== 'final').length
+  const tampil = useMemo(
+    () => urutkanSlip(slips, termin).filter((s) => cocokCari(s, cari) && (filter === 'semua' || statusBaris(s, termin) === filter)),
+    [slips, termin, cari, filter],
+  )
+  const tampilBisaDipilih = tampil.filter((s) => bisaDipilih.includes(s))
+  const semuaTampilTercentang = tampilBisaDipilih.length > 0 && tampilBisaDipilih.every((s) => !dikecualikan.has(s.id))
+
   const rencana = tanggalRencanaCair(month, year, termin)
+  // Batch payroll lain di rekening ini yang belum disetujui belum memotong saldo tercatat.
+  const pendingRek = rek
+    ? batches.filter((b) => b.status === 'diajukan' && b.cash_location?.label === rek.label).reduce((a, b) => a + Number(b.total), 0)
+    : 0
+  const saldoTersedia = rek ? rek.saldo - pendingRek : 0
+  const saldoKurang = !!rek && totalDipilih > saldoTersedia
+  const alasanNonaktif =
+    !bolehCatat ? 'Hanya owner, admin, atau admin finance yang bisa mencatat pencairan.'
+    : sedangSimpan ? 'Sedang menyimpan…'
+    : siap.length === 0 ? (termin === 'bonus' && ringkas.bonus.jumlah.tertahan > 0
+        ? `${ringkas.bonus.jumlah.tertahan} bonus belum difinalisasi HR.`
+        : 'Tidak ada slip yang siap dicatat untuk termin ini.')
+    : dipilih.length === 0 ? 'Belum ada karyawan yang dicentang.'
+    : !rek ? 'Pilih rekening sumber dana.'
+    : saldoKurang ? `Saldo ${rek.label} kurang ${rupiah(totalDipilih - saldoTersedia)}${pendingRek > 0 ? ' (sudah dikurangi batch menunggu approval)' : ''}.`
+    : null
 
-  const togglePilih = (id: string) => {
-    const next = new Set(pilihan ?? siapIds)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
-    setPilihan(next.size === siapIds.size ? null : next)
+  const toggle = (id: string) => {
+    const n = new Set(dikecualikan)
+    if (n.has(id)) n.delete(id)
+    else n.add(id)
+    setDikecualikan(n)
+  }
+  const toggleSemuaTampil = () => {
+    const n = new Set(dikecualikan)
+    for (const s of tampilBisaDipilih) {
+      if (semuaTampilTercentang) n.add(s.id)
+      else n.delete(s.id)
+    }
+    setDikecualikan(n)
   }
 
-  const handleCairkan = () => {
-    if (!location) { toast.error('Pilih rekening sumber dana'); return }
-    if (dipilih.length === 0) { toast.error(`Tidak ada slip ${termin} yang siap dicairkan`); return }
-    const lbl = termin === 'gaji' ? 'gaji' : 'bonus'
-    if (!confirm(
-      `Catat pencairan ${lbl} ${MONTHS[month - 1]} ${year}: ${dipilih.length} karyawan, total ${rupiah(totalDipilih)}?\n\n` +
-      `Sistem membuat SATU transaksi kas (= satu debit payroll bank) yang menunggu approval.`,
-    )) return
+  const kirim = () => {
+    if (alasanNonaktif || !rek) return
     cairkan.mutate(
-      { month, year, termin, location, slipIds: pilihan ? dipilih.map((s) => s.id) : undefined, catatan },
+      {
+        month, year, termin, location: rek.id, catatan,
+        // Selalu daftar eksplisit: yang dicatat = persis yang dikonfirmasi di modal.
+        slipIds: dipilih.map((s) => s.id),
+      },
       {
         onSuccess: (h) => {
+          setKonfirmasi(false)
           setCatatan('')
-          setPilihan(null)
+          setDikecualikan(new Set())
           toast.success(
             h.jumlah_slip > 0
-              ? `Batch ${lbl} ${rupiah(h.total)} (${h.jumlah_slip} karyawan) diajukan. Setujui di menu Transaksi setelah payroll bank terkirim.`
-              : `${h.nol} slip bernominal 0 ditandai tuntas.`,
+              ? `Batch ${INFO_TERMIN[termin].judul.toLowerCase()} ${rupiah(h.total)} (${h.jumlah_slip} orang) tercatat. Setujui di menu Transaksi setelah payroll bank terkirim.`
+              : `${h.nol} slip bernominal Rp 0 ditandai tuntas.`,
+            { duration: 8000 },
           )
         },
         onError: (e: unknown) => toast.error((e as Error).message),
@@ -128,197 +192,359 @@ export function PayrollView({
     )
   }
 
+  const hasilCari = useMemo(() => slips.filter((s) => cocokCari(s, cari)), [slips, cari])
+  const nTampilStatus = (st: StatusBaris) => hasilCari.filter((s) => statusBaris(s, termin) === st).length
+
   return (
-    <div className="space-y-8 font-sans">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+    <div className="space-y-6 pb-28 font-sans">
+      {/* Header + periode */}
+      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="text-suka-orange font-bold uppercase tracking-wider text-sm mb-1">Pembayaran</p>
-          <h1 className="font-display text-4xl md:text-5xl text-suka-brown tracking-wide">Pencairan Gaji</h1>
-          <p className="text-suka-ink/60 mt-2 font-medium">
-            Gaji dicairkan tanggal 1, bonus tanggal 3 bulan berikutnya. Transfer dilakukan lewat payroll bank;
-            di sini dicatat satu transaksi kas per batch.
+          <p className="mb-1 text-sm font-bold uppercase tracking-wider text-suka-orange">Pembayaran</p>
+          <h1 className="font-display text-4xl tracking-wide text-suka-brown">Pencairan Gaji</h1>
+          <p className="mt-1 text-sm font-medium text-suka-ink/60">
+            Transfer lewat payroll bank, lalu catat di sini: satu batch = satu transaksi kas.
           </p>
         </div>
-      </div>
-
-      {/* Controls */}
-      <div className="space-y-4 rounded-2xl border border-suka-gray-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="text-sm font-semibold text-suka-gray-600">
+        <div className="flex items-end gap-2">
+          <label className="text-xs font-bold uppercase tracking-wider text-suka-gray-500">
             Periode slip
             <select value={month} onChange={(e) => setMonth(Number(e.target.value))}
-              className="mt-1 block rounded-xl border border-suka-gray-200 px-3 py-2 outline-none focus:border-suka-orange">
+              className="mt-1 block rounded-xl border border-suka-gray-200 bg-white px-3 py-2 text-sm font-semibold normal-case tracking-normal text-suka-ink outline-none focus:border-suka-orange">
               {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
             </select>
           </label>
-          <label className="text-sm font-semibold text-suka-gray-600">
-            Tahun
-            <input type="number" value={year} onChange={(e) => setYear(Number(e.target.value))}
-              className="mt-1 block w-24 rounded-xl border border-suka-gray-200 px-3 py-2 outline-none focus:border-suka-orange" />
-          </label>
-          <div className="text-sm font-semibold text-suka-gray-600">
-            Termin
-            <div className="mt-1 flex rounded-xl border border-suka-gray-200 p-1">
-              {(['gaji', 'bonus'] as TerminPayroll[]).map((t) => (
-                <button key={t} type="button" onClick={() => setTermin(t)}
-                  className={`rounded-lg px-3 py-1.5 text-sm font-bold transition-colors ${
-                    termin === t ? 'bg-suka-orange text-white' : 'text-suka-gray-600 hover:bg-suka-gray-100'
-                  }`}>
-                  {LABEL_TERMIN[t]}
-                </button>
-              ))}
+          <select aria-label="Tahun" value={year} onChange={(e) => setYear(Number(e.target.value))}
+            className="rounded-xl border border-suka-gray-200 bg-white px-3 py-2 text-sm font-semibold text-suka-ink outline-none focus:border-suka-orange">
+            {[currentYear - 1, currentYear, currentYear + 1].map((y) => <option key={y} value={y}>{y}</option>)}
+          </select>
+        </div>
+      </div>
+
+      {/* Kartu termin = pemilih termin */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2" role="radiogroup" aria-label="Termin pencairan">
+        {(['gaji', 'bonus'] as TerminPayroll[]).map((t) => {
+          const r = ringkas[t]
+          const aktif = termin === t
+          const Ikon = INFO_TERMIN[t].ikon
+          const n = r.jumlah
+          const totalOrang = n.siap + n.tertahan + n.diajukan + n.dibayar
+          const selesai = totalOrang > 0 && n.dibayar === totalOrang
+          return (
+            <button key={t} type="button" role="radio" aria-checked={aktif} onClick={() => setTermin(t)}
+              className={`group rounded-2xl border bg-white p-5 text-left shadow-sm transition-all ${
+                aktif ? 'border-suka-orange ring-2 ring-suka-orange/30' : 'border-suka-gray-200 hover:border-suka-orange/50'
+              }`}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className={`rounded-xl p-2.5 ${aktif ? 'bg-suka-orange text-white' : 'bg-suka-cream text-suka-brown'}`}>
+                    <Ikon size={20} />
+                  </span>
+                  <div>
+                    <p className="font-bold text-suka-ink">{INFO_TERMIN[t].judul}</p>
+                    <p className="flex items-center gap-1 text-xs text-suka-gray-500">
+                      <CalendarClock size={12} /> Cair {tglPendek(tanggalRencanaCair(month, year, t))} · {INFO_TERMIN[t].isi}
+                    </p>
+                  </div>
+                </div>
+                <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${
+                  selesai ? 'bg-emerald-100 text-emerald-800'
+                  : n.siap > 0 ? 'bg-suka-orange/15 text-suka-orange'
+                  : n.tertahan > 0 ? 'bg-sky-100 text-sky-800'
+                  : 'bg-suka-gray-100 text-suka-gray-600'
+                }`}>
+                  {selesai ? 'Selesai' : n.siap > 0 ? `${n.siap} siap dicatat` : n.tertahan > 0 ? 'Menunggu HR' : totalOrang === 0 ? 'Belum ada slip' : 'Menunggu approval'}
+                </span>
+              </div>
+              <p className="mt-4 text-xs font-semibold text-suka-gray-500">Total termin (rekening SS)</p>
+              <p className="font-display text-3xl tabular-nums text-suka-brown">{rupiah(r.total)}</p>
+              {n.dibayar > 0 && n.dibayar < totalOrang && (
+                <p className="text-xs text-suka-gray-500">Sisa belum dibayar <b className="tabular-nums text-suka-ink">{rupiah(r.total - r.nominal.dibayar)}</b></p>
+              )}
+              {totalOrang > 0 && (
+                <>
+                  <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-suka-gray-100" aria-hidden>
+                    {URUT_STATUS.map((st) => n[st] > 0 && (
+                      <div key={st} className={STATUS[st].bar} style={{ width: `${(n[st] / totalOrang) * 100}%` }} />
+                    ))}
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-suka-gray-600">
+                    {URUT_STATUS.filter((st) => n[st] > 0).map((st) => (
+                      <span key={st} className="flex items-center gap-1.5">
+                        <span className={`h-2 w-2 rounded-full ${STATUS[st].titik}`} />
+                        {STATUS[st].label} <b className="tabular-nums text-suka-ink">{n[st]}</b>
+                      </span>
+                    ))}
+                  </div>
+                </>
+              )}
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Batch periode ini */}
+      {batches.length > 0 && (
+        <div className="rounded-2xl border border-suka-gray-200 bg-white p-4 shadow-sm">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-suka-gray-500">Batch tercatat — {MONTHS[month - 1]} {year}</h2>
+            <Link href="/transaksi" className="flex items-center gap-1 text-xs font-bold text-suka-orange hover:underline">
+              Setujui / tolak di Transaksi <ArrowUpRight size={14} />
+            </Link>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {batches.map((b) => {
+              const meta = BATCH_META[b.status] ?? BATCH_META.diajukan
+              return (
+                <div key={b.id} className="min-w-56 rounded-xl border border-suka-gray-100 bg-suka-cream/40 px-3 py-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm font-bold text-suka-ink">{INFO_TERMIN[b.termin].judul}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${meta.cls}`}>{meta.label}</span>
+                  </div>
+                  <p className="font-bold tabular-nums text-suka-brown">{rupiah(Number(b.total))}</p>
+                  <p className="text-xs text-suka-gray-500">
+                    {b.jumlah_slip} orang · {tglPendek(new Date(b.created_at))}{b.catatan ? ` · ${b.catatan}` : ''}
+                  </p>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Tabel slip */}
+      <section className="rounded-2xl border border-suka-gray-200 bg-white shadow-sm">
+        <div className="space-y-3 border-b border-suka-gray-100 p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative min-w-60 flex-1">
+              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-suka-gray-400" />
+              <input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari nama, jabatan, bank, no. rekening…"
+                className="w-full rounded-xl border border-suka-gray-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-suka-orange" />
+            </div>
+            <div className="flex flex-wrap gap-1 rounded-xl bg-suka-gray-100 p-1 text-xs font-bold">
+              {(['semua', 'siap', 'tertahan', 'diajukan', 'dibayar', 'bukan_ss'] as const)
+                .filter((f) => f === 'semua' || f === filter || nTampilStatus(f) > 0)
+                .map((f) => (
+                  <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}
+                    className={`rounded-lg px-2.5 py-1.5 transition-colors ${filter === f ? 'bg-white text-suka-ink shadow-sm' : 'text-suka-gray-500 hover:text-suka-ink'}`}>
+                    {f === 'semua' ? `Semua ${hasilCari.length}` : `${STATUS[f].label} ${nTampilStatus(f)}`}
+                  </button>
+                ))}
             </div>
           </div>
-          <label className="text-sm font-semibold text-suka-gray-600">
-            Sumber dana (bank)
+
+          {/* Bantuan pemilihan: beda bank & rekening kosong */}
+          {bolehCatat && bisaDipilih.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-semibold text-suka-gray-500">Ikut batch:</span>
+              {kelompokBank(bisaDipilih).map(({ bank, jumlah }) => {
+                const ids = bisaDipilih.filter((s) => bankSlip(s) === bank).map((s) => s.id)
+                const ikut = ids.filter((id) => !dikecualikan.has(id)).length
+                return (
+                  <button key={bank ?? '-'} type="button"
+                    onClick={() => {
+                      const n = new Set(dikecualikan)
+                      const keluarkan = ikut > 0
+                      ids.forEach((id) => (keluarkan ? n.add(id) : n.delete(id)))
+                      setDikecualikan(n)
+                    }}
+                    aria-pressed={ikut > 0}
+                    title={ikut > 0 ? `Keluarkan semua ${bank} dari batch` : `Masukkan semua ${bank}`}
+                    className={`rounded-full border px-2.5 py-1 font-bold transition-colors ${
+                      ikut === 0 ? 'border-dashed border-suka-gray-300 text-suka-gray-400 line-through'
+                      : bank === bankUtama ? 'border-suka-brown/20 bg-suka-cream text-suka-brown'
+                      : 'border-violet-200 bg-violet-50 text-violet-800'
+                    }`}>
+                    {bank} {ikut}/{jumlah}
+                  </button>
+                )
+              })}
+              {lainBank.length > 0 && lainBank.some((s) => !dikecualikan.has(s.id)) && (
+                <button type="button" className="font-bold text-suka-orange hover:underline"
+                  onClick={() => setDikecualikan(new Set([...dikecualikan, ...lainBank.map((s) => s.id)]))}>
+                  Kecualikan selain {bankUtama} (bayar susulan)
+                </button>
+              )}
+              {dikecualikan.size > 0 && (
+                <button type="button" className="font-semibold text-suka-gray-500 hover:underline" onClick={() => setDikecualikan(new Set())}>
+                  Ikutkan semua lagi
+                </button>
+              )}
+            </div>
+          )}
+          {siapTanpaRek.length > 0 && (
+            <p className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+              <AlertTriangle size={14} />
+              {siapTanpaRek.length} karyawan belum punya rekening tujuan — otomatis tidak ikut batch. Lengkapi di app HR (Data Karyawan), lalu catat sebagai batch susulan.
+            </p>
+          )}
+        </div>
+
+        {isLoading && (!isInitialPeriod || !initialSlips) ? (
+          <div className="flex justify-center py-12"><Spinner size={28} /></div>
+        ) : slips.length === 0 ? (
+          <p className="px-4 py-12 text-center text-suka-gray-400">
+            Belum ada slip yang gajinya final untuk {MONTHS[month - 1]} {year}. Slip dibuat &amp; difinalisasi di app HR (menu Payroll).
+          </p>
+        ) : (
+          <div className="max-h-[65vh] overflow-auto">
+            <table className="w-full text-sm">
+              <thead className="sticky top-0 z-10 bg-white text-left text-xs font-bold uppercase tracking-wider text-suka-gray-500 shadow-[0_1px_0_#eee]">
+                <tr>
+                  <th className="w-10 px-4 py-3">
+                    {bolehCatat && tampilBisaDipilih.length > 0 && (
+                      <input type="checkbox" aria-label="Centang semua yang tampil" checked={semuaTampilTercentang}
+                        ref={(el) => { if (el) el.indeterminate = !semuaTampilTercentang && tampilBisaDipilih.some((s) => !dikecualikan.has(s.id)) }}
+                        onChange={toggleSemuaTampil} className="h-4 w-4 accent-suka-orange" />
+                    )}
+                  </th>
+                  <th className="px-3 py-3">Karyawan</th>
+                  <th className="px-3 py-3">Rekening tujuan</th>
+                  <th className={`px-3 py-3 text-right ${termin === 'gaji' ? 'text-suka-orange' : ''}`}>Gaji · tgl 1</th>
+                  <th className={`px-3 py-3 text-right ${termin === 'bonus' ? 'text-suka-orange' : ''}`}>Bonus · tgl 3</th>
+                  <th className="px-3 py-3">Status {termin}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-suka-gray-100">
+                {tampil.map((s) => {
+                  const fin = s.outlet_staff?.staff_financials
+                  const n = nominalTermin(s)
+                  const st = statusBaris(s, termin)
+                  const pilihable = bisaDipilih.includes(s)
+                  const ikut = pilihable && !dikecualikan.has(s.id)
+                  const kosong = rekeningKosong(s)
+                  const lain = !kosong && bankSlip(s) !== bankUtama
+                  return (
+                    <tr key={s.id} onClick={pilihable && bolehCatat ? () => toggle(s.id) : undefined}
+                      className={`${st === 'bukan_ss' || st === 'dibayar' ? 'text-suka-gray-500' : ''} ${ikut ? 'bg-suka-orange/[0.03]' : ''} ${pilihable && bolehCatat ? 'cursor-pointer' : ''} hover:bg-suka-cream/40`}>
+                      <td className="px-4 py-3">
+                        {pilihable && (
+                          <input type="checkbox" checked={ikut} disabled={!bolehCatat} onChange={() => toggle(s.id)} onClick={(e) => e.stopPropagation()}
+                            aria-label={`Ikutkan ${s.outlet_staff?.name ?? 'slip'}`} className="h-4 w-4 accent-suka-orange" />
+                        )}
+                        {st === 'siap' && kosong && <span title="Rekening tujuan belum diisi"><AlertTriangle size={15} className="text-amber-500" aria-hidden /><span className="sr-only">Rekening tujuan belum diisi</span></span>}
+                      </td>
+                      <td className="px-3 py-3">
+                        <p className="font-semibold text-suka-ink">{s.outlet_staff?.name ?? '—'}</p>
+                        <p className="text-xs text-suka-gray-500">
+                          {s.outlet_staff?.role}
+                          {s.entitas?.kode && s.entitas.kode !== 'SPB' && <span className="ml-1.5 rounded bg-suka-gray-100 px-1.5 font-bold">{s.entitas.kode}</span>}
+                        </p>
+                      </td>
+                      <td className="px-3 py-3">
+                        {kosong ? (
+                          <span className="text-xs font-semibold text-amber-700">Belum diisi</span>
+                        ) : (
+                          <span className="flex items-center gap-2">
+                            <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${lain ? 'bg-violet-100 text-violet-800' : 'bg-suka-gray-100 text-suka-gray-600'}`}>
+                              {bankSlip(s)}
+                            </span>
+                            <span className="font-mono text-xs text-suka-gray-600">{fin?.bank_account_number}</span>
+                          </span>
+                        )}
+                      </td>
+                      {(['gaji', 'bonus'] as TerminPayroll[]).map((t) => (
+                        <td key={t} className={`px-3 py-3 text-right tabular-nums ${t === termin ? 'font-bold text-suka-ink' : 'text-suka-gray-500'}`}>
+                          {rupiah(n[t])}
+                        </td>
+                      ))}
+                      <td className="px-3 py-3">
+                        {st === 'bukan_ss' ? (
+                          <span className="text-xs text-suka-gray-500">{catatanBukanSs(s)}</span>
+                        ) : (
+                          <span className={`flex items-center gap-1.5 text-xs font-bold ${STATUS[st].teks}`}>
+                            <span className={`h-2 w-2 rounded-full ${STATUS[st].titik}`} />
+                            {st === 'siap' && !ikut ? (kosong ? 'Tanpa rekening' : 'Dikecualikan') : STATUS[st].label}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+                {tampil.length === 0 && (
+                  <tr><td colSpan={6} className="px-4 py-10 text-center text-suka-gray-400">Tidak ada slip yang cocok dengan pencarian/filter.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Bar aksi sticky: ringkasan batch + CTA di satu tempat */}
+      <div className="sticky bottom-4 z-20">
+        <div className="flex flex-col gap-3 rounded-2xl border border-suka-gray-200 bg-white/95 p-4 shadow-lg backdrop-blur lg:flex-row lg:items-center">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold uppercase tracking-wider text-suka-gray-500">
+              Batch {INFO_TERMIN[termin].judul.toLowerCase()} · cair {tglPendek(rencana)}
+            </p>
+            <p className="font-display text-2xl tabular-nums text-suka-brown">
+              {rupiah(totalDipilih)} <span className="font-sans text-sm font-semibold text-suka-gray-500">· {dipilih.length} orang
+                {bankDipilih.length > 1 && ` (${bankDipilih.map((b) => `${b.bank} ${b.jumlah}`).join(', ')})`}
+                {siap.length - dipilih.length > 0 && ` · ${siap.length - dipilih.length} tidak ikut`}
+                {termin === 'bonus' && ringkas.bonus.jumlah.tertahan > 0 && siap.length > 0 && ` · ${ringkas.bonus.jumlah.tertahan} masih menunggu HR`}</span>
+            </p>
+            {alasanNonaktif && (
+              <p className={`mt-0.5 flex items-center gap-1.5 text-xs font-semibold ${saldoKurang ? 'text-red-600' : 'text-suka-gray-500'}`}>
+                {!bolehCatat ? <Lock size={12} /> : <AlertTriangle size={12} />} {alasanNonaktif}
+              </p>
+            )}
+          </div>
+          <label className="text-xs font-bold uppercase tracking-wider text-suka-gray-500">
+            Sumber dana
             <select value={location} onChange={(e) => setLocation(e.target.value)}
-              className="mt-1 block min-w-48 rounded-xl border border-suka-gray-200 px-3 py-2 outline-none focus:border-suka-orange">
+              className={`mt-1 block min-w-64 rounded-xl border px-3 py-2 text-sm font-semibold normal-case tracking-normal text-suka-ink outline-none focus:border-suka-orange ${saldoKurang ? 'border-red-300' : 'border-suka-gray-200'}`}>
               <option value="">— pilih rekening —</option>
               {bankLocations.map((l) => <option key={l.id} value={l.id}>{l.label} · {rupiah(l.saldo)}</option>)}
             </select>
           </label>
-          <label className="text-sm font-semibold text-suka-gray-600 grow">
-            Catatan (opsional)
-            <input value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="mis. susulan beda bank"
-              className="mt-1 block w-full min-w-40 rounded-xl border border-suka-gray-200 px-3 py-2 outline-none focus:border-suka-orange" />
-          </label>
-          {bolehCairkan && (
-            <Button onClick={handleCairkan} disabled={cairkan.isPending || dipilih.length === 0}
-              className="flex items-center gap-2">
-              {cairkan.isPending ? <Spinner size={16} /> : <>Cairkan {termin} {dipilih.length > 0 ? `(${dipilih.length})` : ''}</>}
-            </Button>
-          )}
+          <Button onClick={() => setKonfirmasi(true)} disabled={!!alasanNonaktif} className="whitespace-nowrap px-5 py-3">
+            Catat batch {termin} · {dipilih.length} orang
+          </Button>
         </div>
-        <p className="text-xs text-suka-gray-500">
-          Jadwal {termin}: <b>{tanggalPendek(rencana)}</b>.
-          {termin === 'bonus' && bonusBelumFinal > 0 && (
-            <span className="ml-1 font-semibold text-amber-600">
-              {bonusBelumFinal} slip bonusnya belum difinalisasi HR — belum bisa dicairkan.
-            </span>
-          )}
-          {pilihan && <span className="ml-1 font-semibold text-suka-brown">Hanya {dipilih.length} slip dicentang yang ikut batch.</span>}
-        </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Termin Gaji (tgl 1)" value={rupiah(totalGaji)} icon={<Wallet size={22} />} tone="blue" />
-        <StatCard label="Termin Bonus (tgl 3)" value={rupiah(totalBonus)} icon={<Gift size={22} />} tone="green"
-          hint={bonusBelumFinal > 0 ? `${bonusBelumFinal} slip bonus belum final` : undefined} />
-        <StatCard label={`Siap cair — ${termin}`} value={rupiah(totalDipilih)} icon={<Banknote size={22} />} tone="orange"
-          hint={`${dipilih.length} slip`} />
-        <StatCard label="Jumlah Karyawan" value={slips.length} icon={<Users size={22} />} tone="default" />
-      </div>
-
-      <SectionCard title={`Slip Gaji — ${MONTHS[month - 1]} ${year}`}>
-        {isLoading && (!isInitialPeriod || !initialSlips) ? (
-          <div className="flex justify-center py-8"><Spinner size={28} /></div>
-        ) : slips.length === 0 ? (
-          <p className="py-6 text-center text-suka-gray-400">
-            Tidak ada slip yang gajinya sudah <b>final</b> untuk periode ini. Slip dibuat &amp; difinalisasi di app HR (menu Payroll).
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-suka-gray-500">
-                  <th className="py-2 w-8" />
-                  <th className="py-2">Nama</th>
-                  <th className="py-2">PT</th>
-                  <th className="py-2">Rekening Tujuan</th>
-                  <th className="py-2 text-right">Gaji (tgl 1)</th>
-                  <th className="py-2">Status Gaji</th>
-                  <th className="py-2 text-right">Bonus (tgl 3)</th>
-                  <th className="py-2">Status Bonus</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-suka-gray-100">
-                {slips.map((s) => {
-                  const fin = s.outlet_staff?.staff_financials
-                  const bukanSs = catatanBukanSs(s)
-                  const n = nominalTermin(s)
-                  const bisaDipilih = siapIds.has(s.id)
-                  return (
-                    <tr key={s.id} className={bukanSs ? 'opacity-60' : undefined}>
-                      <td className="py-3">
-                        {bisaDipilih && bolehCairkan && (
-                          <input type="checkbox" aria-label={`Ikutkan ${s.outlet_staff?.name ?? 'slip'}`}
-                            checked={pilihan ? pilihan.has(s.id) : true} onChange={() => togglePilih(s.id)} />
-                        )}
-                      </td>
-                      <td className="py-3">
-                        <p className="font-semibold text-suka-ink">{s.outlet_staff?.name ?? '—'}</p>
-                        <p className="text-xs text-suka-gray-400">{s.outlet_staff?.role}</p>
-                      </td>
-                      <td className="py-3">
-                        <span className="rounded-full bg-suka-cream px-2.5 py-1 text-xs font-bold text-suka-brown">
-                          {s.entitas?.kode ?? 'SPB'}
-                        </span>
-                      </td>
-                      <td className="py-3 text-suka-gray-500">
-                        {fin?.bank_name ? `${fin.bank_name} · ${fin.bank_account_number ?? '-'}` : <span className="text-amber-600">rekening belum diisi</span>}
-                      </td>
-                      <td className="py-3 text-right font-bold text-suka-ink">{rupiah(n.gaji)}</td>
-                      <td className="py-3">
-                        {bukanSs
-                          ? <span className="text-xs font-semibold text-suka-gray-500">{bukanSs}</span>
-                          : <BadgeStatus status={statusTermin(s, 'gaji')} />}
-                      </td>
-                      <td className="py-3 text-right font-bold text-suka-ink">{rupiah(n.bonus)}</td>
-                      <td className="py-3">
-                        {bukanSs ? null : s.bonus_status !== 'final' ? (
-                          <span className="whitespace-nowrap rounded-full bg-sky-100 px-2.5 py-1 text-xs font-bold text-sky-700">Bonus belum final</span>
-                        ) : (
-                          <BadgeStatus status={statusTermin(s, 'bonus')} />
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+      {konfirmasi && rek && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="judul-konfirmasi">
+          <div className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between">
+              <div>
+                <h2 id="judul-konfirmasi" className="font-display text-2xl text-suka-brown">Catat batch {INFO_TERMIN[termin].judul.toLowerCase()}</h2>
+                <p className="text-sm text-suka-gray-500">Slip {MONTHS[month - 1]} {year} · jadwal cair {tglPanjang(rencana)}</p>
+              </div>
+              <button type="button" onClick={() => setKonfirmasi(false)} aria-label="Tutup" className="text-suka-gray-400 hover:text-suka-ink"><X size={20} /></button>
+            </div>
+            <dl className="divide-y divide-suka-gray-100 rounded-xl bg-suka-cream/50 px-4 text-sm">
+              {[
+                ['Total batch', <b key="t" className="tabular-nums text-suka-brown">{rupiah(totalDipilih)}</b>],
+                ['Penerima', `${dipilih.length} orang${bankDipilih.length ? ` · ${bankDipilih.map((b) => `${b.bank} ${b.jumlah}`).join(', ')}` : ''}`],
+                ['Tidak ikut', siap.length - dipilih.length > 0 ? `${siap.length - dipilih.length} orang (dicatat susulan)` : '—'],
+                ['Sumber dana', rek.label],
+                ['Saldo tersedia', <span key="s" className="tabular-nums">{rupiah(saldoTersedia)} → {rupiah(saldoTersedia - totalDipilih)} setelah disetujui</span>],
+                ...(pendingRek > 0 ? [['Batch lain menunggu', <span key="p" className="tabular-nums">{rupiah(pendingRek)} (sudah dikurangkan)</span>]] : []),
+              ].map(([k, v]) => (
+                <div key={String(k)} className="flex justify-between gap-4 py-2">
+                  <dt className="text-suka-gray-500">{k}</dt><dd className="text-right font-semibold text-suka-ink">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <label className="block text-sm font-semibold text-suka-gray-600">
+              Catatan (opsional)
+              <input value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="mis. referensi upload payroll bank"
+                className="mt-1 w-full rounded-xl border border-suka-gray-200 px-3 py-2 text-sm outline-none focus:border-suka-orange" />
+            </label>
+            <p className="rounded-xl bg-suka-gray-50 px-3 py-2 text-xs text-suka-gray-600">
+              Sistem membuat <b>satu</b> transaksi kas yang menunggu approval. Setujui di menu Transaksi setelah payroll bank
+              benar-benar terkirim; bila ditolak, semua slip di batch ini kembali &quot;siap dicatat&quot;.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" autoFocus onClick={() => setKonfirmasi(false)} disabled={cairkan.isPending}>Batal</Button>
+              <Button onClick={kirim} disabled={cairkan.isPending || !!alasanNonaktif} className="flex items-center gap-2">
+                {cairkan.isPending ? <Spinner size={16} /> : `Catat ${rupiah(totalDipilih)}`}
+              </Button>
+            </div>
           </div>
-        )}
-      </SectionCard>
-
-      <SectionCard title="Batch Pencairan">
-        {batches.length === 0 ? (
-          <p className="py-6 text-center text-suka-gray-400">Belum ada batch pencairan untuk periode ini.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-suka-gray-500">
-                  <th className="py-2">Dibuat</th>
-                  <th className="py-2">Termin</th>
-                  <th className="py-2">Rekening</th>
-                  <th className="py-2 text-right">Karyawan</th>
-                  <th className="py-2 text-right">Total</th>
-                  <th className="py-2">Status</th>
-                  <th className="py-2">Catatan</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-suka-gray-100">
-                {batches.map((b) => {
-                  const meta = BATCH_META[b.status] ?? BATCH_META.diajukan
-                  return (
-                    <tr key={b.id}>
-                      <td className="py-3 text-suka-gray-500">{tanggalPendek(new Date(b.created_at))}</td>
-                      <td className="py-3 font-semibold text-suka-ink">{LABEL_TERMIN[b.termin]}</td>
-                      <td className="py-3 text-suka-gray-500">{b.cash_location?.label ?? '—'}</td>
-                      <td className="py-3 text-right">{b.jumlah_slip}</td>
-                      <td className="py-3 text-right font-bold text-suka-ink">{rupiah(Number(b.total))}</td>
-                      <td className="py-3">
-                        <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${meta.cls}`}>{meta.label}</span>
-                      </td>
-                      <td className="py-3 text-suka-gray-500">{b.catatan ?? '—'}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </SectionCard>
+        </div>
+      )}
     </div>
   )
 }

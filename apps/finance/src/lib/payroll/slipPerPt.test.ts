@@ -21,3 +21,28 @@ describe('slipPerPt', () => {
     expect(slipBelumCairSs(rows).map((r) => r.total_salary)).toEqual([10])
   })
 })
+
+import { slipSiapCairSs, statusTermin } from './slipPerPt'
+
+describe('slipSiapCairSs per termin', () => {
+  const s = (o: Record<string, unknown>) => ({ payment_status: 'unpaid', total_salary: 100, entitas: null, ...o }) as any
+
+  it('termin gaji: unpaid SPB, bonus belum final tetap ikut', () => {
+    const rows = [s({ gaji_payment_status: 'unpaid', bonus_status: 'draft' }), s({ gaji_payment_status: 'pending' })]
+    expect(slipSiapCairSs(rows, 'gaji')).toHaveLength(1)
+  })
+
+  it('termin bonus: hanya bonus final & unpaid', () => {
+    const rows = [
+      s({ bonus_status: 'draft', bonus_payment_status: 'unpaid' }),
+      s({ bonus_status: 'final', bonus_payment_status: 'unpaid' }),
+      s({ bonus_status: 'final', bonus_payment_status: 'paid' }),
+      s({ bonus_status: 'final', bonus_payment_status: 'unpaid', entitas: { kode: 'AKBAR', nama: 'PT Akbar' } }),
+    ]
+    expect(slipSiapCairSs(rows, 'bonus')).toHaveLength(1)
+  })
+
+  it('slip lama tanpa kolom termin memakai payment_status', () => {
+    expect(statusTermin(s({ payment_status: 'PAID' }), 'bonus')).toBe('paid')
+  })
+})

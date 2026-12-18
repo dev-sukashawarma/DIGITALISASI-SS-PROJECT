@@ -301,7 +301,10 @@ export async function bulkImportStaffAction(
         deduction_note: deductionNotes || null,
         total_salary: row.totalSalary,
         status: 'finalized',
-        payment_status: row.paymentStatus === 'PAID' ? 'PAID' : 'UNPAID',
+        // Huruf kecil (CHECK DB: unpaid/pending/paid). payment_status diturunkan DB dari dua termin.
+        gaji_payment_status: row.paymentStatus === 'PAID' ? 'paid' : 'unpaid',
+        bonus_payment_status: row.paymentStatus === 'PAID' ? 'paid' : 'unpaid',
+        bonus_status: 'final',
       }
       const { error: tulisSlipErr } = slipLama
         ? await admin.from('payroll_records').update(slip).eq('id', slipLama.id).eq('status', 'draft')

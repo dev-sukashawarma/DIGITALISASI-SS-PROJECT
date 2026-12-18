@@ -28,6 +28,7 @@ import { useOutlets } from '@/hooks/useOutlets'
 import { usePayrollMutations } from '@/hooks/usePayrollMutations'
 import { PayrollTable } from '@/components/modules/PayrollTable'
 import { PayrollSlipForm } from '@/components/modules/PayrollSlipForm'
+import { EditBonusModal } from '@/components/modules/EditBonusModal'
 import { BulkWAModal } from '@/components/modules/BulkWAModal'
 import { KasbonGuardModal, type PendingKasbonItem } from '@/components/modules/KasbonGuardModal'
 import { filterPendingKasbonsForGuard, type RawPendingKasbonRow } from '@/lib/kasbon/pendingGuard'
@@ -76,6 +77,7 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
   const [selectedCompany, setSelectedCompany] = useState('')
   const { data: daftarEntitas, isLoading: memuatEntitas } = useEntitas()
   const [editingSlip, setEditingSlip] = useState<PayrollRecord | null>(null)
+  const [editingBonus, setEditingBonus] = useState<PayrollRecord | null>(null)
   const [showBulkWAModal, setShowBulkWAModal] = useState(false)
 
   const prevMonth = month === 1 ? 12 : month - 1
@@ -321,6 +323,9 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
   const hasSlips = semuaPayroll.length > 0
   const isAllFinalized = hasSlips && semuaPayroll.every((r) => r.status === 'finalized')
   const hasDrafts = hasSlips && semuaPayroll.some((r) => r.status === 'draft')
+  // Termin bonus (cair tgl 3): slip yang gajinya sudah final tapi bonusnya belum dikunci.
+  const slipBonusDraft = semuaPayroll.filter((r) => r.status === 'finalized' && r.bonus_status !== 'final')
+  const isBonusAllFinal = isAllFinalized && slipBonusDraft.length === 0
   // Angka di modal "Finalize Semua PT": seluruh draft periode ini, lintas PT.
   const ringkasanFinalisasi = useMemo(() => {
     const draft = semuaPayroll.filter((r) => r.status === 'draft')
@@ -410,7 +415,7 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
       {
         onSuccess: (res: any) =>
           toast.success(
-            `Semua slip gaji berhasil di-finalize! (${res?.settledKasbonCount || 0} pembayaran kasbon berhasil disinkronkan ke Modul Kasbon)`
+            `Gaji semua slip difinalisasi (cair tgl 1). Bonus masih bisa diubah sampai Finalisasi Bonus. (${res?.settledKasbonCount || 0} pembayaran kasbon berhasil disinkronkan ke Modul Kasbon)`
           ),
         onError: (e: any) => toast.error(e.message || 'Gagal finalize slip'),
       }
@@ -458,12 +463,52 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
 
     if (
       !confirm(
-        `Finalize slip gaji untuk ${staffName}?\n\nSlip yang sudah final tidak bisa diedit kembali, dan potongan kasbon (jika ada) akan otomatis dicatat sebagai pembayaran cicilan di Modul Kasbon.`
+        `Finalisasi GAJI ${staffName} (cair tgl 1)?\n\nKomponen gaji & potongan tidak bisa diedit lagi; bonus masih bisa diubah sampai Finalisasi Bonus. Potongan kasbon (jika ada) akan otomatis dicatat sebagai pembayaran cicilan di Modul Kasbon.`
       )
     )
       return
 
     executeFinalizeSlip(id, staffName)
+  }
+
+  const handleFinalizeBonusAll = () => {
+    if (slipBonusDraft.length === 0) return
+    if (hasDrafts && !confirm(
+      `Masih ada slip yang GAJINYA belum final — slip itu dilewati. Lanjut kunci bonus ${slipBonusDraft.length} slip?`,
+    )) return
+    if (!hasDrafts && !confirm(
+      `Kunci bonus ${slipBonusDraft.length} slip ${MONTHS[month - 1]} ${year}? Setelah final, bonus tidak bisa diubah dan finance bisa mencairkannya (tgl 3).`,
+    )) return
+    payrollMutations.finalizeBonus.mutate(
+      { ids: slipBonusDraft.map((r) => r.id) },
+      {
+        onSuccess: ({ finalizedCount }) => toast.success(`Bonus ${finalizedCount} slip difinalisasi — siap dicairkan finance tgl 3.`),
+        onError: (e: any) => toast.error(e.message || 'Gagal finalisasi bonus'),
+      },
+    )
+  }
+
+  const handleFinalizeBonusSlip = (slip: PayrollRecord) => {
+    const nama = slip.outlet_staff?.name || 'staf'
+    if (!confirm(`Kunci bonus ${nama}? Setelah final, bonus tidak bisa diubah.`)) return
+    payrollMutations.finalizeBonus.mutate(
+      { ids: [slip.id] },
+      {
+        onSuccess: () => toast.success(`Bonus ${nama} difinalisasi.`),
+        onError: (e: any) => toast.error(e.message || 'Gagal finalisasi bonus'),
+      },
+    )
+  }
+
+  const handleUpdateBonus = (values: { id: string; overtime: number; salesBonus: number }) => {
+    const nama = editingBonus?.outlet_staff?.name
+    payrollMutations.updateBonus.mutate(values, {
+      onSuccess: () => {
+        toast.success(`Bonus ${nama ?? 'slip'} diperbarui`)
+        setEditingBonus(null)
+      },
+      onError: (e: any) => toast.error(e.message || 'Gagal memperbarui bonus'),
+    })
   }
 
   const handleUpdateSlip = (values: any) => {
@@ -724,11 +769,46 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
                 <span>Kirim Massal WhatsApp (WAHA)</span>
               </Button>
               {/* Status Badge jika seluruh slip periode ini sudah di-Finalize */}
-              {isAllFinalized && (
+              {isBonusAllFinal && (
                 <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold shadow-2xs">
                   <CheckCircle2 size={15} className="text-emerald-600" />
-                  <span>Periode Terfinalisasi ({payrollData.length} Slip)</span>
+                  <span>Gaji &amp; Bonus Terfinalisasi ({payrollData.length} Slip)</span>
                 </div>
+              )}
+              {isAllFinalized && !isBonusAllFinal && (
+                <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-50 text-sky-800 border border-sky-200 text-xs font-bold shadow-2xs">
+                  <CheckCircle2 size={15} className="text-sky-600" />
+                  <span>Gaji final · {slipBonusDraft.length} bonus belum final</span>
+                </div>
+              )}
+              {aksiMassal && slipBonusDraft.length > 0 && !hasDrafts && (
+                <Button
+                  type="button"
+                  onClick={handleSyncBonusOnly}
+                  disabled={payrollMutations.syncBonusAndRewardOnly.isPending}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-sm"
+                  title="Perbarui Sales Bonus POS & Reward Absensi pada slip yang bonusnya belum final. Gaji yang sudah final tidak berubah."
+                >
+                  {payrollMutations.syncBonusAndRewardOnly.isPending ? (
+                    <Spinner size={16} />
+                  ) : (
+                    <>
+                      <Sparkles size={14} />
+                      <span>Sinkron Bonus &amp; Reward</span>
+                    </>
+                  )}
+                </Button>
+              )}
+              {aksiMassal && slipBonusDraft.length > 0 && (
+                <Button
+                  type="button"
+                  onClick={handleFinalizeBonusAll}
+                  disabled={payrollMutations.finalizeBonus.isPending}
+                  className="bg-sky-700 hover:bg-sky-800 text-white font-bold rounded-xl text-xs shadow-sm"
+                  title="Kunci bonus (lembur, sales bonus, reward) supaya finance bisa mencairkannya tgl 3"
+                >
+                  {payrollMutations.finalizeBonus.isPending ? <Spinner size={16} /> : `Finalisasi Bonus (${slipBonusDraft.length})`}
+                </Button>
               )}
 
               {/* Tombol Generate hanya muncul jika BELUM ADA slip sama sekali di bulan ini */}
@@ -805,7 +885,7 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
                     disabled={payrollMutations.finalizeAll.isPending}
                     className="bg-suka-brown hover:bg-suka-brown/90 text-white font-bold rounded-xl text-xs shadow-sm"
                   >
-                    {payrollMutations.finalizeAll.isPending ? <Spinner size={16} /> : 'Finalize Semua PT'}
+                    {payrollMutations.finalizeAll.isPending ? <Spinner size={16} /> : 'Finalisasi Gaji (semua PT)'}
                   </Button>
                 </>
               )}
@@ -1029,6 +1109,8 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
               rows={filteredPayrollData}
               onEdit={setEditingSlip}
               onFinalizeSlip={handleFinalizeSlip}
+              onEditBonus={setEditingBonus}
+              onFinalizeBonus={handleFinalizeBonusSlip}
               onDeleteSlip={handleDeleteSlip}
               periodMonth={month}
               periodYear={year}
@@ -1051,6 +1133,15 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
               onSubmit={handleUpdateSlip}
               submitting={payrollMutations.updateSlip.isPending}
               onCancel={() => setEditingSlip(null)}
+            />
+          )}
+
+          {editingBonus && (
+            <EditBonusModal
+              record={editingBonus}
+              onSubmit={handleUpdateBonus}
+              submitting={payrollMutations.updateBonus.isPending}
+              onCancel={() => setEditingBonus(null)}
             />
           )}
 

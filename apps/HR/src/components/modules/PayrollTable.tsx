@@ -133,6 +133,9 @@ export interface PayrollTableProps {
   rows: PayrollRecord[]
   onEdit: (slip: PayrollRecord) => void
   onFinalizeSlip?: (id: string) => void
+  /** Slip gaji final + bonus belum final: ubah bonus (termin tgl 3). */
+  onEditBonus?: (slip: PayrollRecord) => void
+  onFinalizeBonus?: (slip: PayrollRecord) => void
   onDeleteSlip?: (slip: PayrollRecord) => void
   periodMonth?: number
   periodYear?: number
@@ -151,6 +154,8 @@ export function PayrollTable({
   rows,
   onEdit,
   onFinalizeSlip,
+  onEditBonus,
+  onFinalizeBonus,
   onDeleteSlip,
   periodMonth,
   periodYear,
@@ -615,9 +620,20 @@ export function PayrollTable({
                     </td>
                     <td className="px-4 py-3 align-middle text-center whitespace-nowrap">
                       {r.status === 'finalized' ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 border border-emerald-200">
-                          Finalized
-                        </span>
+                        <div className="flex flex-col items-center gap-1">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 border border-emerald-200">
+                            Gaji Final
+                          </span>
+                          {r.bonus_status === 'final' ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
+                              Bonus Final
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-0.5 text-[10px] font-bold text-sky-700 border border-sky-200">
+                              Bonus Draft
+                            </span>
+                          )}
+                        </div>
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-bold text-stone-600 border border-stone-200">
                           Draft
@@ -648,6 +664,30 @@ export function PayrollTable({
                           <Eye size={13} />
                           <span>Slip</span>
                         </button>
+                        {r.status === 'finalized' && r.bonus_status !== 'final' && (
+                          <>
+                            {onEditBonus && (
+                              <button
+                                onClick={() => onEditBonus(r)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-suka-gray-200 bg-white px-2.5 py-1 text-xs font-bold text-suka-ink shadow-2xs hover:bg-stone-50 transition-all cursor-pointer"
+                                title="Ubah lembur & bonus (cair tgl 3). Gaji sudah terkunci."
+                              >
+                                <Edit2 size={13} />
+                                <span>Bonus</span>
+                              </button>
+                            )}
+                            {onFinalizeBonus && (
+                              <button
+                                onClick={() => onFinalizeBonus(r)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-xs font-bold text-sky-800 shadow-2xs hover:bg-sky-100 transition-all cursor-pointer"
+                                title="Kunci bonus slip ini supaya finance bisa mencairkannya tgl 3"
+                              >
+                                <CheckCircle2 size={13} />
+                                <span>Final Bonus</span>
+                              </button>
+                            )}
+                          </>
+                        )}
                         {r.status !== 'finalized' && (
                           <>
                             <button
@@ -662,10 +702,10 @@ export function PayrollTable({
                               <button
                                 onClick={() => onFinalizeSlip(r.id)}
                                 className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-800 shadow-2xs hover:bg-emerald-100 transition-all cursor-pointer"
-                                title="Finalize Slip Ini (Otomatis potong saldo kasbon jika ada)"
+                                title="Finalisasi GAJI slip ini (cair tgl 1; otomatis potong saldo kasbon jika ada). Bonus difinalisasi terpisah."
                               >
                                 <CheckCircle2 size={13} />
-                                <span>Final</span>
+                                <span>Final Gaji</span>
                               </button>
                             )}
                             {onDeleteSlip && (

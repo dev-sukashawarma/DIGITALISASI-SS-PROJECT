@@ -296,6 +296,16 @@ export interface PayrollRecord {
   /** Status pencairan oleh finance: unpaid → pending (diajukan) → paid. */
   payment_status?: string | null
   paid_at?: string | null
+  /** Komponen gaji − potongan, dibekukan DB saat gaji final (boleh negatif). */
+  gaji_neto?: number | null
+  /** Finalisasi kedua: bonus (penjualan + reward + lembur) dikunci terpisah dari gaji. */
+  bonus_status?: 'draft' | 'final' | null
+  bonus_final_at?: string | null
+  /** Status cair per termin: gaji tgl 1, bonus tgl 3. */
+  gaji_payment_status?: string | null
+  bonus_payment_status?: string | null
+  gaji_paid_at?: string | null
+  bonus_paid_at?: string | null
   created_at?: string
   updated_at?: string
   outlet_staff?: {

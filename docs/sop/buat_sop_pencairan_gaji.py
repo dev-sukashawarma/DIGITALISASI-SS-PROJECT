@@ -50,6 +50,7 @@ def anotasi(nama, kotak, crop=None, catatan=()):
 
 pdfmetrics.registerFont(TTFont('Segoe', 'C:/Windows/Fonts/segoeui.ttf'))
 pdfmetrics.registerFont(TTFont('SegoeB', 'C:/Windows/Fonts/segoeuib.ttf'))
+pdfmetrics.registerFont(TTFont('SegoeSym', 'C:/Windows/Fonts/seguisym.ttf'))
 COKLAT = colors.HexColor('#5c1a0b'); OR = colors.HexColor('#ea580c')
 st = {
   'judul': ParagraphStyle('j', fontName='SegoeB', fontSize=24, leading=30, textColor=COKLAT),
@@ -89,11 +90,12 @@ hr2 = anotasi('hr2', [(1, 1849, 282, 74, 22), (2, 1653, 284, 43, 19, (120, 113, 
 hr3 = anotasi('hr3', [(1, 263, 279, 111, 33, BIRU), (2, 1357, 281, 206, 30, (22, 163, 74)),
                       (3, 1785, 882, 80, 72, (22, 163, 74))], crop=(220, 0, 2012, 1030))
 fin1 = anotasi('fin1', [
-    (1, 1799, 118, 172, 34, BIRU), (2, 229, 171, 865, 182), (3, 1150, 518, 300, 30, (22, 163, 74)),
-    (4, 243, 430, 1714, 27, MERAH), (5, 236, 518, 28, 400, (120, 113, 108)), (6, 1735, 392, 222, 24, BIRU),
-    (7, 1535, 1024, 218, 32), (8, 1763, 1011, 195, 41)], crop=(212, 60, 2012, 1092))
-fin2 = anotasi('fin2', [(1, 1107, 171, 865, 182), (2, 1355, 518, 95, 30, (22, 163, 74)),
-                        (3, 1747, 1011, 210, 41)], crop=(212, 60, 2012, 1092))
+    (1, 1766, 117, 202, 60, BIRU), (2, 269, 200, 1714, 150), (3, 290, 395, 480, 85),
+    (4, 1589, 395, 146, 50, BIRU), (5, 1743, 395, 219, 50), (6, 290, 495, 1672, 38, BIRU, 'putus'),
+    (7, 270, 579, 1712, 48, (120, 113, 108))], crop=(250, 60, 2012, 650))
+fin2 = anotasi('fin2', [(1, 270, 593, 1697, 48, (120, 113, 108)), (2, 286, 658, 1665, 38, BIRU),
+                        (3, 1074, 713, 390, 440, (22, 163, 74)), (4, 1729, 1190, 222, 48)],
+               crop=(250, 430, 2012, 1289))
 fin3 = anotasi('fin3', [(1, 229, 191, 340, 92), (2, 1108, 392, 424, 104, MERAH), (3, 255, 600, 1700, 50, BIRU)],
                crop=(212, 60, 2012, 1092))
 
@@ -113,27 +115,79 @@ E += [Paragraph('SOP Pencairan Gaji &amp; Bonus — Akhir Bulan', st['judul']),
 H = lambda t: Paragraph(t, st['bb'])
 P = lambda t: Paragraph(t, st['b'])
 jadwal = [[H('Waktu'), H('Siapa'), H('Langkah'), H('Halaman')],
-  [P('± 25–31'), P('HR'), P('Bereskan kasbon pending · Sync Gaji dari DB · input lembur/potongan manual · Sinkron Absensi &amp; Bonus'), P('HR › Payroll (hal. 2)')],
-  [P('31 malam / 1 pagi'), P('HR'), P('<b>Finalisasi Gaji (semua PT)</b> — setelah absensi tgl 31 masuk, agar denda telat hari terakhir ikut'), P('HR › Payroll (hal. 2–3)')],
-  [P('<b>Tgl 1</b>'), P('Finance'), P('Termin <b>Gaji</b>: cek tanpa rekening &amp; beda bank → upload payroll BCA → <b>Catat batch gaji</b> (langsung Dibayar, saldo berkurang) → transfer manual sisanya sebagai batch susulan'), P('Finance › Pencairan Gaji (hal. 5–6)')],
-  [P('Tgl 1–2'), P('HR'), P('<b>Sinkron Bonus &amp; Reward</b> (penjualan bulan lalu sudah tutup) → cek → <b>Finalisasi Bonus</b> paling lambat tgl 2'), P('HR › Payroll (hal. 4)')],
-  [P('<b>Tgl 3</b>'), P('Finance'), P('Termin <b>Bonus</b>: ulangi alur tgl 1, lalu cek mutasi rekening'), P('Finance › Pencairan Gaji &amp; Rekening (hal. 7–8)')],
-  [P('Setelah bonus final'), P('HR'), P('Kirim slip via WhatsApp (total di slip sudah lengkap)'), P('HR › Payroll')]]
-t = Table(jadwal, colWidths=[32 * mm, 22 * mm, 150 * mm, 65 * mm])
+  [P('± 25–30'), P('HR'), P('Bereskan kasbon pending · Sync Gaji dari DB · Sinkron Absensi &amp; Bonus · koreksi manual'), P('HR › Payroll (hal. 3)')],
+  [P('± 25–30'), P('Finance'), P('Pantau <b>Perkiraan · gaji masih draft di HR</b> di Pencairan Gaji → siapkan dana, ingatkan HR soal karyawan tanpa rekening'), P('Finance › Pencairan Gaji (hal. 6)')],
+  [P('<b>Hari kerja terakhir</b>'), P('HR'), P('<b>Finalisasi Gaji (semua PT)</b> → cek angka di jendela konfirmasi → <b>Ya, Kunci Gaji</b>'), P('HR › Payroll (hal. 3–4)')],
+  [P('Hari yang sama'), P('Finance'), P('Termin <b>Gaji</b>: <b>Export Excel</b> → buat jadwal payroll bank untuk tgl 1 sesuai total'), P('Finance › Pencairan Gaji (hal. 6–7)')],
+  [P('<b>Tgl 1</b>'), P('Bank'), P('Payroll gaji keluar otomatis (terjadwal)'), P('—')],
+  [P('Tgl 1–2 (hari kerja)'), P('HR'), P('<b>Sinkron Bonus &amp; Reward</b> → cek lembur → <b>Finalisasi Bonus</b>'), P('HR › Payroll (hal. 5)')],
+  [P('Setelah bank sukses'), P('Finance'), P('<b>Catat sudah ditransfer</b> termin Gaji, lalu termin Bonus setelah ditransfer (tgl 3)'), P('Finance › Pencairan Gaji &amp; Mutasi (hal. 6–8)')],
+  [P('Setelah bonus final'), P('HR'), P('Kirim slip via <b>Kirim Massal WhatsApp</b> (tidak terkirim otomatis)'), P('HR › Payroll')]]
+t = Table(jadwal, colWidths=[34 * mm, 20 * mm, 150 * mm, 65 * mm])
 t.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#fde7d4')),
   ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#e7e5e4')), ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-  ('BACKGROUND', (1, 3), (1, 3), colors.HexColor('#fff7ed')), ('BACKGROUND', (1, 5), (1, 5), colors.HexColor('#fff7ed')),
+  ('BACKGROUND', (1, 2), (1, 2), colors.HexColor('#fff7ed')), ('BACKGROUND', (1, 4), (1, 4), colors.HexColor('#fff7ed')),
+  ('BACKGROUND', (1, 7), (1, 7), colors.HexColor('#fff7ed')),
   ('TOPPADDING', (0, 0), (-1, -1), 4), ('BOTTOMPADDING', (0, 0), (-1, -1), 4)]))
-E += [Paragraph('Urutan per tanggal (contoh slip Desember → cair Januari)', st['h']), t, Spacer(1, 5 * mm),
+E += [Paragraph('Urutan per bulan (slip bulan M cair awal bulan M+1) · to-do lengkap di hal. 2', st['h']), t, Spacer(1, 5 * mm),
       Paragraph('Kalau ada yang salah', st['h']),
       P('• <b>Gaji salah, finance belum mencatat batch</b>: HR buka slip kembali ke draft, perbaiki, finalisasi lagi.'),
       P('• <b>Batch sudah dicatat tapi salah / payroll bank gagal</b>: finance klik <b>Batalkan batch (salah catat)</b> di daftar batch, isi alasan. Saldo dikembalikan, slip kembali "siap dicatat", HR bisa memperbaiki.'),
       P('• <b>Sudah dibayar dan benar terkirim</b>: slip tidak diubah; koreksi masuk periode berikutnya.'),
       P('• <b>Slip PT lain (AKBAR / BARMEN)</b> dibayar di luar rekening SS — tampil abu-abu "PT lain", tidak ikut batch.'),
+      P('• <b>Akhir bulan jatuh Sabtu/Minggu</b>: HR finalisasi gaji hari <b>Jumat</b>, JANGAN pakai "Gaji + Bonus sekaligus"; bonus disinkron &amp; dikunci di hari kerja berikutnya. Denda telat Sabtu–Minggu terakhir tidak terhitung.'),
+      P('• <b>Tanggal cair jatuh hari libur</b>: gaji aman bila dijadwalkan di payroll bank; tanggal bonus ditetapkan owner (Desember 2026: bonus mundur ke Senin 4 Jan 2027).'),
       Spacer(1, 4 * mm),
       Paragraph('Tangkapan layar diambil dari tampilan asli app (data November–Desember 2026, akun developer). '
                 'Kotak bernomor = langkah; biru = info; merah = peringatan; hijau = tanda sudah final.', st['kecil']),
       PageBreak()]
+
+# ---------- to-do list ----------
+CB = '<font name="SegoeSym" size="11">\u2610</font>'
+def todo(judul, warna, baris):
+    rows = [[Paragraph('<b>Kapan</b>', st['bb']), Paragraph('', st['b']), Paragraph('<b>Tugas</b>', st['bb'])]]
+    for kapan, tugas in baris:
+        for i, tg in enumerate(tugas):
+            rows.append([Paragraph(kapan if i == 0 else '', st['bb']), Paragraph(CB, st['b']), Paragraph(tg, st['b'])])
+    t = Table(rows, colWidths=[46 * mm, 8 * mm, 215 * mm], repeatRows=1)
+    sty = [('BACKGROUND', (0, 0), (-1, 0), warna), ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+           ('LINEBELOW', (0, 0), (-1, -1), 0.3, colors.HexColor('#e7e5e4')),
+           ('TOPPADDING', (0, 0), (-1, -1), 2.5), ('BOTTOMPADDING', (0, 0), (-1, -1), 2.5)]
+    t.setStyle(TableStyle(sty))
+    return [Paragraph(judul, st['h']), t]
+
+E += todo('To-do HR — periode Desember 2026', colors.HexColor('#fde7d4'), [
+  ('Sebelum Kamis 31 Des', [
+    'Buka <b>Kompensasi › Payroll &amp; Slip Gaji</b>, pilih periode <b>Desember 2026</b>; bila slip belum ada klik <b>Generate Slip</b>.',
+    'Klik <b>Sync Gaji dari DB</b> (gapok, tunjangan, staf baru).',
+    'Selesaikan pengajuan kasbon pending di Modul Kasbon.',
+    'Lengkapi <b>nama bank &amp; no. rekening</b> karyawan yang belum punya (lihat peringatan di halaman finance).']),
+  ('Kamis 31 Des (pagi)', [
+    'Klik <b>Sinkron Absensi &amp; Bonus</b> (denda telat, bonus penjualan, reward).',
+    'Koreksi manual lewat <b>Edit</b> bila ada — SESUDAH sinkron, supaya tidak tertimpa.',
+    '<b>Finalisasi Gaji (semua PT)</b> → cek <b>Termin gaji · cair tgl 1</b> di jendela konfirmasi → <b>Ya, Kunci Gaji</b>. Jangan pakai "Gaji + Bonus sekaligus".',
+    'Kabari finance: gaji sudah final.']),
+  ('Senin 4 Jan 2027 (pagi)', [
+    'Klik <b>Sinkron Bonus &amp; Reward</b> (penjualan s/d 31 Des masuk).',
+    'Cek lembur &amp; bonus, perbaiki lewat <b>Edit Bonus</b> bila perlu.',
+    '<b>Finalisasi Bonus</b> → cek <b>Termin bonus</b> &amp; jumlah slip yang dilewati → <b>Ya, Kunci Bonus</b>.',
+    'Kabari finance: bonus sudah final. Kirim slip lewat <b>Kirim Massal WhatsApp</b>.']),
+])
+E += [Spacer(1, 3 * mm)]
+E += todo('To-do Finance — periode Desember 2026', colors.HexColor('#dbeafe'), [
+  ('Sepekan sebelumnya', [
+    'Buka <b>Pencairan Gaji</b> periode Desember: pantau kotak <b>Perkiraan · gaji masih draft di HR</b>, siapkan dana di Rekening Utama.',
+    'Ingatkan HR bila ada karyawan <b>belum punya rekening</b>.']),
+  ('Kamis 31 Des (setelah HR final)', [
+    'Termin <b>Gaji</b>: cek total &amp; total per bank, klik <b>Export Excel</b> (sheet Transfer = daftar upload bank).',
+    'Buat <b>jadwal payroll bank</b> untuk cair 1 Jan sesuai total di layar.']),
+  ('Senin 4 Jan 2027', [
+    'Pastikan payroll gaji 1 Jan sukses → periode <b>Desember 2026</b> (terbuka otomatis = bulan lalu), termin Gaji → <b>Catat sudah ditransfer</b>.',
+    'Setelah HR finalisasi bonus: termin <b>Bonus</b> → Export Excel → transfer → setelah sukses <b>Catat sudah ditransfer</b>.',
+    'Cek <b>Rekening &amp; Mutasi</b>: 2 transaksi keluar dari Rekening Utama (gaji &amp; bonus).',
+    'Karyawan tanpa rekening yang dibayar manual: catat sebagai batch kedua. Salah catat → <b>Batalkan batch (salah catat)</b>.']),
+])
+E += [Spacer(1, 2 * mm), Paragraph('Tanggal transaksi di Mutasi = saat tombol Catat ditekan. Catat di hari transfer bank sukses.', st['kecil']), PageBreak()]
 
 E += halaman('HR · Langkah 1–2: siapkan slip, lalu Finalisasi Gaji',
   'App HR › Kompensasi › <b>Payroll &amp; Slip Gaji</b>. Pilih periode (bulan slip). Semua slip masih <b>Draft</b>.',
@@ -141,51 +195,43 @@ E += halaman('HR · Langkah 1–2: siapkan slip, lalu Finalisasi Gaji',
   (1, '<b>Guard kasbon.</b> Bila banner ini muncul, setujui/tolak dulu pengajuan kasbon di Modul Kasbon — finalisasi gaji tertahan selama masih ada kasbon pending.'),
   (2, '<b>Sync Gaji dari DB</b> — ambil gapok &amp; tunjangan terbaru, tambahkan staf baru.'),
   (3, '<b>Sinkron Absensi &amp; Bonus</b> — hitung denda telat. Ulangi setelah absensi hari terakhir masuk.'),
-  (4, '<b>Finalisasi Gaji (semua PT)</b> — 31 malam / 1 pagi. Komponen gaji &amp; potongan terkunci; potongan kasbon tercatat ke Modul Kasbon. Bonus <u>belum</u> terkunci.'),
+  (4, '<b>Finalisasi Gaji (semua PT)</b> — hari kerja terakhir. Muncul jendela konfirmasi berisi <b>Termin gaji · cair tgl 1</b> (yang akan ditransfer finance), termin bonus (belum dikunci) dan potongan kasbon → <b>Ya, Kunci Gaji</b>. Bonus <u>belum</u> terkunci.'),
   (5, '<b>Sinkron Bonus &amp; Reward</b> — dipakai lagi tgl 1–2 sebelum Finalisasi Bonus.'),
   ('i', 'Bila data bonus sudah lengkap bersamaan dengan gaji, tombol <b>Gaji + Bonus sekaligus</b> mengunci keduanya dalam satu klik (alur kasbon &amp; konfirmasi sama).')])
 
 E += halaman('HR · Finalisasi per orang (opsional)',
   'Di tabel slip, tiap baris punya tombol aksi. Dipakai bila hanya sebagian slip yang siap.',
   hr2, [
-  (1, '<b>Final Gaji</b> — kunci gaji satu karyawan (cair tgl 1).'),
+  (1, '<b>Final Gaji</b> — kunci gaji satu karyawan. Jendela konfirmasi menampilkan nama, nominal gaji tgl 1 &amp; bonus tgl 3; tombol <b>Final Bonus</b> sama.'),
   (2, 'Status slip. <b>Draft</b> → setelah gaji final menjadi <b>Gaji Final · Bonus Draft</b>, lalu muncul tombol <b>Final Bonus</b> di baris yang sama.')])
 
-E += halaman('HR · Langkah 4: Finalisasi Bonus (tgl 1–2) — contoh periode sudah tuntas',
+E += halaman('HR · Finalisasi Bonus (hari kerja setelah tgl 1) — contoh periode sudah tuntas',
   'Setelah gaji final, deretan tombol atas menampilkan tombol biru <b>Finalisasi Bonus (n)</b> selama masih ada bonus draft. '
   'Contoh di bawah: periode November yang gaji &amp; bonusnya sudah final semua.',
   hr3, [
   (1, 'Periode slip.'),
-  (2, 'Penanda periode tuntas: <b>Gaji &amp; Bonus Terfinalisasi (93 slip)</b>. Sebelum itu, di posisi ini ada <b>Sinkron Bonus &amp; Reward</b> dan <b>Finalisasi Bonus (n)</b>.'),
+  (2, 'Penanda periode tuntas: <b>Gaji &amp; Bonus Terfinalisasi (93 slip)</b>. Sebelum itu, di posisi ini ada <b>Sinkron Bonus &amp; Reward</b> dan <b>Finalisasi Bonus (n)</b> — klik → jendela konfirmasi (total bonus tgl 3, slip yang dilewati karena gaji belum final) → <b>Ya, Kunci Bonus</b>.'),
   (3, 'Status per slip: <b>Gaji Final</b>, <b>Bonus Final</b>, dan status cair (Belum cair / Gaji dibayar · Bonus belum / Dibayar).')])
 
-E += halaman('Finance · Tgl 1: catat termin Gaji',
-  'App Finance › Pembayaran &amp; Biaya › <b>Pencairan Gaji</b>. Upload file payroll di internet banking dulu, baru catat di sini.',
+E += halaman('Finance · Pencairan Gaji: berapa yang harus ditransfer',
+  'App Finance › Pembayaran &amp; Biaya › <b>Pencairan Gaji</b>. Contoh periode Desember 2026 saat gaji masih draft di HR.',
   fin1, [
-  (1, '<b>Periode slip</b> — bulan slip (slip November cair 1 Desember). Default: bulan lalu.'),
-  (2, '<b>Kartu Termin Gaji</b> (klik untuk memilih termin): total, jadwal cair, dan progres siap / dibayar.'),
-  (3, '<b>Final HR</b> — tanda gaji/bonus slip itu sudah dikunci HR. "Draft HR" = belum bisa dicatat.'),
-  (4, 'Karyawan <b>tanpa rekening</b> otomatis tidak ikut batch — minta HR melengkapi Data Karyawan, lalu catat sebagai batch susulan.'),
-  (5, 'Centang = ikut batch. Klik baris untuk mengeluarkan/memasukkan. Untuk admin finance juga tampil chip bank (BCA / BSI / SeaBank) + tombol "Kecualikan selain BCA".'),
-  (6, 'Filter status &amp; pencarian (nama, jabatan, bank, no. rekening).'),
-  (7, '<b>Sumber dana</b> — selalu <b>Rekening Utama</b> (bank), terpilih otomatis dan tidak bisa diganti. Saldo tercatat <b>boleh minus</b>: sistem hanya memberi peringatan, batch tetap bisa dicatat.'),
-  (8, '<b>Catat batch gaji · N orang</b> → jendela konfirmasi (total, penerima per bank, saldo sebelum → sesudah). Hanya owner / admin / admin finance.')], tinggi=112)
+  (1, '<b>Periode slip</b> — bulan slip; terbuka otomatis bulan lalu (Januari → Desember).'),
+  (2, '<b>Kartu Termin Gaji / Bonus</b> — klik untuk memilih termin; total, jadwal cair, progres dibayar &amp; tanda finalisasi HR.'),
+  (3, '<b>Yang harus ditransfer</b> — total termin terpilih untuk slip yang sudah final HR, jumlah orang, dan total per bank. Kotak kuning <b>Tidak ikut</b> = karyawan tanpa rekening / dikecualikan.'),
+  (4, '<b>Export Excel</b> — sheet <b>Transfer</b> (nama, bank, rekening, nominal, total per bank → untuk payroll bank) &amp; <b>Rincian Gaji</b> (gapok, tunjangan, potongan, bonus, nominal per termin, status).'),
+  (5, '<b>Catat sudah ditransfer</b> — setelah payroll bank sukses → konfirmasi (total, penerima per bank, saldo Rekening Utama sebelum → sesudah; boleh minus) → batch langsung <b>Dibayar</b>. Hanya owner / admin / admin finance.'),
+  (6, '<b>Perkiraan · gaji masih draft di HR</b> — untuk menyiapkan dana sebelum HR finalisasi; tidak masuk total &amp; tidak bisa dicatat.'),
+  (7, '<b>Rincian per karyawan</b> (dilipat) — buka bila perlu mencari orang atau mengeluarkan seseorang dari batch.')], tinggi=100)
 
-E += [Paragraph('Finance · Setelah klik Catat batch', st['h']),
-  P('1. Jendela konfirmasi menampilkan total batch, jumlah penerima per bank, yang tidak ikut, rekening sumber, dan saldo sebelum → sesudah. Isi catatan (mis. referensi upload payroll bank) lalu klik <b>Catat Rp …</b>.'),
-  P('2. Batch langsung berstatus <b>Dibayar</b>: saldo rekening berkurang, slip di batch itu berstatus dibayar untuk termin tersebut. Tidak ada approval kedua — karena itu catat <b>hanya setelah</b> payroll bank sukses terkirim.'),
-  P('3. Batch muncul di kotak <b>Batch tercatat</b> di atas tabel. Karyawan beda bank / tanpa rekening yang ditransfer manual dicatat sebagai batch kedua (centang hanya mereka).'),
-  P('4. <b>Salah catat atau payroll bank gagal?</b> Klik <b>Batalkan batch (salah catat)</b> pada kartu batch, isi alasan → transaksi kas dibatalkan, saldo dikembalikan, slip kembali "siap dicatat".'),
-  Spacer(1, 4 * mm),
-  Paragraph('Catatan: jendela konfirmasi dan tombol Batalkan hanya tampil untuk akun owner / admin / admin finance, jadi tidak ikut tertangkap pada screenshot akun developer.', st['kecil']),
-  PageBreak()]
-
-E += halaman('Finance · Tgl 3: catat termin Bonus',
-  'Klik kartu <b>Termin Bonus</b>. Alurnya sama dengan termin gaji. Termin bonus hanya bisa dicatat untuk slip yang bonusnya sudah <b>Final HR</b>.',
+E += halaman('Finance · Rincian per karyawan (dibuka)',
+  'Contoh periode November 2026 (sudah dibayar). Klik baris untuk mengeluarkan/memasukkan karyawan ke batch.',
   fin2, [
-  (1, '<b>Kartu Termin Bonus</b> terpilih (bingkai oranye). Isi termin: bonus penjualan + reward + lembur; bila potongan melebihi gaji, sisanya sudah dipotong dari bonus.'),
-  (2, 'Kolom aktif kini <b>Bonus · tgl 3</b>, dengan tanda Final HR per slip. Bonus yang masih draft tampil "Bonus belum final" dan tidak bisa dicentang.'),
-  (3, '<b>Catat batch bonus · N orang</b> → konfirmasi → langsung Dibayar.')])
+  (1, 'Klik judul untuk membuka/menutup rincian.'),
+  (2, 'Cari nama, jabatan, bank, no. rekening · filter status (Siap dicatat, Bonus belum final, Dibayar, PT lain).'),
+  (3, 'Nominal <b>Gaji · tgl 1</b> &amp; <b>Bonus · tgl 3</b> per orang dengan tanda <b>Final HR</b> / <b>Draft HR</b>.'),
+  (4, 'Saat rincian dibuka, bar bawah menampilkan ringkasan batch &amp; tombol catat yang sama.'),
+  ('i', 'Salah catat atau payroll bank gagal? Kartu batch di atas tabel punya tombol <b>Batalkan batch (salah catat)</b> — alasan wajib; saldo dikembalikan, slip kembali "siap dicatat".')], tinggi=100)
 
 E += halaman('Finance · Cek mutasi rekening',
   'App Finance › Kas &amp; Treasury › <b>Rekening &amp; Mutasi</b>. Setiap batch gaji/bonus tampil sebagai satu baris keluar (kategori "Gaji 11/2026" / "Bonus 11/2026") — cocokkan dengan mutasi rekening koran.',

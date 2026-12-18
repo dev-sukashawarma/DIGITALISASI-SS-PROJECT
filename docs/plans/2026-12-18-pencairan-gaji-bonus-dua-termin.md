@@ -1,6 +1,6 @@
 # Plan: Pencairan Gaji & Bonus Dua Termin (DB + HR + finance)
 
-Tanggal: 2026-12-18 · Status: kode selesai di branch `feat/payroll-dua-termin`; migration BELUM di-apply
+Tanggal: 2026-12-18 · Status: kode di branch `feat/payroll-dua-termin`; migration APPLIED 18 Des 2026, verifikasi LULUS
 
 ## Keputusan owner (18 Des 2026)
 
@@ -49,7 +49,7 @@ Kalau D > G, sisanya otomatis memotong bonus. `nominal_gaji` tidak berubah saat 
 - [x] RPC `cairkan_payroll`, `finalisasi_bonus_payroll` (ubah bonus = UPDATE biasa, dijaga trigger — RPC `ubah_bonus_slip` tidak diperlukan)
 - [x] Trigger sinkron batch + turunan `payment_status` + penjaga edit slip final
 - [x] `disburse_payroll` dimatikan (RAISE) — semua periode lewat `cairkan_payroll`
-- [ ] Verifikasi SQL ditulis (`supabase/verifikasi/payroll_dua_termin/t1_termin.sql`) — BELUM dijalankan (konektor Supabase belum login)
+- [x] Verifikasi SQL `supabase/verifikasi/payroll_dua_termin/t1_termin.sql` — LULUS 18 Des 2026 (rollback bersih)
 
 ### HR (`apps/HR`)
 - [x] Tombol **Finalisasi Gaji** dan **Finalisasi Bonus** (massal + per slip)

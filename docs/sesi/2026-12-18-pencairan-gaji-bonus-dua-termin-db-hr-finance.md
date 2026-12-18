@@ -11,7 +11,7 @@ Rencana & checklist: [docs/plans/2026-12-18-pencairan-gaji-bonus-dua-termin.md](
 - Sebagian karyawan beda bank → finance boleh mencairkan sebagian slip (centang) sebagai batch susulan.
 
 ## Yang dikerjakan
-- **DB** `20261218120000_payroll_dua_termin.sql` (**BELUM di-apply**):
+- **DB** `20261218120000_payroll_dua_termin.sql` (**APPLIED 18 Des 2026** via `supabase db query --linked -f`, distempel manual ke `schema_migrations`):
   - kolom `gaji_neto` (dibekukan saat gaji final), `bonus_status`, status/tanggal/batch per termin;
   - tabel `payroll_pencairan` (1 batch = 1 debit payroll bank = 1 `cash_transaction`, `source_type='payroll'`, `source_id` = id batch);
   - trigger `trg_payroll_records_zz_dua_termin`: kunci komponen gaji saat final, kunci bonus saat bonus final, `total_salary = greatest(0, gaji_neto + bonus)`, `payment_status` jadi turunan dua termin;
@@ -20,11 +20,12 @@ Rencana & checklist: [docs/plans/2026-12-18-pencairan-gaji-bonus-dua-termin.md](
 - **HR** Payroll: "Finalisasi Gaji (semua PT)", "Finalisasi Bonus", "Edit Bonus" pada slip bergaji final, badge dua termin; impor massal menulis status huruf kecil.
 
 ## Belum / perlu tindakan
-- [ ] Apply migration (periksa dulu `schema_migrations`; jangan `db push` polos).
-- [ ] Jalankan `supabase/verifikasi/payroll_dua_termin/t1_termin.sql` → harus `LULUS`.
+- [x] Apply migration — objek diverifikasi di katalog; backfill: 0 slip final dengan total ≠ rumus.
+- [x] `supabase/verifikasi/payroll_dua_termin/t1_termin.sql` → `LULUS` (9 skenario), tanpa sisa data uji.
 - [ ] Smoke test: slip Desember 2026 → finalisasi gaji → cairkan gaji 1 Jan → finalisasi bonus → cairkan bonus 3 Jan.
 
 ## Gotcha
+- Sampai branch di-merge, halaman Pencairan Gaji versi LAMA di produksi memanggil `disburse_payroll` yang kini menolak — pencairan gaji harus menunggu merge.
 - `nominal_gaji` tidak berubah saat bonus diedit (bergantung `gaji_neto` saja), jadi bonus aman diubah setelah gaji cair.
 - Antara finalisasi gaji dan finalisasi bonus, `total_salary` (dan angka gaji di laporan) masih bisa berubah karena bonusnya.
 - Rumus termin ada di DB (`cairkan_payroll`) + `terminPayroll.ts` finance & HR (dijaga `terminPayroll.parity.test.ts`).

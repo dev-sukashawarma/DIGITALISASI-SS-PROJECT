@@ -2,12 +2,15 @@
 -- Hasil yang diharapkan: 'LULUS: ...'. Memakai periode 1/2099 supaya tidak bersinggungan data nyata.
 DO $$
 DECLARE
-  v_staf uuid; v_fin uuid; v_lok uuid; v_gagal text := '';
+  v_staf uuid[]; v_fin uuid; v_lok uuid; v_gagal text := '';
   v_a uuid; v_b uuid; v_c uuid;
   r record; h jsonb; v_tx uuid;
 BEGIN
-  SELECT s.id INTO v_staf FROM outlet_staff s
-   WHERE s.status = 'active' AND coalesce(s.entitas_id, entitas_spb_id()) = entitas_spb_id() LIMIT 1;
+  -- Tiga karyawan SPB berbeda (unik per staf+periode).
+  SELECT array_agg(id) INTO v_staf FROM (
+    SELECT s.id FROM outlet_staff s
+     WHERE s.status = 'active' AND coalesce(s.entitas_id, entitas_spb_id()) = entitas_spb_id()
+     ORDER BY s.id LIMIT 3) x;
   SELECT id INTO v_fin FROM outlet_staff WHERE role = 'admin_finance' AND status = 'active' LIMIT 1;
   SELECT id INTO v_lok FROM cash_location WHERE is_active AND grup = 'utama' AND kind = 'bank' LIMIT 1;
 
@@ -17,13 +20,13 @@ BEGIN
   --   c: G 2.000.000, D 0, B 0              → gaji 2.000.000, bonus 0
   INSERT INTO payroll_records (staff_id, period_month, period_year, basic_salary, allowance_position,
     allowance_presence, bonus, deductions, total_salary, status)
-  VALUES (v_staf, 1, 2099, 3000000, 0, 0, 500000, 200000, 3300000, 'draft') RETURNING id INTO v_a;
+  VALUES (v_staf[1], 1, 2099, 3000000, 0, 0, 500000, 200000, 3300000, 'draft') RETURNING id INTO v_a;
   INSERT INTO payroll_records (staff_id, period_month, period_year, basic_salary, allowance_position,
     allowance_presence, bonus, deductions, total_salary, status)
-  VALUES (v_staf, 1, 2099, 1000000, 0, 0, 500000, 1300000, 200000, 'draft') RETURNING id INTO v_b;
+  VALUES (v_staf[2], 1, 2099, 1000000, 0, 0, 500000, 1300000, 200000, 'draft') RETURNING id INTO v_b;
   INSERT INTO payroll_records (staff_id, period_month, period_year, basic_salary, allowance_position,
     allowance_presence, bonus, deductions, total_salary, status)
-  VALUES (v_staf, 1, 2099, 2000000, 0, 0, 0, 0, 2000000, 'draft') RETURNING id INTO v_c;
+  VALUES (v_staf[3], 1, 2099, 2000000, 0, 0, 0, 0, 2000000, 'draft') RETURNING id INTO v_c;
 
   -- Finalisasi gaji (seperti finalisasi_slip_payroll) → gaji_neto dibekukan.
   UPDATE payroll_records SET status = 'finalized' WHERE id IN (v_a, v_b, v_c);

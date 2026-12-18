@@ -46,6 +46,7 @@ Web manager (`processVoidOrder`) sudah menulis `[Diubah AM: Belum dimasak]`; RPC
 | Pesanan | Tindakan |
 |---|---|
 | Empang #39 (15 Des), Kalisari #8 (17 Des) | Waste dicatat (12 & 13 bahan, ±Rp34.460 & ±Rp13.848), `created_at` = jam void → **terserap opname** (25 baris ledger qty 0, stok tidak bergerak). `cancellation_requests.is_already_made = true`; alasan diberi `[Koreksi 18 Des 2026: …]` |
+| Cicurug #12, #29 (10 Des), #41 (15 Des) | Dikonfirmasi AM Abu Bakar: makanan sudah jadi, batal karena tidak dapat driver. Waste dicatat dengan cara yang sama (3 × 12 bahan, ±Rp17.230 / ±Rp11.334 / ±Rp47.603), 36 baris ledger qty 0 |
 | Cibinong #23 (30 Nov), Cileungsi #69 (29 Nov) | Hanya catatan "salah input, bukan waste" di alasan pesanan |
 | Sentul #16/#17 (28 Nov), Dramaga #86 (29 Nov) | Waste sah, tidak diubah |
 
@@ -64,8 +65,7 @@ sisanya salah input/ganti menu/audit.
 - `orders.cancellation_status` hanya `none|pending_approval|approved|rejected`.
 
 ## Belum / sisa
-- **Menunggu jawaban AM (Abu Bakar):** Cicurug #12, #29 (10 Des) dan #41 (15 Des) beralasan "tidak dapat driver"
-  tanpa waste. Bila makanan sudah jadi → catat waste dengan cara di atas. Juga Kalisari #26 ("dibatalin") dan
-  Karawaci #38 ("Tolong bang").
+- **Masih perlu ditanyakan ke AM:** Kalisari #26 (14 Des, "dibatalin") dan Karawaci #38 (6 Des, "Tolong bang").
+  Bila makanan sudah jadi → catat waste dengan cara di atas.
 - Dialog persetujuan superapp belum menampilkan sebab baru; sebab terbaca dari tag di alasan.
 - Empang #79 berwaste "ga dapat driver" tetapi channel pesanan kosong (tercatat offline).

@@ -7,9 +7,9 @@ tangan — jalankan ulang `python scripts/changelog/bangkitkan_changelog.py`.
 Konteks & keputusan di balik perubahan besar ada di [docs/sesi/](docs/sesi/README.md),
 desain di `docs/superpowers/specs/`, keputusan arsitektur di `docs/adr/`.
 
-Total 4369 perubahan.
+Total 4371 perubahan.
 
-## Desember 2026 (194)
+## Desember 2026 (196)
 
 ### admin-dashboard
 
@@ -83,6 +83,7 @@ Total 4369 perubahan.
 
 ### db
 
+- 18 · **Perbaikan** — process_void_request mencatat "[Diubah AM: ...]" saat penyetuju mengubah pilihan kasir (`9b0a05513`)
 - 16 · **Perbaikan** — finalisasi slip payroll & bayar cicilan kasbon atomik (`6217b4c4c`)
 - 16 · **Perbaikan** — kunci peran target di fungsi edge akun & tabel shift_roster (`14495919a`)
 - 15 · **Baru** — HPP mitra = HPP pusat mulai 1 Des 2026 (`010332206`)
@@ -107,6 +108,7 @@ Total 4369 perubahan.
 
 ### stok
 
+- 18 · **Perbaikan** — jumlah waste terserap opname tampil, nama outlet di catatan mutasi, kolom Inbound/Outbound sejajar (`392049890`)
 - 17 · **Perbaikan** — Inbound/Outbound hanya perpindahan antar lokasi (SJ & mutasi), void keluar (`f4aed3d03`)
 - 16 · **Perbaikan** — atasi timeout/503/CORS inbound_outbound_feed lewat optimasi view dan RPC ringkasan (`b94b95b38`)
 - 16 · **Perbaikan** — atasi timeout/503/CORS inbound_outbound_feed lewat optimasi view dan RPC ringkasan (`8bf49ba7a`)

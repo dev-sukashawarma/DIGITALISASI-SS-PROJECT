@@ -28,9 +28,13 @@ describe('grupKas', () => {
     expect(lokasiGrup(LOKASI, 'petty_cash', 'cash').map((l) => l.id)).toEqual(['pt'])
     expect(lokasiGrup(LOKASI, 'bahan_baku').map((l) => l.id)).toEqual(['bb', 'bt'])
   })
-  it('setoran transfer ke Utama, tunai ke Bahan Baku Tunai', () => {
+  it('setoran transfer ke Utama; tunai ke rekening pusat aktif mana pun, sisi tunai dulu', () => {
     expect(lokasiTujuanSetoran(LOKASI, 'bank').map((l) => l.id)).toEqual(['ut'])
-    expect(lokasiTujuanSetoran(LOKASI, 'cash').map((l) => l.id)).toEqual(['bt'])
+    expect(lokasiTujuanSetoran(LOKASI, 'cash').map((l) => l.id)).toEqual(['bt', 'pt', 'ut', 'bb', 'pb'])
+  })
+  it('setoran tunai tanpa rekening tunai aktif tetap punya pilihan', () => {
+    const tanpaTunaiBb = LOKASI.map((l) => (l.id === 'bt' ? { ...l, is_active: false } : l))
+    expect(lokasiTujuanSetoran(tanpaTunaiBb, 'cash').map((l) => l.id)).toEqual(['pt', 'ut', 'bb', 'pb'])
   })
   it('ringkasGrup abaikan nonaktif & tanpa grup', () => {
     expect(ringkasGrup(LOKASI)).toEqual({

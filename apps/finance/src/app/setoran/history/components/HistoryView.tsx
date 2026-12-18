@@ -10,6 +10,7 @@ import { useCashOverview } from '@/hooks/useCashData'
 import { useCashDepositHistory, useShiftDepositHistory, useOutlets, useUpdateCashDepositMethod, useDeleteCashDeposit } from '@/hooks/useCashDeposit'
 import { rupiah, tanggalWaktu } from '@/lib/format'
 import type { CashTransaction } from '@/lib/types'
+import { lokasiTujuanSetoran } from '@/lib/kas/grupKas'
 
 type TabType = 'shift_pos' | 'kas_pusat'
 type DepositMethod = 'transfer' | 'langsung'
@@ -31,9 +32,8 @@ export function HistoryView() {
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const editTargetKind = editMethod === 'transfer' ? 'bank' : 'cash'
-  const editDestinationOptions = locations.filter(
-    (l) => l.scope === 'pusat' && l.is_active !== false && l.kind === editTargetKind
-  )
+  // Sama dengan form Setoran: transfer → Rekening Utama; langsung → rekening pusat aktif mana pun.
+  const editDestinationOptions = lokasiTujuanSetoran(locations, editTargetKind)
 
   const openActionModal = (tx: CashTransaction) => {
     const initialMethod: DepositMethod = tx.cash_location?.kind === 'bank' ? 'transfer' : 'langsung'
@@ -52,7 +52,7 @@ export function HistoryView() {
   const handleSelectEditMethod = (method: DepositMethod) => {
     setEditMethod(method)
     const kind = method === 'transfer' ? 'bank' : 'cash'
-    const opts = locations.filter((l) => l.scope === 'pusat' && l.is_active !== false && l.kind === kind)
+    const opts = lokasiTujuanSetoran(locations, kind)
     if (editingTx && editingTx.cash_location?.kind === kind) {
       setEditLocation(editingTx.cash_location_id)
     } else {
@@ -715,7 +715,7 @@ export function HistoryView() {
                 </div>
 
                 <label className="text-xs font-semibold text-suka-gray-600 block">
-                  {editMethod === 'transfer' ? 'Rekening Bank Tujuan' : 'Kas Fisik Penerima'}
+                  {editMethod === 'transfer' ? 'Rekening Bank Tujuan' : 'Rekening Penerima'}
                   <select
                     value={editLocation}
                     onChange={(e) => setEditLocation(e.target.value)}

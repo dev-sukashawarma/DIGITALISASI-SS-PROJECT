@@ -29,9 +29,17 @@ export function lokasiGrup<T extends LokasiMin>(locs: T[], grup: GrupKas, kind?:
   return locs.filter((l) => l.is_active !== false && l.grup === grup && (!kind || l.kind === kind))
 }
 
-/** Tujuan setoran outlet: transfer → Rekening Utama (bank), tunai → Rekening Bahan Baku (cash). Sama dengan DB. */
+/**
+ * Tujuan setoran outlet: transfer → Rekening Utama (bank); tunai (Setor Langsung) → rekening pusat aktif
+ * MANA PUN, sisi tunai lebih dulu (18 Des 2026 — Rekening Bahan Baku Tunai dinonaktifkan 17 Des).
+ * DB: `kas_tujuan_setoran_ok` menerima semua rekening pusat aktif.
+ */
 export function lokasiTujuanSetoran<T extends LokasiMin>(locs: T[], kind: CashKind): T[] {
-  return lokasiGrup(locs, kind === 'bank' ? 'utama' : 'bahan_baku', kind)
+  if (kind === 'bank') return lokasiGrup(locs, 'utama', 'bank')
+  const urut = (l: T) => (l.kind === 'cash' ? 0 : 10) + URUTAN_GRUP.indexOf(l.grup as GrupKas)
+  return locs
+    .filter((l) => l.is_active !== false && !!l.grup && URUTAN_GRUP.includes(l.grup as GrupKas))
+    .sort((a, b) => urut(a) - urut(b))
 }
 
 export function ringkasGrup(locs: LocationWithBalance[]): Record<GrupKas, RingkasanGrup> {

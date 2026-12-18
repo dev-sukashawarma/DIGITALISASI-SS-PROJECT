@@ -64,7 +64,7 @@ export function SetoranView({
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   // Setoran hanya boleh masuk ke rekening/kas PUSAT (bukan kas kecil outlet);
-  // record_cash_deposit menolak lokasi lain. Transfer -> bank pusat, langsung -> kas pusat.
+  // record_cash_deposit menolak lokasi lain. Transfer -> Rekening Utama, langsung -> rekening pusat aktif mana pun.
   const targetKind = depositMethod === 'transfer' ? 'bank' : 'cash'
   const destinationOptions = lokasiTujuanSetoran(locations, targetKind)
 
@@ -282,7 +282,7 @@ export function SetoranView({
               </label>
 
               <label className="text-sm font-semibold text-suka-gray-600">
-                {depositMethod === 'transfer' ? 'Rekening Bank Tujuan' : 'Kas Fisik Penerima'}
+                {depositMethod === 'transfer' ? 'Rekening Bank Tujuan' : 'Rekening Penerima'}
                 <select 
                   value={location} 
                   onChange={(e) => setLocation(e.target.value)}
@@ -558,7 +558,7 @@ export function SetoranView({
                 </div>
 
                 <label className="text-xs font-semibold text-suka-gray-600 block">
-                  {editMethod === 'transfer' ? 'Rekening Bank Tujuan' : 'Kas Fisik Penerima'}
+                  {editMethod === 'transfer' ? 'Rekening Bank Tujuan' : 'Rekening Penerima'}
                   <select
                     value={editLocation}
                     onChange={(e) => setEditLocation(e.target.value)}

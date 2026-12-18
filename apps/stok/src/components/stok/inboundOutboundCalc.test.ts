@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   getDistribusiFactorForBahan,
   getDistribusiCalculation,
+  catatanDenganNamaOutlet,
 } from './InboundOutboundList';
 import { InboundOutbound } from '@/types/stok';
 
@@ -606,3 +607,24 @@ describe('InboundOutbound Pricing & Satuan Kirim (Opsi A)', () => {
     });
   });
 });
+
+describe('catatanDenganNamaOutlet', () => {
+  const UUID = '550e8400-e29b-41d4-a716-446655440001';
+
+  it('mengganti UUID outlet di catatan mutasi dengan nama outlet', () => {
+    expect(
+      catatanDenganNamaOutlet({ catatan: `Transfer keluar ke outlet ${UUID}`, tujuan_outlet_nama: 'SUKA SHAWARMA EMPANG' }),
+    ).toBe('Transfer keluar ke outlet SUKA SHAWARMA EMPANG');
+  });
+
+  it('tanpa nama outlet: catatan dibiarkan apa adanya', () => {
+    const catatan = `Transfer keluar ke outlet ${UUID}`;
+    expect(catatanDenganNamaOutlet({ catatan, tujuan_outlet_nama: null })).toBe(catatan);
+  });
+
+  it('catatan tanpa UUID tidak berubah; catatan kosong -> null', () => {
+    expect(catatanDenganNamaOutlet({ catatan: 'Koreksi manual', tujuan_outlet_nama: 'X' })).toBe('Koreksi manual');
+    expect(catatanDenganNamaOutlet({ catatan: null, tujuan_outlet_nama: 'X' })).toBeNull();
+  });
+});
+

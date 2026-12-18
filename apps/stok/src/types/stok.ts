@@ -84,6 +84,11 @@ export interface LedgerTransaksiSummary {
   opname_tanggal?: string | null
   opname_tipe?: OpnameTipe | null
   shipment_dest_outlet_name?: string | null
+  /**
+   * Hanya baris waste yang terserap opname (ledger qty 0): jumlah waste dari laporannya
+   * (satuan besar bahan) dan tanggal opname yang sudah menghitungnya.
+   */
+  waste_terserap?: { qty: number; opname_tanggal: string } | null
 }
 
 export interface LedgerTransaksiDetailRow {

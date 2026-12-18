@@ -6,6 +6,7 @@ import { useRealtimeInvalidate } from '@suka/realtime'
 import type { LedgerTipe, LedgerTransaksiSummary, LedgerTransaksiDetailRow } from '@/types/stok'
 import type { ItemRpcPenyesuaian } from '@/lib/stok/penyesuaianVendor'
 import { fetchPenentuSkalaLedger } from '@/lib/stok/skalaLedgerBrowser'
+import { lengkapiWasteTerserap } from '@/lib/stok/wasteTerserap'
 
 const PAGE_SIZE = 50
 
@@ -20,7 +21,7 @@ export function useLedgerTransaksiList(outletId: string | null | undefined, page
           if (res.ok) {
             const json = await res.json();
             if (json.success && Array.isArray(json.data)) {
-              return json.data as LedgerTransaksiSummary[];
+              return await lengkapiWasteTerserap(createClient(), json.data as LedgerTransaksiSummary[]);
             }
           }
         } catch (apiErr) {
@@ -95,7 +96,7 @@ export function useLedgerTransaksiList(outletId: string | null | undefined, page
       const opnameMap = new Map((opnameRes.data ?? []).map((o) => [o.id, o]))
       const shipmentMap = new Map((shipmentRes.data ?? []).map((s: any) => [s.id, s.outlets?.name ?? null]))
 
-      return summaries.map((s) => ({
+      const lengkap = summaries.map((s) => ({
         ...s,
         order_number: s.ref_order_id ? orderMap.get(s.ref_order_id)?.order_number ?? null : null,
         order_items_names: s.ref_order_id ? orderMap.get(s.ref_order_id)?.items_names ?? null : null,
@@ -103,6 +104,7 @@ export function useLedgerTransaksiList(outletId: string | null | undefined, page
         opname_tipe: s.ref_opname_id ? (opnameMap.get(s.ref_opname_id)?.tipe as LedgerTransaksiSummary['opname_tipe']) ?? null : null,
         shipment_dest_outlet_name: s.ref_shipment_id ? shipmentMap.get(s.ref_shipment_id) ?? null : null,
       }))
+      return lengkapiWasteTerserap(supabase, lengkap as LedgerTransaksiSummary[])
     },
     enabled: !!outletId,
     staleTime: 25000,

@@ -112,6 +112,8 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
 
   // Guard states & Pending Kasbon Query
   const [showKasbonGuard, setShowKasbonGuard] = useState(false)
+  /** Tombol pintas "Gaji + Bonus": setelah gaji final, bonus langsung dikunci juga. */
+  const [finalSekaligus, setFinalSekaligus] = useState(false)
   const [showFinalizeConfirm, setShowFinalizeConfirm] = useState(false)
   const [guardTargetStaff, setGuardTargetStaff] = useState<{ id: string; name: string } | null>(null)
 
@@ -410,19 +412,35 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
 
   const executeFinalizeAll = () => {
     setShowKasbonGuard(false)
+    const sekaligus = finalSekaligus
+    // Semua slip periode ini yang bonusnya masih draft; RPC hanya mengunci yang gajinya sudah final.
+    const idBonus = semuaPayroll.filter((r) => r.bonus_status !== 'final').map((r) => r.id)
     payrollMutations.finalizeAll.mutate(
       { month, year },
       {
-        onSuccess: (res: any) =>
-          toast.success(
-            `Gaji semua slip difinalisasi (cair tgl 1). Bonus masih bisa diubah sampai Finalisasi Bonus. (${res?.settledKasbonCount || 0} pembayaran kasbon berhasil disinkronkan ke Modul Kasbon)`
-          ),
+        onSuccess: (res: any) => {
+          const kasbon = `${res?.settledKasbonCount || 0} pembayaran kasbon disinkronkan ke Modul Kasbon`
+          if (!sekaligus || idBonus.length === 0) {
+            toast.success(`Gaji semua slip difinalisasi (cair tgl 1). Bonus masih bisa diubah sampai Finalisasi Bonus. (${kasbon})`)
+            return
+          }
+          payrollMutations.finalizeBonus.mutate(
+            { ids: idBonus },
+            {
+              onSuccess: ({ finalizedCount }) =>
+                toast.success(`Gaji & bonus ${finalizedCount} slip difinalisasi — gaji cair tgl 1, bonus tgl 3. (${kasbon})`),
+              onError: (e: any) =>
+                toast.error(`Gaji sudah final, tapi bonus gagal dikunci: ${e.message}. Ulangi lewat tombol Finalisasi Bonus.`),
+            },
+          )
+        },
         onError: (e: any) => toast.error(e.message || 'Gagal finalize slip'),
       }
     )
   }
 
-  const handleFinalize = () => {
+  const handleFinalize = (sekaligus = false) => {
+    setFinalSekaligus(sekaligus)
     // GUARD 1: Jika ada kasbon yang masih pending, tahan dan buka KasbonGuardModal
     if (pendingKasbons.length > 0) {
       setGuardTargetStaff(null)
@@ -881,11 +899,22 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
                   </Button>
                   <Button
                     type="button"
-                    onClick={handleFinalize}
-                    disabled={payrollMutations.finalizeAll.isPending}
+                    onClick={() => handleFinalize(false)}
+                    disabled={payrollMutations.finalizeAll.isPending || payrollMutations.finalizeBonus.isPending}
                     className="bg-suka-brown hover:bg-suka-brown/90 text-white font-bold rounded-xl text-xs shadow-sm"
+                    title="Kunci gaji (cair tgl 1). Bonus masih bisa diubah sampai Finalisasi Bonus."
                   >
-                    {payrollMutations.finalizeAll.isPending ? <Spinner size={16} /> : 'Finalisasi Gaji (semua PT)'}
+                    {payrollMutations.finalizeAll.isPending && !finalSekaligus ? <Spinner size={16} /> : 'Finalisasi Gaji (semua PT)'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => handleFinalize(true)}
+                    disabled={payrollMutations.finalizeAll.isPending || payrollMutations.finalizeBonus.isPending}
+                    className="border border-suka-brown text-suka-brown font-bold rounded-xl text-xs"
+                    title="Pintas bila data bonus sudah lengkap: kunci gaji lalu bonus dalam satu langkah."
+                  >
+                    {(payrollMutations.finalizeAll.isPending || payrollMutations.finalizeBonus.isPending) && finalSekaligus ? <Spinner size={16} /> : 'Gaji + Bonus sekaligus'}
                   </Button>
                 </>
               )}
@@ -1186,11 +1215,12 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
               setShowFinalizeConfirm(false)
               executeFinalizeAll()
             }}
-            isPending={payrollMutations.finalizeAll.isPending}
+            isPending={payrollMutations.finalizeAll.isPending || payrollMutations.finalizeBonus.isPending}
             periodText={`${MONTHS[month - 1]} ${year}`}
             totalSlips={ringkasanFinalisasi.jumlah}
             totalTHP={ringkasanFinalisasi.thp}
             totalKasbonDeduction={ringkasanFinalisasi.kasbon}
+            ikutBonus={finalSekaligus}
           />
         </div>
     </div>

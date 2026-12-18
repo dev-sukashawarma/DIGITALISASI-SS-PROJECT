@@ -13,6 +13,8 @@ interface FinalizeConfirmModalProps {
   totalSlips: number
   totalTHP: number
   totalKasbonDeduction: number
+  /** Tombol pintas: gaji + bonus dikunci sekaligus. */
+  ikutBonus?: boolean
 }
 
 export function FinalizeConfirmModal({
@@ -24,6 +26,7 @@ export function FinalizeConfirmModal({
   totalSlips,
   totalTHP,
   totalKasbonDeduction,
+  ikutBonus = false,
 }: FinalizeConfirmModalProps) {
   if (!isOpen) return null
 
@@ -38,7 +41,7 @@ export function FinalizeConfirmModal({
             </div>
             <div>
               <h3 className="text-base font-extrabold text-suka-ink">
-                Konfirmasi Finalisasi Penggajian
+                {ikutBonus ? 'Finalisasi Gaji + Bonus Sekaligus' : 'Konfirmasi Finalisasi Penggajian'}
               </h3>
               <p className="text-xs text-suka-gray-500 font-medium mt-0.5">
                 Periode {periodText}
@@ -94,6 +97,11 @@ export function FinalizeConfirmModal({
           </div>
           <ul className="list-disc list-inside space-y-1 text-stone-700 text-[11px] pl-1">
             <li>Slip yang sudah final <strong>terkunci permanen</strong> dan tidak bisa diedit kembali tanpa pembukaan kunci khusus.</li>
+            {ikutBonus ? (
+              <li><strong>Bonus ikut dikunci</strong> (bonus penjualan, reward absensi, lembur). Pastikan sinkron bonus &amp; reward sudah terbaru — setelah ini bonus tidak bisa diubah dan finance bisa langsung mencairkannya tgl 3.</li>
+            ) : (
+              <li>Bonus <strong>belum</strong> dikunci — masih bisa diubah sampai tombol Finalisasi Bonus.</li>
+            )}
             <li>Slip resmi siap dikirim langsung secara massal via WhatsApp kepada seluruh staf.</li>
           </ul>
         </div>
@@ -115,7 +123,7 @@ export function FinalizeConfirmModal({
             disabled={isPending}
             className="bg-suka-brown hover:bg-suka-brown/90 text-white font-bold rounded-xl text-xs px-5 shadow-sm"
           >
-            {isPending ? 'Memproses Finalisasi...' : 'Ya, Finalize Semua Sekarang'}
+            {isPending ? 'Memproses Finalisasi...' : ikutBonus ? 'Ya, Kunci Gaji + Bonus' : 'Ya, Finalize Semua Sekarang'}
           </Button>
         </div>
       </div>

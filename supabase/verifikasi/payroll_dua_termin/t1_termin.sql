@@ -28,6 +28,12 @@ BEGIN
     allowance_presence, bonus, deductions, total_salary, status)
   VALUES (v_staf[3], 1, 2099, 2000000, 0, 0, 0, 0, 2000000, 'draft') RETURNING id INTO v_c;
 
+  -- (0) urutan: bonus TIDAK bisa final selama gaji masih draft (juga lewat tombol pintas HR).
+  --     Trigger mengembalikan bonus_status ke 'draft' untuk slip draft (tanpa error); RPC
+  --     finalisasi_bonus_payroll juga hanya menyentuh slip berstatus finalized.
+  UPDATE payroll_records SET bonus_status = 'final' WHERE id = v_a;
+  IF (SELECT bonus_status FROM payroll_records WHERE id = v_a) <> 'draft' THEN v_gagal := v_gagal || ' 0-urutan'; END IF;
+
   -- Finalisasi gaji (seperti finalisasi_slip_payroll) → gaji_neto dibekukan.
   UPDATE payroll_records SET status = 'finalized' WHERE id IN (v_a, v_b, v_c);
   SELECT gaji_neto INTO r FROM payroll_records WHERE id = v_a;

@@ -669,10 +669,11 @@ export function usePayrollMutations() {
         .select('*, outlet_staff:staff_id(id, name, role, status, outlet_id, staff_financials(sales_bonus))')
         .eq('period_month', month)
         .eq('period_year', year)
-        .eq('status', 'draft')
+        // Slip draft + slip yang gajinya sudah final tapi bonusnya belum (termin bonus tgl 3).
+        .or('status.eq.draft,bonus_status.eq.draft')
 
       if (slipsErr) throw slipsErr
-      if (!slips || slips.length === 0) throw new Error('Tidak ada slip draft untuk disinkronkan.')
+      if (!slips || slips.length === 0) throw new Error('Tidak ada slip yang bonusnya masih bisa disinkronkan.')
 
       const [{ lateMinutesMap, attendanceDaysMap }, salesBonusMap] = await Promise.all([
         fetchMonthlyAttendanceRekap(supabase, month, year),
@@ -1175,6 +1176,68 @@ export function usePayrollMutations() {
     },
   })
 
+  /**
+   * Ubah bonus (lembur + sales bonus/reward) pada slip yang GAJINYA sudah final tapi bonusnya
+   * belum. Komponen gaji & potongan tidak dikirim; DB menghitung ulang total_salary
+   * (gaji_neto + bonus) dan menolak bila bonus sudah final.
+   */
+  const updateBonus = useMutation({
+    mutationFn: async ({ id, overtime, salesBonus }: { id: string; overtime: number; salesBonus: number }) => {
+      const { data: slip, error: slipErr } = await supabase
+        .from('payroll_records')
+        .select('*')
+        .eq('id', id)
+        .single()
+      if (slipErr) throw slipErr
+      if (slip.bonus_status === 'final') throw new Error('Bonus slip ini sudah final.')
+
+      const bd = getPayrollBreakdown(slip as any)
+      // Pertahankan catatan non-bonus (Transport, Komunikasi, dll); ganti bagian lembur & bonus.
+      const lama = (slip.bonus_note || '')
+        .split('|')
+        .map((p: string) => p.trim())
+        .filter(Boolean)
+      const bagianBonusLama = lama.filter((p: string) => /^(sales bonus|reward absensi)/i.test(p))
+      const parts = lama.filter((p: string) => !/^(lembur|overtime|sales bonus|reward absensi)/i.test(p))
+      if (overtime > 0) parts.unshift(`Lembur: Rp ${overtime.toLocaleString('id-ID')}`)
+      if (salesBonus > 0) {
+        if (salesBonus === bd.salesBonus && bagianBonusLama.length > 0) parts.push(...bagianBonusLama)
+        else parts.push(`Sales Bonus: Rp ${salesBonus.toLocaleString('id-ID')}`)
+      }
+
+      const { data: diubah, error } = await supabase
+        .from('payroll_records')
+        .update({
+          sales_bonus: salesBonus,
+          bonus: overtime + salesBonus,
+          bonus_note: parts.join(' | ') || null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', id)
+        .eq('bonus_status', 'draft')
+        .select('id')
+      if (error) throw error
+      if (!diubah || diubah.length === 0) throw new Error('Bonus sudah difinalisasi — muat ulang halaman.')
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['payroll'] })
+    },
+  })
+
+  /** Kunci bonus (termin tgl 3). Slip yang gajinya belum final dilewati. */
+  const finalizeBonus = useMutation({
+    mutationFn: async ({ ids }: { ids: string[] }) => {
+      if (ids.length === 0) throw new Error('Tidak ada slip yang bonusnya siap difinalisasi.')
+      const { data, error } = await supabase.rpc('finalisasi_bonus_payroll', { p_slip_ids: ids })
+      if (error) throw error
+      const h = (data ?? {}) as { finalized?: number; belum_final_gaji?: number }
+      return { finalizedCount: h.finalized ?? 0, belumFinalGaji: h.belum_final_gaji ?? 0 }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['payroll'] })
+    },
+  })
+
   const deleteSlip = useMutation({
     mutationFn: async (slipId: string) => {
       const { error } = await supabase
@@ -1190,5 +1253,5 @@ export function usePayrollMutations() {
     },
   })
 
-  return { generate, syncAttendanceDeductions, syncBonusAndRewardOnly, syncSalaryFromDatabase, updateSlip, finalizeAll, finalizeSlip, deleteSlip }
+  return { generate, syncAttendanceDeductions, syncBonusAndRewardOnly, syncSalaryFromDatabase, updateSlip, updateBonus, finalizeAll, finalizeSlip, finalizeBonus, deleteSlip }
 }

@@ -34,3 +34,15 @@ describe('statusBayarSlip', () => {
     expect(b?.nada).toBe('netral')
   })
 })
+
+describe('statusBayarSlip dua termin', () => {
+  it('gaji dibayar, bonus belum → badge gabungan kuning', () => {
+    const b = statusBayarSlip({ status: 'finalized', payment_status: 'pending', gaji_payment_status: 'paid', bonus_payment_status: 'unpaid' })
+    expect(b?.label).toBe('Gaji dibayar · Bonus belum')
+    expect(b?.nada).toBe('kuning')
+  })
+
+  it('kedua termin dibayar → Dibayar', () => {
+    expect(statusBayarSlip({ status: 'finalized', payment_status: 'paid', gaji_payment_status: 'paid', bonus_payment_status: 'paid' })?.label).toBe('Dibayar')
+  })
+})

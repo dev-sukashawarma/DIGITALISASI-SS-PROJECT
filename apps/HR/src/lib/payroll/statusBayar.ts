@@ -10,6 +10,9 @@ export interface SlipStatusBayar {
   status: string
   payment_status?: string | null
   paid_at?: string | null
+  /** Status cair per termin (gaji tgl 1, bonus tgl 3); null = data lama → pakai payment_status. */
+  gaji_payment_status?: string | null
+  bonus_payment_status?: string | null
   entitas?: { kode: string; nama: string } | null
 }
 
@@ -32,6 +35,20 @@ export function statusBayarSlip(slip: SlipStatusBayar): BadgeStatusBayar | null 
       label: `Dibayar ${slip.entitas.kode}`,
       nada: 'netral',
       keterangan: `Dibayar ${slip.entitas.nama}, bukan dari rekening SS — tidak dicatat di app finance.`,
+    }
+  }
+
+  // Dua termin: gaji tgl 1, bonus tgl 3. Badge gabungan bila keduanya berbeda.
+  if (slip.gaji_payment_status && slip.bonus_payment_status) {
+    const g = slip.gaji_payment_status.toLowerCase()
+    const b = slip.bonus_payment_status.toLowerCase()
+    if (g !== b) {
+      const kata: Record<string, string> = { paid: 'dibayar', pending: 'proses', unpaid: 'belum' }
+      return {
+        label: `Gaji ${kata[g] ?? g} · Bonus ${kata[b] ?? b}`,
+        nada: 'kuning',
+        keterangan: 'Gaji dicairkan tgl 1 dan bonus tgl 3 sebagai dua batch payroll terpisah.',
+      }
     }
   }
 

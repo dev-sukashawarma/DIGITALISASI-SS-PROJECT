@@ -117,6 +117,8 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
   const [finalSekaligus, setFinalSekaligus] = useState(false)
   const [showFinalizeConfirm, setShowFinalizeConfirm] = useState(false)
   const [showBonusConfirm, setShowBonusConfirm] = useState(false)
+  /** Konfirmasi finalisasi satu slip (tombol Final Gaji / Final Bonus di baris tabel). */
+  const [slipKonfirmasi, setSlipKonfirmasi] = useState<{ jenis: 'gaji' | 'bonus'; slip: PayrollRecord } | null>(null)
   const [guardTargetStaff, setGuardTargetStaff] = useState<{ id: string; name: string } | null>(null)
 
 
@@ -497,14 +499,7 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
       return
     }
 
-    if (
-      !confirm(
-        `Finalisasi GAJI ${staffName} (cair tgl 1)?\n\nKomponen gaji & potongan tidak bisa diedit lagi; bonus masih bisa diubah sampai Finalisasi Bonus. Potongan kasbon (jika ada) akan otomatis dicatat sebagai pembayaran cicilan di Modul Kasbon.`
-      )
-    )
-      return
-
-    executeFinalizeSlip(id, staffName)
+    if (slip) setSlipKonfirmasi({ jenis: 'gaji', slip })
   }
 
   const handleFinalizeBonusAll = () => {
@@ -526,12 +521,18 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
   }
 
   const handleFinalizeBonusSlip = (slip: PayrollRecord) => {
+    setSlipKonfirmasi({ jenis: 'bonus', slip })
+  }
+
+  const executeFinalizeBonusSlip = (slip: PayrollRecord) => {
     const nama = slip.outlet_staff?.name || 'staf'
-    if (!confirm(`Kunci bonus ${nama}? Setelah final, bonus tidak bisa diubah.`)) return
     payrollMutations.finalizeBonus.mutate(
       { ids: [slip.id] },
       {
-        onSuccess: () => toast.success(`Bonus ${nama} difinalisasi.`),
+        onSuccess: () => {
+          setSlipKonfirmasi(null)
+          toast.success(`Bonus ${nama} difinalisasi.`)
+        },
         onError: (e: any) => toast.error(e.message || 'Gagal finalisasi bonus'),
       },
     )
@@ -1220,7 +1221,10 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
               guardTargetStaff
                 ? () => {
                     const targetSlip = payrollData.find((s) => s.staff_id === guardTargetStaff.id)
-                    if (targetSlip) executeFinalizeSlip(targetSlip.id, guardTargetStaff.name)
+                    setShowKasbonGuard(false)
+                    setGuardTargetStaff(null)
+                    // Tetap tampilkan ringkasan & konfirmasi sebelum gaji slip ini dikunci.
+                    if (targetSlip) setSlipKonfirmasi({ jenis: 'gaji', slip: targetSlip })
                   }
                 : () => {
                     // Tetap tampilkan ringkasan & konfirmasi sebelum gaji dikunci.
@@ -1261,6 +1265,34 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
             totalKasbonDeduction={0}
             slipDilewati={ringkasanBonus.dilewati}
           />
+
+          {slipKonfirmasi && (
+            <FinalizeConfirmModal
+              isOpen
+              onClose={() => setSlipKonfirmasi(null)}
+              onConfirm={() => {
+                const { jenis, slip } = slipKonfirmasi
+                if (jenis === 'bonus') {
+                  executeFinalizeBonusSlip(slip)
+                } else {
+                  setSlipKonfirmasi(null)
+                  executeFinalizeSlip(slip.id, slip.outlet_staff?.name || 'staf')
+                }
+              }}
+              isPending={
+                slipKonfirmasi.jenis === 'bonus'
+                  ? payrollMutations.finalizeBonus.isPending
+                  : payrollMutations.finalizeSlip.isPending
+              }
+              periodText={`${MONTHS[month - 1]} ${year}`}
+              mode={slipKonfirmasi.jenis}
+              namaStaf={slipKonfirmasi.slip.outlet_staff?.name || 'staf'}
+              totalSlips={1}
+              totalGaji={nominalTermin(slipKonfirmasi.slip).gaji}
+              totalBonus={nominalTermin(slipKonfirmasi.slip).bonus}
+              totalKasbonDeduction={getPayrollBreakdown(slipKonfirmasi.slip).cashAdvanceDeduction}
+            />
+          )}
         </div>
     </div>
   )

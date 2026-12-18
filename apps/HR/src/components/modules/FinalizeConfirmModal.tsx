@@ -31,6 +31,8 @@ interface FinalizeConfirmModalProps {
   totalKasbonDeduction: number
   /** Mode bonus: slip yang dilewati karena gajinya belum final. */
   slipDilewati?: number
+  /** Diisi untuk finalisasi satu slip (tombol di baris tabel). */
+  namaStaf?: string
 }
 
 const JUDUL: Record<ModeFinalisasi, string> = {
@@ -68,6 +70,7 @@ export function FinalizeConfirmModal({
   slipBonus,
   totalKasbonDeduction,
   slipDilewati = 0,
+  namaStaf,
 }: FinalizeConfirmModalProps) {
   useEffect(() => {
     if (!isOpen) return
@@ -101,9 +104,11 @@ export function FinalizeConfirmModal({
             <div>
               <h3 id="judul-finalisasi" className="text-base font-extrabold text-suka-ink">
                 {JUDUL[mode]}
+                {namaStaf && <span className="text-suka-brown"> · {namaStaf}</span>}
               </h3>
               <p className="text-xs text-suka-gray-500 font-medium mt-0.5">
-                Periode {periodText} · {totalSlips} slip
+                Periode {periodText}
+                {!namaStaf && ` · ${totalSlips} slip`}
               </p>
             </div>
           </div>
@@ -123,18 +128,25 @@ export function FinalizeConfirmModal({
             <Angka
               label="Termin gaji · cair tgl 1"
               nilai={formatRupiah(totalGaji)}
-              sub={`${totalSlips} karyawan dikunci`}
+              sub={namaStaf ? 'Gaji slip ini dikunci' : `${totalSlips} karyawan dikunci`}
               warna="text-emerald-700"
             />
           ) : (
-            <Angka label="Slip dikunci" nilai={`${totalSlips}`} sub="karyawan" />
+            <Angka
+              label="Termin gaji · cair tgl 1"
+              nilai={namaStaf ? formatRupiah(totalGaji) : 'Sudah final'}
+              sub={namaStaf ? 'Sudah final' : `${totalSlips} slip`}
+              warna="text-stone-400"
+            />
           )}
           <Angka
             label="Termin bonus · cair tgl 3"
             nilai={formatRupiah(totalBonus)}
             sub={
               kunciBonus
-                ? `${jumlahSlipBonus} slip ikut dikunci`
+                ? namaStaf
+                  ? 'Bonus slip ini dikunci'
+                  : `${jumlahSlipBonus} slip ikut dikunci`
                 : 'Belum dikunci — masih bisa diubah'
             }
             warna={kunciBonus ? 'text-emerald-700' : 'text-stone-400'}

@@ -75,7 +75,9 @@ export function useUpdateCashDepositMethod() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (v: { id: string; newLocationId: string }) => {
-      return await updateCashDepositMethodAction(v)
+      const res = await updateCashDepositMethodAction(v)
+      if (!res.success) throw new Error(res.error)
+      return res
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['cash_transaction'] })
@@ -90,7 +92,9 @@ export function useDeleteCashDeposit() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      return await deleteCashDepositAction({ id })
+      const res = await deleteCashDepositAction({ id })
+      if (!res.success) throw new Error(res.error)
+      return res
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['cash_transaction'] })

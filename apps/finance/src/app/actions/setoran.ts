@@ -5,11 +5,27 @@ import { requireRole } from '@/lib/authz'
 import { getServiceSupabase } from '@/lib/supabase-service'
 
 const FINANCE_ROLES = ['admin_finance', 'admin', 'owner']
+const GRUP_TUJUAN_SETORAN = ['utama', 'bahan_baku', 'petty_cash']
 
-export async function updateCashDepositMethodAction(input: {
+/** Error dari Server Action di produksi disamarkan Next.js ("An error occurred in the Server Components render"),
+ *  jadi kegagalan dikembalikan sebagai nilai agar pesannya sampai ke toast. */
+type Hasil<T> = ({ success: true } & T) | { success: false; error: string }
+async function tangkap<T>(fn: () => Promise<{ success: true } & T>): Promise<Hasil<T>> {
+  try {
+    return await fn()
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+export async function updateCashDepositMethodAction(input: { id: string; newLocationId: string }) {
+  return tangkap(() => ubahMetodeSetoran(input))
+}
+
+async function ubahMetodeSetoran(input: {
   id: string
   newLocationId: string
-}) {
+}): Promise<{ success: true; locationLabel: string }> {
   await requireRole(FINANCE_ROLES)
 
   if (!input.id || !input.newLocationId) {
@@ -43,10 +59,10 @@ export async function updateCashDepositMethodAction(input: {
   if (loc.scope !== 'pusat') {
     throw new Error('Setoran harus ke rekening/kas pusat')
   }
-  // Sama dengan DB (kas_tujuan_setoran_ok): transfer → Rekening Utama, tunai → Rekening Bahan Baku Tunai.
-  const tujuanSah = (loc.kind === 'bank' && loc.grup === 'utama') || (loc.kind === 'cash' && loc.grup === 'bahan_baku')
-  if (!tujuanSah) {
-    throw new Error('Setoran transfer harus ke Rekening Utama, setoran tunai ke Rekening Bahan Baku Tunai')
+  // Sama dengan DB (kas_tujuan_setoran_ok, 18 Des 2026): rekening pusat aktif mana pun di grup utama/bahan_baku/petty_cash.
+  // UI membatasi transfer → Rekening Utama; tunai (Setor Langsung) → bebas pilih.
+  if (!loc.grup || !GRUP_TUJUAN_SETORAN.includes(loc.grup)) {
+    throw new Error('Setoran harus ke Rekening Utama, Rekening Bahan Baku, atau Rekening Petty Cash pusat')
   }
 
   const newCategory = loc.kind === 'bank' ? 'Setoran Bank' : 'Setoran Tunai'
@@ -100,6 +116,10 @@ export async function updateCashDepositMethodAction(input: {
 }
 
 export async function deleteCashDepositAction(input: { id: string }) {
+  return tangkap(() => hapusSetoran(input))
+}
+
+async function hapusSetoran(input: { id: string }): Promise<{ success: true }> {
   await requireRole(FINANCE_ROLES)
 
   if (!input.id) {

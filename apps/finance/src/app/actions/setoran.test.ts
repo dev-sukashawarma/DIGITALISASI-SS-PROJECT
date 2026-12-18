@@ -27,24 +27,32 @@ describe('updateCashDepositMethodAction', () => {
     rows.cash_transaction = { id: 't1', cash_location_id: 'lama', status: 'reconciled', source_type: 'cash_deposit' }
   })
 
-  it('menolak pindah setoran ke Rekening Petty Cash', async () => {
+  it('mengizinkan setoran tunai ke Rekening Petty Cash Tunai pusat (18 Des 2026)', async () => {
     rows.cash_location = { id: 'pc', label: 'Rekening Petty Cash Tunai', kind: 'cash', scope: 'pusat', is_active: true, grup: 'petty_cash' }
     await expect(updateCashDepositMethodAction({ id: 't1', newLocationId: 'pc' }))
-      .rejects.toThrow('Setoran transfer harus ke Rekening Utama, setoran tunai ke Rekening Bahan Baku Tunai')
-    expect(updates).toHaveLength(0)
+      .resolves.toEqual({ success: true, locationLabel: 'Rekening Petty Cash Tunai' })
+    expect(updates).toHaveLength(2)
   })
 
-  it('menolak setoran transfer ke Rekening Bahan Baku Bank', async () => {
-    rows.cash_location = { id: 'bb', label: 'Rekening Bahan Baku', kind: 'bank', scope: 'pusat', is_active: true, grup: 'bahan_baku' }
-    await expect(updateCashDepositMethodAction({ id: 't1', newLocationId: 'bb' })).rejects.toThrow('Rekening Utama')
-  })
-
-  it('mengizinkan transfer ke Rekening Utama dan tunai ke Bahan Baku Tunai', async () => {
+  it('mengizinkan Rekening Utama dan Rekening Bahan Baku', async () => {
     rows.cash_location = { id: 'ut', label: 'Rekening Utama', kind: 'bank', scope: 'pusat', is_active: true, grup: 'utama' }
     await expect(updateCashDepositMethodAction({ id: 't1', newLocationId: 'ut' }))
       .resolves.toEqual({ success: true, locationLabel: 'Rekening Utama' })
-    rows.cash_location = { id: 'bt', label: 'Rekening Bahan Baku Tunai', kind: 'cash', scope: 'pusat', is_active: true, grup: 'bahan_baku' }
+    rows.cash_location = { id: 'bb', label: 'Rekening Bahan Baku', kind: 'bank', scope: 'pusat', is_active: true, grup: 'bahan_baku' }
+    await expect(updateCashDepositMethodAction({ id: 't1', newLocationId: 'bb' }))
+      .resolves.toEqual({ success: true, locationLabel: 'Rekening Bahan Baku' })
+  })
+
+  it('menolak rekening tanpa grup pusat, nonaktif, atau milik outlet — pesan sampai ke klien', async () => {
+    rows.cash_location = { id: 'kk', label: 'Kas Kecil', kind: 'cash', scope: 'pusat', is_active: true, grup: null }
+    await expect(updateCashDepositMethodAction({ id: 't1', newLocationId: 'kk' }))
+      .resolves.toEqual({ success: false, error: 'Setoran harus ke Rekening Utama, Rekening Bahan Baku, atau Rekening Petty Cash pusat' })
+    rows.cash_location = { id: 'bt', label: 'Rekening Bahan Baku Tunai', kind: 'cash', scope: 'pusat', is_active: false, grup: 'bahan_baku' }
     await expect(updateCashDepositMethodAction({ id: 't1', newLocationId: 'bt' }))
-      .resolves.toEqual({ success: true, locationLabel: 'Rekening Bahan Baku Tunai' })
+      .resolves.toMatchObject({ success: false, error: expect.stringContaining('nonaktif') })
+    rows.cash_location = { id: 'ol', label: 'Kas Outlet', kind: 'cash', scope: 'outlet', is_active: true, grup: 'utama' }
+    await expect(updateCashDepositMethodAction({ id: 't1', newLocationId: 'ol' }))
+      .resolves.toMatchObject({ success: false, error: expect.stringContaining('pusat') })
+    expect(updates).toHaveLength(0)
   })
 })

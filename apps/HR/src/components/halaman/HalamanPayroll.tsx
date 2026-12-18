@@ -33,6 +33,7 @@ import { BulkWAModal } from '@/components/modules/BulkWAModal'
 import { KasbonGuardModal, type PendingKasbonItem } from '@/components/modules/KasbonGuardModal'
 import { filterPendingKasbonsForGuard, type RawPendingKasbonRow } from '@/lib/kasbon/pendingGuard'
 import { FinalizeConfirmModal } from '@/components/modules/FinalizeConfirmModal'
+import { nominalTermin } from '@/lib/payroll/terminPayroll'
 import { formatRupiah } from '@/lib/format'
 import { exportCsv } from '@/lib/exportCsv'
 import { getPayrollBreakdown } from '@/lib/payrollBreakdown'
@@ -115,6 +116,7 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
   /** Tombol pintas "Gaji + Bonus": setelah gaji final, bonus langsung dikunci juga. */
   const [finalSekaligus, setFinalSekaligus] = useState(false)
   const [showFinalizeConfirm, setShowFinalizeConfirm] = useState(false)
+  const [showBonusConfirm, setShowBonusConfirm] = useState(false)
   const [guardTargetStaff, setGuardTargetStaff] = useState<{ id: string; name: string } | null>(null)
 
 
@@ -328,19 +330,35 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
   // Termin bonus (cair tgl 3): slip yang gajinya sudah final tapi bonusnya belum dikunci.
   const slipBonusDraft = semuaPayroll.filter((r) => r.status === 'finalized' && r.bonus_status !== 'final')
   const isBonusAllFinal = isAllFinalized && slipBonusDraft.length === 0
-  // Angka di modal "Finalize Semua PT": seluruh draft periode ini, lintas PT.
+  // Angka di modal "Finalisasi Gaji (semua PT)": seluruh draft periode ini, lintas PT, dipecah per termin.
   const ringkasanFinalisasi = useMemo(() => {
     const draft = semuaPayroll.filter((r) => r.status === 'draft')
-    return draft.reduce(
+    const hasil = draft.reduce(
       (acc, r) => {
-        const b = getPayrollBreakdown(r)
-        acc.thp += b.takeHomePay
-        acc.kasbon += b.cashAdvanceDeduction
+        const t = nominalTermin(r)
+        acc.gaji += t.gaji
+        acc.bonus += t.bonus
+        acc.kasbon += getPayrollBreakdown(r).cashAdvanceDeduction
         return acc
       },
-      { jumlah: draft.length, thp: 0, kasbon: 0 }
+      { jumlah: draft.length, gaji: 0, bonus: 0, kasbon: 0 }
     )
+    // Tombol pintas mengunci bonus semua slip yang bonusnya belum final (termasuk yang gajinya sudah final).
+    const bonusBelumFinal = semuaPayroll.filter((r) => r.bonus_status !== 'final')
+    return {
+      ...hasil,
+      slipBonusSekaligus: bonusBelumFinal.length,
+      bonusSekaligus: bonusBelumFinal.reduce((n, r) => n + nominalTermin(r).bonus, 0),
+    }
   }, [semuaPayroll])
+  // Angka di modal "Finalisasi Bonus": slip yang gajinya sudah final & bonusnya masih draft.
+  const ringkasanBonus = useMemo(
+    () => ({
+      bonus: slipBonusDraft.reduce((n, r) => n + nominalTermin(r).bonus, 0),
+      dilewati: semuaPayroll.filter((r) => r.status === 'draft').length,
+    }),
+    [slipBonusDraft, semuaPayroll]
+  )
 
   // Payroll Actions
   const handleGenerate = () => {
@@ -491,16 +509,17 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
 
   const handleFinalizeBonusAll = () => {
     if (slipBonusDraft.length === 0) return
-    if (hasDrafts && !confirm(
-      `Masih ada slip yang GAJINYA belum final — slip itu dilewati. Lanjut kunci bonus ${slipBonusDraft.length} slip?`,
-    )) return
-    if (!hasDrafts && !confirm(
-      `Kunci bonus ${slipBonusDraft.length} slip ${MONTHS[month - 1]} ${year}? Setelah final, bonus tidak bisa diubah dan finance bisa mencairkannya (tgl 3).`,
-    )) return
+    setShowBonusConfirm(true)
+  }
+
+  const executeFinalizeBonusAll = () => {
     payrollMutations.finalizeBonus.mutate(
       { ids: slipBonusDraft.map((r) => r.id) },
       {
-        onSuccess: ({ finalizedCount }) => toast.success(`Bonus ${finalizedCount} slip difinalisasi — siap dicairkan finance tgl 3.`),
+        onSuccess: ({ finalizedCount }) => {
+          setShowBonusConfirm(false)
+          toast.success(`Bonus ${finalizedCount} slip difinalisasi — siap dicairkan finance tgl 3.`)
+        },
         onError: (e: any) => toast.error(e.message || 'Gagal finalisasi bonus'),
       },
     )
@@ -1203,7 +1222,11 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
                     const targetSlip = payrollData.find((s) => s.staff_id === guardTargetStaff.id)
                     if (targetSlip) executeFinalizeSlip(targetSlip.id, guardTargetStaff.name)
                   }
-                : executeFinalizeAll
+                : () => {
+                    // Tetap tampilkan ringkasan & konfirmasi sebelum gaji dikunci.
+                    setShowKasbonGuard(false)
+                    setShowFinalizeConfirm(true)
+                  }
             }
           />
 
@@ -1217,10 +1240,26 @@ export function HalamanPayroll({ ptKode }: { ptKode: string }) {
             }}
             isPending={payrollMutations.finalizeAll.isPending || payrollMutations.finalizeBonus.isPending}
             periodText={`${MONTHS[month - 1]} ${year}`}
+            mode={finalSekaligus ? 'gajiBonus' : 'gaji'}
             totalSlips={ringkasanFinalisasi.jumlah}
-            totalTHP={ringkasanFinalisasi.thp}
+            totalGaji={ringkasanFinalisasi.gaji}
+            totalBonus={finalSekaligus ? ringkasanFinalisasi.bonusSekaligus : ringkasanFinalisasi.bonus}
+            slipBonus={finalSekaligus ? ringkasanFinalisasi.slipBonusSekaligus : undefined}
             totalKasbonDeduction={ringkasanFinalisasi.kasbon}
-            ikutBonus={finalSekaligus}
+          />
+
+          <FinalizeConfirmModal
+            isOpen={showBonusConfirm}
+            onClose={() => setShowBonusConfirm(false)}
+            onConfirm={executeFinalizeBonusAll}
+            isPending={payrollMutations.finalizeBonus.isPending}
+            periodText={`${MONTHS[month - 1]} ${year}`}
+            mode="bonus"
+            totalSlips={slipBonusDraft.length}
+            totalGaji={0}
+            totalBonus={ringkasanBonus.bonus}
+            totalKasbonDeduction={0}
+            slipDilewati={ringkasanBonus.dilewati}
           />
         </div>
     </div>

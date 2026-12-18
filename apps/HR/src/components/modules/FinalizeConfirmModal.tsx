@@ -1,20 +1,58 @@
 'use client'
 
+import { useEffect } from 'react'
 import { AlertCircle, Lock, ShieldCheck, X } from 'lucide-react'
 import { Button } from '@suka/design-system'
 import { formatRupiah } from '@/lib/format'
+
+/**
+ * Konfirmasi finalisasi payroll dua termin (gaji tgl 1, bonus tgl 3).
+ * - `gaji`      : kunci gaji; bonus masih bisa diubah.
+ * - `gajiBonus` : tombol pintas — gaji + bonus dikunci sekaligus.
+ * - `bonus`     : kunci bonus slip yang gajinya sudah final.
+ */
+export type ModeFinalisasi = 'gaji' | 'gajiBonus' | 'bonus'
 
 interface FinalizeConfirmModalProps {
   isOpen: boolean
   onClose: () => void
   onConfirm: () => void
   isPending: boolean
+  mode: ModeFinalisasi
   periodText: string
+  /** Jumlah slip yang akan dikunci. */
   totalSlips: number
-  totalTHP: number
+  /** Termin gaji (cair tgl 1) slip yang dikunci — mode gaji/gajiBonus. */
+  totalGaji: number
+  /** Termin bonus (cair tgl 3) slip yang ikut dikunci / masih draft. */
+  totalBonus: number
+  /** Jumlah slip bonus yang ikut dikunci (mode gajiBonus); default = totalSlips. */
+  slipBonus?: number
   totalKasbonDeduction: number
-  /** Tombol pintas: gaji + bonus dikunci sekaligus. */
-  ikutBonus?: boolean
+  /** Mode bonus: slip yang dilewati karena gajinya belum final. */
+  slipDilewati?: number
+}
+
+const JUDUL: Record<ModeFinalisasi, string> = {
+  gaji: 'Finalisasi Gaji',
+  gajiBonus: 'Finalisasi Gaji + Bonus Sekaligus',
+  bonus: 'Finalisasi Bonus',
+}
+
+const TOMBOL: Record<ModeFinalisasi, string> = {
+  gaji: 'Ya, Kunci Gaji',
+  gajiBonus: 'Ya, Kunci Gaji + Bonus',
+  bonus: 'Ya, Kunci Bonus',
+}
+
+function Angka({ label, nilai, sub, warna = 'text-suka-ink' }: { label: string; nilai: string; sub?: string; warna?: string }) {
+  return (
+    <div className="p-3 bg-stone-50 rounded-2xl border border-stone-200/80">
+      <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider block">{label}</span>
+      <span className={`text-lg font-black font-mono mt-0.5 block ${warna}`}>{nilai}</span>
+      {sub && <span className="text-[11px] text-stone-500 block">{sub}</span>}
+    </div>
+  )
 }
 
 export function FinalizeConfirmModal({
@@ -22,16 +60,37 @@ export function FinalizeConfirmModal({
   onClose,
   onConfirm,
   isPending,
+  mode,
   periodText,
   totalSlips,
-  totalTHP,
+  totalGaji,
+  totalBonus,
+  slipBonus,
   totalKasbonDeduction,
-  ikutBonus = false,
+  slipDilewati = 0,
 }: FinalizeConfirmModalProps) {
+  useEffect(() => {
+    if (!isOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isPending) onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isOpen, isPending, onClose])
+
   if (!isOpen) return null
 
+  const kunciGaji = mode !== 'bonus'
+  const kunciBonus = mode !== 'gaji'
+  const jumlahSlipBonus = slipBonus ?? totalSlips
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 overflow-y-auto">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 overflow-y-auto"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="judul-finalisasi"
+    >
       <div className="w-full max-w-lg rounded-3xl border border-stone-200 bg-white p-6 shadow-2xl space-y-5 animate-in zoom-in-95 my-6">
         {/* Header */}
         <div className="flex items-start justify-between border-b border-stone-100 pb-3">
@@ -40,79 +99,108 @@ export function FinalizeConfirmModal({
               <Lock size={20} />
             </div>
             <div>
-              <h3 className="text-base font-extrabold text-suka-ink">
-                {ikutBonus ? 'Finalisasi Gaji + Bonus Sekaligus' : 'Konfirmasi Finalisasi Penggajian'}
+              <h3 id="judul-finalisasi" className="text-base font-extrabold text-suka-ink">
+                {JUDUL[mode]}
               </h3>
               <p className="text-xs text-suka-gray-500 font-medium mt-0.5">
-                Periode {periodText}
+                Periode {periodText} · {totalSlips} slip
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
             disabled={isPending}
+            aria-label="Tutup"
             className="p-1 rounded-lg text-suka-gray-400 hover:text-suka-ink hover:bg-stone-100 transition-colors disabled:opacity-50"
           >
             <X size={18} />
           </button>
         </div>
 
-        {/* Ringkasan Data yang akan difinalisasi */}
+        {/* Ringkasan nominal per termin */}
         <div className="grid grid-cols-2 gap-3">
-          <div className="p-3 bg-stone-50 rounded-2xl border border-stone-200/80">
-            <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider block">
-              Jumlah Slip Gaji
-            </span>
-            <span className="text-lg font-black text-suka-ink mt-0.5 block">
-              {totalSlips} <span className="text-xs font-normal text-stone-500">Karyawan</span>
-            </span>
-          </div>
-          <div className="p-3 bg-stone-50 rounded-2xl border border-stone-200/80">
-            <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider block">
-              Total Pengeluaran THP
-            </span>
-            <span className="text-lg font-black text-emerald-700 font-mono mt-0.5 block">
-              {formatRupiah(totalTHP)}
-            </span>
-          </div>
+          {kunciGaji ? (
+            <Angka
+              label="Termin gaji · cair tgl 1"
+              nilai={formatRupiah(totalGaji)}
+              sub={`${totalSlips} karyawan dikunci`}
+              warna="text-emerald-700"
+            />
+          ) : (
+            <Angka label="Slip dikunci" nilai={`${totalSlips}`} sub="karyawan" />
+          )}
+          <Angka
+            label="Termin bonus · cair tgl 3"
+            nilai={formatRupiah(totalBonus)}
+            sub={
+              kunciBonus
+                ? `${jumlahSlipBonus} slip ikut dikunci`
+                : 'Belum dikunci — masih bisa diubah'
+            }
+            warna={kunciBonus ? 'text-emerald-700' : 'text-stone-400'}
+          />
         </div>
+        <p className="-mt-2 text-[11px] text-stone-500">
+          Angka di atas yang akan ditransfer finance per termin. Potongan memotong gaji lebih dulu; kekurangannya
+          memotong bonus.
+        </p>
 
-        {/* Status Kasbon Guard Check */}
-        <div className="p-3.5 bg-emerald-50/80 rounded-2xl border border-emerald-200 flex items-center gap-2.5 text-xs text-emerald-900 font-medium">
-          <ShieldCheck size={18} className="text-emerald-600 shrink-0" />
-          <div>
-            <p className="font-bold">Kasbon Guard: Lolos Verifikasi</p>
-            <p className="text-[11px] text-emerald-800 mt-0.5">
-              Tidak ada permohonan kasbon pending. Potongan cicilan kasbon senilai{' '}
-              <strong>{formatRupiah(totalKasbonDeduction)}</strong> akan otomatis memotong sisa hutang karyawan secara resmi.
+        {/* Kasbon: hanya relevan saat gaji dikunci */}
+        {kunciGaji && (
+          <div className="p-3.5 bg-emerald-50/80 rounded-2xl border border-emerald-200 flex items-center gap-2.5 text-xs text-emerald-900 font-medium">
+            <ShieldCheck size={18} className="text-emerald-600 shrink-0" />
+            <p>
+              Potongan cicilan kasbon <strong>{formatRupiah(totalKasbonDeduction)}</strong> otomatis dicatat sebagai
+              pembayaran di Modul Kasbon.
             </p>
           </div>
-        </div>
+        )}
 
-        {/* Peringatan Dampak Finalisasi */}
+        {mode === 'bonus' && slipDilewati > 0 && (
+          <div className="p-3.5 bg-rose-50 rounded-2xl border border-rose-200 flex items-center gap-2.5 text-xs text-rose-900 font-medium">
+            <AlertCircle size={18} className="text-rose-600 shrink-0" />
+            <p>
+              <strong>{slipDilewati} slip dilewati</strong> karena gajinya belum final. Finalisasi gajinya dulu, lalu
+              kunci bonusnya.
+            </p>
+          </div>
+        )}
+
+        {/* Dampak */}
         <div className="p-3.5 bg-amber-50/60 rounded-2xl border border-amber-200 space-y-1.5 text-xs text-amber-950">
           <div className="flex items-center gap-1.5 font-bold text-amber-900">
             <AlertCircle size={15} className="text-amber-600 shrink-0" />
-            <span>Perhatian Sebelum Melanjutkan:</span>
+            <span>Setelah dikunci:</span>
           </div>
           <ul className="list-disc list-inside space-y-1 text-stone-700 text-[11px] pl-1">
-            <li>Slip yang sudah final <strong>terkunci permanen</strong> dan tidak bisa diedit kembali tanpa pembukaan kunci khusus.</li>
-            {ikutBonus ? (
-              <li><strong>Bonus ikut dikunci</strong> (bonus penjualan, reward absensi, lembur). Pastikan sinkron bonus &amp; reward sudah terbaru — setelah ini bonus tidak bisa diubah dan finance bisa langsung mencairkannya tgl 3.</li>
-            ) : (
-              <li>Bonus <strong>belum</strong> dikunci — masih bisa diubah sampai tombol Finalisasi Bonus.</li>
+            {kunciGaji && (
+              <li>
+                Komponen gaji &amp; potongan <strong>tidak bisa diedit lagi</strong>; finance bisa mencairkan termin
+                gaji (tgl 1).
+              </li>
             )}
-            <li>Slip resmi siap dikirim langsung secara massal via WhatsApp kepada seluruh staf.</li>
+            {kunciBonus ? (
+              <li>
+                Bonus (bonus penjualan, reward absensi, lembur) <strong>tidak bisa diubah lagi</strong>; finance bisa
+                mencairkan termin bonus (tgl 3). Pastikan sinkron bonus &amp; reward sudah terbaru.
+              </li>
+            ) : (
+              <li>
+                Bonus <strong>belum</strong> dikunci — masih bisa diubah sampai tombol Finalisasi Bonus.
+              </li>
+            )}
+            {kunciGaji && <li>Slip resmi bisa dikirim ke staf lewat tombol Kirim Massal WhatsApp — tidak terkirim otomatis.</li>}
           </ul>
         </div>
 
-        {/* Action Buttons */}
+        {/* Aksi */}
         <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-stone-100">
           <Button
             type="button"
             variant="ghost"
             onClick={onClose}
             disabled={isPending}
+            autoFocus
             className="text-stone-600 hover:text-stone-900 text-xs font-bold"
           >
             Batal
@@ -120,10 +208,10 @@ export function FinalizeConfirmModal({
           <Button
             type="button"
             onClick={onConfirm}
-            disabled={isPending}
+            disabled={isPending || totalSlips === 0}
             className="bg-suka-brown hover:bg-suka-brown/90 text-white font-bold rounded-xl text-xs px-5 shadow-sm"
           >
-            {isPending ? 'Memproses Finalisasi...' : ikutBonus ? 'Ya, Kunci Gaji + Bonus' : 'Ya, Finalize Semua Sekarang'}
+            {isPending ? 'Memproses…' : TOMBOL[mode]}
           </Button>
         </div>
       </div>

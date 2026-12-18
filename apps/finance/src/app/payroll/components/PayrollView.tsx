@@ -10,6 +10,7 @@ import { useCashOverview } from '@/hooks/useCashData'
 import {
   usePayrollSlips,
   usePayrollCairkan,
+  useBatalkanPencairan,
   usePayrollPencairan,
   type PayrollSlip,
 } from '@/hooks/usePayrollDisbursement'
@@ -42,16 +43,16 @@ const INFO_TERMIN: Record<TerminPayroll, { judul: string; isi: string; ikon: typ
 const STATUS: Record<StatusBaris, { label: string; titik: string; teks: string; bar: string }> = {
   siap: { label: 'Siap dicatat', titik: 'bg-suka-orange', teks: 'text-suka-orange', bar: 'bg-suka-orange/35' },
   tertahan: { label: 'Bonus belum final', titik: 'bg-sky-500', teks: 'text-sky-700', bar: 'bg-sky-300' },
-  diajukan: { label: 'Menunggu approval', titik: 'bg-amber-500', teks: 'text-amber-700', bar: 'bg-amber-400' },
+  diajukan: { label: 'Diajukan (lama)', titik: 'bg-amber-500', teks: 'text-amber-700', bar: 'bg-amber-400' },
   dibayar: { label: 'Dibayar', titik: 'bg-emerald-500', teks: 'text-emerald-700', bar: 'bg-emerald-500' },
   bukan_ss: { label: 'PT lain', titik: 'bg-suka-gray-300', teks: 'text-suka-gray-500', bar: 'bg-suka-gray-200' },
 }
 const URUT_STATUS: StatusBaris[] = ['dibayar', 'diajukan', 'siap', 'tertahan']
 
 const BATCH_META: Record<string, { label: string; cls: string }> = {
-  diajukan: { label: 'Menunggu approval', cls: 'bg-amber-100 text-amber-800' },
+  diajukan: { label: 'Diajukan (lama)', cls: 'bg-amber-100 text-amber-800' },
   dibayar: { label: 'Dibayar', cls: 'bg-emerald-100 text-emerald-800' },
-  batal: { label: 'Ditolak', cls: 'bg-red-100 text-red-700' },
+  batal: { label: 'Dibatalkan', cls: 'bg-red-100 text-red-700' },
 }
 
 const tglPendek = (d: Date) => d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -88,6 +89,8 @@ export function PayrollView({
   const [catatan, setCatatan] = useState('')
 
   const cairkan = usePayrollCairkan()
+  const batalkan = useBatalkanPencairan()
+  const [batal, setBatal] = useState<{ id: string; label: string; alasan: string } | null>(null)
   const sedangSimpan = cairkan.isPending
   const { locations } = useCashOverview(initialLocations, initialBalances)
   // Gaji dibayar dari Rekening Utama (bank) — keputusan 17 Des 2026.
@@ -135,11 +138,8 @@ export function PayrollView({
   const semuaTampilTercentang = tampilBisaDipilih.length > 0 && tampilBisaDipilih.every((s) => !dikecualikan.has(s.id))
 
   const rencana = tanggalRencanaCair(month, year, termin)
-  // Batch payroll lain di rekening ini yang belum disetujui belum memotong saldo tercatat.
-  const pendingRek = rek
-    ? batches.filter((b) => b.status === 'diajukan' && b.cash_location?.label === rek.label).reduce((a, b) => a + Number(b.total), 0)
-    : 0
-  const saldoTersedia = rek ? rek.saldo - pendingRek : 0
+  // Batch langsung dibayar (keputusan 18 Des 2026), jadi saldo tercatat sudah memuat batch sebelumnya.
+  const saldoTersedia = rek ? rek.saldo : 0
   const saldoKurang = !!rek && totalDipilih > saldoTersedia
   const alasanNonaktif =
     !bolehCatat ? 'Hanya owner, admin, atau admin finance yang bisa mencatat pencairan.'
@@ -149,7 +149,7 @@ export function PayrollView({
         : 'Tidak ada slip yang siap dicatat untuk termin ini.')
     : dipilih.length === 0 ? 'Belum ada karyawan yang dicentang.'
     : !rek ? 'Pilih rekening sumber dana.'
-    : saldoKurang ? `Saldo ${rek.label} kurang ${rupiah(totalDipilih - saldoTersedia)}${pendingRek > 0 ? ' (sudah dikurangi batch menunggu approval)' : ''}.`
+    : saldoKurang ? `Saldo ${rek.label} kurang ${rupiah(totalDipilih - saldoTersedia)}.`
     : null
 
   const toggle = (id: string) => {
@@ -182,7 +182,7 @@ export function PayrollView({
           setDikecualikan(new Set())
           toast.success(
             h.jumlah_slip > 0
-              ? `Batch ${INFO_TERMIN[termin].judul.toLowerCase()} ${rupiah(h.total)} (${h.jumlah_slip} orang) tercatat. Setujui di menu Transaksi setelah payroll bank terkirim.`
+              ? `Batch ${INFO_TERMIN[termin].judul.toLowerCase()} ${rupiah(h.total)} (${h.jumlah_slip} orang) tercatat sebagai DIBAYAR — saldo ${rek.label} sudah berkurang.`
               : `${h.nol} slip bernominal Rp 0 ditandai tuntas.`,
             { duration: 8000 },
           )
@@ -253,7 +253,7 @@ export function PayrollView({
                   : n.tertahan > 0 ? 'bg-sky-100 text-sky-800'
                   : 'bg-suka-gray-100 text-suka-gray-600'
                 }`}>
-                  {selesai ? 'Selesai' : n.siap > 0 ? `${n.siap} siap dicatat` : n.tertahan > 0 ? 'Menunggu HR' : totalOrang === 0 ? 'Belum ada slip' : 'Menunggu approval'}
+                  {selesai ? 'Selesai' : n.siap > 0 ? `${n.siap} siap dicatat` : n.tertahan > 0 ? 'Menunggu HR' : totalOrang === 0 ? 'Belum ada slip' : 'Diajukan'}
                 </span>
               </div>
               <p className="mt-4 text-xs font-semibold text-suka-gray-500">Total termin (rekening SS)</p>
@@ -289,8 +289,8 @@ export function PayrollView({
         <div className="rounded-2xl border border-suka-gray-200 bg-white p-4 shadow-sm">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-bold uppercase tracking-wider text-suka-gray-500">Batch tercatat — {MONTHS[month - 1]} {year}</h2>
-            <Link href="/transaksi" className="flex items-center gap-1 text-xs font-bold text-suka-orange hover:underline">
-              Setujui / tolak di Transaksi <ArrowUpRight size={14} />
+            <Link href="/mutasi" className="flex items-center gap-1 text-xs font-bold text-suka-orange hover:underline">
+              Lihat di Rekening &amp; Mutasi <ArrowUpRight size={14} />
             </Link>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -306,6 +306,12 @@ export function PayrollView({
                   <p className="text-xs text-suka-gray-500">
                     {b.jumlah_slip} orang · {tglPendek(new Date(b.created_at))}{b.catatan ? ` · ${b.catatan}` : ''}
                   </p>
+                  {bolehCatat && b.status !== 'batal' && (
+                    <button type="button" className="mt-1 text-xs font-bold text-red-600 hover:underline"
+                      onClick={() => setBatal({ id: b.id, label: `${INFO_TERMIN[b.termin].judul} ${rupiah(Number(b.total))}`, alasan: '' })}>
+                      Batalkan batch (salah catat)
+                    </button>
+                  )}
                 </div>
               )
             })}
@@ -521,8 +527,7 @@ export function PayrollView({
                 ['Penerima', `${dipilih.length} orang${bankDipilih.length ? ` · ${bankDipilih.map((b) => `${b.bank} ${b.jumlah}`).join(', ')}` : ''}`],
                 ['Tidak ikut', siap.length - dipilih.length > 0 ? `${siap.length - dipilih.length} orang (dicatat susulan)` : '—'],
                 ['Sumber dana', rek.label],
-                ['Saldo tersedia', <span key="s" className="tabular-nums">{rupiah(saldoTersedia)} → {rupiah(saldoTersedia - totalDipilih)} setelah disetujui</span>],
-                ...(pendingRek > 0 ? [['Batch lain menunggu', <span key="p" className="tabular-nums">{rupiah(pendingRek)} (sudah dikurangkan)</span>]] : []),
+                ['Saldo rekening', <span key="s" className="tabular-nums">{rupiah(saldoTersedia)} → {rupiah(saldoTersedia - totalDipilih)}</span>],
               ].map(([k, v]) => (
                 <div key={String(k)} className="flex justify-between gap-4 py-2">
                   <dt className="text-suka-gray-500">{k}</dt><dd className="text-right font-semibold text-suka-ink">{v}</dd>
@@ -535,13 +540,43 @@ export function PayrollView({
                 className="mt-1 w-full rounded-xl border border-suka-gray-200 px-3 py-2 text-sm outline-none focus:border-suka-orange" />
             </label>
             <p className="rounded-xl bg-suka-gray-50 px-3 py-2 text-xs text-suka-gray-600">
-              Sistem membuat <b>satu</b> transaksi kas yang menunggu approval. Setujui di menu Transaksi setelah payroll bank
-              benar-benar terkirim; bila ditolak, semua slip di batch ini kembali &quot;siap dicatat&quot;.
+              Catat <b>setelah</b> payroll bank sukses terkirim. Sistem membuat <b>satu</b> transaksi kas berstatus
+              <b>Dibayar</b>: saldo rekening langsung berkurang dan slip di batch ini selesai. Salah catat? Batalkan batch
+              di daftar batch (alasan wajib) — saldo dikembalikan dan slip kembali &quot;siap dicatat&quot;.
             </p>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" autoFocus onClick={() => setKonfirmasi(false)} disabled={cairkan.isPending}>Batal</Button>
               <Button onClick={kirim} disabled={cairkan.isPending || !!alasanNonaktif} className="flex items-center gap-2">
                 {cairkan.isPending ? <Spinner size={16} /> : `Catat ${rupiah(totalDipilih)}`}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+      {batal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="judul-batal">
+          <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl">
+            <h2 id="judul-batal" className="font-display text-2xl text-suka-brown">Batalkan batch?</h2>
+            <p className="text-sm text-suka-gray-600">
+              {batal.label}: transaksi kas dibatalkan, saldo rekening dikembalikan, dan semua slip di batch ini kembali
+              &quot;siap dicatat&quot;. Pakai hanya bila batch ini salah catat atau payroll bank gagal.
+            </p>
+            <label className="block text-sm font-semibold text-suka-gray-600">
+              Alasan (wajib)
+              <input autoFocus value={batal.alasan} onChange={(e) => setBatal({ ...batal, alasan: e.target.value })}
+                placeholder="mis. upload payroll bank gagal"
+                className="mt-1 w-full rounded-xl border border-suka-gray-200 px-3 py-2 text-sm outline-none focus:border-suka-orange" />
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setBatal(null)} disabled={batalkan.isPending}>Kembali</Button>
+              <Button
+                disabled={batalkan.isPending || !batal.alasan.trim()}
+                className="bg-red-600 hover:bg-red-700"
+                onClick={() => batalkan.mutate({ id: batal.id, alasan: batal.alasan }, {
+                  onSuccess: () => { setBatal(null); toast.success('Batch dibatalkan, saldo dikembalikan.') },
+                  onError: (e: unknown) => toast.error((e as Error).message),
+                })}>
+                {batalkan.isPending ? <Spinner size={16} /> : 'Batalkan batch'}
               </Button>
             </div>
           </div>

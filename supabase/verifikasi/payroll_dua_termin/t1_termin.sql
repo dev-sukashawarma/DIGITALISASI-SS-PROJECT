@@ -4,7 +4,7 @@ DO $$
 DECLARE
   v_staf uuid[]; v_fin uuid; v_lok uuid; v_gagal text := '';
   v_a uuid; v_b uuid; v_c uuid;
-  r record; h jsonb; v_tx uuid;
+  r record; h jsonb; v_tx uuid; v_saldo0 numeric;
 BEGIN
   -- Tiga karyawan SPB berbeda (unik per staf+periode).
   SELECT array_agg(id) INTO v_staf FROM (
@@ -28,12 +28,6 @@ BEGIN
     allowance_presence, bonus, deductions, total_salary, status)
   VALUES (v_staf[3], 1, 2099, 2000000, 0, 0, 0, 0, 2000000, 'draft') RETURNING id INTO v_c;
 
-  -- (0) urutan: bonus TIDAK bisa final selama gaji masih draft (juga lewat tombol pintas HR).
-  --     Trigger mengembalikan bonus_status ke 'draft' untuk slip draft (tanpa error); RPC
-  --     finalisasi_bonus_payroll juga hanya menyentuh slip berstatus finalized.
-  UPDATE payroll_records SET bonus_status = 'final' WHERE id = v_a;
-  IF (SELECT bonus_status FROM payroll_records WHERE id = v_a) <> 'draft' THEN v_gagal := v_gagal || ' 0-urutan'; END IF;
-
   -- Finalisasi gaji (seperti finalisasi_slip_payroll) → gaji_neto dibekukan.
   UPDATE payroll_records SET status = 'finalized' WHERE id IN (v_a, v_b, v_c);
   SELECT gaji_neto INTO r FROM payroll_records WHERE id = v_a;
@@ -53,7 +47,9 @@ BEGIN
   IF r.total_salary <> 3500000 THEN v_gagal := v_gagal || ' 2'; END IF;
   UPDATE payroll_records SET bonus = 500000 WHERE id = v_a;
 
-  -- (3) cairkan termin gaji sebagai admin_finance → satu batch 4.800.000 (a + c), b nol langsung paid
+  -- (3) cairkan termin gaji sebagai admin_finance → satu batch 4.800.000 (a + c), b nol langsung paid.
+  --     Sejak 20261218150000 batch langsung DIBAYAR (tanpa approval) dan saldo rekening turun.
+  SELECT coalesce((SELECT saldo FROM cash_balance WHERE cash_location_id = v_lok), 0) INTO v_saldo0;
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_fin, 'role', 'authenticated')::text, true);
   h := cairkan_payroll(1, 2099, 'gaji', v_lok, ARRAY[v_a, v_b, v_c]);
   IF (h->>'total')::numeric <> 4800000 OR (h->>'jumlah_slip')::int <> 2 OR (h->>'nol')::int <> 1 THEN
@@ -62,6 +58,9 @@ BEGIN
   SELECT cash_transaction_id INTO v_tx FROM payroll_pencairan WHERE id = (h->>'pencairan_id')::uuid;
   IF (SELECT amount FROM cash_transaction WHERE id = v_tx) <> 4800000 THEN v_gagal := v_gagal || ' 3-tx'; END IF;
   IF (SELECT gaji_payment_status FROM payroll_records WHERE id = v_b) <> 'paid' THEN v_gagal := v_gagal || ' 3-nol'; END IF;
+  IF (SELECT status FROM cash_transaction WHERE id = v_tx) <> 'paid' THEN v_gagal := v_gagal || ' 3-status'; END IF;
+  IF (SELECT status FROM payroll_pencairan WHERE id = (h->>'pencairan_id')::uuid) <> 'dibayar' THEN v_gagal := v_gagal || ' 3-batch'; END IF;
+  IF (SELECT saldo FROM cash_balance WHERE cash_location_id = v_lok) <> v_saldo0 - 4800000 THEN v_gagal := v_gagal || ' 3-saldo'; END IF;
 
   -- (4) termin bonus ditolak selama bonus belum final
   BEGIN
@@ -70,8 +69,7 @@ BEGIN
   EXCEPTION WHEN raise_exception THEN NULL; END;
   PERFORM set_config('request.jwt.claims', '', true);
 
-  -- (5) transaksi gaji disetujui → slip a & c gaji paid, payment_status turunan 'pending' (bonus belum)
-  UPDATE cash_transaction SET status = 'paid' WHERE id = v_tx;
+  -- (5) slip a & c gaji paid langsung, payment_status turunan 'pending' (bonus belum)
   SELECT gaji_payment_status, payment_status INTO r FROM payroll_records WHERE id = v_a;
   IF r.gaji_payment_status <> 'paid' OR r.payment_status <> 'pending' THEN v_gagal := v_gagal || ' 5'; END IF;
 
@@ -86,9 +84,17 @@ BEGIN
   PERFORM set_config('request.jwt.claims', '', true);
   IF (h->>'total')::numeric <> 700000 OR (h->>'jumlah_slip')::int <> 2 THEN v_gagal := v_gagal || ' 6:' || h::text; END IF;
 
-  -- (7) transaksi bonus ditolak → slip kembali unpaid & lepas dari batch
   SELECT cash_transaction_id INTO v_tx FROM payroll_pencairan WHERE id = (h->>'pencairan_id')::uuid;
-  UPDATE cash_transaction SET status = 'rejected' WHERE id = v_tx;
+  -- (7) batalkan batch bonus (salah catat): alasan wajib; slip kembali unpaid, saldo dibalik
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_fin, 'role', 'authenticated')::text, true);
+  BEGIN
+    PERFORM batalkan_pencairan_payroll((h->>'pencairan_id')::uuid, '  ');
+    v_gagal := v_gagal || ' 7-alasan';
+  EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM batalkan_pencairan_payroll((h->>'pencairan_id')::uuid, 'uji salah catat');
+  PERFORM set_config('request.jwt.claims', '', true);
+  IF (SELECT status FROM cash_transaction WHERE id = v_tx) <> 'void' THEN v_gagal := v_gagal || ' 7-void'; END IF;
+  IF (SELECT saldo FROM cash_balance WHERE cash_location_id = v_lok) <> v_saldo0 - 4800000 THEN v_gagal := v_gagal || ' 7-saldo'; END IF;
   SELECT bonus_payment_status, bonus_pencairan_id INTO r FROM payroll_records WHERE id = v_a;
   IF r.bonus_payment_status <> 'unpaid' OR r.bonus_pencairan_id IS NOT NULL THEN v_gagal := v_gagal || ' 7'; END IF;
   IF (SELECT status FROM payroll_pencairan WHERE id = (h->>'pencairan_id')::uuid) <> 'batal' THEN v_gagal := v_gagal || ' 7-batch'; END IF;

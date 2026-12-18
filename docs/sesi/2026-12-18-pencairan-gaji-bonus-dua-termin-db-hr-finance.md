@@ -29,3 +29,11 @@ Rencana & checklist: [docs/plans/2026-12-18-pencairan-gaji-bonus-dua-termin.md](
 - `nominal_gaji` tidak berubah saat bonus diedit (bergantung `gaji_neto` saja), jadi bonus aman diubah setelah gaji cair.
 - Antara finalisasi gaji dan finalisasi bonus, `total_salary` (dan angka gaji di laporan) masih bisa berubah karena bonusnya.
 - Rumus termin ada di DB (`cairkan_payroll`) + `terminPayroll.ts` finance & HR (dijaga `terminPayroll.parity.test.ts`).
+
+## Lanjutan (18 Des sore): redesign, tombol pintas, batch langsung dibayar
+
+- **Redesign Pencairan Gaji (finance):** kartu termin Gaji/Bonus jadi pemilih termin, chip bank, karyawan tanpa rekening otomatis keluar dari batch, bar aksi sticky, modal konfirmasi, tanda "Final HR" per slip & per termin.
+- **HR:** tombol pintas "Gaji + Bonus sekaligus" (guard kasbon + modal yang sama, lalu `finalisasi_bonus_payroll`). Urutan dijaga DB: slip yang gajinya draft tidak bisa bonus final — trigger diam-diam mengembalikan `bonus_status` ke draft (tanpa error), RPC hanya mengunci slip `finalized`.
+- **Temuan:** finance tidak punya layar approve `cash_transaction` `pending_approval` (menu Transaksi = alias Rekening & Mutasi), dan `approve_cash_transaction` menolak maker = checker. Batch gaji akan menggantung selamanya.
+- **Keputusan owner:** batch **langsung dibayar, 1 orang** (payroll bank sudah terkirim saat dicatat). Migration `20261218150000_payroll_cair_langsung_dibayar.sql` (APPLIED + distempel): `cairkan_payroll` menulis transaksi `paid` (saldo turun saat INSERT lewat `cash_apply_balance`), batch `dibayar`, slip `paid`. RPC baru `batalkan_pencairan_payroll(id, alasan)` (kas_pencatat_ok, alasan wajib): transaksi → `void`, saldo dibalik, slip kembali unpaid. Verifikasi `t1_termin.sql` diperbarui — LULUS.
+

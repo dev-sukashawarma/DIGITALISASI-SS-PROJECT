@@ -137,6 +137,28 @@ export function usePayrollCairkan() {
       qc.invalidateQueries({ queryKey: ['payroll_slips'] })
       qc.invalidateQueries({ queryKey: ['payroll_pencairan'] })
       qc.invalidateQueries({ queryKey: ['cash_transaction'] })
+      qc.invalidateQueries({ queryKey: ['cash_balance'] })
+    },
+  })
+}
+
+/** Batalkan batch yang salah catat: transaksi kas di-void, saldo dibalik, slip kembali siap. */
+export function useBatalkanPencairan() {
+  const supabase = useMemo(() => createClient(), [])
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (v: { id: string; alasan: string }) => {
+      const { error } = await supabase.rpc('batalkan_pencairan_payroll', {
+        p_pencairan_id: v.id,
+        p_alasan: v.alasan.trim(),
+      })
+      if (error) throw error
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['payroll_slips'] })
+      qc.invalidateQueries({ queryKey: ['payroll_pencairan'] })
+      qc.invalidateQueries({ queryKey: ['cash_transaction'] })
+      qc.invalidateQueries({ queryKey: ['cash_balance'] })
     },
   })
 }

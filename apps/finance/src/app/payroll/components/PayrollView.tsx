@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { Button, Spinner } from '@suka/design-system'
-import { AlertTriangle, ArrowUpRight, CalendarClock, Gift, Lock, Search, Wallet, X } from 'lucide-react'
+import { AlertTriangle, ArrowUpRight, CalendarClock, CheckCircle2, Clock, Gift, Lock, Search, Wallet, X } from 'lucide-react'
 import { lokasiGrup } from '@/lib/kas/grupKas'
 import { useCashOverview } from '@/hooks/useCashData'
 import {
@@ -261,6 +261,7 @@ export function PayrollView({
               {n.dibayar > 0 && n.dibayar < totalOrang && (
                 <p className="text-xs text-suka-gray-500">Sisa belum dibayar <b className="tabular-nums text-suka-ink">{rupiah(r.total - r.nominal.dibayar)}</b></p>
               )}
+              <HrRingkas slips={slips} termin={t} />
               {totalOrang > 0 && (
                 <>
                   <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-suka-gray-100" aria-hidden>
@@ -446,6 +447,7 @@ export function PayrollView({
                       {(['gaji', 'bonus'] as TerminPayroll[]).map((t) => (
                         <td key={t} className={`px-3 py-3 text-right tabular-nums ${t === termin ? 'font-bold text-suka-ink' : 'text-suka-gray-500'}`}>
                           {rupiah(n[t])}
+                          {st !== 'bukan_ss' && <FlagHr slip={s} termin={t} />}
                         </td>
                       ))}
                       <td className="px-3 py-3">
@@ -546,5 +548,37 @@ export function PayrollView({
         </div>
       )}
     </div>
+  )
+}
+
+/** Penanda finalisasi HR per termin: gaji selalu final di halaman ini (hanya slip `finalized` dimuat). */
+function FlagHr({ slip, termin }: { slip: PayrollSlip; termin: TerminPayroll }) {
+  const final = termin === 'gaji' ? slip.status === 'finalized' : slip.bonus_status === 'final'
+  const tgl = termin === 'bonus' && slip.bonus_final_at ? ` ${tglPendek(new Date(slip.bonus_final_at))}` : ''
+  return final ? (
+    <span className="mt-0.5 flex items-center justify-end gap-1 text-[11px] font-semibold text-emerald-700"
+      title={`${termin === 'gaji' ? 'Gaji' : 'Bonus'} sudah difinalisasi HR${tgl}`}>
+      <CheckCircle2 size={11} aria-hidden /> Final HR
+    </span>
+  ) : (
+    <span className="mt-0.5 flex items-center justify-end gap-1 text-[11px] font-semibold text-sky-700"
+      title="Bonus masih draft di HR — belum bisa dicatat">
+      <Clock size={11} aria-hidden /> Draft HR
+    </span>
+  )
+}
+
+function HrRingkas({ slips, termin }: { slips: PayrollSlip[]; termin: TerminPayroll }) {
+  const ss = slips.filter((s) => statusBaris(s, termin) !== 'bukan_ss')
+  if (ss.length === 0) return null
+  const final = ss.filter((s) => (termin === 'gaji' ? s.status === 'finalized' : s.bonus_status === 'final')).length
+  const semua = final === ss.length
+  return (
+    <p className={`mt-1 flex items-center gap-1.5 text-xs font-semibold ${semua ? 'text-emerald-700' : 'text-sky-700'}`}>
+      {semua ? <CheckCircle2 size={13} aria-hidden /> : <Clock size={13} aria-hidden />}
+      {semua
+        ? `Finalisasi HR: ${termin} semua slip sudah final (${final})`
+        : `Finalisasi HR: ${final}/${ss.length} ${termin} final · ${ss.length - final} masih draft`}
+    </p>
   )
 }

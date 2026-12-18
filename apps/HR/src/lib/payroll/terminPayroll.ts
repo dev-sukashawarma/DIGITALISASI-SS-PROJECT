@@ -56,4 +56,4 @@ export function periodeDefault(now: Date = new Date()): { month: number; year: n
 /** Kolom slip yang dibaca halaman Pencairan Gaji (server page & hook klien). */
 export const KOLOM_SLIP_TERMIN = `id, staff_id, period_month, period_year, total_salary, status,
   payment_status, paid_at, cash_transaction_id, bonus, gaji_neto, bonus_status,
-  gaji_payment_status, bonus_payment_status, gaji_paid_at, bonus_paid_at`
+  gaji_payment_status, bonus_payment_status, gaji_paid_at, bonus_paid_at, bonus_final_at`

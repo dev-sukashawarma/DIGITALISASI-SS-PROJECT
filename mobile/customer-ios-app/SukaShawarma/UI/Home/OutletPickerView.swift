@@ -21,11 +21,11 @@ struct OutletPickerView: View {
             VStack(spacing: 0) {
                 bannerLokasi
                 HStack {
-                    Text(vm.posisi != nil ? "OUTLET TERDEKAT" : "SEMUA OUTLET").font(SukaFont.jakarta(11, weight: .bold)).tracking(0.5).foregroundStyle(Color.sukaBrown)
+                    Text(vm.posisi != nil ? "OUTLET TERDEKAT" : "SEMUA OUTLET").font(SukaFont.jakarta(12, weight: .bold)).tracking(0.6).foregroundStyle(Color.sukaInk)
                     Spacer()
-                    Text("\(vm.tampil.count) Outlet").font(SukaFont.jakarta(11)).foregroundStyle(Color.sukaMuted)
+                    Text("\(vm.tampil.count) Outlet").font(SukaFont.jakarta(12, weight: .medium)).foregroundStyle(Color.sukaMuted)
                 }
-                .padding(.horizontal, 18).padding(.vertical, 4)
+                .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 2)
 
                 daftar.frame(maxHeight: .infinity)
             }
@@ -49,76 +49,93 @@ struct OutletPickerView: View {
         }
     }
 
+    /// Kepala: tombol tutup bundar kiri, judul Lilita + subjudul di tengah,
+    /// tombol lokasi bundar kanan, lalu kolom cari pil putih. Sengaja tidak
+    /// memakai `PageBrandHeader`: tombol kirinya "Tutup" (X), bukan "Kembali".
     private var kepala: some View {
-        VStack(spacing: 6) {
-            HStack {
-                Button(action: onTutup) {
-                    Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).foregroundStyle(Color.sukaBrown)
-                        .frame(width: 40, height: 40).background(Color.white, in: Circle())
+        VStack(spacing: 10) {
+            HStack(spacing: 0) {
+                TombolIkonBundar(ikon: "xmark", keterangan: "Tutup", aksi: onTutup)
+                VStack(spacing: 0) {
+                    Text("Pilih Outlet")
+                        .font(SukaFont.lilita(20))
+                        .foregroundStyle(Color.sukaInk)
+                        .lineLimit(1)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Khusus Ambil Sendiri (Self-Pickup)")
+                        .font(SukaFont.jakarta(12, weight: .medium))
+                        .foregroundStyle(Color.sukaMuted)
+                        .lineLimit(1)
                 }
-                .buttonStyle(.mentul())
-                .accessibilityLabel("Tutup")
-                Spacer()
-                VStack(spacing: 2) {
-                    Text("Pilih Outlet").font(SukaFont.jakarta(17, weight: .bold)).foregroundStyle(Color.sukaBrown)
-                    HStack(spacing: 4) {
-                        Circle().fill(Color.sukaOrange).frame(width: 6, height: 6)
-                        Text("Khusus Ambil Sendiri (Self-Pickup)").font(SukaFont.jakarta(11)).foregroundStyle(Color.sukaMuted)
-                    }
-                }
-                Spacer()
-                Button(action: mintaLokasi) {
-                    Image(systemName: "location.fill").font(.system(size: 15)).foregroundStyle(Color.sukaOrange)
-                        .frame(width: 40, height: 40).background(Color.white, in: Circle())
-                }
-                .buttonStyle(.mentul())
-                .accessibilityLabel("Gunakan lokasiku")
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 8)
+                TombolIkonBundar(ikon: "location.fill", keterangan: "Gunakan lokasiku", aksi: { mintaLokasi() })
             }
-            .padding(.horizontal, 16).padding(.top, 10)
+            .padding(.horizontal, 8)
 
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Color.sukaOrange)
+            // Kolom cari pil putih ber-bayangan hangat, tanpa garis tepi.
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.sukaInk)
+                    .accessibilityHidden(true)
                 TextField("", text: $vm.kueri,
                           prompt: Text("Cari outlet, nama jalan, atau area...").foregroundStyle(Color.sukaMuted))
-                    .font(SukaFont.jakarta(13)).foregroundStyle(Color.sukaInk).autocorrectionDisabled()
+                    .font(SukaFont.jakarta(14)).foregroundStyle(Color.sukaInk).autocorrectionDisabled()
+                    .tint(Color.sukaBrown)
                 if !vm.kueri.isEmpty {
-                    Button { vm.kueri = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.sukaMuted) }
-                        .accessibilityLabel("Hapus pencarian")
+                    Button { vm.kueri = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 17))
+                            .foregroundStyle(Color.sukaMuted)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Hapus pencarian")
                 }
             }
-            .padding(.horizontal, 14).frame(height: 48)
+            .padding(.leading, 18).padding(.trailing, vm.kueri.isEmpty ? 18 : 4)
+            .frame(minHeight: 52)
             .background(Color.white, in: Capsule())
-            .overlay(Capsule().stroke(Color.sukaBorder, lineWidth: 1))
-            .padding(.horizontal, 16).padding(.vertical, 6)
+            .bayanganHangat(6)
+            .padding(.horizontal, 16)
         }
-        .background(Color.sukaCream.shadow(.drop(color: .black.opacity(0.06), radius: 1, y: 1)))
+        .padding(.top, 6).padding(.bottom, 10)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .background(Color.sukaCream.ignoresSafeArea(edges: .top))
     }
 
+    /// Spanduk lokasi: kartu SukaTint, ikon bulat lembut di cincin putih
+    /// (lingkaran SukaTint polos tak terlihat di atas kartu SukaTint), status,
+    /// dan tombol pil cokelat. Area sentuh tombol 44pt walau pil terlihat 36pt.
     private var bannerLokasi: some View {
-        HStack {
-            HStack(spacing: 10) {
-                Image(systemName: "mappin").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.sukaBrown)
-                    .frame(width: 32, height: 32).background(Color.sukaOrange.opacity(0.2), in: Circle())
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("LOKASIMU SAAT INI").font(SukaFont.jakarta(9, weight: .bold)).tracking(0.5).foregroundStyle(Color(hex: 0x8A4822))
-                    Text(teksStatusLokasi).font(SukaFont.jakarta(12, weight: .bold)).foregroundStyle(Color.sukaInk)
-                }
+        HStack(spacing: 12) {
+            IkonBulatLembut(ikon: "location.fill", ukuran: 40)
+                .frame(width: 48, height: 48)
+                .background(Color.white, in: Circle())
+            VStack(alignment: .leading, spacing: 1) {
+                Text("LOKASIMU SAAT INI").font(SukaFont.jakarta(10, weight: .bold)).tracking(0.6)
+                    .foregroundStyle(Color.sukaMuted)
+                Text(teksStatusLokasi).font(SukaFont.jakarta(13, weight: .bold)).foregroundStyle(Color.sukaInk)
+                    .lineLimit(2)
             }
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: mintaLokasi) {
-                Text(labelTombolLokasi).font(SukaFont.jakarta(10, weight: .bold)).foregroundStyle(Color.sukaBrown)
-                    .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.sukaOrange.opacity(0.3), lineWidth: 1))
+                Text(labelTombolLokasi).font(SukaFont.jakarta(13, weight: .bold)).foregroundStyle(.white)
+                    .lineLimit(1)
+                    .padding(.horizontal, 16)
+                    .frame(height: 36)
+                    .background(Color.sukaBrown, in: Capsule())
                     .frame(minHeight: 44)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.mentul())
+            .buttonStyle(.mentul(0.94))
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(LinearGradient(colors: [Color(hex: 0xFFF1E5), Color(hex: 0xFFE8D6)], startPoint: .leading, endPoint: .trailing),
-                    in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(hex: 0xFCDDC2), lineWidth: 1))
+        .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 6)
+        .background(Color.sukaTint, in: RoundedRectangle(cornerRadius: 20))
         .padding(.horizontal, 16).padding(.vertical, 8)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private var teksStatusLokasi: String {
@@ -158,7 +175,7 @@ struct OutletPickerView: View {
                                         terpilih: o.id == terpilihId) { onPilih(o) }
                         }
                     }
-                    .padding(.horizontal, 16).padding(.vertical, 8)
+                    .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
                 }
                 .scrollDismissesKeyboard(.immediately)
                 // Setelah lokasi masuk urutan berubah; kembali ke puncak supaya
@@ -171,6 +188,9 @@ struct OutletPickerView: View {
     }
 }
 
+/// Kartu outlet (Redesign v2): kartu putih bersudut 20 ber-bayangan hangat,
+/// ikon toko bulat lembut, nama tebal, alamat 2 baris, pil status dan jarak.
+/// Seluruh kartu bisa diketuk. Outlet terpilih: garis cokelat 2pt + centang.
 private struct KartuOutlet: View {
     let outlet: OutletDto
     /// Jarak garis lurus, hanya kalau lokasi pelanggan DAN koordinat outlet
@@ -180,50 +200,68 @@ private struct KartuOutlet: View {
     let onPilih: () -> Void
 
     var body: some View {
+        let buka = outlet.bolehPesan
         Button(action: onPilih) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(outlet.name).font(SukaFont.jakarta(15, weight: .bold)).foregroundStyle(Color.sukaInk).lineLimit(1)
-                        HStack(spacing: 6) {
-                            HStack(spacing: 4) {
-                                Circle().fill(outlet.bolehPesan ? Color.sukaGreen : Color.sukaMuted).frame(width: 6, height: 6)
-                                Text(labelStatusOutlet(outlet))
-                                    .font(SukaFont.jakarta(10, weight: .bold))
-                                    .foregroundStyle(outlet.bolehPesan ? Color.sukaGreen : Color.sukaMuted)
-                                    .lineLimit(2).multilineTextAlignment(.leading)
-                            }
-                            .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(outlet.bolehPesan ? Color(hex: 0xE8F8F0) : Color(hex: 0xF3F4F6), in: RoundedRectangle(cornerRadius: 8))
-                            if let jarak {
-                                Text("📍 \(labelJarak(jarak))").font(SukaFont.jakarta(10, weight: .bold)).foregroundStyle(Color.sukaBrown)
-                                    .padding(.horizontal, 6).padding(.vertical, 3)
-                                    .background(Color(hex: 0xFFEBD8), in: RoundedRectangle(cornerRadius: 8))
-                            }
+            HStack(alignment: .top, spacing: 12) {
+                IkonBulatLembut(ikon: "storefront.fill", ukuran: 48)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        Text(outlet.name)
+                            .font(SukaFont.jakarta(15, weight: .bold))
+                            .foregroundStyle(Color.sukaInk)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if terpilih {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 24, height: 24)
+                                .background(Color.sukaBrown, in: Circle())
+                                .accessibilityHidden(true)
                         }
                     }
-                    Spacer()
-                    if terpilih {
-                        Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(Color.sukaBrown)
-                            .frame(width: 24, height: 24)
-                            .background(Color.sukaOrange, in: Circle())
-                            .accessibilityLabel("Outlet saat ini")
+                    if let alamat = outlet.address, !alamat.trimmingCharacters(in: .whitespaces).isEmpty {
+                        Text(alamat)
+                            .font(SukaFont.jakarta(12, weight: .medium))
+                            .foregroundStyle(Color.sukaMuted)
+                            .lineLimit(2)
                     }
-                }
-                if let alamat = outlet.address, !alamat.trimmingCharacters(in: .whitespaces).isEmpty {
-                    Text(alamat).font(SukaFont.jakarta(11)).foregroundStyle(Color.sukaMuted).lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                }
-                Rectangle().fill(Color(hex: 0xF5EADB)).frame(height: 1)
-                HStack {
-                    // Jam buka sengaja tidak ditulis di sini — status di atas dari gateway.
-                    Spacer()
-                    Text("Pilih Outlet →").font(SukaFont.jakarta(11, weight: .bold)).foregroundStyle(Color.sukaBrown)
+                    HStack(spacing: 6) {
+                        // Pil status dari gateway ("Buka", "Buka · pesan terakhir …", "Tutup").
+                        HStack(spacing: 6) {
+                            Circle().fill(buka ? Color.sukaGreen : Color.sukaMuted).frame(width: 7, height: 7)
+                            Text(labelStatusOutlet(outlet))
+                                .font(SukaFont.jakarta(11, weight: .bold))
+                                .foregroundStyle(buka ? Color.sukaGreen : Color.sukaBody)
+                                .lineLimit(2)
+                        }
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(buka ? Color.sukaGreen.opacity(0.10) : Color.sukaBody.opacity(0.08), in: Capsule())
+                        if let jarak {
+                            HStack(spacing: 3) {
+                                Image(systemName: "location.fill").font(.system(size: 10, weight: .bold))
+                                Text(labelJarak(jarak)).font(SukaFont.jakarta(11, weight: .bold)).lineLimit(1)
+                            }
+                            .foregroundStyle(Color.sukaBrown)
+                            .padding(.leading, 8).padding(.trailing, 10).padding(.vertical, 5)
+                            .background(Color.sukaTint, in: Capsule())
+                            .fixedSize()
+                        }
+                    }
+                    .padding(.top, 4)
                 }
             }
-            .padding(16)
-            .kartuSuka(sudut: 20, elevasi: 2)
+            .multilineTextAlignment(.leading)
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 20))
+            .overlay {
+                if terpilih {
+                    RoundedRectangle(cornerRadius: 20).strokeBorder(Color.sukaBrown, lineWidth: 2)
+                }
+            }
+            .bayanganHangat(6)
+            .contentShape(RoundedRectangle(cornerRadius: 20))
         }
         .buttonStyle(.mentul(0.98))
         .accessibilityLabel("\(outlet.name), \(labelStatusOutlet(outlet))\(jarak.map { ", \(labelJarak($0))" } ?? "")\(terpilih ? ", outlet saat ini" : "")")

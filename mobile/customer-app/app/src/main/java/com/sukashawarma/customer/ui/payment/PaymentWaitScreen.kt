@@ -11,9 +11,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,31 +22,29 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.TimerOff
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,21 +58,33 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sukashawarma.customer.data.uraiWaktuIso
+import com.sukashawarma.customer.ui.components.BilahAksiBawah
+import com.sukashawarma.customer.ui.components.IkonBulatLembut
+import com.sukashawarma.customer.ui.components.JudulKartu
+import com.sukashawarma.customer.ui.components.KartuPutih
 import com.sukashawarma.customer.ui.components.KartuQris
+import com.sukashawarma.customer.ui.components.PageBrandHeader
+import com.sukashawarma.customer.ui.components.TombolIkonBundar
+import com.sukashawarma.customer.ui.components.TombolUtamaPenuh
+import com.sukashawarma.customer.ui.components.bayanganHangat
 import com.sukashawarma.customer.ui.components.bounceClick
 import com.sukashawarma.customer.ui.format.rupiah
 import com.sukashawarma.customer.ui.theme.LilitaOne
-import com.sukashawarma.customer.ui.theme.PlusJakartaSans
+import com.sukashawarma.customer.ui.theme.SukaBody
 import com.sukashawarma.customer.ui.theme.SukaBorder
 import com.sukashawarma.customer.ui.theme.SukaBrown
 import com.sukashawarma.customer.ui.theme.SukaCream
@@ -86,7 +96,12 @@ import com.sukashawarma.customer.ui.theme.SukaTint
 import kotlinx.coroutines.delay
 
 /**
- * Layar 11 - Menunggu Pembayaran QRIS ala Stitch Design System.
+ * Layar 11 - Menunggu Pembayaran QRIS (Redesign v2 tahap 3, Des 2026).
+ *
+ * Satu kartu putih besar memuat semua yang dibutuhkan saat membayar: total
+ * tagihan, hitung mundur, dan kode QR berbingkai putih. Keadaan akhir
+ * (gagal / kedaluwarsa / waktu habis / galat) memakai kartu berikon dengan
+ * aksi utama pil cokelat + aksi kedua pil garis cokelat.
  */
 @Composable
 fun PaymentWaitScreen(
@@ -146,7 +161,7 @@ fun PaymentWaitScreen(
     val detik = detikTersisa % 60
     val formatWaktu = "%02d:%02d".format(menit, detik)
 
-    // Animasi denyut pulsing dot
+    // Animasi denyut titik status "Menunggu Pembayaran"
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
     val dotAlpha by infiniteTransition.animateFloat(
         initialValue = 0.4f,
@@ -168,7 +183,7 @@ fun PaymentWaitScreen(
                     text = "Informasi Pembayaran QRIS",
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.ExtraBold,
-                        color = SukaBrown
+                        color = SukaInk
                     )
                 )
             },
@@ -176,7 +191,7 @@ fun PaymentWaitScreen(
                 Text(
                     text = "Kode QRIS ini berlaku untuk satu transaksi pesanan Suka Shawarma dan dapat dipindai dari seluruh aplikasi mobile banking maupun e-wallet berstandar QRIS nasional.\n\nStatus pembayaran diperiksa secara otomatis setiap beberapa detik, atau tekan tombol 'Cek Status Pembayaran' setelah berhasil membayar.",
                     style = MaterialTheme.typography.bodySmall.copy(
-                        color = SukaMuted,
+                        color = SukaBody,
                         lineHeight = 18.sp
                     )
                 )
@@ -186,7 +201,7 @@ fun PaymentWaitScreen(
                     Text(
                         text = "Mengerti",
                         fontWeight = FontWeight.ExtraBold,
-                        color = SukaOrange
+                        color = SukaBrown
                     )
                 }
             }
@@ -197,141 +212,37 @@ fun PaymentWaitScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = SukaCream,
         topBar = {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = SukaCream,
-                shadowElevation = 1.dp
-            ) {
-                Row(
-                    modifier = Modifier
-                        .statusBarsPadding()
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(Color.White)
-                            .bounceClick(onClick = { if (!state.sedangMembatalkan) onKembaliKeRingkasan() }),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Kembali",
-                            tint = SukaBrown,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = "Pembayaran QRIS",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                color = SukaBrown,
-                                fontSize = 16.sp
-                            )
-                        )
-                        Text(
-                            text = "Order-Ahead & Ambil di Outlet",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = SukaMuted,
-                                fontSize = 11.sp
-                            )
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(Color.White)
-                            .bounceClick(onClick = { tampilkanInfoQris = true }),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Info,
-                            contentDescription = "Bantuan",
-                            tint = SukaBrown,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+            PageBrandHeader(
+                judul = "Pembayaran QRIS",
+                subjudul = "Order-Ahead & Ambil di Outlet",
+                onKembali = { if (!state.sedangMembatalkan) onKembaliKeRingkasan() },
+                aksiKanan = {
+                    TombolIkonBundar(
+                        ikon = Icons.Filled.Info,
+                        keterangan = "Bantuan",
+                        onClick = { tampilkanInfoQris = true }
+                    )
                 }
-            }
+            )
         },
         bottomBar = {
             val sedangMenunggu = (state.memuat || state.menungguKonfirmasi || state.qrString != null) &&
                 !state.gagalBayar && !state.kadaluarsa && !state.waktuHabis && state.pesanGalat == null
             if (sedangMenunggu) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = Color.White,
-                    shadowElevation = 12.dp,
-                    border = BorderStroke(1.dp, SukaBorder.copy(alpha = 0.6f)),
-                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .navigationBarsPadding()
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Button(
-                            onClick = viewModel::periksaStatusSekarang,
-                            enabled = !state.memuat && !state.sedangMembatalkan,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp),
-                            shape = RoundedCornerShape(26.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = SukaOrange,
-                                contentColor = SukaBrown
-                            ),
-                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Refresh,
-                                    contentDescription = null,
-                                    tint = SukaBrown,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = "Cek Status Pembayaran",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = SukaBrown,
-                                        fontSize = 15.sp
-                                    )
-                                )
-                            }
-                        }
-
-                        TextButton(
-                            onClick = {
-                                viewModel.batalkanPercobaan(onSelesaiBatal = onKembaliKeRingkasan)
-                            },
-                            enabled = !state.sedangMembatalkan,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = if (state.sedangMembatalkan) "Membatalkan..." else "Batalkan Pembayaran",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFD92D20),
-                                    fontSize = 12.sp
-                                )
-                            )
-                        }
-                    }
+                BilahAksiBawah {
+                    TombolUtamaPenuh(
+                        teks = "Cek Status Pembayaran",
+                        onClick = viewModel::periksaStatusSekarang,
+                        aktif = !state.memuat && !state.sedangMembatalkan,
+                        ikonDepan = Icons.Filled.Refresh
+                    )
+                    TombolPilGarisBayar(
+                        teks = if (state.sedangMembatalkan) "Membatalkan..." else "Batalkan Pembayaran",
+                        onClick = {
+                            viewModel.batalkanPercobaan(onSelesaiBatal = onKembaliKeRingkasan)
+                        },
+                        aktif = !state.sedangMembatalkan
+                    )
                 }
             }
         }
@@ -341,12 +252,13 @@ fun PaymentWaitScreen(
                 .padding(padding)
                 .fillMaxSize()
                 .verticalScroll(scrollState)
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             when {
                 state.gagalBayar -> {
-                    StatusCardState(
+                    KartuKeadaanBayar(
+                        ikon = Icons.Filled.Close,
                         judul = "Pembayaran Tidak Berhasil",
                         keterangan = "Pembayaran ditolak atau dibatalkan. Keranjangmu masih tersimpan.",
                         onAksiUtama = viewModel::bayar,
@@ -357,7 +269,8 @@ fun PaymentWaitScreen(
                 }
 
                 state.kadaluarsa -> {
-                    StatusCardState(
+                    KartuKeadaanBayar(
+                        ikon = Icons.Filled.TimerOff,
                         judul = "Batas Waktu Habis",
                         keterangan = "Batas waktu pesanan ini sudah lewat. Tekan di bawah untuk membuat pembayaran baru.",
                         onAksiUtama = viewModel::bayar,
@@ -368,7 +281,8 @@ fun PaymentWaitScreen(
                 }
 
                 state.waktuHabis -> {
-                    StatusCardState(
+                    KartuKeadaanBayar(
+                        ikon = Icons.Filled.HourglassEmpty,
                         judul = "Belum Ada Kabar dari Bank",
                         keterangan = "Kalau kamu sudah membayar, pesananmu sedang diproses di kasir — cek riwayat beberapa saat lagi. Kalau belum, coba bayar lagi.",
                         onAksiUtama = onLihatRiwayat,
@@ -379,7 +293,8 @@ fun PaymentWaitScreen(
                 }
 
                 state.pesanGalat != null -> {
-                    StatusCardState(
+                    KartuKeadaanBayar(
+                        ikon = Icons.Filled.Warning,
                         judul = "Terjadi Kendala",
                         keterangan = state.pesanGalat!!,
                         onAksiUtama = viewModel::bayar,
@@ -390,235 +305,131 @@ fun PaymentWaitScreen(
                 }
 
                 state.memuat || state.menungguKonfirmasi || state.qrString != null -> {
-                    // 1. Timer & Waiting Status Card
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, SukaBorder),
-                        shadowElevation = 2.dp
-                    ) {
+                    // 1. Kartu utama: status, total, hitung mundur, QRIS.
+                    KartuPutih(padding = 20.dp) {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            // Status Pill
-                            Surface(
-                                shape = RoundedCornerShape(20.dp),
-                                color = Color(0xFFFFF4EB),
-                                border = BorderStroke(1.dp, Color(0xFFFBD9BC))
+                            // Pil status dengan titik berdenyut
+                            Row(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(SukaTint)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .alpha(dotAlpha)
-                                            .clip(CircleShape)
-                                            .background(SukaOrange)
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .alpha(dotAlpha)
+                                        .clip(CircleShape)
+                                        .background(SukaOrange)
+                                )
+                                Text(
+                                    text = "Menunggu Pembayaran",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = SukaBrown,
+                                        fontSize = 12.sp
                                     )
-                                    Text(
-                                        text = "Menunggu Pembayaran",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = SukaBrown,
-                                            fontSize = 11.sp
-                                        )
-                                    )
-                                }
+                                )
                             }
 
+                            // Total bayar -- nominal Lilita besar cokelat
+                            if (state.totalTagihan > 0) {
+                                Spacer(modifier = Modifier.height(14.dp))
+                                Text(
+                                    text = "Total Tagihan Pembayaran",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = SukaMuted,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.sp
+                                    )
+                                )
+                                Text(
+                                    text = rupiah(state.totalTagihan),
+                                    fontFamily = LilitaOne,
+                                    color = SukaBrown,
+                                    fontSize = 34.sp,
+                                    lineHeight = 40.sp,
+                                    maxLines = 1
+                                )
+                            }
+
+                            // Hitung mundur dalam pil SukaTint
+                            Spacer(modifier = Modifier.height(12.dp))
                             Text(
                                 text = "Selesaikan pembayaran dalam waktu",
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     color = SukaMuted,
+                                    fontWeight = FontWeight.Medium,
                                     fontSize = 12.sp
                                 )
                             )
-
-                            // Countdown Box
+                            Spacer(modifier = Modifier.height(6.dp))
                             Row(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(SukaTint)
+                                    .padding(horizontal = 18.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(vertical = 4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFFFFF0E2)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Schedule,
-                                        contentDescription = null,
-                                        tint = SukaOrange,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Filled.Schedule,
+                                    contentDescription = null,
+                                    tint = SukaBrown,
+                                    modifier = Modifier.size(18.dp)
+                                )
                                 Text(
                                     text = formatWaktu,
-                                    style = MaterialTheme.typography.headlineMedium.copy(
-                                        fontFamily = LilitaOne,
-                                        color = SukaBrown,
-                                        fontSize = 28.sp,
-                                        letterSpacing = 1.5.sp
-                                    )
-                                )
-                            }
-
-                            Text(
-                                text = "Kode QR otomatis kedaluwarsa setelah batas waktu habis.",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = SukaMuted,
-                                    fontSize = 11.sp
-                                ),
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-
-                    // 2. Official QRIS Hero Card
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, SukaBorder),
-                        shadowElevation = 4.dp
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(18.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            // National QRIS Header
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(4.dp),
-                                        color = Color(0xFFD92D20)
-                                    ) {
-                                        Text(
-                                            text = "QRIS",
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = FontWeight.Black,
-                                                color = Color.White,
-                                                fontSize = 12.sp,
-                                                letterSpacing = 1.sp
-                                            )
-                                        )
-                                    }
-                                    Column {
-                                        Text(
-                                            text = "STANDAR PEMBAYARAN NASIONAL",
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = SukaInk,
-                                                fontSize = 10.sp
-                                            )
-                                        )
-                                        Text(
-                                            text = "GPN & Bank Indonesia",
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                color = SukaMuted,
-                                                fontSize = 9.sp
-                                            )
-                                        )
-                                    }
-                                }
-
-                                Surface(
-                                    shape = RoundedCornerShape(4.dp),
-                                    color = Color(0xFFF3F4F6),
-                                    border = BorderStroke(1.dp, Color(0xFFE5E7EB))
-                                ) {
-                                    Text(
-                                        text = "GPN",
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.Black,
-                                            color = Color(0xFF1E40AF),
-                                            fontSize = 9.sp
-                                        )
-                                    )
-                                }
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(1.dp)
-                                    .background(Color(0xFFF5EADB))
-                            )
-
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            // Merchant Title
-                            Text(
-                                text = "MERCHANT RESMI",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = SukaMuted,
-                                    fontSize = 10.sp,
-                                    letterSpacing = 0.5.sp
-                                )
-                            )
-                            Text(
-                                text = "SUKA SHAWARMA INDONESIA",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.Black,
+                                    fontFamily = LilitaOne,
                                     color = SukaBrown,
-                                    fontSize = 15.sp
+                                    fontSize = 24.sp,
+                                    letterSpacing = 1.sp
                                 )
-                            )
+                            }
+
+                            // Label QRIS
+                            Spacer(modifier = Modifier.height(20.dp))
                             Row(
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.padding(top = 2.dp, bottom = 12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Verified,
-                                        contentDescription = null,
-                                        tint = SukaGreen,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(3.dp))
+                                IkonBulatLembut(ikon = Icons.Filled.QrCode2, ukuran = 40.dp)
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Merchant QRIS Terverifikasi",
+                                        text = "QRIS",
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = SukaInk,
+                                            fontSize = 15.sp
+                                        )
+                                    )
+                                    Text(
+                                        text = "STANDAR PEMBAYARAN NASIONAL",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.Bold,
-                                            color = SukaGreen,
-                                            fontSize = 10.sp
+                                            color = SukaMuted,
+                                            fontSize = 10.sp,
+                                            letterSpacing = 0.4.sp
                                         )
                                     )
                                 }
                             }
 
-                            // QRIS Code Box
+                            // Kode QR dalam bingkai putih bersudut 20 + bayangan hangat
+                            Spacer(modifier = Modifier.height(14.dp))
                             state.qrString?.let { qr ->
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(18.dp))
+                                        .fillMaxWidth()
+                                        .bayanganHangat(elevasi = 8.dp)
+                                        .clip(RoundedCornerShape(20.dp))
                                         .background(Color.White)
-                                        .border(BorderStroke(2.dp, Color(0xFFEAD7C5)), RoundedCornerShape(18.dp))
                                         .padding(8.dp)
                                 ) {
                                     KartuQris(
@@ -631,114 +442,19 @@ fun PaymentWaitScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(200.dp),
+                                        .height(220.dp)
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .background(SukaTint),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    CircularProgressIndicator(color = SukaOrange)
+                                    CircularProgressIndicator(color = SukaBrown)
                                 }
                             }
 
-                            // Amount Section
-                            if (state.totalTagihan > 0) {
-                                Spacer(modifier = Modifier.height(14.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(1.dp)
-                                        .background(Color(0xFFF5EADB))
-                                )
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Text(
-                                    text = "Total Tagihan Pembayaran",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        color = SukaMuted,
-                                        fontSize = 11.sp
-                                    )
-                                )
-                                Text(
-                                    text = rupiah(state.totalTagihan),
-                                    style = MaterialTheme.typography.headlineMedium.copy(
-                                        fontFamily = LilitaOne,
-                                        color = SukaBrown,
-                                        fontSize = 24.sp
-                                    )
-                                )
-                            }
-
-                            // Fallback CustomTab Button
-                            val urlCadangan = state.urlBayarTersimpan ?: state.paymentUrl
-                            if ((state.qrString == null || qrisGagalDigambar) && urlCadangan != null) {
-                                Spacer(modifier = Modifier.height(12.dp))
-                                OutlinedButton(
-                                    onClick = { bukaHalamanBayar(context, urlCadangan) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(14.dp),
-                                    border = BorderStroke(1.dp, SukaOrange)
-                                ) {
-                                    Text(
-                                        "Buka Ulang Halaman Pembayaran",
-                                        color = SukaBrown,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // 3. Verification Box Alert
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFFECFDF5),
-                        border = BorderStroke(1.dp, Color(0xFFA7F3D0))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.CheckCircle,
-                                contentDescription = null,
-                                tint = SukaGreen,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Column {
-                                Text(
-                                    text = "Verifikasi Pembayaran Otomatis",
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF065F46),
-                                        fontSize = 13.sp
-                                    )
-                                )
-                                Text(
-                                    text = "Setelah membayar, status pesanan diperbarui otomatis. Kamu tidak perlu mengirim bukti transfer kasir.",
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        color = Color(0xFF047857),
-                                        fontSize = 11.sp,
-                                        lineHeight = 15.sp
-                                    ),
-                                    modifier = Modifier.padding(top = 2.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    // 4. Supported Banks Bar
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color.White.copy(alpha = 0.8f),
-                        border = BorderStroke(1.dp, SukaBorder)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
+                            // Merchant resmi
+                            Spacer(modifier = Modifier.height(14.dp))
                             Text(
-                                text = "MENERIMA SEMUA E-WALLET & MOBILE BANKING",
+                                text = "MERCHANT RESMI",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.Bold,
                                     color = SukaMuted,
@@ -746,113 +462,190 @@ fun PaymentWaitScreen(
                                     letterSpacing = 0.5.sp
                                 )
                             )
+                            Text(
+                                text = "SUKA SHAWARMA INDONESIA",
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = SukaInk,
+                                    fontSize = 14.sp
+                                )
+                            )
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier = Modifier.padding(top = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                listOf("BCA", "Mandiri", "GoPay", "OVO", "ShopeePay", "DANA").forEach { bank ->
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = Color(0xFFFAF2EB),
-                                        border = BorderStroke(1.dp, Color(0xFFEBD8C8))
-                                    ) {
-                                        Text(
-                                            text = bank,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                color = SukaBrown,
-                                                fontSize = 10.sp
-                                            )
-                                        )
-                                    }
-                                }
+                                Icon(
+                                    imageVector = Icons.Filled.Verified,
+                                    contentDescription = null,
+                                    tint = SukaGreen,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "Merchant QRIS Terverifikasi",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = SukaGreen,
+                                        fontSize = 11.sp
+                                    )
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = "Kode QR otomatis kedaluwarsa setelah batas waktu habis.",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = SukaMuted,
+                                    fontSize = 11.sp
+                                ),
+                                textAlign = TextAlign.Center
+                            )
+
+                            // Jalan lain bila QR tak ada / gagal digambar
+                            val urlCadangan = state.urlBayarTersimpan ?: state.paymentUrl
+                            if ((state.qrString == null || qrisGagalDigambar) && urlCadangan != null) {
+                                Spacer(modifier = Modifier.height(14.dp))
+                                TombolPilGarisBayar(
+                                    teks = "Buka Ulang Halaman Pembayaran",
+                                    onClick = { bukaHalamanBayar(context, urlCadangan) }
+                                )
                             }
                         }
                     }
 
-                    // 5. Cara Membayar
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, SukaBorder),
-                        shadowElevation = 1.dp
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                    // 2. Verifikasi otomatis
+                    KartuPutih(padding = 14.dp) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Top
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(SukaGreen.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center
                             ) {
+                                Icon(
+                                    imageVector = Icons.Filled.CheckCircle,
+                                    contentDescription = null,
+                                    tint = SukaGreen,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Cara Membayar dengan QRIS",
+                                    text = "Verifikasi Pembayaran Otomatis",
                                     style = MaterialTheme.typography.titleSmall.copy(
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = SukaBrown,
+                                        color = SukaInk,
                                         fontSize = 13.sp
                                     )
                                 )
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = Color(0xFFFFF5EC)
-                                ) {
-                                    Text(
-                                        text = "4 Langkah",
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            color = SukaOrange,
-                                            fontSize = 10.sp
-                                        )
-                                    )
-                                }
+                                Text(
+                                    text = "Setelah membayar, status pesanan diperbarui otomatis. Kamu tidak perlu mengirim bukti transfer kasir.",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = SukaMuted,
+                                        fontSize = 12.sp,
+                                        lineHeight = 16.sp
+                                    ),
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
                             }
+                        }
+                    }
 
-                            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFF5EADB)))
-
-                            PanduanStep(
+                    // 3. Cara membayar: daftar bernomor + bank/e-wallet yang diterima
+                    KartuPutih {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            JudulKartu(
+                                teks = "Cara Membayar dengan QRIS",
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = "4 Langkah",
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(SukaTint)
+                                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = SukaBrown,
+                                    fontSize = 11.sp
+                                )
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LangkahBayar(
                                 no = "1",
                                 deskripsi = "Buka aplikasi mobile banking (BCA, Mandiri, BRI, Livin) atau e-Wallet (GoPay, OVO, ShopeePay, DANA)."
                             )
-                            PanduanStep(
+                            LangkahBayar(
                                 no = "2",
                                 deskripsi = "Pilih menu \"Scan\" atau \"Bayar\" lalu arahkan kamera ke kode QR di atas."
                             )
-                            PanduanStep(
+                            LangkahBayar(
                                 no = "3",
                                 deskripsi = "Periksa nama merchant SUKA SHAWARMA dan pastikan nominal sesuai total pesanan."
                             )
-                            PanduanStep(
+                            LangkahBayar(
                                 no = "4",
                                 deskripsi = "Masukkan PIN keamanan Anda dan konfirmasi pembayaran hingga selesai."
                             )
+                        }
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = "MENERIMA SEMUA E-WALLET & MOBILE BANKING",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = SukaMuted,
+                                fontSize = 10.sp,
+                                letterSpacing = 0.5.sp
+                            )
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf("BCA", "Mandiri", "GoPay", "OVO", "ShopeePay", "DANA").forEach { bank ->
+                                Text(
+                                    text = bank,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(SukaTint)
+                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = SukaInk,
+                                        fontSize = 11.sp
+                                    )
+                                )
+                            }
                         }
                     }
                 }
 
                 else -> {
-                    Button(
-                        onClick = viewModel::bayar,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp),
-                        shape = RoundedCornerShape(25.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = SukaOrange)
-                    ) {
-                        Text("Mulai Pembayaran", fontWeight = FontWeight.Bold, color = SukaBrown)
-                    }
+                    TombolUtamaPenuh(
+                        teks = "Mulai Pembayaran",
+                        onClick = viewModel::bayar
+                    )
                 }
             }
         }
     }
 }
 
+/** Satu langkah bayar: nomor di lingkaran SukaTint + keterangan. */
 @Composable
-private fun PanduanStep(no: String, deskripsi: String) {
+private fun LangkahBayar(no: String, deskripsi: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -860,34 +653,74 @@ private fun PanduanStep(no: String, deskripsi: String) {
     ) {
         Box(
             modifier = Modifier
-                .size(20.dp)
+                .size(24.dp)
                 .clip(CircleShape)
-                .background(SukaBrown),
+                .background(SukaTint),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = no,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    fontSize = 10.sp
+                    fontWeight = FontWeight.ExtraBold,
+                    color = SukaBrown,
+                    fontSize = 11.sp
                 )
             )
         }
         Text(
             text = deskripsi,
             style = MaterialTheme.typography.bodySmall.copy(
-                color = SukaInk,
+                color = SukaBody,
+                fontWeight = FontWeight.Medium,
                 fontSize = 12.sp,
-                lineHeight = 16.sp
+                lineHeight = 17.sp
             ),
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .padding(top = 3.dp)
         )
     }
 }
 
+/**
+ * Tombol aksi kedua: pil bergaris cokelat 1,5dp, teks cokelat, tinggi 52dp.
+ * Nonaktif = garis & teks pudar, tak bisa diketuk.
+ */
 @Composable
-private fun StatusCardState(
+private fun TombolPilGarisBayar(
+    teks: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    aktif: Boolean = true
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(CircleShape)
+            .border(1.5.dp, if (aktif) SukaBrown else SukaBorder, CircleShape)
+            .bounceClick(scaleDown = 0.97f, onClick = if (aktif) onClick else null)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                if (!aktif) disabled()
+            }
+            .padding(horizontal = 20.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = teks,
+            color = if (aktif) SukaBrown else SukaMuted,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 15.sp,
+            maxLines = 1
+        )
+    }
+}
+
+/** Kartu keadaan akhir (gagal / kedaluwarsa / waktu habis / galat). */
+@Composable
+private fun KartuKeadaanBayar(
+    ikon: ImageVector,
     judul: String,
     keterangan: String,
     onAksiUtama: () -> Unit,
@@ -895,52 +728,34 @@ private fun StatusCardState(
     onAksiKedua: () -> Unit,
     labelKedua: String
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, SukaBorder),
-        shadowElevation = 3.dp
-    ) {
+    KartuPutih(padding = 24.dp) {
         Column(
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            IkonBulatLembut(ikon = ikon, ukuran = 64.dp)
             Text(
                 text = judul,
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontFamily = LilitaOne,
-                    color = SukaBrown,
-                    fontSize = 20.sp
-                ),
+                fontFamily = LilitaOne,
+                color = SukaInk,
+                fontSize = 22.sp,
+                lineHeight = 26.sp,
                 textAlign = TextAlign.Center
             )
             Text(
                 text = keterangan,
                 style = MaterialTheme.typography.bodyMedium.copy(
                     color = SukaMuted,
-                    fontSize = 13.sp
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp
                 ),
                 textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(6.dp))
-            Button(
-                onClick = onAksiUtama,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                shape = RoundedCornerShape(24.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = SukaOrange)
-            ) {
-                Text(labelUtama, fontWeight = FontWeight.ExtraBold, color = SukaBrown)
-            }
-            TextButton(
-                onClick = onAksiKedua,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(labelKedua, fontWeight = FontWeight.Bold, color = SukaMuted)
-            }
+            Spacer(modifier = Modifier.width(1.dp).height(4.dp))
+            TombolUtamaPenuh(teks = labelUtama, onClick = onAksiUtama)
+            TombolPilGarisBayar(teks = labelKedua, onClick = onAksiKedua)
         }
     }
 }

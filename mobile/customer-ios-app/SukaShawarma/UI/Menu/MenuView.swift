@@ -59,7 +59,7 @@ struct MenuView: View {
                        penjelasan: "Menu berbeda di tiap outlet. Pilih outlet untuk melihat menunya.",
                        tombol: ("Pilih Outlet", onGantiOutlet))
         } else if let outlet = vm.outlet, !outlet.isActive {
-            OutletClosedView(namaOutlet: outlet.name, onGantiOutlet: onGantiOutlet)
+            OutletClosedView(namaOutlet: outlet.name, pesanStatus: outlet.pesanStatus, onGantiOutlet: onGantiOutlet)
         } else if vm.kategori.isEmpty {
             if vm.kueri.trimmingCharacters(in: .whitespaces).isEmpty {
                 EmptyState(judul: "Menu belum terbit", penjelasan: "Outlet ini belum menerbitkan menu ke aplikasi.")

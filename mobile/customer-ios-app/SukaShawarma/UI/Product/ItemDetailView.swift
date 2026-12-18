@@ -1,7 +1,16 @@
 import SwiftUI
 
-/// Padanan `ItemDetailScreen.kt`: jumlah, topping, catatan, lalu tambah ke keranjang.
-/// Tombol "Bagikan" di kepala membagikan teks menu lewat lembar bagikan sistem
+/// Tinggi foto pahlawan (termasuk area status bar yang ditembusnya).
+private let tinggiFotoPahlawan: CGFloat = 320
+/// Seberapa jauh lembar konten menumpuk di atas foto.
+private let tumpukanLembar: CGFloat = 28
+
+/// Padanan `ItemDetailScreen.kt` (Redesign v2 tahap 3, Des 2026): foto pahlawan
+/// selebar layar menembus status bar dengan tombol Kembali & Bagikan
+/// mengambang, lalu lembar putih bersudut atas 28pt yang menumpuk di atas foto
+/// dan ikut tergulir -- nama, harga + stepper, topping, catatan. Aksi utama di
+/// `BilahAksiBawah`.
+/// Tombol "Bagikan" membagikan teks menu lewat lembar bagikan sistem
 /// (padanan `Intent.ACTION_SEND` Android sejak 15 Okt).
 struct ItemDetailView: View {
     let item: MenuItemDto
@@ -18,6 +27,9 @@ struct ItemDetailView: View {
     let onKembali: () -> Void
 
     @State private var vm = ItemDetailViewModel()
+    /// Pengaman klik ganda (padanan `sudahDitambah` Android): sekali ditambah,
+    /// tombol terkunci sampai layar ditutup.
+    @State private var sudahDitambah = false
 
     private var toppingDipilih: [MenuItemDto] { toppingTersedia.filter { vm.toppingTerpilih.contains($0.id) } }
     private var totalItem: Int64 {
@@ -26,237 +38,262 @@ struct ItemDetailView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageBrandHeader(judul: "Detail Menu", subjudul: item.name, onKembali: onKembali) {
-                // Padanan `TombolIkonBundar` Android; ShareLink sendiri yang
-                // jadi tombolnya, jadi dipakai tampilan `IkonBundar`.
-                ShareLink(item: teksBagikanMenu(item), subject: Text(item.name)) {
-                    IkonBundar(ikon: "square.and.arrow.up")
+            ZStack(alignment: .top) {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        fotoPahlawan
+                        lembarKonten
+                            // Menumpuk di atas foto; padding negatif (bukan offset)
+                            // supaya tak menyisakan celah di ujung gulir.
+                            .padding(.top, -tumpukanLembar)
+                    }
                 }
-                .buttonStyle(.mentul(0.92))
-                .accessibilityLabel("Bagikan menu")
+                .scrollDismissesKeyboard(.interactively)
+                // Foto menembus status bar.
+                .ignoresSafeArea(.container, edges: .top)
+
+                // Tombol mengambang, bertaut ke status bar (tidak ikut tergulir).
+                tombolMengambang
             }
-            ScrollView {
-                VStack(spacing: 16) {
-                    gambarUtama
-                    kartuInfo
-                    if !toppingTersedia.isEmpty { kartuTopping }
-                    kartuCatatan
-                }
-                .padding(.horizontal, 16).padding(.vertical, 8)
-            }
-            .scrollDismissesKeyboard(.interactively)
             bilahBawah
         }
-        .background(Color.sukaCream.ignoresSafeArea())
+        // Lembar konten putih dan ikut tergulir: latar putih supaya tak ada
+        // tepi krem di bawah lembar saat isinya pendek.
+        .background(Color.white.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
     }
 
-    private var gambarUtama: some View {
-        GambarJarak(url: item.imageUrl, ikonCadangan: "fork.knife", ukuranIkon: 52)
-            .frame(height: 230)
-            .clipShape(RoundedRectangle(cornerRadius: 24))
-            .overlay(RoundedRectangle(cornerRadius: 24).stroke(Color.black.opacity(0.04), lineWidth: 1))
-            .overlay(alignment: .topLeading) {
-                if adalahTerlaris {
-                    HStack(spacing: 4) {
-                        Image(systemName: "flame.fill").font(.system(size: 11))
-                        Text("Terlaris").font(SukaFont.jakarta(10, weight: .bold))
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(Color.sukaBrown.opacity(0.85), in: Capsule())
-                    .padding(14)
-                }
+    // MARK: - Foto & tombol mengambang
+
+    private var fotoPahlawan: some View {
+        // Wadah bertinggi tetap; foto di overlay supaya gambar `scaledToFill`
+        // tidak ikut melebarkan tata letak.
+        Color.sukaTint
+            .frame(maxWidth: .infinity)
+            .frame(height: tinggiFotoPahlawan)
+            .overlay {
+                GambarJarak(url: item.imageUrl, ikonCadangan: "fork.knife", ukuranIkon: 56)
             }
+            .overlay(alignment: .top) {
+                // Selubung terang tipis di tepi atas: ikon status bar (gelap)
+                // tetap terbaca di atas foto yang gelap.
+                LinearGradient(colors: [Color.white.opacity(0.45), Color.white.opacity(0)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 110)
+                    .allowsHitTesting(false)
+            }
+            .clipped()
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel(item.name)
+            .accessibilityAddTraits(.isImage)
     }
 
-    private var kartuInfo: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(item.name).font(SukaFont.jakarta(20, weight: .bold)).foregroundStyle(Color.sukaInk)
-            if let d = item.description, !d.trimmingCharacters(in: .whitespaces).isEmpty {
-                Text(d).font(SukaFont.jakarta(13)).foregroundStyle(Color.sukaMuted)
+    private var tombolMengambang: some View {
+        HStack(spacing: 0) {
+            TombolIkonBundar(ikon: "chevron.left", keterangan: "Kembali", aksi: onKembali)
+            Spacer(minLength: 0)
+            // Padanan `TombolIkonBundar` Android; ShareLink sendiri yang
+            // jadi tombolnya, jadi dipakai tampilan `IkonBundar`.
+            ShareLink(item: teksBagikanMenu(item), subject: Text(item.name)) {
+                IkonBundar(ikon: "square.and.arrow.up")
             }
-            HStack {
-                Text(rupiah(item.price)).font(SukaFont.lilita(22)).foregroundStyle(Color.sukaBrown)
-                Spacer()
+            .buttonStyle(.mentul(0.92))
+            .accessibilityLabel("Bagikan menu")
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 4)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    // MARK: - Lembar konten
+
+    private var lembarKonten: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            seksiInfo
+            if !toppingTersedia.isEmpty { seksiTopping }
+            seksiCatatan
+        }
+        .padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 28)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white, in: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28))
+    }
+
+    private var seksiInfo: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(item.name)
+                .font(SukaFont.lilita(26))
+                .foregroundStyle(Color.sukaInk)
+                .accessibilityAddTraits(.isHeader)
+            if adalahTerlaris {
+                HStack(spacing: 4) {
+                    Image(systemName: "flame.fill").font(.system(size: 11, weight: .bold))
+                    Text("Terlaris").font(SukaFont.jakarta(12, weight: .bold))
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12).padding(.vertical, 5)
+                .background(Color.sukaBrown, in: Capsule())
+                .accessibilityElement(children: .combine)
+            }
+            if let d = item.description, !d.trimmingCharacters(in: .whitespaces).isEmpty {
+                Text(d)
+                    .font(SukaFont.jakarta(14, weight: .medium))
+                    .foregroundStyle(Color.sukaBody)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 8) {
+                Text(rupiah(item.price))
+                    .font(SukaFont.lilita(24))
+                    .foregroundStyle(Color.sukaBrown)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
                 stepper
             }
             .padding(.top, 4)
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .kartuElegan(sudut: 20, elevasi: 1, latar: .white)
     }
 
+    /// Stepper "− 1 +": minus lingkaran SukaTint berikon cokelat, plus lingkaran
+    /// SukaBrown berikon putih. Lingkaran 36pt, area sentuh 48pt.
     private var stepper: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 0) {
             Button { vm.ubahJumlah(-1) } label: {
-                Image(systemName: "minus").font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(vm.jumlah > 1 ? Color.sukaInk : Color.sukaMuted.opacity(0.4))
-                    .frame(width: 28, height: 28)
-                    .background(vm.jumlah > 1 ? Color.white : .clear, in: Circle())
+                Image(systemName: "minus")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(Color.sukaBrown.opacity(vm.jumlah > 1 ? 1 : 0.35))
+                    .frame(width: 36, height: 36)
+                    .background(Color.sukaTint, in: Circle())
+                    .frame(width: 48, height: 48)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.mentul(0.88))
             .disabled(vm.jumlah <= 1)
             .accessibilityLabel("Kurangi")
-            Text("\(vm.jumlah)").font(SukaFont.jakarta(15, weight: .bold)).foregroundStyle(Color.sukaInk)
-                .frame(minWidth: 24)
+
+            Text("\(vm.jumlah)")
+                .font(SukaFont.jakarta(17, weight: .bold))
+                .foregroundStyle(Color.sukaInk)
+                .frame(minWidth: 28)
+                .multilineTextAlignment(.center)
                 .contentTransition(.numericText())
+
             Button { vm.ubahJumlah(1) } label: {
-                Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.sukaInk)
-                    .frame(width: 28, height: 28).background(SukaGradien.oranyePrimer, in: Circle())
+                Image(systemName: "plus")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .background(Color.sukaBrown, in: Circle())
+                    .bayanganHangat(3)
+                    .opacity(vm.jumlah < jumlahMaksPerItem ? 1 : 0.45)
+                    .frame(width: 48, height: 48)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.mentul(0.88))
             .disabled(vm.jumlah >= jumlahMaksPerItem)
             .accessibilityLabel("Tambah")
         }
-        .padding(.horizontal, 8).padding(.vertical, 4)
-        .background(Color.sukaTint, in: Capsule())
-        .overlay(Capsule().stroke(Color.sukaBorderSubtle, lineWidth: 1))
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Jumlah \(vm.jumlah)")
     }
 
-    private var kartuTopping: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Tambahan Topping").font(SukaFont.jakarta(15, weight: .bold)).foregroundStyle(Color.sukaInk)
-                    Text("Pilih topping ekstra favoritmu").font(SukaFont.jakarta(11)).foregroundStyle(Color.sukaMuted)
-                }
-                Spacer()
-                Text("Opsional").font(SukaFont.jakarta(10, weight: .bold)).foregroundStyle(Color.sukaBrown)
-                    .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Color.sukaTint, in: Capsule())
-            }
+    private var seksiTopping: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            JudulSeksiDetail(judul: "Tambahan Topping",
+                             subjudul: "Pilih topping ekstra favoritmu",
+                             labelKanan: "Opsional")
+                .padding(.bottom, 4)
             ForEach(toppingTersedia) { t in
-                let dipilih = vm.toppingTerpilih.contains(t.id)
-                Button { vm.toggleTopping(t.id) } label: {
-                    HStack(spacing: 10) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 6)
-                                .stroke(dipilih ? Color.sukaOrange : Color.sukaMuted.opacity(0.4), lineWidth: 1.5)
-                                .frame(width: 22, height: 22)
-                            if dipilih {
-                                RoundedRectangle(cornerRadius: 6)
-                                    .fill(SukaGradien.oranyePrimer)
-                                    .frame(width: 22, height: 22)
-                                Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(Color.sukaInk)
-                            }
-                        }
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(t.name).font(SukaFont.jakarta(13, weight: .bold)).foregroundStyle(Color.sukaInk)
-                            if let d = t.description, !d.trimmingCharacters(in: .whitespaces).isEmpty {
-                                Text(d).font(SukaFont.jakarta(11)).foregroundStyle(Color.sukaMuted)
-                            }
-                        }
-                        Spacer()
-                        Text("+\(rupiah(t.price))").font(SukaFont.jakarta(13, weight: .bold))
-                            .foregroundStyle(dipilih ? Color.sukaOrangeTeks : Color.sukaBrown)
-                    }
-                    .multilineTextAlignment(.leading)
-                    .padding(.horizontal, 14).padding(.vertical, 12)
-                    .background(dipilih ? Color.sukaTint : Color.white, in: RoundedRectangle(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14)
-                        .stroke(dipilih ? Color.sukaOrange.opacity(0.6) : Color.black.opacity(0.06), lineWidth: 1))
-                }
-                .buttonStyle(.mentul(0.98))
-                .accessibilityAddTraits(dipilih ? .isSelected : [])
+                barisTopping(t)
             }
         }
-        .padding(18)
-        .kartuElegan(sudut: 20, elevasi: 1, latar: .white)
     }
 
-    private var kartuCatatan: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Catatan Tambahan").font(SukaFont.jakarta(15, weight: .bold)).foregroundStyle(Color.sukaInk)
+    private func barisTopping(_ t: MenuItemDto) -> some View {
+        let dipilih = vm.toppingTerpilih.contains(t.id)
+        return Button { vm.toggleTopping(t.id) } label: {
+            HStack(spacing: 12) {
+                TandaCentangBundar(terpilih: dipilih)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(t.name)
+                        .font(SukaFont.jakarta(14, weight: .bold))
+                        .foregroundStyle(Color.sukaInk)
+                    if let d = t.description, !d.trimmingCharacters(in: .whitespaces).isEmpty {
+                        Text(d)
+                            .font(SukaFont.jakarta(12))
+                            .foregroundStyle(Color.sukaMuted)
+                            .lineLimit(2)
+                    }
+                }
+                Spacer(minLength: 8)
+                Text("+\(rupiah(t.price))")
+                    .font(SukaFont.jakarta(13, weight: .bold))
+                    .foregroundStyle(Color.sukaBrown)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .background(dipilih ? Color.sukaTint : Color.clear, in: RoundedRectangle(cornerRadius: 16))
+            .contentShape(RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(.mentul(0.98))
+        .accessibilityAddTraits(dipilih ? .isSelected : [])
+    }
+
+    private var seksiCatatan: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            JudulSeksiDetail(judul: "Catatan Tambahan")
             TextField("", text: $vm.catatan,
                       prompt: Text("Contoh: Jangan terlalu pedas, saus garlic dipisah...").foregroundStyle(Color.sukaMuted),
                       axis: .vertical)
                 .lineLimit(1...3)
-                .font(SukaFont.jakarta(13)).foregroundStyle(Color.sukaInk)
-                .padding(12)
-                .background(Color.sukaTint, in: RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.sukaBorderSubtle, lineWidth: 1))
-            Text("\(vm.catatan.count)/\(panjangMaksCatatan) karakter").font(SukaFont.jakarta(11)).foregroundStyle(Color.sukaMuted)
+                .font(SukaFont.jakarta(14)).foregroundStyle(Color.sukaInk)
+                .tint(Color.sukaBrown)
+                .padding(.horizontal, 16).padding(.vertical, 14)
+                .background(Color.sukaTint, in: RoundedRectangle(cornerRadius: 18))
+            Text("\(vm.catatan.count)/\(panjangMaksCatatan) karakter")
+                .font(SukaFont.jakarta(11))
+                .foregroundStyle(Color.sukaMuted)
+                .padding(.leading, 16)
         }
-        .padding(18)
-        .kartuElegan(sudut: 20, elevasi: 1, latar: .white)
     }
+
+    // MARK: - Bilah bawah
 
     private var bilahBawah: some View {
         let porsiKeranjang = cart.jumlahPorsi()
         let subtotalKeranjang = cart.subtotal()
-        return VStack(spacing: 10) {
+        // Outlet tak bisa menerima pesanan sekarang -- menu tetap bisa dilihat,
+        // hanya tombol tambah yang dikunci, dengan alasannya di atas tombol.
+        return BilahAksiBawah(catatan: outletBolehPesan
+                              ? nil
+                              : (labelOutletTutup ?? "Outlet sedang tidak menerima pesanan.")) {
             if porsiKeranjang > 0 {
-                Button(action: onLihatKeranjang) {
-                    HStack {
-                        HStack(spacing: 6) {
-                            Image(systemName: "bag.fill").font(.system(size: 13)).foregroundStyle(Color.sukaOrange)
-                            Text("\(porsiKeranjang) item di keranjang • \(rupiah(subtotalKeranjang))")
-                                .font(SukaFont.jakarta(11, weight: .bold)).foregroundStyle(Color.sukaBrown)
-                        }
-                        Spacer()
-                        HStack(spacing: 2) {
-                            Text("Lihat").font(SukaFont.jakarta(11, weight: .bold))
-                            Image(systemName: "arrow.right").font(.system(size: 10, weight: .bold))
-                        }
-                        .foregroundStyle(Color.sukaOrangeTeks)
-                    }
-                    .padding(.vertical, 4)
-                }
-                Divider().overlay(Color.black.opacity(0.06))
+                BarisIsiKeranjang(porsi: porsiKeranjang,
+                                  subtotal: subtotalKeranjang,
+                                  totalDenganItemIni: subtotalKeranjang + totalItem,
+                                  aksi: onLihatKeranjang)
             }
-            if !outletBolehPesan { KeteranganOutletTutup(teks: labelOutletTutup) }
-            HStack {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(porsiKeranjang > 0 ? "Total (+Item ini)" : "Total Harga")
-                        .font(SukaFont.jakarta(11, weight: .medium)).foregroundStyle(Color.sukaMuted)
-                    Text(rupiah(porsiKeranjang > 0 ? subtotalKeranjang + totalItem : totalItem))
-                        .font(SukaFont.lilita(21)).foregroundStyle(Color.sukaBrown)
-                        .contentTransition(.numericText())
-                    if porsiKeranjang > 0 {
-                        Text("Item ini: +\(rupiah(totalItem))").font(SukaFont.jakarta(10, weight: .medium)).foregroundStyle(Color.sukaMuted)
-                    }
-                }
-                Spacer()
-                Button(action: tambah) {
-                    Text(!item.isAvailable ? "Habis" : !outletBolehPesan ? "Tutup" : "+ Keranjang")
-                        .font(SukaFont.jakarta(14, weight: .bold))
-                        .foregroundStyle(bolehTambah ? Color.white : Color(white: 0.35))
-                        .padding(.horizontal, 24).padding(.vertical, 14)
-                        .background {
-                            // Redesign v2: CTA alur pesan SukaBrown berteks putih.
-                            if bolehTambah {
-                                Capsule().fill(Color.sukaBrown).bayanganHangat(6)
-                            } else {
-                                Capsule().fill(Color(white: 0.88))
-                            }
-                        }
-                }
-                .buttonStyle(.mentul(0.94))
-                .disabled(!bolehTambah)
+            TombolUtamaPenuh(teks: labelTombol,
+                             nilai: bolehTambah ? rupiah(totalItem) : nil,
+                             aktif: bolehTambah && !sudahDitambah,
+                             aksi: tambah)
                 .accessibilityIdentifier("tombol-tambah-keranjang")
-            }
         }
-        .padding(.horizontal, 20).padding(.vertical, 12)
-        .background {
-            UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
-                .fill(Color.white)
-                .overlay(UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
-                    .stroke(Color.black.opacity(0.05), lineWidth: 1))
-                .shadow(color: .black.opacity(0.10), radius: 14, y: -3)
-                .ignoresSafeArea(edges: .bottom)
-        }
+    }
+
+    private var labelTombol: String {
+        if !item.isAvailable { return "Habis" }
+        if !outletBolehPesan { return "Outlet Tutup" }
+        return "Tambah ke Keranjang"
     }
 
     private var bolehTambah: Bool { item.isAvailable && outletBolehPesan }
 
     private func tambah() {
-        guard bolehTambah else { return }
+        guard bolehTambah, !sudahDitambah else { return }
+        sudahDitambah = true
         let catatan = vm.catatan.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : vm.catatan
         cart.tambah(
             menuItemId: item.id,
@@ -270,6 +307,102 @@ struct ItemDetailView: View {
             })
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         onKembali()
+    }
+}
+
+// MARK: - Komponen privat Detail Menu
+
+/// Judul seksi di lembar Detail Menu, dengan subjudul dan pil label kanan opsional.
+private struct JudulSeksiDetail: View {
+    let judul: String
+    var subjudul: String?
+    var labelKanan: String?
+
+    var body: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(judul)
+                    .font(SukaFont.jakarta(16, weight: .bold, relativeTo: .headline))
+                    .foregroundStyle(Color.sukaInk)
+                    .accessibilityAddTraits(.isHeader)
+                if let subjudul {
+                    Text(subjudul)
+                        .font(SukaFont.jakarta(12))
+                        .foregroundStyle(Color.sukaMuted)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let labelKanan {
+                Text(labelKanan)
+                    .font(SukaFont.jakarta(11, weight: .bold))
+                    .foregroundStyle(Color.sukaBrown)
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(Color.sukaTint, in: Capsule())
+            }
+        }
+    }
+}
+
+/// Terpilih: lingkaran SukaBrown dengan centang putih; belum: cincin tipis.
+private struct TandaCentangBundar: View {
+    let terpilih: Bool
+
+    var body: some View {
+        ZStack {
+            if terpilih {
+                Circle().fill(Color.sukaBrown)
+                Image(systemName: "checkmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white)
+            } else {
+                Circle().stroke(Color.sukaMuted.opacity(0.45), lineWidth: 1.5)
+            }
+        }
+        .frame(width: 24, height: 24)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Baris tipis isi keranjang di atas tombol: "N item di keranjang • Rp X" dan
+/// total bila item ini ikut ditambahkan. Seluruh baris bisa diketuk -> Keranjang.
+private struct BarisIsiKeranjang: View {
+    let porsi: Int
+    let subtotal: Int64
+    let totalDenganItemIni: Int64
+    let aksi: () -> Void
+
+    var body: some View {
+        Button(action: aksi) {
+            HStack(spacing: 10) {
+                Image(systemName: "bag.fill")
+                    .font(.system(size: 15))
+                    .foregroundStyle(Color.sukaBrown)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("\(porsi) item di keranjang • \(rupiah(subtotal))")
+                        .font(SukaFont.jakarta(12, weight: .bold))
+                        .foregroundStyle(Color.sukaBrown)
+                        .lineLimit(1)
+                    Text("Total dengan item ini: \(rupiah(totalDenganItemIni))")
+                        .font(SukaFont.jakarta(11, weight: .medium))
+                        .foregroundStyle(Color.sukaMuted)
+                        .lineLimit(1)
+                        .contentTransition(.numericText())
+                }
+                Spacer(minLength: 0)
+                HStack(spacing: 2) {
+                    Text("Lihat").font(SukaFont.jakarta(12, weight: .bold))
+                    Image(systemName: "arrow.right").font(.system(size: 11, weight: .bold))
+                }
+                .foregroundStyle(Color.sukaBrown)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(.horizontal, 16).padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background(Color.sukaTint, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.mentul(0.98))
+        .accessibilityLabel("Lihat Keranjang, \(porsi) item, \(rupiah(subtotal))")
     }
 }
 

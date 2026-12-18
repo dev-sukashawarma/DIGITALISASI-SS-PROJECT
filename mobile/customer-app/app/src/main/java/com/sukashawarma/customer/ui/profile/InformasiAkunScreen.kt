@@ -1,21 +1,27 @@
 package com.sukashawarma.customer.ui.profile
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -32,11 +38,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,8 +52,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -59,18 +68,26 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sukashawarma.customer.ui.components.JudulKartu
+import com.sukashawarma.customer.ui.components.KartuPutih
 import com.sukashawarma.customer.ui.components.PageBrandHeader
+import com.sukashawarma.customer.ui.components.TombolUtamaPenuh
+import com.sukashawarma.customer.ui.components.bayanganHangat
+import com.sukashawarma.customer.ui.components.bounceClick
+import com.sukashawarma.customer.ui.components.masukBertahap
 import com.sukashawarma.customer.ui.theme.LilitaOne
-import com.sukashawarma.customer.ui.theme.SukaBorder
 import com.sukashawarma.customer.ui.theme.SukaBrown
-import com.sukashawarma.customer.ui.theme.SukaButtonShape
-import com.sukashawarma.customer.ui.theme.SukaInputShape
 import com.sukashawarma.customer.ui.theme.SukaCream
 import com.sukashawarma.customer.ui.theme.SukaGreen
 import com.sukashawarma.customer.ui.theme.SukaInk
 import com.sukashawarma.customer.ui.theme.SukaMuted
-import com.sukashawarma.customer.ui.theme.SukaOrange
 import com.sukashawarma.customer.ui.theme.SukaTint
+
+/** Sudut kolom isian (Redesign v2): 14dp, latar SukaTint tanpa garis tebal. */
+private val BentukIsian = RoundedCornerShape(14.dp)
+private val MerahHapus = Color(0xFFDC2626)
+private val MerahGaris = Color(0xFFFCA5A5)
+private val MerahGalat = Color(0xFFB3261E)
 
 /**
  * Halaman Informasi Akun: Nama, Email, No WhatsApp, serta Penghapusan Akun.
@@ -78,6 +95,10 @@ import com.sukashawarma.customer.ui.theme.SukaTint
  * Nama & No WhatsApp bisa diubah. Email terkunci -- itu identitas akun Google
  * yang dipakai untuk masuk. Nama yang diubah di sini TIDAK ditimpa Google saat
  * masuk berikutnya (gateway hanya mengisi nama yang masih kosong).
+ *
+ * Redesign v2: kartu identitas (avatar inisial cokelat 64dp seperti Profil),
+ * formulir di dalam `KartuPutih`, tombol `TombolUtamaPenuh`, dan aksi hapus
+ * akun sebagai pil bergaris merah.
  */
 @Composable
 fun InformasiAkunScreen(
@@ -101,13 +122,13 @@ fun InformasiAkunScreen(
         AlertDialog(
             onDismissRequest = { if (!state.menghapus) konfirmasiHapus = false },
             containerColor = Color.White,
+            shape = RoundedCornerShape(28.dp),
             title = {
                 Text(
                     text = "Hapus Akun Permanen?",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        color = SukaBrown,
-                    ),
+                    fontFamily = LilitaOne,
+                    fontSize = 20.sp,
+                    color = SukaInk,
                 )
             },
             text = {
@@ -126,8 +147,9 @@ fun InformasiAkunScreen(
                         konfirmasiHapus = false
                         viewModel.hapusAkun()
                     },
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFDC2626),
+                        containerColor = MerahHapus,
                         contentColor = Color.White,
                     ),
                 ) {
@@ -159,42 +181,56 @@ fun InformasiAkunScreen(
                 .fillMaxSize()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Avatar
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(CircleShape)
-                        .background(SukaOrange),
-                    contentAlignment = Alignment.Center,
+            // 1. Kartu identitas -- padanan kartu identitas Profil.
+            KartuPutih(modifier = Modifier.masukBertahap(0), padding = 18.dp) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = inisial,
-                        style = MaterialTheme.typography.headlineSmall.copy(
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .bayanganHangat(elevasi = 6.dp, bentuk = CircleShape)
+                            .clip(CircleShape)
+                            .background(SukaBrown),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = inisial,
                             fontFamily = LilitaOne,
-                            color = SukaInk,
-                            fontSize = 28.sp,
-                        ),
-                    )
+                            color = Color.White,
+                            fontSize = 24.sp,
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = InformasiAkun.teksAtauNull(state.namaTersimpan) ?: "Pelanggan Suka",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                color = SukaInk,
+                                fontSize = 18.sp,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = state.email ?: "Belum ada email",
+                            style = MaterialTheme.typography.bodySmall.copy(color = SukaMuted, fontSize = 13.sp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
 
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, SukaBorder),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
+            // 2. Formulir
+            KartuPutih(modifier = Modifier.masukBertahap(1)) {
+                JudulKartu(teks = "Data Akun")
+                Spacer(Modifier.height(14.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Isian(
                         label = "Nama",
                         ikon = Icons.Filled.Person,
@@ -233,7 +269,11 @@ fun InformasiAkunScreen(
             state.pesanGalat?.let {
                 Text(
                     text = it,
-                    style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.error, fontSize = 13.sp),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
@@ -247,103 +287,103 @@ fun InformasiAkunScreen(
                     Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = SukaGreen, modifier = Modifier.size(16.dp))
                     Text(
                         text = "Perubahan tersimpan.",
-                        style = MaterialTheme.typography.bodySmall.copy(color = SukaGreen, fontSize = 13.sp),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = SukaGreen,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
                     )
                 }
             }
 
-            Button(
+            TombolUtamaPenuh(
+                teks = if (state.menyimpan) "Menyimpan…" else "Simpan",
                 onClick = {
                     fokus.clearFocus()
                     viewModel.simpan()
                 },
-                enabled = state.adaPerubahan && !state.menyimpan && !state.menghapus,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = SukaButtonShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = SukaOrange,
-                    contentColor = SukaInk,
-                    disabledContainerColor = SukaTint,
-                    disabledContentColor = SukaMuted,
-                ),
-            ) {
-                if (state.menyimpan) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        color = SukaInk,
-                        strokeWidth = 2.dp,
-                    )
-                } else {
-                    Text("Simpan", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                }
-            }
+                aktif = state.adaPerubahan && !state.menyimpan && !state.menghapus,
+            )
 
-            // Bagian Penghapusan Akun (Kepatuhan Google Play Data Safety)
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, Color(0xFFFECACA)),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        text = "Penghapusan Akun & Data",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF991B1B),
-                            fontSize = 14.sp,
-                        ),
-                    )
-                    Text(
-                        text = "Kamu dapat menghapus akun Suka Shawarma beserta seluruh data profil pribadimu secara permanen kapan saja.",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = SukaMuted,
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp,
-                        ),
-                    )
-                    OutlinedButton(
-                        onClick = {
-                            fokus.clearFocus()
-                            konfirmasiHapus = true
-                        },
-                        enabled = !state.menghapus && !state.menyimpan,
-                        modifier = Modifier.fillMaxWidth().height(46.dp),
-                        shape = SukaButtonShape,
-                        border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = Color(0xFFDC2626),
-                        ),
-                    ) {
-                        if (state.menghapus) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                color = Color(0xFFDC2626),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Filled.DeleteForever,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                text = "Hapus Akun Saya",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                modifier = Modifier.padding(start = 6.dp),
-                            )
-                        }
-                    }
-                }
+            // 3. Penghapusan Akun (Kepatuhan Google Play Data Safety)
+            KartuPutih {
+                Text(
+                    text = "Penghapusan Akun & Data",
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF991B1B),
+                        fontSize = 15.sp,
+                    ),
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Kamu dapat menghapus akun Suka Shawarma beserta seluruh data profil pribadimu secara permanen kapan saja.",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = SukaMuted,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                    ),
+                )
+                Spacer(Modifier.height(14.dp))
+                TombolHapusAkun(
+                    menghapus = state.menghapus,
+                    aktif = !state.menghapus && !state.menyimpan,
+                    onClick = {
+                        fokus.clearFocus()
+                        konfirmasiHapus = true
+                    },
+                )
             }
         }
     }
 }
 
+/** Pil putih bergaris merah -- aksi berbahaya, sengaja tidak menonjol. */
+@Composable
+private fun TombolHapusAkun(menghapus: Boolean, aktif: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(CircleShape)
+            .background(Color.White)
+            .border(1.5.dp, MerahGaris, CircleShape)
+            .bounceClick(scaleDown = 0.97f, onClick = if (aktif) onClick else null)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                if (!aktif) disabled()
+            },
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (menghapus) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                color = MerahHapus,
+                strokeWidth = 2.dp,
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Filled.DeleteForever,
+                contentDescription = null,
+                tint = MerahHapus,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "Hapus Akun Saya",
+                color = MerahHapus,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 14.sp,
+            )
+        }
+    }
+}
+
+/**
+ * Kolom isian bersudut 14dp berlatar SukaTint tanpa garis; saat fokus muncul
+ * garis cokelat tipis, saat galat garis merah tipis.
+ */
 @Composable
 private fun Isian(
     label: String,
@@ -356,26 +396,58 @@ private fun Isian(
     keterangan: String? = null,
     aksiKeyboard: KeyboardActions = KeyboardActions.Default,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val interaksi = remember { MutableInteractionSource() }
+    val difokus by interaksi.collectIsFocusedAsState()
+    val warnaGaris = when {
+        galat != null -> MerahGalat
+        difokus -> SukaBrown
+        else -> Color.Transparent
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         LabelIsian(label)
-        OutlinedTextField(
+        BasicTextField(
             value = nilai,
             onValueChange = onUbah,
-            modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            isError = galat != null,
-            placeholder = { Text(placeholder, color = SukaMuted) },
-            leadingIcon = { Icon(ikon, contentDescription = null, tint = SukaBrown, modifier = Modifier.size(20.dp)) },
             keyboardOptions = keyboard,
             keyboardActions = aksiKeyboard,
-            shape = SukaInputShape,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = SukaOrange,
-                unfocusedBorderColor = SukaBorder,
-                focusedTextColor = SukaInk,
-                unfocusedTextColor = SukaInk,
-                cursorColor = SukaBrown,
+            interactionSource = interaksi,
+            cursorBrush = SolidColor(SukaBrown),
+            textStyle = TextStyle(
+                color = SukaInk,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
             ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { contentDescription = label },
+            decorationBox = { isian ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .clip(BentukIsian)
+                        .background(SukaTint)
+                        .border(1.dp, warnaGaris, BentukIsian)
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(ikon, contentDescription = null, tint = SukaBrown, modifier = Modifier.size(20.dp))
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (nilai.isEmpty()) {
+                            Text(
+                                text = placeholder,
+                                color = SukaMuted,
+                                fontSize = 15.sp,
+                                maxLines = 1,
+                            )
+                        }
+                        isian()
+                    }
+                }
+            },
         )
         val bawah = galat ?: keterangan
         if (bawah != null) {
@@ -393,28 +465,27 @@ private fun Isian(
 
 @Composable
 private fun EmailTerkunci(email: String?) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         LabelIsian("Email")
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = SukaInputShape,
-            color = SukaTint,
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .clip(BentukIsian)
+                .background(SukaTint)
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Filled.Email, contentDescription = null, tint = SukaBrown, modifier = Modifier.size(20.dp))
-                Text(
-                    text = email ?: "—",
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium.copy(color = SukaInk, fontSize = 15.sp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Icon(Icons.Filled.Lock, contentDescription = "Tidak bisa diubah", tint = SukaMuted, modifier = Modifier.size(16.dp))
-            }
+            Icon(Icons.Filled.Email, contentDescription = null, tint = SukaBrown, modifier = Modifier.size(20.dp))
+            Text(
+                text = email ?: "—",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium.copy(color = SukaInk, fontSize = 15.sp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Icon(Icons.Filled.Lock, contentDescription = "Tidak bisa diubah", tint = SukaMuted, modifier = Modifier.size(16.dp))
         }
         Text(
             text = "Email akun Google yang dipakai untuk masuk, tidak bisa diubah.",
@@ -429,8 +500,8 @@ private fun LabelIsian(teks: String) {
     Text(
         text = teks,
         style = MaterialTheme.typography.labelMedium.copy(
-            color = SukaBrown,
-            fontWeight = FontWeight.Bold,
+            color = SukaInk,
+            fontWeight = FontWeight.ExtraBold,
             fontSize = 13.sp,
         ),
         modifier = Modifier.padding(horizontal = 4.dp),

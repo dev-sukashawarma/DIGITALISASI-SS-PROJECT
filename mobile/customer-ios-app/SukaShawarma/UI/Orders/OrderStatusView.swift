@@ -8,17 +8,11 @@ struct OrderStatusView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                tombolBulat("chevron.left", label: "Kembali", aksi: onKembali)
-                Spacer()
-                VStack(spacing: 0) {
-                    Text("Status Pesanan").font(SukaFont.jakarta(17, weight: .bold)).foregroundStyle(Color.sukaBrown)
-                    Text("Ambil Mandiri di Outlet").font(SukaFont.jakarta(11)).foregroundStyle(Color.sukaMuted)
+            PageBrandHeader(judul: "Status Pesanan", subjudul: "Ambil Mandiri di Outlet", onKembali: onKembali) {
+                TombolIkonBundar(ikon: "arrow.clockwise", keterangan: "Muat ulang") {
+                    Task { await vm.ambil() }
                 }
-                Spacer()
-                tombolBulat("arrow.clockwise", label: "Muat ulang") { Task { await vm.ambil() } }
             }
-            .padding(.horizontal, 16).padding(.vertical, 10)
             isi.frame(maxHeight: .infinity)
         }
         .background(Color.sukaCream.ignoresSafeArea())
@@ -27,22 +21,16 @@ struct OrderStatusView: View {
         .task { await vm.pantau() }
     }
 
-    private func tombolBulat(_ ikon: String, label: String, aksi: @escaping () -> Void) -> some View {
-        Button(action: aksi) {
-            Image(systemName: ikon).font(.system(size: 15, weight: .bold)).foregroundStyle(Color.sukaBrown)
-                .frame(width: 40, height: 40).background(Color.white, in: Circle())
-        }
-        .buttonStyle(.mentul())
-        .accessibilityLabel(label)
-    }
-
     @ViewBuilder private var isi: some View {
         if vm.memuat && vm.pesanan == nil {
             MemuatState()
         } else if let p = vm.pesanan {
             konten(p, p.tampilan)
         } else if let g = vm.galat {
-            ErrorState(galat: g) { Task { await vm.ambil() } }
+            KeadaanPesanan(ikon: "wifi.slash", judul: "Gagal memuat", penjelasan: pesanGalat(g),
+                           teksTombol: "Coba lagi") { Task { await vm.ambil() } }
+                .padding(.horizontal, 20)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
@@ -50,7 +38,7 @@ struct OrderStatusView: View {
         switch t.tahap {
         case .diterima: "Pesanan Diterima!"
         case .dibuat: "Shawarma Kamu Sedang Dibuat!"
-        case .siap: t.selesai ? "Pesanan Sudah Diambil" : "Pesanan Siap Diambil! 🎉"
+        case .siap: t.selesai ? "Pesanan Sudah Diambil" : "Pesanan Siap Diambil!"
         case nil: t.judul
         }
     }
@@ -65,141 +53,253 @@ struct OrderStatusView: View {
     }
 
     private func konten(_ p: OrderDetailDto, _ t: TampilanStatus) -> some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        if t.berjalan {
-                            HStack(spacing: 5) {
-                                Circle().fill(Color.white).frame(width: 6, height: 6)
-                                    .phaseAnimator([0.4, 1.0]) { v, a in v.opacity(a) } animation: { _ in .easeInOut(duration: 0.8) }
-                                Text("LIVE DARI DAPUR").font(SukaFont.jakarta(10, weight: .bold)).foregroundStyle(.white)
-                            }
-                            .padding(.horizontal, 10).padding(.vertical, 4)
-                            .background(SukaGradien.oranyePrimer, in: Capsule())
-                            .shadow(color: Color.sukaOrange.opacity(0.35), radius: 3, y: 1)
-                        }
-                        Spacer()
-                        if t.selesai {
-                            Text("Selesai").font(SukaFont.jakarta(11, weight: .bold)).foregroundStyle(Color.sukaGreen)
-                                .padding(.horizontal, 8).padding(.vertical, 3)
-                                .background(Color.sukaGreen.opacity(0.12), in: Capsule())
-                        }
-                    }
-                    Text(judulBesar(t)).font(SukaFont.lilita(24)).foregroundStyle(t.dibatalkan ? Color.sukaMerah : Color.sukaBrown)
-                        .accessibilityIdentifier("judul-status")
-                    Text(t.penjelasan).font(SukaFont.jakarta(13)).foregroundStyle(Color.sukaMuted)
-                    if !t.dibatalkan && !t.tidakDiproses {
-                        HStack {
-                            Label(estimasi(t), systemImage: "clock").font(SukaFont.jakarta(12, weight: .bold)).foregroundStyle(Color.sukaBrown)
-                            Spacer()
-                            Text("Self-Pickup").font(SukaFont.jakarta(11, weight: .bold)).foregroundStyle(Color.sukaMuted)
-                        }
-                        ProgressView(value: t.tahap.map { Double($0.rawValue + 1) / 3 } ?? 0.1)
-                            .tint(Color.sukaOrange)
-                            .animation(.easeInOut, value: t.tahap)
-                    }
-                }
-                .padding(18)
-                .kartuElegan(sudut: 22, elevasi: 3, latar: .white)
-
-                VStack(spacing: 6) {
-                    Text("NOMOR PESANAN KASIR").font(SukaFont.jakarta(11, weight: .bold)).tracking(1.0).foregroundStyle(Color.sukaMuted)
-                    Text(p.posOrderNumber.map { "#\($0)" } ?? "#-")
-                        .font(SukaFont.lilita(46))
-                        .foregroundStyle(Color.sukaBrown)
-                    if let o = p.outletName {
-                        Label(o, systemImage: "storefront.fill").font(SukaFont.jakarta(13, weight: .semibold)).foregroundStyle(Color.sukaInk)
-                    }
-                }
-                .padding(20).frame(maxWidth: .infinity)
-                .background {
-                    RoundedRectangle(cornerRadius: 20)
-                        .fill(LinearGradient(colors: [Color(hex: "FFF8F2"), Color(hex: "FFF2E6")], startPoint: .topLeading, endPoint: .bottomTrailing))
-                }
-                .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.sukaOrange.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
-                .shadow(color: Color.sukaOrange.opacity(0.08), radius: 6, y: 2)
+        let siap = t.tahap == .siap && !t.selesai
+        return ScrollView {
+            VStack(spacing: 14) {
+                kartuUtama(p, t, siap: siap)
 
                 if !t.dibatalkan && !t.tidakDiproses {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("Tahapan Pesanan").font(SukaFont.jakarta(15, weight: .bold)).foregroundStyle(Color.sukaInk).padding(.bottom, 12)
-                        LangkahWaktu(judul: "Pesanan Diterima", ket: "Kasir telah menerima & memvalidasi pesananmu",
-                                     tahap: .diterima, sekarang: t, terakhir: false)
-                        LangkahWaktu(judul: "Sedang Dimasak", ket: "Dapur sedang memanggang ayam & menggulung segar",
-                                     tahap: .dibuat, sekarang: t, terakhir: false)
-                        LangkahWaktu(judul: "Siap Diambil", ket: "Langsung menuju counter Online Pickup tanpa antre",
-                                     tahap: .siap, sekarang: t, terakhir: true)
-                    }
-                    .padding(18)
-                    .kartuElegan(sudut: 20, elevasi: 2, latar: .white)
+                    KartuTahapan(tampil: t)
                 }
 
-                HStack {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Total Pembayaran").font(SukaFont.jakarta(12)).foregroundStyle(Color.sukaMuted)
-                        let bayar = labelPembayaran(statusDapur: p.statusDapur, statusDraft: p.status)
-                        Text(bayar.teks)
-                            .font(SukaFont.jakarta(12, weight: .bold))
-                            .foregroundStyle(bayar.lunas ? Color.sukaGreen : Color.sukaMuted)
-                    }
-                    Spacer()
-                    Text(rupiah(p.totalAmount)).font(SukaFont.lilita(22)).foregroundStyle(Color.sukaBrown)
-                }
-                .padding(16)
-                .kartuElegan(sudut: 18, elevasi: 1, latar: .white)
+                kartuAmbil(p)
+
+                kartuRincian(p, t)
 
                 // Pesanan dibatalkan: jalur tanya pengembalian dana ke CS.
                 if t.dibatalkan, let tautan = tautanWa(config.waCs, teks:
                     "Pesanan #\(p.posOrderNumber.map(String.init) ?? "-") dibatalkan, saya ingin menanyakan pengembalian dana.") {
                     Link(destination: tautan) {
                         Label("Hubungi CS", systemImage: "headphones")
-                            .font(SukaFont.jakarta(14, weight: .bold)).foregroundStyle(.white)
-                            .frame(maxWidth: .infinity, minHeight: 50)
-                            .background(Color.sukaGreen, in: RoundedRectangle(cornerRadius: 16))
+                            .font(SukaFont.jakarta(15, weight: .bold)).foregroundStyle(Color.sukaBrown)
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .overlay(Capsule().stroke(Color.sukaBrown, lineWidth: 1.5))
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.mentul(0.98))
                     .accessibilityIdentifier("tombol-hubungi-cs")
                 }
             }
-            .padding(16)
+            .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
         }
         .refreshable { await vm.ambil() }
     }
+
+    /// Kartu besar: nomor pesanan kasir, status saat ini, penjelasan, dan pil
+    /// estimasi. Siap diambil = penekanan SukaGreen.
+    private func kartuUtama(_ p: OrderDetailDto, _ t: TampilanStatus, siap: Bool) -> some View {
+        KartuPutih(padding: 20) {
+            VStack(spacing: 0) {
+                // "Live dari dapur" hanya untuk pesanan yang sudah masuk dapur & masih berjalan.
+                if t.berjalan {
+                    HStack(spacing: 6) {
+                        Circle().fill(siap ? Color.sukaGreen : Color.sukaBrown).frame(width: 7, height: 7)
+                            .phaseAnimator([0.4, 1.0]) { v, a in v.opacity(a) } animation: { _ in .easeInOut(duration: 0.8) }
+                        Text("LIVE DARI DAPUR")
+                            .font(SukaFont.jakarta(10, weight: .bold)).tracking(0.6)
+                            .foregroundStyle(siap ? Color.sukaGreen : Color.sukaBrown)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 5)
+                    .background(siap ? Color.sukaGreenSoft : Color.sukaTint, in: Capsule())
+                    .padding(.bottom, 14)
+                }
+
+                // Nomor pesanan kasir — yang disebut pelanggan di depan kasir.
+                VStack(spacing: 0) {
+                    Text("NOMOR PESANAN KASIR")
+                        .font(SukaFont.jakarta(10, weight: .bold)).tracking(1.0)
+                        .foregroundStyle(siap ? Color.sukaGreen : Color.sukaMuted)
+                    Text(p.posOrderNumber.map { "#\($0)" } ?? "#-")
+                        .font(SukaFont.lilita(48)).tracking(1)
+                        .foregroundStyle(siap ? Color.sukaGreen : Color.sukaBrown)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+                .padding(.vertical, 14).padding(.horizontal, 12)
+                .frame(maxWidth: .infinity)
+                .background(siap ? Color.sukaGreenSoft : Color.sukaTint, in: RoundedRectangle(cornerRadius: 16))
+                .accessibilityElement(children: .combine)
+
+                Text(judulBesar(t))
+                    .font(SukaFont.lilita(22))
+                    .foregroundStyle(siap ? Color.sukaGreen : t.dibatalkan ? Color.sukaMerah : Color.sukaInk)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("judul-status")
+                    .padding(.top, 16)
+                Text(t.penjelasan)
+                    .font(SukaFont.jakarta(13, weight: .medium))
+                    .foregroundStyle(Color.sukaMuted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 6)
+
+                if !t.dibatalkan && !t.tidakDiproses {
+                    HStack(spacing: 6) {
+                        Image(systemName: siap || t.selesai ? "checkmark.circle.fill" : "clock")
+                            .font(.system(size: 14, weight: .bold))
+                        Text(estimasi(t)).font(SukaFont.jakarta(12, weight: .bold))
+                    }
+                    .foregroundStyle(siap ? Color.white : Color.sukaBrown)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(siap ? Color.sukaGreen : Color.sukaTint, in: Capsule())
+                    .accessibilityElement(children: .combine)
+                    .padding(.top, 14)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func kartuAmbil(_ p: OrderDetailDto) -> some View {
+        KartuPutih {
+            JudulKartu("Ambil di Outlet")
+            HStack(spacing: 12) {
+                IkonBulatLembut(ikon: "storefront.fill", ukuran: 44)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(p.outletName ?? "Outlet pilihanmu")
+                        .font(SukaFont.jakarta(15, weight: .bold))
+                        .foregroundStyle(Color.sukaInk)
+                        .lineLimit(2)
+                    Text("Sebutkan nomor pesananmu di kasir")
+                        .font(SukaFont.jakarta(12))
+                        .foregroundStyle(Color.sukaMuted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .accessibilityElement(children: .combine)
+            .padding(.top, 12)
+        }
+    }
+
+    private func kartuRincian(_ p: OrderDetailDto, _ t: TampilanStatus) -> some View {
+        let bayar = labelPembayaran(statusDapur: p.statusDapur, statusDraft: p.status)
+        return KartuPutih {
+            JudulKartu("Rincian Pesanan")
+            VStack(spacing: 10) {
+                BarisRingkasan(label: "Nomor pesanan", nilai: p.posOrderNumber.map { "#\($0)" } ?? "-")
+                if let w = formatWaktuPendek(p.createdAt) {
+                    BarisRingkasan(label: "Waktu pesan", nilai: w)
+                }
+                BarisRingkasan(label: "Status", nilai: t.judul)
+                BarisRingkasan(label: "Pembayaran", nilai: bayar.teks,
+                               warnaNilai: bayar.lunas ? .sukaGreen : .sukaMuted)
+            }
+            .padding(.top, 12)
+            KotakTotal(label: "Total Pembayaran", nilai: rupiah(p.totalAmount))
+                .padding(.top, 14)
+        }
+    }
 }
 
-private struct LangkahWaktu: View {
-    let judul: String
-    let ket: String
+/// Abu-abu hangat untuk tahap yang belum tercapai (lingkaran & garis).
+private let abuTahap = Color(hex: 0xEDE6DF)
+
+/// Satu tahap di garis waktu. Datanya tetap dari `TahapPesanan` & `tahapTercapai`.
+private struct LangkahTahap {
     let tahap: TahapPesanan
-    let sekarang: TampilanStatus
-    let terakhir: Bool
+    let judul: String
+    let keterangan: String
+    /// Nama SF Symbol.
+    let ikon: String
+
+    static var semua: [LangkahTahap] {
+        [
+            LangkahTahap(tahap: .diterima, judul: "Pesanan Diterima",
+                         keterangan: "Kasir telah menerima & memvalidasi pesananmu",
+                         ikon: "list.bullet.rectangle.portrait"),
+            LangkahTahap(tahap: .dibuat, judul: "Sedang Dimasak",
+                         keterangan: "Dapur sedang memanggang ayam & menggulung segar",
+                         ikon: "fork.knife"),
+            LangkahTahap(tahap: .siap, judul: "Siap Diambil",
+                         keterangan: "Langsung menuju counter Online Pickup tanpa antre",
+                         ikon: "bag.fill"),
+        ]
+    }
+}
+
+/// Kartu "Tahapan Pesanan": garis waktu horizontal + keterangan tahap aktif.
+private struct KartuTahapan: View {
+    let tampil: TampilanStatus
+
+    private var langkahAktif: LangkahTahap? {
+        tampil.selesai ? nil : LangkahTahap.semua.first { $0.tahap == tampil.tahap }
+    }
 
     var body: some View {
-        let aktif = sekarang.tahap == tahap && !sekarang.selesai
-        let tercapai = tahapTercapai(sekarang.tahap, tahap)
-        let selesai = tercapai && !aktif
-        HStack(alignment: .top, spacing: 12) {
-            VStack(spacing: 0) {
-                ZStack {
-                    Circle().fill(selesai ? Color.sukaGreen : aktif ? Color.sukaOrange : Color(hex: 0xF3F4F6))
-                    if selesai {
-                        Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
-                    } else if aktif {
-                        Circle().fill(Color.white).frame(width: 8, height: 8)
-                    }
-                }
-                .frame(width: 24, height: 24)
-                if !terakhir {
-                    Rectangle().fill(tercapai ? Color.sukaGreen : Color(hex: 0xE5E7EB)).frame(width: 2).frame(minHeight: 28)
+        KartuPutih {
+            JudulKartu("Tahapan Pesanan")
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(0..<LangkahTahap.semua.count, id: \.self) { i in
+                    LangkahTahapView(indeks: i, tampil: tampil)
                 }
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(judul).font(SukaFont.jakarta(13, weight: .bold)).foregroundStyle(tercapai ? Color.sukaInk : Color.sukaMuted)
-                Text(ket).font(SukaFont.jakarta(11)).foregroundStyle(Color.sukaMuted)
+            .padding(.top, 16)
+            if let aktif = langkahAktif {
+                HStack(spacing: 10) {
+                    Image(systemName: aktif.ikon)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color.sukaBrown)
+                    Text(aktif.keterangan)
+                        .font(SukaFont.jakarta(12, weight: .medium))
+                        .foregroundStyle(Color.sukaInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .frame(maxWidth: .infinity)
+                .background(Color.sukaTint, in: RoundedRectangle(cornerRadius: 14))
+                .accessibilityElement(children: .combine)
+                .padding(.top, 14)
             }
-            .padding(.bottom, terakhir ? 0 : 12)
         }
+    }
+}
+
+/// Satu lingkaran tahap: lewat = cokelat bercentang, aktif = cokelat bercincin,
+/// belum = abu. Garis di kiri/kanan menyambung ke tahap tetangga.
+private struct LangkahTahapView: View {
+    let indeks: Int
+    let tampil: TampilanStatus
+
+    private var langkah: LangkahTahap { LangkahTahap.semua[indeks] }
+    private var aktif: Bool { tampil.tahap == langkah.tahap && !tampil.selesai }
+    private var tercapai: Bool { tahapTercapai(tampil.tahap, langkah.tahap) }
+    private var lewat: Bool { tercapai && !aktif }
+    private var terakhir: Bool { indeks == LangkahTahap.semua.count - 1 }
+
+    /// Segmen yang MENUJU tahap ke-`i` berwarna cokelat bila tahap itu tercapai.
+    private func warnaSegmen(_ i: Int) -> Color {
+        tahapTercapai(tampil.tahap, LangkahTahap.semua[i].tahap) ? Color.sukaBrown : abuTahap
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ZStack {
+                HStack(spacing: 0) {
+                    Rectangle().fill(indeks == 0 ? Color.clear : warnaSegmen(indeks)).frame(height: 3)
+                    Color.clear.frame(width: 40, height: 3)
+                    Rectangle().fill(terakhir ? Color.clear : warnaSegmen(indeks + 1)).frame(height: 3)
+                }
+                if aktif {
+                    Circle().fill(Color.sukaBrown.opacity(0.16)).frame(width: 52, height: 52)
+                }
+                Image(systemName: lewat ? "checkmark" : langkah.ikon)
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(tercapai ? Color.white : Color.sukaMuted)
+                    .frame(width: 40, height: 40)
+                    .background(tercapai ? Color.sukaBrown : abuTahap, in: Circle())
+            }
+            .frame(height: 52)
+            Text(langkah.judul)
+                .font(SukaFont.jakarta(12, weight: tercapai ? .bold : .medium))
+                .foregroundStyle(tercapai ? Color.sukaInk : Color.sukaMuted)
+                .multilineTextAlignment(.center)
+                .lineLimit(2, reservesSpace: true)
+                .padding(.horizontal, 4)
+        }
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
-        .accessibilityValue(selesai ? "selesai" : aktif ? "sedang berjalan" : "belum")
+        .accessibilityValue(lewat ? "selesai" : aktif ? "sedang berjalan" : "belum")
     }
 }

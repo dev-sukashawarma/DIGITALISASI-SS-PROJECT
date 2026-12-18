@@ -3,11 +3,10 @@ package com.sukashawarma.customer.ui.profile
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,15 +28,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,7 +53,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -66,12 +66,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sukashawarma.customer.R
+import com.sukashawarma.customer.ui.components.TombolIkonBundar
+import com.sukashawarma.customer.ui.components.bayanganHangat
 import com.sukashawarma.customer.ui.components.bounceClick
 import com.sukashawarma.customer.ui.config.LocalConfigApp
 import com.sukashawarma.customer.ui.config.urlKebijakanPrivasi
 import com.sukashawarma.customer.ui.config.urlSyaratKetentuan
 import com.sukashawarma.customer.ui.theme.LilitaOne
-import com.sukashawarma.customer.ui.theme.SukaBorder
 import com.sukashawarma.customer.ui.theme.SukaBrown
 import com.sukashawarma.customer.ui.theme.SukaCream
 import com.sukashawarma.customer.ui.theme.SukaGreen
@@ -80,16 +81,22 @@ import com.sukashawarma.customer.ui.theme.SukaMuted
 import com.sukashawarma.customer.ui.theme.SukaOrange
 import com.sukashawarma.customer.ui.theme.SukaTint
 
+/** Merah galat (teks) dan latarnya -- sama dengan kotak galat layar lain. */
+private val MerahGalat = Color(0xFFB91C1C)
+private val LatarGalat = Color(0xFFFEF2F2)
+
 /**
- * Layar Masuk — gaya "illustration style": latar krem hangat, maskot chef di
- * atas dengan hiasan konfeti, judul sapaan, lalu satu tombol utama oranye.
+ * Layar Masuk (Redesign v2): latar krem, maskot chef dalam lingkaran SukaTint
+ * dengan hiasan kecil, sapaan Lilita One, lalu satu tombol pil cokelat
+ * "Masuk dengan Google" -- sama dengan tombol masuk cokelat di Profil, jadi
+ * pelanggan mengenali aksi yang sama di dua tempat.
  *
  * Sengaja TIDAK meniru kolom email & kata sandi dari referensi desainnya.
  * Gateway hanya mengenal masuk lewat Google (`/v1/auth/google`); kolom yang
  * tampak bisa diisi tapi tidak berfungsi akan menjadi jebakan bagi pelanggan.
  *
- * Teks di atas tombol oranye memakai SukaInk, BUKAN putih: kontras putih di
- * atas SukaOrange hanya 2,3:1 (lihat ColorContrastTest).
+ * Teks & ikon di atas SukaBrown selalu PUTIH (kontras 11,6:1, lihat
+ * ColorContrastTest). Logo G tetap di lingkaran putihnya sendiri.
  */
 @Composable
 fun LoginScreen(
@@ -132,11 +139,10 @@ fun LoginScreen(
 
             Text(
                 text = "Selamat Datang!",
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontFamily = LilitaOne,
-                    color = SukaBrown,
-                    fontSize = 30.sp,
-                ),
+                fontFamily = LilitaOne,
+                fontSize = 32.sp,
+                lineHeight = 38.sp,
+                color = SukaInk,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(8.dp))
@@ -145,7 +151,8 @@ fun LoginScreen(
                 style = MaterialTheme.typography.bodyMedium.copy(
                     color = SukaMuted,
                     fontSize = 14.sp,
-                    lineHeight = 20.sp,
+                    lineHeight = 21.sp,
+                    fontWeight = FontWeight.Medium,
                 ),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 12.dp),
@@ -158,67 +165,25 @@ fun LoginScreen(
                 onKlik = { viewModel.masukDenganGoogle(context) },
             )
 
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = "Dengan masuk, kamu menyetujui:",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    color = SukaMuted,
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp,
-                ),
-                textAlign = TextAlign.Center,
-            )
-            Row(
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 2.dp),
-            ) {
-                Text(
-                    text = "Ketentuan Layanan",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = SukaBrown,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
-                        textDecoration = TextDecoration.Underline,
-                    ),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .clickable { bukaTautan(urlSyaratKetentuan(config.urlSyarat)) }
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                )
-                Text(
-                    text = "&",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = SukaMuted,
-                        fontSize = 11.sp,
-                    ),
-                )
-                Text(
-                    text = "Kebijakan Privasi",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = SukaBrown,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
-                        textDecoration = TextDecoration.Underline,
-                    ),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .clickable { bukaTautan(urlKebijakanPrivasi(config.urlPrivasi)) }
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                )
-            }
-
             state.pesanGalat?.let { pesan ->
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
                 KotakGalat(pesan = pesan, onTutup = viewModel::bersihkanGalat)
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
+
+            PersetujuanDokumen(
+                onBukaSyarat = { bukaTautan(urlSyaratKetentuan(config.urlSyarat)) },
+                onBukaPrivasi = { bukaTautan(urlKebijakanPrivasi(config.urlPrivasi)) },
+            )
+
+            Spacer(Modifier.height(20.dp))
 
             Text(
                 text = buildAnnotatedString {
                     append("Belum punya akun? ")
-                    withStyle(SpanStyle(color = SukaOrange, fontWeight = FontWeight.Bold)) {
+                    // SukaBrown, bukan oranye: teks oranye di atas krem tak terbaca.
+                    withStyle(SpanStyle(color = SukaBrown, fontWeight = FontWeight.ExtraBold)) {
                         append("Akun dibuat otomatis")
                     }
                     append(" saat kamu masuk dengan Google.")
@@ -229,36 +194,28 @@ fun LoginScreen(
                     lineHeight = 18.sp,
                 ),
                 textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 8.dp),
             )
 
             Spacer(Modifier.height(24.dp))
         }
 
-        // Tombol kembali di atas ilustrasi, area sentuh 48dp. Tidak tampil
-        // bila layar Masuk adalah layar pertama (tak ada tujuan kembali).
-        if (onKembali != null) Box(
-            modifier = Modifier
-                .statusBarsPadding()
-                .padding(start = 8.dp, top = 4.dp)
-                .size(48.dp)
-                .bounceClick(onClick = onKembali)
-                .semantics {
-                    contentDescription = "Kembali"
-                    role = Role.Button
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = null,
-                tint = SukaBrown,
-                modifier = Modifier.size(24.dp),
+        // Tombol kembali bundar putih di atas ilustrasi (area sentuh 48dp).
+        // Tidak tampil bila layar Masuk adalah layar pertama.
+        if (onKembali != null) {
+            TombolIkonBundar(
+                ikon = Icons.AutoMirrored.Filled.ArrowBack,
+                keterangan = "Kembali",
+                onClick = onKembali,
+                modifier = Modifier
+                    .statusBarsPadding()
+                    .padding(start = 8.dp, top = 6.dp),
             )
         }
     }
 }
 
-/** Maskot chef dengan hiasan konfeti di sekelilingnya. */
+/** Maskot chef dalam lingkaran SukaTint, dengan beberapa hiasan kecil. */
 @Composable
 private fun IlustrasiSambutan() {
     Box(
@@ -272,54 +229,52 @@ private fun IlustrasiSambutan() {
             val w = size.width
             val h = size.height
 
-            // Lingkaran lembut di belakang maskot.
+            // Lingkaran lembut di belakang maskot + cincin putih tipis.
             drawCircle(color = SukaTint, radius = h * 0.40f, center = Offset(w * 0.5f, h * 0.56f))
+            drawCircle(
+                color = Color.White,
+                radius = h * 0.40f,
+                center = Offset(w * 0.5f, h * 0.56f),
+                style = Stroke(width = 4.dp.toPx()),
+            )
 
             // Cincin oranye kiri atas.
             drawCircle(
                 color = SukaOrange,
-                radius = 16.dp.toPx(),
-                center = Offset(w * 0.18f, h * 0.30f),
-                style = Stroke(width = 5.dp.toPx()),
+                radius = 14.dp.toPx(),
+                center = Offset(w * 0.17f, h * 0.30f),
+                style = Stroke(width = 4.dp.toPx()),
             )
 
             // Garis bergelombang kanan atas.
             val gelombang = Path().apply {
                 val x0 = w * 0.74f
-                val y0 = h * 0.22f
+                val y0 = h * 0.20f
                 val seg = 12.dp.toPx()
                 moveTo(x0, y0)
                 for (i in 0 until 4) {
-                    val dy = if (i % 2 == 0) -8.dp.toPx() else 8.dp.toPx()
+                    val dy = if (i % 2 == 0) -7.dp.toPx() else 7.dp.toPx()
                     relativeQuadraticTo(seg / 2, dy, seg, 0f)
                 }
             }
             drawPath(
                 path = gelombang,
-                color = SukaBrown.copy(alpha = 0.55f),
+                color = SukaBrown.copy(alpha = 0.45f),
                 style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
             )
 
             // Titik-titik bulat.
-            drawCircle(color = SukaOrange, radius = 7.dp.toPx(), center = Offset(w * 0.86f, h * 0.52f))
-            drawCircle(color = SukaGreen.copy(alpha = 0.7f), radius = 5.dp.toPx(), center = Offset(w * 0.12f, h * 0.60f))
-            drawCircle(color = SukaBrown.copy(alpha = 0.35f), radius = 4.dp.toPx(), center = Offset(w * 0.30f, h * 0.14f))
+            drawCircle(color = SukaOrange, radius = 6.dp.toPx(), center = Offset(w * 0.87f, h * 0.52f))
+            drawCircle(color = SukaGreen.copy(alpha = 0.6f), radius = 5.dp.toPx(), center = Offset(w * 0.12f, h * 0.62f))
+            drawCircle(color = SukaBrown.copy(alpha = 0.3f), radius = 4.dp.toPx(), center = Offset(w * 0.30f, h * 0.13f))
 
             // Kotak kecil miring.
-            rotate(degrees = 20f, pivot = Offset(w * 0.82f, h * 0.78f)) {
+            rotate(degrees = 20f, pivot = Offset(w * 0.83f, h * 0.80f)) {
                 drawRoundRect(
-                    color = SukaOrange.copy(alpha = 0.8f),
-                    topLeft = Offset(w * 0.82f - 7.dp.toPx(), h * 0.78f - 7.dp.toPx()),
-                    size = Size(14.dp.toPx(), 14.dp.toPx()),
+                    color = SukaOrange.copy(alpha = 0.75f),
+                    topLeft = Offset(w * 0.83f - 6.dp.toPx(), h * 0.80f - 6.dp.toPx()),
+                    size = Size(12.dp.toPx(), 12.dp.toPx()),
                     cornerRadius = CornerRadius(3.dp.toPx()),
-                )
-            }
-            rotate(degrees = -15f, pivot = Offset(w * 0.20f, h * 0.84f)) {
-                drawRoundRect(
-                    color = SukaGreen.copy(alpha = 0.55f),
-                    topLeft = Offset(w * 0.20f - 5.dp.toPx(), h * 0.84f - 5.dp.toPx()),
-                    size = Size(10.dp.toPx(), 10.dp.toPx()),
-                    cornerRadius = CornerRadius(2.dp.toPx()),
                 )
             }
         }
@@ -335,96 +290,165 @@ private fun IlustrasiSambutan() {
     }
 }
 
-/** Tombol utama oranye selebar kolom. Saat memuat, berganti jadi indikator. */
+/**
+ * Pil cokelat 56dp selebar kolom: lingkaran putih berlogo G, lalu teks putih
+ * ExtraBold. Saat memuat, berganti indikator putih dan tidak bisa diketuk.
+ */
 @Composable
 private fun TombolMasukGoogle(memuat: Boolean, onKlik: () -> Unit) {
-    Surface(
+    val interaksi = remember { MutableInteractionSource() }
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .then(if (memuat) Modifier else Modifier.bounceClick(scaleDown = 0.98f, onClick = onKlik))
-            .semantics { role = Role.Button },
-        shape = RoundedCornerShape(14.dp),
-        color = SukaOrange,
-        shadowElevation = 2.dp,
+            .height(56.dp)
+            .bayanganHangat(elevasi = 8.dp, bentuk = CircleShape)
+            .clip(CircleShape)
+            .background(SukaBrown)
+            .bounceClick(
+                scaleDown = 0.97f,
+                interactionSource = interaksi,
+                onClick = if (memuat) null else onKlik,
+            )
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                if (memuat) disabled()
+            }
+            .padding(start = 10.dp, end = 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (memuat) {
+            Spacer(Modifier.weight(1f))
+            CircularProgressIndicator(
+                color = Color.White,
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = "Menghubungkan akun…",
+                color = Color.White,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 15.sp,
+                maxLines = 1,
+            )
+            Spacer(Modifier.weight(1f))
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(Color.White),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "G",
+                    color = Color(0xFF4285F4),
+                    fontWeight = FontWeight.Black,
+                    fontSize = 18.sp,
+                )
+            }
+            // Teks di tengah pil; penyeimbang kanan = lebar lingkaran logo.
+            Text(
+                text = "Masuk dengan Google",
+                color = Color.White,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 15.sp,
+                maxLines = 1,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(14.dp))
+        }
+    }
+}
+
+/**
+ * "Dengan masuk, kamu menyetujui" + dua tautan dokumen. Tiap tautan berbentuk
+ * pil dengan area sentuh 48dp supaya mudah diketuk.
+ */
+@Composable
+private fun PersetujuanDokumen(onBukaSyarat: () -> Unit, onBukaPrivasi: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = "Dengan masuk, kamu menyetujui:",
+            style = MaterialTheme.typography.labelSmall.copy(
+                color = SukaMuted,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            textAlign = TextAlign.Center,
+        )
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (memuat) {
-                CircularProgressIndicator(
-                    color = SukaInk,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = "Menghubungkan akun…",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = SukaInk,
-                        fontSize = 15.sp,
-                    ),
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(Color.White),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "G",
-                        color = Color(0xFF4285F4),
-                        fontWeight = FontWeight.Black,
-                        fontSize = 14.sp,
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = "Masuk dengan Google",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = SukaInk,
-                        fontSize = 15.sp,
-                    ),
-                )
-            }
+            TautanDokumen(teks = "Ketentuan Layanan", onKlik = onBukaSyarat)
+            Text(
+                text = "&",
+                style = MaterialTheme.typography.labelSmall.copy(color = SukaMuted, fontSize = 12.sp),
+            )
+            TautanDokumen(teks = "Kebijakan Privasi", onKlik = onBukaPrivasi)
         }
     }
 }
 
 @Composable
-private fun KotakGalat(pesan: String, onTutup: () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = Color(0xFFFEF2F2),
-        border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
+private fun TautanDokumen(teks: String, onKlik: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clip(CircleShape)
+            .bounceClick(scaleDown = 0.95f, onClick = onKlik)
+            .semantics { role = Role.Button }
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Row(
-            modifier = Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = pesan,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = Color(0xFFDC2626),
-                    fontSize = 12.sp,
-                ),
-                modifier = Modifier.weight(1f),
+        Text(
+            text = teks,
+            style = MaterialTheme.typography.labelSmall.copy(
+                color = SukaBrown,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 12.sp,
+                textDecoration = TextDecoration.Underline,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun KotakGalat(pesan: String, onTutup: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(LatarGalat)
+            .padding(start = 14.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Filled.ErrorOutline,
+            contentDescription = null,
+            tint = MerahGalat,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text = pesan,
+            style = MaterialTheme.typography.bodySmall.copy(
+                color = MerahGalat,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                lineHeight = 17.sp,
+            ),
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = onTutup) {
+            Icon(
+                Icons.Filled.Close,
+                contentDescription = "Tutup pesan",
+                tint = MerahGalat,
+                modifier = Modifier.size(18.dp),
             )
-            IconButton(onClick = onTutup) {
-                Icon(
-                    Icons.Filled.Close,
-                    contentDescription = "Tutup pesan",
-                    tint = Color(0xFFDC2626),
-                    modifier = Modifier.size(18.dp),
-                )
-            }
         }
     }
 }

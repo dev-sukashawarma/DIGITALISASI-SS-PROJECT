@@ -35,7 +35,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -90,6 +93,7 @@ import com.sukashawarma.customer.ui.notifications.NotificationScreen
 import com.sukashawarma.customer.ui.notifications.NotificationViewModel
 import com.sukashawarma.customer.ui.orders.HistoryScreen
 import com.sukashawarma.customer.ui.orders.HistoryViewModel
+import com.sukashawarma.customer.ui.orders.KeadaanPesanan
 import com.sukashawarma.customer.ui.orders.OrderStatusScreen
 import com.sukashawarma.customer.ui.orders.OrderStatusViewModel
 import com.sukashawarma.customer.ui.payment.PaymentViewModel
@@ -904,48 +908,23 @@ private fun GuestMasukGate(
             )
         }
     ) { padding ->
+        // Redesign v2: kartu putih di tengah (sedikit di atas pusat supaya
+        // seimbang dengan bilah bawah) -- ikon bulat lembut besar, judul
+        // Lilita, penjelasan, lalu tombol pil cokelat penuh.
         Box(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .padding(24.dp),
-            contentAlignment = Alignment.Center
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            contentAlignment = BiasAlignment(horizontalBias = 0f, verticalBias = -0.2f)
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = judul,
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        color = SukaBrown
-                    ),
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = penjelasan,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = SukaMuted,
-                        lineHeight = 20.sp
-                    ),
-                    textAlign = TextAlign.Center
-                )
-                Button(
-                    onClick = onMasuk,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp)
-                        .height(48.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = SukaBrown,
-                        contentColor = Color.White
-                    )
-                ) {
-                    Text("Masuk dengan Google", fontWeight = FontWeight.ExtraBold)
-                }
-            }
+            KeadaanPesanan(
+                ikon = Icons.Filled.ReceiptLong,
+                judul = judul,
+                penjelasan = penjelasan,
+                teksTombol = "Masuk dengan Google",
+                onTombol = onMasuk
+            )
         }
     }
 }

@@ -168,7 +168,7 @@ E += halaman('Finance · Tgl 1: catat termin Gaji',
   (4, 'Karyawan <b>tanpa rekening</b> otomatis tidak ikut batch — minta HR melengkapi Data Karyawan, lalu catat sebagai batch susulan.'),
   (5, 'Centang = ikut batch. Klik baris untuk mengeluarkan/memasukkan. Untuk admin finance juga tampil chip bank (BCA / BSI / SeaBank) + tombol "Kecualikan selain BCA".'),
   (6, 'Filter status &amp; pencarian (nama, jabatan, bank, no. rekening).'),
-  (7, '<b>Sumber dana</b> — Rekening Utama (bank). Sistem menolak bila saldo tercatat kurang.'),
+  (7, '<b>Sumber dana</b> — selalu <b>Rekening Utama</b> (bank), terpilih otomatis dan tidak bisa diganti. Saldo tercatat <b>boleh minus</b>: sistem hanya memberi peringatan, batch tetap bisa dicatat.'),
   (8, '<b>Catat batch gaji · N orang</b> → jendela konfirmasi (total, penerima per bank, saldo sebelum → sesudah). Hanya owner / admin / admin finance.')], tinggi=112)
 
 E += [Paragraph('Finance · Setelah klik Catat batch', st['h']),

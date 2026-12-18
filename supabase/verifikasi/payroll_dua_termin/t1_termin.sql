@@ -47,6 +47,14 @@ BEGIN
   IF r.total_salary <> 3500000 THEN v_gagal := v_gagal || ' 2'; END IF;
   UPDATE payroll_records SET bonus = 500000 WHERE id = v_a;
 
+  -- (2b) sumber dana selain Rekening Utama (bank) ditolak
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_fin, 'role', 'authenticated')::text, true);
+  BEGIN
+    PERFORM cairkan_payroll(1, 2099, 'gaji', (SELECT id FROM cash_location WHERE is_active AND grup = 'bahan_baku' LIMIT 1), ARRAY[v_a]);
+    v_gagal := v_gagal || ' 2b';
+  EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM set_config('request.jwt.claims', '', true);
+
   -- (3) cairkan termin gaji sebagai admin_finance → satu batch 4.800.000 (a + c), b nol langsung paid.
   --     Sejak 20261218150000 batch langsung DIBAYAR (tanpa approval) dan saldo rekening turun.
   SELECT coalesce((SELECT saldo FROM cash_balance WHERE cash_location_id = v_lok), 0) INTO v_saldo0;

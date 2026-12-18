@@ -80,7 +80,6 @@ export function PayrollView({
     const b = ringkasTermin(s, 'bonus').jumlah
     return g.siap === 0 && (b.siap > 0 || b.tertahan > 0) ? 'bonus' : 'gaji'
   })
-  const [location, setLocation] = useState('')
   const [cari, setCari] = useState('')
   const [filter, setFilter] = useState<StatusBaris | 'semua'>('semua')
   /** Slip yang dikeluarkan dari batch, disimpan per periode+termin agar tidak hilang saat berpindah. */
@@ -95,11 +94,8 @@ export function PayrollView({
   const { locations } = useCashOverview(initialLocations, initialBalances)
   // Gaji dibayar dari Rekening Utama (bank) — keputusan 17 Des 2026.
   const bankLocations = lokasiGrup(locations, 'utama', 'bank')
-  // Hanya satu rekening sumber → pilih otomatis.
-  useEffect(() => {
-    if (!location && bankLocations.length === 1) setLocation(bankLocations[0].id)
-  }, [location, bankLocations])
-  const rek = bankLocations.find((l) => l.id === location)
+  // Sumber dana gaji & bonus SELALU Rekening Utama (bank) — keputusan owner 18 Des 2026; DB ikut menegakkan.
+  const rek = bankLocations[0]
   // Esc menutup modal konfirmasi (kecuali saat sedang menyimpan).
   useEffect(() => {
     if (!konfirmasi) return
@@ -140,7 +136,8 @@ export function PayrollView({
   const rencana = tanggalRencanaCair(month, year, termin)
   // Batch langsung dibayar (keputusan 18 Des 2026), jadi saldo tercatat sudah memuat batch sebelumnya.
   const saldoTersedia = rek ? rek.saldo : 0
-  const saldoKurang = !!rek && totalDipilih > saldoTersedia
+  // Saldo boleh minus (keputusan owner): yang penting transaksinya tercatat. Hanya diperingatkan.
+  const saldoMinus = !!rek && totalDipilih > saldoTersedia
   const alasanNonaktif =
     !bolehCatat ? 'Hanya owner, admin, atau admin finance yang bisa mencatat pencairan.'
     : sedangSimpan ? 'Sedang menyimpan…'
@@ -148,8 +145,7 @@ export function PayrollView({
         ? `${ringkas.bonus.jumlah.tertahan} bonus belum difinalisasi HR.`
         : 'Tidak ada slip yang siap dicatat untuk termin ini.')
     : dipilih.length === 0 ? 'Belum ada karyawan yang dicentang.'
-    : !rek ? 'Pilih rekening sumber dana.'
-    : saldoKurang ? `Saldo ${rek.label} kurang ${rupiah(totalDipilih - saldoTersedia)}.`
+    : !rek ? 'Rekening Utama (bank) belum terdaftar/aktif di Kelola rekening.'
     : null
 
   const toggle = (id: string) => {
@@ -492,19 +488,22 @@ export function PayrollView({
                 {termin === 'bonus' && ringkas.bonus.jumlah.tertahan > 0 && siap.length > 0 && ` · ${ringkas.bonus.jumlah.tertahan} masih menunggu HR`}</span>
             </p>
             {alasanNonaktif && (
-              <p className={`mt-0.5 flex items-center gap-1.5 text-xs font-semibold ${saldoKurang ? 'text-red-600' : 'text-suka-gray-500'}`}>
+              <p className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-suka-gray-500">
                 {!bolehCatat ? <Lock size={12} /> : <AlertTriangle size={12} />} {alasanNonaktif}
               </p>
             )}
+            {!alasanNonaktif && saldoMinus && rek && (
+              <p className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-amber-700">
+                <AlertTriangle size={12} /> Saldo tercatat {rek.label} akan minus {rupiah(totalDipilih - saldoTersedia)} — tetap bisa dicatat.
+              </p>
+            )}
           </div>
-          <label className="text-xs font-bold uppercase tracking-wider text-suka-gray-500">
+          <div className="text-xs font-bold uppercase tracking-wider text-suka-gray-500">
             Sumber dana
-            <select value={location} onChange={(e) => setLocation(e.target.value)}
-              className={`mt-1 block min-w-64 rounded-xl border px-3 py-2 text-sm font-semibold normal-case tracking-normal text-suka-ink outline-none focus:border-suka-orange ${saldoKurang ? 'border-red-300' : 'border-suka-gray-200'}`}>
-              <option value="">— pilih rekening —</option>
-              {bankLocations.map((l) => <option key={l.id} value={l.id}>{l.label} · {rupiah(l.saldo)}</option>)}
-            </select>
-          </label>
+            <div className="mt-1 min-w-64 rounded-xl border border-suka-gray-200 bg-suka-gray-50 px-3 py-2 text-sm font-semibold normal-case tracking-normal text-suka-ink">
+              {rek ? <>{rek.label} · <span className={`tabular-nums ${rek.saldo < 0 ? 'text-red-600' : ''}`}>{rupiah(rek.saldo)}</span></> : '—'}
+            </div>
+          </div>
           <Button onClick={() => setKonfirmasi(true)} disabled={!!alasanNonaktif} className="whitespace-nowrap px-5 py-3">
             Catat batch {termin} · {dipilih.length} orang
           </Button>
@@ -527,7 +526,7 @@ export function PayrollView({
                 ['Penerima', `${dipilih.length} orang${bankDipilih.length ? ` · ${bankDipilih.map((b) => `${b.bank} ${b.jumlah}`).join(', ')}` : ''}`],
                 ['Tidak ikut', siap.length - dipilih.length > 0 ? `${siap.length - dipilih.length} orang (dicatat susulan)` : '—'],
                 ['Sumber dana', rek.label],
-                ['Saldo rekening', <span key="s" className="tabular-nums">{rupiah(saldoTersedia)} → {rupiah(saldoTersedia - totalDipilih)}</span>],
+                ['Saldo rekening', <span key="s" className="tabular-nums">{rupiah(saldoTersedia)} → <span className={saldoTersedia - totalDipilih < 0 ? 'text-red-600' : ''}>{rupiah(saldoTersedia - totalDipilih)}</span>{saldoTersedia - totalDipilih < 0 ? ' (minus)' : ''}</span>],
               ].map(([k, v]) => (
                 <div key={String(k)} className="flex justify-between gap-4 py-2">
                   <dt className="text-suka-gray-500">{k}</dt><dd className="text-right font-semibold text-suka-ink">{v}</dd>

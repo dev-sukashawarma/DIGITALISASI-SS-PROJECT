@@ -246,10 +246,13 @@ export async function processVoidOrder(
     }
 
     if (newStatus === 'approved') {
+      // Sama dengan RPC process_void_request (migration 20261218100000).
       const overrideNote =
-        Boolean(request.is_already_made) && !finalAlreadyMade
-          ? ' [Diubah AM: Belum dimasak]'
-          : ''
+        Boolean(request.is_already_made) === finalAlreadyMade
+          ? ''
+          : finalAlreadyMade
+            ? ' [Diubah AM: Sudah dimasak]'
+            : ' [Diubah AM: Belum dimasak]'
       updatePayload.cancellation_reason = currentReason
         ? `${currentReason}${overrideNote} (Disetujui AM: ${staff.name})`
         : `Disetujui AM: ${staff.name}${overrideNote}`

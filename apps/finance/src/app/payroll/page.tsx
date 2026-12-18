@@ -1,5 +1,6 @@
 import { createServerComponentClient } from '@/lib/supabase-server'
 import { isTestOrDevStaff } from '@/lib/staffFilters'
+import { KOLOM_SLIP_TERMIN, periodeDefault } from '@/lib/payroll/terminPayroll'
 import { PayrollView } from './components/PayrollView'
 
 export const dynamic = 'force-dynamic'
@@ -7,9 +8,10 @@ export const dynamic = 'force-dynamic'
 export default async function PayrollPage() {
   const supabase = await createServerComponentClient()
 
-  const now = new Date()
-  const currentMonth = now.getMonth() + 1
-  const currentYear = now.getFullYear()
+  // Gaji bulan M dicairkan awal bulan M+1 → halaman membuka bulan lalu.
+  const { month: currentMonth, year: currentYear } = periodeDefault(
+    new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jakarta' })),
+  )
 
   const [
     { data: locations },
@@ -20,8 +22,7 @@ export default async function PayrollPage() {
     supabase.from('cash_balances').select('*'),
     supabase
       .from('payroll_records')
-      .select(`id, staff_id, period_month, period_year, total_salary, status,
-        payment_status, paid_at, cash_transaction_id,
+      .select(`${KOLOM_SLIP_TERMIN},
         entitas_id, entitas:entitas_id(kode, nama),
         outlet_staff:staff_id(
           id, name, username, email, account_category, role,

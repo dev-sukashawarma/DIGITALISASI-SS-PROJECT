@@ -22,3 +22,26 @@ export function catatanBukanSs(slip: SlipBerEntitas): string | null {
 export function slipBelumCairSs<T extends SlipBerEntitas>(slips: T[]): T[] {
   return slips.filter((s) => s.payment_status === 'unpaid' && dibayarRekeningSs(s))
 }
+
+/** Status bayar per termin; slip lama tanpa kolom termin memakai payment_status. */
+export interface SlipBerTermin extends SlipBerEntitas {
+  status?: string
+  bonus_status?: string | null
+  gaji_payment_status?: string | null
+  bonus_payment_status?: string | null
+}
+
+export function statusTermin(slip: SlipBerTermin, termin: 'gaji' | 'bonus'): string {
+  const s = termin === 'gaji' ? slip.gaji_payment_status : slip.bonus_payment_status
+  return (s ?? slip.payment_status ?? 'unpaid').toLowerCase()
+}
+
+/** Slip SPB yang siap dicairkan untuk termin ini (cermin filter `cairkan_payroll`). */
+export function slipSiapCairSs<T extends SlipBerTermin>(slips: T[], termin: 'gaji' | 'bonus'): T[] {
+  return slips.filter(
+    (s) =>
+      dibayarRekeningSs(s) &&
+      statusTermin(s, termin) === 'unpaid' &&
+      (termin === 'gaji' || s.bonus_status === 'final'),
+  )
+}

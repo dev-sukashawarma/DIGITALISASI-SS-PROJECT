@@ -7,9 +7,9 @@ tangan — jalankan ulang `python scripts/changelog/bangkitkan_changelog.py`.
 Konteks & keputusan di balik perubahan besar ada di [docs/sesi/](docs/sesi/README.md),
 desain di `docs/superpowers/specs/`, keputusan arsitektur di `docs/adr/`.
 
-Total 4371 perubahan.
+Total 4385 perubahan.
 
-## Desember 2026 (196)
+## Desember 2026 (210)
 
 ### admin-dashboard
 
@@ -83,6 +83,8 @@ Total 4371 perubahan.
 
 ### db
 
+- 18 · **Perbaikan** — verifikasi payroll dua termin pakai tiga staf berbeda; catat migration applied (`8986d1e92`)
+- 18 · **Baru** — pencairan gaji & bonus dua termin (gaji tgl 1, bonus tgl 3) (`2b9e5eb4a`)
 - 18 · **Perbaikan** — process_void_request mencatat "[Diubah AM: ...]" saat penyetuju mengubah pilihan kasir (`9b0a05513`)
 - 16 · **Perbaikan** — finalisasi slip payroll & bayar cicilan kasbon atomik (`6217b4c4c`)
 - 16 · **Perbaikan** — kunci peran target di fungsi edge akun & tabel shift_roster (`14495919a`)
@@ -133,6 +135,10 @@ Total 4371 perubahan.
 
 ### HR
 
+- 18 · **Baru** — modal konfirmasi finalisasi per slip (gaji & bonus) gantikan confirm() browser (`c1dd65466`)
+- 18 · **Baru** — modal finalisasi gaji & bonus menampilkan nominal per termin (`f692bf5f2`)
+- 18 · **Baru** — tombol pintas Finalisasi Gaji + Bonus sekaligus; uji urutan finalisasi bonus (`9f0858757`)
+- 18 · **Baru** — finalisasi gaji & bonus terpisah, edit bonus setelah gaji final (`0552e8db1`)
 - 17 · **Perbaikan** — hapus kolom Periode di sheet Detail Payroll Excel (`a6ad5c761`)
 - 17 · **Baru** — Excel payroll lengkap berstyling dan rapi (`c9dc63bf9`)
 - 17 · **Baru** — Export Excel lengkap di halaman Payroll (`5a26f7d24`)
@@ -153,6 +159,14 @@ Total 4371 perubahan.
 
 ### finance
 
+- 18 · **Perbaikan** — ubah metode setoran ke Setor Langsung gagal — aturan server action disamakan dengan DB, pesan error sampai ke layar (`7cf9a0d42`)
+- 18 · **Baru** — setoran langsung tunai boleh memilih rekening pusat aktif mana pun (`ed9152f29`)
+- 18 · **Baru** — Pencairan Gaji to the point — total transfer per bank, Export Excel rincian, perkiraan gaji draft HR (`55333a760`)
+- 18 · **Baru** — sumber dana gaji selalu Rekening Utama, saldo boleh minus (`d75d323f5`)
+- 18 · **Baru** — batch pencairan gaji langsung dibayar + batalkan batch salah catat (`30ff08e9d`)
+- 18 · **Baru** — tanda finalisasi HR per slip & per termin di Pencairan Gaji (`5ad43b9aa`)
+- 18 · **Baru** — redesign halaman Pencairan Gaji — kartu termin, pilih per bank, panel batch & konfirmasi (`5f0a3102b`)
+- 18 · **Baru** — pencairan gaji per termin (gaji tgl 1, bonus tgl 3) dengan batch payroll bank (`a2f9fb24f`)
 - 17 · **Perbaikan** — salin rincian Admin Fee dari admin-dashboard (perbaiki CI paritas Laba Rugi) (`87f85c3f9`)
 - 17 · **Baru** — gaji dicairkan dari Rekening Utama (`0e9409a1e`)
 - 17 · **Baru** — tombol Nonaktifkan rekening di Kelola Rekening (`93309bdc4`)

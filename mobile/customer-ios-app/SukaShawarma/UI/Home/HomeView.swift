@@ -6,6 +6,10 @@ private let jumlahRelKategori = 3
 /// Batas kartu per rel kategori, supaya Beranda tetap ringan digulir.
 private let kartuPerRel = 8
 
+/// Jarak TAMBAHAN di atas judul seksi (di luar jarak 16 antar-blok), supaya
+/// judul menempel ke kartunya sendiri, bukan melayang di antara dua seksi.
+private let jarakAtasSeksi: CGFloat = 12
+
 /// Sapaan untuk pelanggan yang belum masuk.
 let sapaanTamu = "Hai, Pencinta Shawarma!"
 
@@ -17,6 +21,21 @@ func sapaanPelanggan(_ nama: String?) -> String {
     }
     let kecil = depan.lowercased()
     return "Hai, \(kecil.prefix(1).uppercased())\(kecil.dropFirst())!"
+}
+
+private let awalanKategoriPanjang = "original shawarma "
+
+/// Label singkat untuk lingkaran kategori Beranda: awalan "Original Shawarma"
+/// dibuang ("Original Shawarma Sapi" -> "Sapi"). Lingkarannya sempit, jadi nama
+/// utuh selalu terpotong, padahal konteksnya sudah jelas. Nama tanpa awalan itu,
+/// atau yang sisanya kosong, dipakai utuh. Padanan `labelKategoriSingkat`
+/// (LabelKategori.kt).
+func labelKategoriSingkat(_ nama: String) -> String {
+    let rapi = nama.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard rapi.lowercased().hasPrefix(awalanKategoriPanjang) else { return rapi }
+    let sisa = rapi.dropFirst(awalanKategoriPanjang.count).trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let pertama = sisa.first else { return rapi }
+    return pertama.uppercased() + sisa.dropFirst()
 }
 
 /// Padanan `ui/home/HomeScreen.kt` — tab Beranda (Redesign v2, Des 2026).
@@ -35,6 +54,8 @@ struct HomeView: View {
     /// kategori itu (`KategoriMenu.kunci`).
     let onBukaKategori: (String) -> Void
     let onPilihItem: (MenuItemDto) -> Void
+    /// Tombol "+" kartu: tambah cepat 1 porsi. nil = sama dengan `onPilihItem`.
+    var onTambahItem: ((MenuItemDto) -> Void)? = nil
     let onBukaNotifikasi: () -> Void
     var onBukaVoucher: () -> Void = {}
     /// Ketukan banner carousel. Popup promo ditangani shell (`AppShell`) agar
@@ -118,18 +139,19 @@ struct HomeView: View {
                 }
 
                 if !terlaris.isEmpty {
-                    VStack(spacing: 4) {
+                    VStack(spacing: 0) {
                         JudulSeksi(judul: "Menu Terlaris", onAksi: onBukaMenu)
                         HStack(alignment: .top, spacing: 12) {
                             ForEach(Array(terlaris.enumerated()), id: \.element.id) { i, item in
-                                KartuMenuTegak(item: item, lencana: "TERLARIS", onKlik: onPilihItem)
+                                KartuMenuTegak(item: item, lencana: "TERLARIS", onKlik: onPilihItem, onTambah: onTambahItem)
                                     .frame(maxWidth: .infinity)
                                     .masukBertahap(i + 1)
                             }
                             if terlaris.count == 1 { Color.clear.frame(maxWidth: .infinity) }
                         }
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, 16).padding(.top, 2)
                     }
+                    // Tanpa jarakAtasSeksi: tepat di bawah lingkaran kategori.
                 }
 
                 KartuPromoVoucher(onBukaVoucher: onBukaVoucher)
@@ -137,7 +159,7 @@ struct HomeView: View {
                 // Rel per kategori: isi nyata dari katalog outlet ini, bukan
                 // ajakan kosong ke tab Menu.
                 ForEach(kategori.prefix(jumlahRelKategori), id: \.kunci) { kat in
-                    RelKategori(kategori: kat, onLihatSemua: { onBukaKategori(kat.kunci) }, onPilih: onPilihItem)
+                    RelKategori(kategori: kat, onLihatSemua: { onBukaKategori(kat.kunci) }, onPilih: onPilihItem, onTambah: onTambahItem)
                 }
             }
             .padding(.bottom, 24)
@@ -189,7 +211,7 @@ private struct HeroMerek: View {
     var body: some View {
         Button(action: onPesan) {
             Color.sukaBrown
-                .aspectRatio(1.75, contentMode: .fit)
+                .aspectRatio(rasioBanner, contentMode: .fit)
                 .overlay {
                     GeometryReader { g in
                         let diameter = g.size.height * 0.95
@@ -266,9 +288,11 @@ private struct BarisKategoriBulat: View {
     var body: some View {
         ScrollView(.horizontal) {
             HStack(alignment: .top, spacing: 4) {
+                // Ditandai terpilih mengikuti acuan desain owner (18 Des 2026):
+                // "Semua" = seluruh katalog outlet.
                 KategoriBulat(nama: "Semua", gambarUrl: nil, terpilih: true, pakaiLogo: true, aksi: onSemua)
                 ForEach(kategori, id: \.kunci) { kat in
-                    KategoriBulat(nama: kat.nama, gambarUrl: fotoPertama(kat), terpilih: false) {
+                    KategoriBulat(nama: labelKategoriSingkat(kat.nama), gambarUrl: fotoPertama(kat), terpilih: false) {
                         onPilih(kat.kunci)
                     }
                 }
@@ -289,21 +313,24 @@ private struct RelKategori: View {
     let kategori: KategoriMenu
     let onLihatSemua: () -> Void
     let onPilih: (MenuItemDto) -> Void
+    var onTambah: ((MenuItemDto) -> Void)? = nil
 
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 0) {
             JudulSeksi(judul: kategori.nama, onAksi: onLihatSemua)
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 12) {
                     ForEach(kategori.items.prefix(kartuPerRel)) { menu in
-                        KartuMenuTegak(item: menu, onKlik: onPilih)
-                            .frame(width: 164)
+                        KartuMenuTegak(item: menu, onKlik: onPilih, onTambah: onTambah)
+                            // ~2,3 kartu terlihat: potongan kartu ketiga menandai rel bisa digeser.
+                            .frame(width: 152)
                     }
                 }
-                .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 12)
+                .padding(.horizontal, 16).padding(.top, 2).padding(.bottom, 12)
             }
             .scrollIndicators(.hidden)
         }
+        .padding(.top, jarakAtasSeksi)
     }
 }
 
@@ -315,8 +342,12 @@ private struct KartuPromoVoucher: View {
         Button(action: onBukaVoucher) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 4) {
+                    Text("PROMO APLIKASI")
+                        .font(SukaFont.jakarta(10, weight: .heavy))
+                        .tracking(0.6)
+                        .foregroundStyle(Color.sukaBrown)
                     Text("Voucher untukmu")
-                        .font(SukaFont.lilita(20))
+                        .font(SukaFont.jakarta(19, weight: .bold))
                         .foregroundStyle(Color.sukaInk)
                     Text("Cek promo yang bisa kamu pakai saat bayar.")
                         .font(SukaFont.jakarta(12))
@@ -342,9 +373,7 @@ private struct KartuPromoVoucher: View {
                     .accessibilityHidden(true)
             }
             .padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 16)
-            .background(Color.sukaTint, in: RoundedRectangle(cornerRadius: 20))
-            .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.sukaOrange.opacity(0.35), lineWidth: 1))
-            .bayanganHangat(6)
+            .background(Color.sukaTint, in: RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(.mentul(0.98))
         .padding(.horizontal, 16)

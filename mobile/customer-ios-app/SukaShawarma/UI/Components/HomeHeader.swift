@@ -46,19 +46,21 @@ private struct LogoHeader: View {
     var ukuran: CGFloat = 48
 
     var body: some View {
+        // LogoSuka menyisakan margin ~20% tiap sisi; diperbesar supaya logo
+        // mengisi kotak (lihat juga KategoriBulat).
         Image("LogoSuka")
             .resizable().scaledToFit()
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .padding(4)
+            .scaleEffect(1.45)
             .frame(width: ukuran, height: ukuran)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: 16))
-            .bayanganHangat(6)
+            .clipShape(RoundedRectangle(cornerRadius: 15))
+            .permukaanPutih(RoundedRectangle(cornerRadius: 16), elevasi: 3)
             .accessibilityLabel("Logo Suka Shawarma")
     }
 }
 
-/// Baris "Ambil sendiri di <outlet> ▾" + status buka/tutup. Dipakai Beranda &
-/// Menu supaya pelanggan selalu tahu outlet mana yang sedang dipesan.
+/// Baris "Ambil sendiri di <outlet> ▾" + status buka/tutup di kepala tab Menu,
+/// supaya pelanggan selalu tahu outlet mana yang sedang dipesan. Beranda memakai
+/// blok outlet sendiri di dalam `HomeBrandHeader`.
 struct BarisOutlet: View {
     let namaOutlet: String
     let buka: Bool
@@ -110,10 +112,12 @@ struct BarisOutlet: View {
     }
 }
 
-/// 1. Kepala Beranda: logo, sapaan + wordmark, tombol Voucher & Notifikasi,
-/// lalu baris outlet. Profil sudah ada di navigasi bawah, jadi avatar tidak diulang.
+/// 1. Kepala Beranda (18 Des 2026, mengikuti acuan desain owner): logo, lalu
+/// tiga baris — sapaan, nama outlet (besar, sukaBrown; ketuk = ganti outlet) dan
+/// status "Buka · Ambil sendiri" — serta tombol Voucher & Notifikasi. Outlet jadi
+/// isi utama (bukan wordmark) karena pelanggan wajib tahu ambil di mana.
 struct HomeBrandHeader: View {
-    let sapaan: String
+    var sapaan = sapaanTamu
     let namaOutlet: String
     let buka: Bool
     var keteranganTutup: String?
@@ -123,38 +127,52 @@ struct HomeBrandHeader: View {
     let onBukaVoucher: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 0) {
-                LogoHeader()
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(sapaan)
+        HStack(spacing: 0) {
+            LogoHeader(ukuran: 48)
+
+            Button(action: onGantiOutlet) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("\(sapaan) 🌯")
                         .font(SukaFont.jakarta(13, weight: .medium))
-                        .foregroundStyle(Color.sukaMuted)
-                        .lineLimit(1)
-                    Text("SUKA SHAWARMA")
-                        .font(SukaFont.lilita(24))
-                        .foregroundStyle(Color.sukaBrown)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("Besar dan Nikmat")
-                        .font(SukaFont.jakarta(12, weight: .bold))
                         .foregroundStyle(Color.sukaInk)
                         .lineLimit(1)
+                    HStack(spacing: 2) {
+                        // Dua baris: nama terpanjang (SUKA SHAWARMA JATIWARINGIN)
+                        // tidak boleh terpotong di bagian yang membedakan outlet.
+                        Text(namaOutlet)
+                            .font(SukaFont.jakarta(17, weight: .heavy))
+                            .foregroundStyle(Color.sukaBrown)
+                            .lineLimit(2)
+                            .accessibilityAddTraits(.isHeader)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Color.sukaBrown)
+                    }
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(buka ? Color.sukaGreen : Color.sukaMuted)
+                            .frame(width: 7, height: 7)
+                        Text(buka ? "Buka · Ambil sendiri di outlet" : (keteranganTutup ?? "Tidak menerima pesanan"))
+                            .font(SukaFont.jakarta(11, weight: .bold))
+                            .foregroundStyle(buka ? Color.sukaGreen : Color.sukaBrown)
+                            .lineLimit(1)
+                    }
                 }
-                .padding(.leading, 12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                TombolIkonBundar(ikon: "tag.fill", keterangan: "Voucher", aksi: onBukaVoucher)
-                    .accessibilityIdentifier("tombol-voucher")
-                TombolIkonBundar(ikon: "bell.fill", keterangan: "Notifikasi", lencana: unreadCount,
-                                 aksi: onBukaNotifikasi)
-                    .accessibilityIdentifier("tombol-notifikasi")
+                .multilineTextAlignment(.leading)
+                .padding(.horizontal, 6).padding(.vertical, 2)
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.mentul(0.98))
+            .padding(.leading, 8).padding(.trailing, 4)
+            .accessibilityHint("Ganti outlet")
+            .accessibilityIdentifier("ganti-outlet")
 
-            BarisOutlet(namaOutlet: namaOutlet, buka: buka, keteranganTutup: keteranganTutup,
-                        onGantiOutlet: onGantiOutlet)
-                .padding(.trailing, 8)
+            TombolIkonBundar(ikon: "tag.fill", keterangan: "Voucher", aksi: onBukaVoucher)
+                .accessibilityIdentifier("tombol-voucher")
+            TombolIkonBundar(ikon: "bell.fill", keterangan: "Notifikasi", lencana: unreadCount,
+                             aksi: onBukaNotifikasi)
+                .accessibilityIdentifier("tombol-notifikasi")
         }
         .padding(.leading, 16).padding(.trailing, 8).padding(.top, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -216,8 +234,7 @@ struct MenuBrandHeader<Kategori: View>: View {
             }
             .padding(.leading, 18).padding(.trailing, 4)
             .frame(minHeight: 52)
-            .background(Color.white, in: Capsule())
-            .bayanganHangat(6)
+            .permukaanPutih(Capsule(), elevasi: 3)
             .padding(.horizontal, 16)
 
             kategori()

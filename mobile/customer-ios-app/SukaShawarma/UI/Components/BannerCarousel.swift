@@ -1,7 +1,9 @@
 import SwiftUI
 
-/// Rasio lebar:tinggi banner carousel (gambar admin sebaiknya 1280×640).
-let rasioBanner: CGFloat = 2
+/// Rasio lebar:tinggi banner carousel (gambar admin sebaiknya 1280×776).
+/// Dulu 2 (1280×640); 18 Des 2026 dibuat lebih tinggi mengikuti acuan desain
+/// owner — gambar 2:1 lama terpotong rata tengah di sisi kiri-kanan.
+let rasioBanner: CGFloat = 1.65
 
 /// Padanan `BannerCarousel.kt`: carousel bergeser otomatis tiap 4,5 detik.
 /// Dipanggil hanya saat `slides` tidak kosong.

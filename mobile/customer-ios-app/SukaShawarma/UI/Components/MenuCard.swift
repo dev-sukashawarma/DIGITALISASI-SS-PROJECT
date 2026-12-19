@@ -5,6 +5,8 @@ import SwiftUI
 struct MenuCard: View {
     let item: MenuItemDto
     let onKlik: (MenuItemDto) -> Void
+    /// Aksi tombol "+": tambah cepat 1 porsi. nil = sama dengan `onKlik`.
+    var onTambah: ((MenuItemDto) -> Void)? = nil
 
     var body: some View {
         Button { onKlik(item) } label: {
@@ -48,10 +50,10 @@ struct MenuCard: View {
                             .font(SukaFont.lilita(17))
                             .foregroundStyle(Color.sukaInk)
                         Spacer()
+                        // Tempat "+" — tombolnya sendiri ada di overlay di bawah
+                        // (Button tak boleh bersarang di label Button lain).
                         if item.isAvailable {
-                            // Tampilan saja: seluruh kartu adalah tombolnya
-                            // (aksinya sama), jadi keduanya membal bersama.
-                            TombolTambahBundar()
+                            Color.clear.frame(width: 48, height: 48)
                         }
                     }
                 }
@@ -59,12 +61,20 @@ struct MenuCard: View {
             }
             .padding(12)
             .opacity(item.isAvailable ? 1 : 0.55)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: 20))
-            .bayanganHangat(6)
+            .permukaanPutih(RoundedRectangle(cornerRadius: 20))
         }
         .buttonStyle(.mentul(0.97))
         .disabled(!item.isAvailable)
         .accessibilityIdentifier("kartu-menu")
         .accessibilityLabel("\(item.name), \(rupiah(item.price))\(item.isAvailable ? "" : ", habis")")
+        .accessibilityHint(item.isAvailable ? "Buka detail menu" : "")
+        .overlay(alignment: .bottomTrailing) {
+            if item.isAvailable {
+                Button { (onTambah ?? onKlik)(item) } label: { TombolTambahBundar() }
+                    .buttonStyle(.mentul(0.9))
+                    .accessibilityLabel("Tambah \(item.name) ke keranjang")
+                    .padding(12)
+            }
+        }
     }
 }

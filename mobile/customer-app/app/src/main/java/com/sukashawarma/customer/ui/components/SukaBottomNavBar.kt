@@ -119,9 +119,12 @@ fun SukaBottomNavBar(
             ) {
                 Text(
                     text = "Keranjang",
+                    // Sama dengan label tab yang TIDAK terpilih: tombol bundar
+                    // sudah menonjol, label tebal-cokelat terbaca sebagai tab aktif
+                    // kedua di samping tab yang sedang dibuka.
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        color = SukaBrown,
+                        fontWeight = FontWeight.SemiBold,
+                        color = SukaBody,
                         fontSize = 11.sp
                     )
                 )

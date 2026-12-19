@@ -53,6 +53,16 @@ class ColorContrastTest {
     }
 
     @Test
+    fun `hijau status outlet di atas krem lulus WCAG AA`() {
+        assertTrue(kontras(SukaCream, SukaGreen) >= 4.5)
+    }
+
+    @Test
+    fun `teks SukaMuted di atas kartu putih lulus WCAG AA`() {
+        assertTrue(kontras(Color.White, SukaMuted) >= 4.5)
+    }
+
+    @Test
     fun `teks SukaBody di atas krem dan putih lulus WCAG AA`() {
         assertTrue(kontras(SukaCream, SukaBody) >= 4.5)
         assertTrue(kontras(Color.White, SukaBody) >= 4.5)

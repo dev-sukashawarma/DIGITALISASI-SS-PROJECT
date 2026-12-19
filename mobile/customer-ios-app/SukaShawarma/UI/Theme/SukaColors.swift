@@ -8,8 +8,12 @@ extension Color {
     static let sukaOrange = Color(hex: 0xF29744) // aksen & harga, teks ink  —  7,3:1
     static let sukaOrangeDark = Color(hex: 0xEA580C) // aksen kontras & CTA
     static let sukaInk    = Color(hex: 0x1A1412) // teks utama arang espresso
-    static let sukaCream  = Color(hex: 0xFAF8F5) // latar bersih warm porcelain
-    static let sukaCanvas = Color(hex: 0xFAF8F5) // alias latar kanvas utama
+    // Latar putih keabuan, sama dengan Android (18 Des 2026, permintaan owner:
+    // krem F8EEE2 terasa hampa). Kartu dipisahkan oleh sukaGaris + bayangan halus.
+    static let sukaCream  = Color(hex: 0xF6F5F3) // latar
+    static let sukaCanvas = Color(hex: 0xF6F5F3) // alias latar kanvas utama
+    static let sukaGaris  = Color(hex: 0xEAE6E2) // garis tepi tipis kartu & tombol putih
+    static let sukaAbuLembut = Color(hex: 0xEFEDEA) // isi lingkaran kategori
     static let sukaGreen  = Color(hex: 0x0A7D2C) // sukses, outlet buka
     static let sukaGreenSoft = Color(hex: 0xE8F5E9) // chip hijau lembut
     static let sukaCard   = Color(hex: 0xFFFFFF)
@@ -22,7 +26,8 @@ extension Color {
     static let sukaRedSoft   = Color(hex: 0xFEF2F2)
 
     /// Oranye untuk TEKS di atas latar terang.
-    static let sukaOrangeTeks = Color(hex: 0xBA5D0D)
+    /// A8560B (dulu BA5D0D, hanya 3,9:1 di latar baru) — nilai yang dikunci uji kontras.
+    static let sukaOrangeTeks = Color(hex: 0xA8560B)
     /// Merah galat/batal untuk teks.
     static let sukaMerah = Color(hex: 0xD32222)
 

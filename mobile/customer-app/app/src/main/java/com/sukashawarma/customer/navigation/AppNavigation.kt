@@ -65,6 +65,7 @@ import com.sukashawarma.customer.data.CartTopping
 import com.sukashawarma.customer.data.PreferensiNotifikasi
 import com.sukashawarma.customer.data.api.ConfigDto
 import com.sukashawarma.customer.data.api.GatewayResult
+import com.sukashawarma.customer.data.api.MenuItemDto
 import com.sukashawarma.customer.data.bersihkanKredensialGoogle
 import com.sukashawarma.customer.ui.cart.CartScreen
 import com.sukashawarma.customer.ui.cart.CartViewModel
@@ -159,6 +160,24 @@ fun CustomerAppRoot(container: AppContainer) {
         catalogState.semuaItem.associate { it.id to it.imageUrl }
     }
     val cartState by cartViewModel.state.collectAsStateWithLifecycle()
+
+    // Tombol "+" di kartu menu: tambah 1 porsi tanpa topping/catatan (semua
+    // topping opsional). Outlet tutup -> buka detail, yang menjelaskan
+    // statusnya, supaya ketukan tidak diam saja. Lencana keranjang melompat
+    // sebagai tanda berhasil.
+    val tambahCepat: (MenuItemDto) -> Unit = { item ->
+        if (catalogState.outlet?.bolehPesan() == false) {
+            navController.navigate(Rute.detail(item.id))
+        } else {
+            cartViewModel.tambah(
+                menuItemId = item.id,
+                nama = item.name,
+                hargaSatuan = item.price.roundToLong(),
+                jumlah = 1,
+                catatan = null
+            )
+        }
+    }
     val unreadNotifCount by container.notificationStore.unreadCount.collectAsStateWithLifecycle()
 
     // Pemicu rekomposisi sederhana ketika sesi masuk/keluar berubah.
@@ -440,6 +459,7 @@ fun CustomerAppRoot(container: AppContainer) {
                                 bukaTabUtama(Rute.MENU)
                             },
                             onPilihItem = { navController.navigate(Rute.detail(it.id)) },
+                            onTambahItem = tambahCepat,
                             onBukaNotifikasi = {
                                 if (container.sessionStore.adaSesiBerlaku()) {
                                     navController.navigate(Rute.NOTIFIKASI)
@@ -467,6 +487,7 @@ fun CustomerAppRoot(container: AppContainer) {
                             onGantiOutlet = { navController.navigate(Rute.PILIH_OUTLET) },
                             onBukaProfil = { bukaTabUtama(Rute.PROFIL) },
                             onPilihItem = { navController.navigate(Rute.detail(it.id)) },
+                            onTambahItem = tambahCepat,
                             inisial = inisialPelanggan()
                         )
                     }

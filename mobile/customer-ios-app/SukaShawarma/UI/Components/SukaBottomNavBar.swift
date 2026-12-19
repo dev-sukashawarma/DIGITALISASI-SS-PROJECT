@@ -53,9 +53,11 @@ struct SukaBottomNavBar: View {
             item(.beranda)
             item(.menu)
             // Slot tengah: hanya label; lingkarannya digambar di atas bilah.
+            // Gaya tab TIDAK aktif: Keranjang bukan tab, label coklat tebal
+            // membuatnya tampak terpilih berdampingan dengan tab yang aktif.
             Text("Keranjang")
-                .font(SukaFont.jakarta(11, weight: .bold))
-                .foregroundStyle(Color.sukaBrown)
+                .font(SukaFont.jakarta(11, weight: .semibold))
+                .foregroundStyle(Color.sukaBody)
                 .lineLimit(1)
                 .padding(.bottom, 4)
                 .frame(maxWidth: .infinity, minHeight: 56, alignment: .bottom)

@@ -47,10 +47,11 @@ import kotlinx.coroutines.delay
 
 /**
  * Rasio lebar:tinggi banner carousel. Gambar yang diunggah admin sebaiknya
- * mengikuti rasio ini (mis. 1280x640); bagian yang tidak pas terpotong rata
- * tengah, bukan diregangkan.
+ * mengikuti rasio ini (mis. 1280x776); bagian yang tidak pas terpotong rata
+ * tengah, bukan diregangkan. Dulu 2 (1280x640); 18 Des 2026 dibuat lebih
+ * tinggi mengikuti acuan desain owner -- gambar 2:1 lama terpotong di sisi.
  */
-const val RASIO_BANNER = 2f
+const val RASIO_BANNER = 1.65f
 
 /**
  * Carousel banner selebar layar: gambar mengisi seluruh kartu.

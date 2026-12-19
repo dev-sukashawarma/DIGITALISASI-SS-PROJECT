@@ -150,6 +150,21 @@ struct AppShell: View {
         }
     }
 
+    /// Tombol "+" di kartu menu: tambah 1 porsi dasar tanpa topping (semua
+    /// topping opsional, aplikasi tak punya pilihan paket). Outlet tutup →
+    /// buka detail, yang menjelaskan kenapa belum bisa memesan.
+    /// Padanan `tambahCepat` di AppNavigation.kt.
+    private func tambahCepat(_ catalog: CatalogViewModel, _ item: MenuItemDto) {
+        if catalog.outlet?.bolehPesan == false {
+            jalur.append(.detail(menuItemId: item.id))
+            return
+        }
+        container.cartStore.tambah(menuItemId: item.id, nama: item.name,
+                                   hargaSatuan: bulatkanRupiah(item.price),
+                                   jumlah: 1, catatan: nil)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
     @ViewBuilder private func akar(_ catalog: CatalogViewModel) -> some View {
         switch tab {
         case .beranda:
@@ -162,6 +177,7 @@ struct AppShell: View {
                          tab = .menu
                      },
                      onPilihItem: { jalur.append(.detail(menuItemId: $0.id)) },
+                     onTambahItem: { tambahCepat(catalog, $0) },
                      onBukaNotifikasi: { jalur.append(.notifikasi) },
                      onBukaVoucher: { jalur.append(.voucher) },
                      onKetukBanner: { bukaTujuan(catalog, $0) })
@@ -169,7 +185,8 @@ struct AppShell: View {
             MenuView(vm: catalog, inisial: inisialPelanggan(),
                      onGantiOutlet: { tampilPilihOutlet = true },
                      onBukaProfil: { tab = .profil },
-                     onPilihItem: { jalur.append(.detail(menuItemId: $0.id)) })
+                     onPilihItem: { jalur.append(.detail(menuItemId: $0.id)) },
+                     onTambahItem: { tambahCepat(catalog, $0) })
         case .pesanan:
             HistoryView(vm: HistoryViewModel(repository: container.repository),
                         onBukaPesanan: { jalur.append(.status(orderId: $0)) },

@@ -107,26 +107,27 @@ private fun LogoHeader(ukuran: Int = 48) {
     Box(
         modifier = Modifier
             .size(ukuran.dp)
-            .bayanganHangat(elevasi = 6.dp, bentuk = RoundedCornerShape(16.dp))
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.White),
+            .permukaanPutih(RoundedCornerShape(16.dp), elevasi = 3.dp),
         contentAlignment = Alignment.Center
     ) {
         Image(
             painter = painterResource(id = R.drawable.logo_suka),
             contentDescription = "Logo Suka Shawarma",
             contentScale = ContentScale.Fit,
+            // logo_suka.png menyisakan margin ~20% tiap sisi; diperbesar
+            // supaya logo mengisi kotak (lihat juga KategoriBulat).
             modifier = Modifier
                 .fillMaxSize()
-                .padding(4.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(15.dp))
+                .skala(1.45f)
         )
     }
 }
 
 /**
- * Baris "Ambil di <outlet> ▾" + status buka/tutup. Dipakai Beranda & Menu
- * supaya pelanggan selalu tahu outlet mana yang sedang dipesan.
+ * Baris "Ambil di <outlet> ▾" + status buka/tutup di header tab Menu, supaya
+ * pelanggan selalu tahu outlet mana yang sedang dipesan. Beranda memakai blok
+ * outlet sendiri di dalam [HomeBrandHeader].
  */
 @Composable
 fun BarisOutlet(
@@ -209,8 +210,11 @@ fun BarisOutlet(
 }
 
 /**
- * Header Beranda: sapaan + wordmark, tombol Voucher & Notifikasi, lalu baris
- * outlet. Profil sudah ada di navigasi bawah, jadi avatar tidak diulang.
+ * Header Beranda (18 Des 2026, mengikuti acuan desain owner): logo, lalu tiga
+ * baris -- sapaan, nama outlet (besar, SukaBrown; ketuk = ganti outlet) dan
+ * status "Buka · Ambil sendiri" -- serta tombol Voucher & Notifikasi.
+ * Outlet jadi isi utama (bukan wordmark) karena pelanggan wajib tahu ambil
+ * di mana; identitas brand sudah dibawa logo.
  */
 @Composable
 fun HomeBrandHeader(
@@ -224,70 +228,90 @@ fun HomeBrandHeader(
     keteranganTutup: String? = null,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .background(SukaCream)
             .statusBarsPadding()
             .padding(start = 16.dp, end = 8.dp, top = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+        LogoHeader(ukuran = 48)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 8.dp, end = 4.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .clickable(onClick = onGantiOutlet)
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+            verticalArrangement = Arrangement.Center
         ) {
-            LogoHeader()
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp)
-            ) {
+            Text(
+                text = "$sapaan 🌯",
+                style = MaterialTheme.typography.labelMedium.copy(
+                    color = SukaInk,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = sapaan,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        color = SukaMuted,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
+                    text = namaOutlet,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        color = SukaBrown,
+                        fontSize = 17.sp,
+                        lineHeight = 20.sp
+                    ),
+                    // Dua baris: nama terpanjang (SUKA SHAWARMA JATIWARINGIN)
+                    // tidak boleh terpotong di bagian yang membedakan outlet.
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Icon(
+                    imageVector = Icons.Filled.KeyboardArrowDown,
+                    contentDescription = "Ganti outlet",
+                    tint = SukaBrown,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(if (buka) SukaGreen else SukaMuted)
+                )
+                Text(
+                    text = if (buka) "Buka · Ambil sendiri di outlet"
+                    else (keteranganTutup ?: "Tidak menerima pesanan"),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = if (buka) SukaGreen else SukaBrown,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    text = "SUKA SHAWARMA",
-                    fontFamily = LilitaOne,
-                    fontSize = 24.sp,
-                    lineHeight = 26.sp,
-                    color = SukaBrown,
-                    maxLines = 1
-                )
-                Text(
-                    text = "Besar dan Nikmat",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = SukaInk,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                )
             }
-            TombolIkonBundar(
-                ikon = Icons.Filled.LocalOffer,
-                keterangan = "Voucher",
-                onClick = onBukaVoucher
-            )
-            TombolIkonBundar(
-                ikon = Icons.Filled.Notifications,
-                keterangan = "Notifikasi",
-                onClick = onBukaNotifikasi,
-                lencana = unreadCount
-            )
         }
-
-        BarisOutlet(
-            namaOutlet = namaOutlet,
-            buka = buka,
-            onGantiOutlet = onGantiOutlet,
-            keteranganTutup = keteranganTutup,
-            modifier = Modifier.padding(end = 8.dp)
+        TombolIkonBundar(
+            ikon = Icons.Filled.LocalOffer,
+            keterangan = "Voucher",
+            onClick = onBukaVoucher
+        )
+        TombolIkonBundar(
+            ikon = Icons.Filled.Notifications,
+            keterangan = "Notifikasi",
+            onClick = onBukaNotifikasi,
+            lencana = unreadCount
         )
     }
 }
@@ -345,9 +369,7 @@ fun MenuBrandHeader(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .height(52.dp)
-                .bayanganHangat(elevasi = 6.dp, bentuk = CircleShape)
-                .clip(CircleShape)
-                .background(Color.White)
+                .permukaanPutih(CircleShape, elevasi = 3.dp)
                 .padding(start = 18.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)

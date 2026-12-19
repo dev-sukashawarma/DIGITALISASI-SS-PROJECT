@@ -77,6 +77,7 @@ fun MenuScreen(
     onGantiOutlet: () -> Unit,
     onBukaProfil: () -> Unit,
     onPilihItem: (MenuItemDto) -> Unit,
+    onTambahItem: (MenuItemDto) -> Unit = onPilihItem,
     inisial: String = "?",
     modifier: Modifier = Modifier
 ) {
@@ -210,7 +211,8 @@ fun MenuScreen(
                     MenuCatalogContent(
                         state = state,
                         listState = listState,
-                        onPilihItem = onPilihItem
+                        onPilihItem = onPilihItem,
+                        onTambahItem = onTambahItem
                     )
                 }
             }
@@ -223,6 +225,7 @@ private fun MenuCatalogContent(
     state: CatalogState,
     listState: LazyListState,
     onPilihItem: (MenuItemDto) -> Unit,
+    onTambahItem: (MenuItemDto) -> Unit,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -277,7 +280,7 @@ private fun MenuCatalogContent(
 
                 items(kategori.items, key = { it.id }) { menu ->
                     Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                        MenuCard(item = menu, onKlik = onPilihItem)
+                        MenuCard(item = menu, onKlik = onPilihItem, onTambah = onTambahItem)
                     }
                 }
             }

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { ChevronDown, Users } from 'lucide-react'
 import { BUCKET_PENGUMUMAN, labelRole, pesanGalat, ringkasTarget, waktuLengkap } from './aturan'
 import type { KlienPengumuman, Pembaca, Pengumuman } from './klien'

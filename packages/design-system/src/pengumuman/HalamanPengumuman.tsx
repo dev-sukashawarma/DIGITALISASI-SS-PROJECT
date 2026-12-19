@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Megaphone, RefreshCw } from 'lucide-react'
 import { bolehBuatPengumuman, pesanGalat } from './aturan'
 import { FormPengumuman } from './FormPengumuman'

@@ -4,7 +4,7 @@ import {
   CalendarClock, CalendarHeart, Banknote,
   PieChart, DollarSign, Target, BellRing, Tags, Wallet, BookOpen,
   Package, FileText, Settings, ShoppingCart, Truck, TrendingDown, Printer, Table2, HeartHandshake, Camera, type LucideIcon, MessageSquare, ArrowRightLeft, UploadCloud, UserCheck, Percent, BadgeCheck, ClipboardList, Smartphone, GalleryHorizontal, ImagePlus, Settings2,
-  CalendarDays, FileCheck, AlertTriangle, Award, Coins, Ticket, Sparkles, KeyRound, Sliders, Tablet, HelpCircle
+  CalendarDays, Megaphone, FileCheck, AlertTriangle, Award, Coins, Ticket, Sparkles, KeyRound, Sliders, Tablet, HelpCircle
 } from 'lucide-react'
 
 export type Role = 'ADMIN_HR' | 'OWNER' | 'ADMIN' | 'MITRA' | 'LEADER' | 'AREA_MANAGER' | 'PURCHASING' | 'MARCOM'
@@ -202,6 +202,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: '/dashboard/hr/contracts', label: 'Kontrak PKWT', shortLabel: 'Kontrak', icon: FileCheck, roles: ['ADMIN_HR', 'ADMIN'] },
       { href: '/dashboard/hr/discipline', label: 'Disiplin & SP', shortLabel: 'Disiplin', icon: AlertTriangle, roles: ['ADMIN_HR', 'ADMIN'] },
       { href: '/dashboard/hr/performance', label: 'Evaluasi Kinerja', shortLabel: 'Kinerja', icon: Award, roles: ['ADMIN_HR', 'ADMIN'] },
+      { href: '/dashboard/pengumuman', label: 'Pengumuman', shortLabel: 'Pengumuman', icon: Megaphone, roles: ['ADMIN_HR', 'ADMIN'] },
       { href: '/dashboard/owner/rekap-absensi', label: 'Rekap Absensi (Stealth)', shortLabel: 'Absensi Stealth', icon: Camera, roles: ['ADMIN'] },
     ],
   },

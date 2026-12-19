@@ -5,6 +5,9 @@ import {
   bolehBuatPengumuman,
   galatGambar,
   galatIsian,
+  galatJadwal,
+  isoDariWib,
+  wibDariIso,
   galatJaringan,
   labelRole,
   nilaiTarget,
@@ -105,5 +108,23 @@ describe('pesan galat', () => {
   it('membedakan koneksi putus dari penolakan server', () => {
     expect(galatJaringan({ code: '', message: 'TypeError: Failed to fetch' })).toBe(true)
     expect(galatJaringan({ code: 'P0001', message: 'network' })).toBe(false)
+  })
+})
+
+describe('jadwal Beranda (WIB)', () => {
+  it('membaca input sebagai WIB dan kembali sama', () => {
+    expect(isoDariWib('2026-12-31T17:00')).toBe('2026-12-31T10:00:00.000Z')
+    expect(wibDariIso('2026-12-31T10:00:00.000Z')).toBe('2026-12-31T17:00')
+    expect(isoDariWib('')).toBeNull()
+    expect(isoDariWib('besok')).toBeNull()
+    expect(wibDariIso(null)).toBe('')
+  })
+
+  it('kosong sah, lewat ditolak', () => {
+    const kini = new Date('2026-12-19T05:00:00Z') // 12.00 WIB
+    expect(galatJadwal('', kini)).toBeNull()
+    expect(galatJadwal('2026-12-19T12:00', kini)).toMatch(/setelah sekarang/)
+    expect(galatJadwal('2026-12-19T12:01', kini)).toBeNull()
+    expect(galatJadwal('2026-13-40T99:00', kini)).toMatch(/tidak terbaca/)
   })
 })

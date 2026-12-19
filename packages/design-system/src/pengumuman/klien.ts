@@ -21,6 +21,8 @@ export interface Pengumuman {
   diterbitkan_at: string
   /** Tampil di kartu Beranda SuperApp. `undefined` = status tidak terbaca, sakelar disembunyikan. */
   tampil_beranda?: boolean
+  /** Batas tampil di Beranda; null = tampil terus. */
+  tampil_sampai?: string | null
 }
 
 export interface Pembaca {

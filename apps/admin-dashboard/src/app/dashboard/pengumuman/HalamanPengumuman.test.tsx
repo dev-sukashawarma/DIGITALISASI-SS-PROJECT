@@ -245,4 +245,48 @@ describe('HalamanPengumuman', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Ditolak.')
     expect(sakelar).toHaveAttribute('aria-checked', 'true')
   })
+
+  it('jadwal Beranda di formulir disimpan setelah terbit, dalam WIB', async () => {
+    const klien = klienTiruan({ atur_jadwal_beranda: { data: null, error: null } })
+    render(<HalamanPengumuman supabase={klien} role="admin_hr" />)
+    isi('Promo', 'Sampai akhir tahun.')
+    fireEvent.change(screen.getByLabelText(/Tampil di Beranda sampai/), { target: { value: '2099-12-31T17:00' } })
+    kirim()
+    expect(screen.getByRole('dialog')).toHaveTextContent('Tampil di Beranda sampai')
+    fireEvent.click(screen.getByRole('button', { name: 'Ya, Kirim' }))
+    await screen.findByText('Pengumuman sudah terbit.')
+    expect(panggilan(klien, 'atur_jadwal_beranda')).toEqual([
+      ['atur_jadwal_beranda', { p_id: 'id-baru', p_sampai: '2099-12-31T10:00:00.000Z' }],
+    ])
+  })
+
+  it('jadwal yang sudah lewat ditahan sebelum konfirmasi', () => {
+    const klien = klienTiruan()
+    render(<HalamanPengumuman supabase={klien} role="admin_hr" />)
+    isi('Promo', 'x')
+    fireEvent.change(screen.getByLabelText(/Tampil di Beranda sampai/), { target: { value: '2001-01-01T08:00' } })
+    kirim()
+    expect(screen.getByRole('alert')).toHaveTextContent('harus setelah sekarang')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('jadwal di kartu bisa disimpan dan dihapus', async () => {
+    const klien = klienTiruan(
+      { ...satuPengumuman, atur_jadwal_beranda: { data: null, error: null } },
+      [{ id: 'p1', tampil_beranda: true, tampil_sampai: '2099-01-01T01:00:00+00:00' } as any],
+    )
+    render(<HalamanPengumuman supabase={klien} role="admin" />)
+    expect(await screen.findByText(/Hilang otomatis dari Beranda/)).toBeInTheDocument()
+    const input = screen.getByLabelText('Tampil sampai (WIB)')
+    expect(input).toHaveValue('2099-01-01T08:00')
+    fireEvent.click(screen.getByRole('button', { name: 'Tanpa batas' }))
+    await screen.findByText('Tampil terus sampai dimatikan.')
+    fireEvent.change(input, { target: { value: '2099-02-01T09:30' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan' }))
+    await screen.findByText(/Hilang otomatis dari Beranda/)
+    expect(panggilan(klien, 'atur_jadwal_beranda').map((c) => c[1])).toEqual([
+      { p_id: 'p1', p_sampai: null },
+      { p_id: 'p1', p_sampai: '2099-02-01T02:30:00.000Z' },
+    ])
+  })
 })

@@ -151,3 +151,30 @@ export function waktuLengkap(iso: string | null | undefined): string {
     timeZone: WIB,
   }).format(waktu)
 }
+
+/**
+ * Nilai `<input type="datetime-local">` dibaca sebagai jam WIB, apa pun zona waktu
+ * komputer pemakainya. WIB tidak punya musim panas, jadi selisihnya selalu +07:00.
+ * Kosong / tak terbaca -> null.
+ */
+export function isoDariWib(nilai: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(nilai)) return null
+  const waktu = new Date(`${nilai}:00+07:00`)
+  return Number.isNaN(waktu.getTime()) ? null : waktu.toISOString()
+}
+
+/** Kebalikan [isoDariWib]: ISO -> "2026-12-20T17:00" dalam WIB, untuk mengisi input. */
+export function wibDariIso(iso: string | null | undefined): string {
+  const waktu = iso ? new Date(iso) : null
+  if (!waktu || Number.isNaN(waktu.getTime())) return ''
+  return new Date(waktu.getTime() + 7 * 3600_000).toISOString().slice(0, 16)
+}
+
+/** Galat isian "tampil sampai"; kosong berarti tampil terus, jadi sah. */
+export function galatJadwal(nilai: string, sekarang: Date = new Date()): string | null {
+  if (!nilai) return null
+  const iso = isoDariWib(nilai)
+  if (!iso) return 'Tanggal selesai tampil tidak terbaca.'
+  if (new Date(iso).getTime() <= sekarang.getTime()) return 'Waktu selesai tampil harus setelah sekarang.'
+  return null
+}

@@ -10,11 +10,14 @@ import {
   ROLE_TARGET,
   galatGambar,
   galatIsian,
+  galatJadwal,
   galatJaringan,
+  isoDariWib,
   nilaiTarget,
   pathGambar,
   pesanGalat,
   ringkasTarget,
+  waktuLengkap,
   type Isian,
   type JenisTarget,
 } from './aturan'
@@ -52,6 +55,9 @@ export function FormPengumuman({
   const [mengirim, setMengirim] = useState(false)
   const [galat, setGalat] = useState<string | null>(null)
   const [berhasil, setBerhasil] = useState(false)
+  /** "Tampil di Beranda sampai", nilai input datetime-local (WIB); kosong = tampil terus. */
+  const [sampai, setSampai] = useState('')
+  const [galatTerbit, setGalatTerbit] = useState<string | null>(null)
   // Penjaga klik ganda: state React baru berubah setelah render berikutnya.
   const sedangKirim = useRef(false)
   const inputBerkas = useRef<HTMLInputElement>(null)
@@ -60,6 +66,7 @@ export function FormPengumuman({
     setIsian((lama) => ({ ...lama, ...perubahan }))
     setGalat(null)
     setBerhasil(false)
+    setGalatTerbit(null)
   }
 
   useEffect(() => {
@@ -131,7 +138,7 @@ export function FormPengumuman({
 
   const tinjau = (e: React.FormEvent) => {
     e.preventDefault()
-    const salah = galatIsian(isian)
+    const salah = galatIsian(isian) ?? galatJadwal(sampai)
     if (salah) {
       setGalat(salah)
       return
@@ -166,7 +173,7 @@ export function FormPengumuman({
         gambarPath = `${BUCKET_PENGUMUMAN}/${path}`
       }
 
-      const { error } = await supabase.rpc('buat_pengumuman', {
+      const { data: idBaru, error } = await supabase.rpc('buat_pengumuman', {
         p_judul: isian.judul.trim(),
         p_isi: isian.isi.trim(),
         p_gambar_path: gambarPath,
@@ -183,9 +190,23 @@ export function FormPengumuman({
         return
       }
 
+      // Jadwal disimpan terpisah: RPC buat_pengumuman juga dipakai app Android.
+      let jadwalGagal = false
+      if (sampai && idBaru) {
+        const { error: galatSimpan } = await supabase.rpc('atur_jadwal_beranda', {
+          p_id: idBaru,
+          p_sampai: isoDariWib(sampai),
+        })
+        jadwalGagal = !!galatSimpan
+      }
+
       setIsian(ISIAN_KOSONG)
       setGambar(null)
+      setSampai('')
       setBerhasil(true)
+      setGalatTerbit(
+        jadwalGagal ? 'Batas tampil di Beranda gagal disimpan. Atur ulang dari daftar di bawah.' : null,
+      )
       onSelesai(true)
     } catch {
       setGalat(PESAN_PUTUS)
@@ -217,6 +238,11 @@ export function FormPengumuman({
       {berhasil && (
         <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">
           Pengumuman sudah terbit.
+        </p>
+      )}
+      {galatTerbit && (
+        <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">
+          {galatTerbit}
         </p>
       )}
 
@@ -359,6 +385,24 @@ export function FormPengumuman({
         )}
       </div>
 
+      <label className="block space-y-1">
+        <span className="text-xs font-bold text-suka-brown">Tampil di Beranda sampai (opsional, WIB)</span>
+        <input
+          type="datetime-local"
+          value={sampai}
+          onChange={(e) => {
+            setSampai(e.target.value)
+            setGalat(null)
+            setBerhasil(false)
+          }}
+          disabled={mengirim}
+          className={`${KELAS_INPUT} sm:max-w-xs`}
+        />
+        <span className="block text-xs text-suka-gray-500">
+          Kosongkan agar tampil terus. Setelah lewat, kartu hilang dari Beranda; pengumuman tetap ada di daftar.
+        </span>
+      </label>
+
       {galat && (
         <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
           {galat}
@@ -378,8 +422,13 @@ export function FormPengumuman({
           <div role="dialog" aria-modal="true" aria-label="Kirim pengumuman?" className="w-full max-w-sm space-y-4 rounded-3xl bg-white p-6 shadow-2xl">
             <h3 className="text-lg font-extrabold text-suka-brown">Kirim pengumuman?</h3>
             <p className="text-sm text-suka-gray-500">
-              Pengumuman akan dikirim ke: <strong className="text-suka-brown">{labelTarget}</strong>. Pengumuman
-              langsung terbit di SuperApp penerima dan tidak bisa diubah atau ditarik kembali.
+              Pengumuman akan dikirim ke: <strong className="text-suka-brown">{labelTarget}</strong>.{' '}
+              {sampai ? (
+                <>
+                  Tampil di Beranda sampai <strong className="text-suka-brown">{waktuLengkap(isoDariWib(sampai))} WIB</strong>.{' '}
+                </>
+              ) : null}
+              Pengumuman langsung terbit di SuperApp penerima dan isinya tidak bisa diubah.
             </p>
             <div className="flex gap-3">
               <button

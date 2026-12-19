@@ -43,13 +43,20 @@ export function HalamanPengumuman({ supabase, role }: { supabase: KlienPengumuma
       if (baris.length) {
         const { data: status } = await supabase
           .from('pengumuman')
-          .select('id, tampil_beranda')
+          .select('id, tampil_beranda, tampil_sampai')
           .in('id', baris.map((p) => p.id))
         if (nomor !== urutan.current) return
         const peta = new Map(
-          ((status ?? []) as { id: string; tampil_beranda: boolean }[]).map((s) => [s.id, s.tampil_beranda]),
+          ((status ?? []) as { id: string; tampil_beranda: boolean; tampil_sampai: string | null }[]).map((s) => [
+            s.id,
+            s,
+          ]),
         )
-        baris = baris.map((p) => ({ ...p, tampil_beranda: peta.get(p.id) }))
+        baris = baris.map((p) => ({
+          ...p,
+          tampil_beranda: peta.get(p.id)?.tampil_beranda,
+          tampil_sampai: peta.get(p.id)?.tampil_sampai ?? null,
+        }))
       }
 
       setAdaLagi(baris.length === PER_HALAMAN)
@@ -120,8 +127,8 @@ export function HalamanPengumuman({ supabase, role }: { supabase: KlienPengumuma
               key={p.id}
               supabase={supabase}
               data={p}
-              onTampilBeranda={(tampil) =>
-                setDaftar((lama) => lama?.map((x) => (x.id === p.id ? { ...x, tampil_beranda: tampil } : x)) ?? lama)
+              onUbah={(perubahan) =>
+                setDaftar((lama) => lama?.map((x) => (x.id === p.id ? { ...x, ...perubahan } : x)) ?? lama)
               }
             />
           ))

@@ -2,7 +2,16 @@
 
 import { useState } from 'react'
 import { ChevronDown, Users } from 'lucide-react'
-import { BUCKET_PENGUMUMAN, labelRole, pesanGalat, ringkasTarget, waktuLengkap } from './aturan'
+import {
+  BUCKET_PENGUMUMAN,
+  galatJadwal,
+  isoDariWib,
+  labelRole,
+  pesanGalat,
+  ringkasTarget,
+  waktuLengkap,
+  wibDariIso,
+} from './aturan'
 import type { KlienPengumuman, Pembaca, Pengumuman } from './klien'
 
 type Saring = 'semua' | 'sudah' | 'belum'
@@ -10,12 +19,13 @@ type Saring = 'semua' | 'sudah' | 'belum'
 export function KartuPengumuman({
   supabase,
   data,
-  onTampilBeranda,
+  onUbah,
 }: {
   supabase: KlienPengumuman
   data: Pengumuman
-  onTampilBeranda: (tampil: boolean) => void
+  onUbah: (perubahan: Partial<Pengumuman>) => void
 }) {
+  const [draftSampai, setDraftSampai] = useState(wibDariIso(data.tampil_sampai))
   const [buka, setBuka] = useState(false)
   const [mengatur, setMengatur] = useState(false)
   const [galatAtur, setGalatAtur] = useState<string | null>(null)
@@ -57,8 +67,30 @@ export function KartuPengumuman({
     const { error } = await supabase.rpc('atur_pengumuman_beranda', { p_id: data.id, p_tampil: tampil })
     setMengatur(false)
     if (error) setGalatAtur(pesanGalat(error, 'Pengaturan kartu gagal disimpan.'))
-    else onTampilBeranda(tampil)
+    else onUbah({ tampil_beranda: tampil })
   }
+
+  const simpanJadwal = async (nilai: string) => {
+    const salah = galatJadwal(nilai)
+    if (salah) {
+      setGalatAtur(salah)
+      return
+    }
+    const sampai = nilai ? isoDariWib(nilai) : null
+    setMengatur(true)
+    setGalatAtur(null)
+    const { error } = await supabase.rpc('atur_jadwal_beranda', { p_id: data.id, p_sampai: sampai })
+    setMengatur(false)
+    if (error) {
+      setGalatAtur(pesanGalat(error, 'Jadwal tampil gagal disimpan.'))
+      return
+    }
+    setDraftSampai(nilai)
+    onUbah({ tampil_sampai: sampai })
+  }
+
+  const sampaiLewat = !!data.tampil_sampai && new Date(data.tampil_sampai).getTime() <= Date.now()
+  const draftBerubah = draftSampai !== wibDariIso(data.tampil_sampai)
 
   const sudah = (pembaca ?? []).filter((p) => p.sudah_dibaca).length
   const tampil = (pembaca ?? []).filter((p) =>
@@ -102,6 +134,49 @@ export function KartuPengumuman({
               }`}
             />
           </button>
+          <div className="flex w-full flex-wrap items-center gap-2">
+            <label htmlFor={`sampai-${data.id}`} className="text-xs font-bold text-suka-gray-500">
+              Tampil sampai (WIB)
+            </label>
+            <input
+              id={`sampai-${data.id}`}
+              type="datetime-local"
+              value={draftSampai}
+              disabled={mengatur}
+              onChange={(e) => {
+                setDraftSampai(e.target.value)
+                setGalatAtur(null)
+              }}
+              className="rounded-lg border border-suka-gray-200 px-2 py-1 text-xs outline-none focus:border-suka-orange"
+            />
+            {draftBerubah && (
+              <button
+                type="button"
+                disabled={mengatur}
+                onClick={() => void simpanJadwal(draftSampai)}
+                className="rounded-lg bg-suka-brown px-3 py-1 text-xs font-bold text-white disabled:opacity-50"
+              >
+                Simpan
+              </button>
+            )}
+            {data.tampil_sampai && !draftBerubah && (
+              <button
+                type="button"
+                disabled={mengatur}
+                onClick={() => void simpanJadwal('')}
+                className="text-xs font-bold text-suka-gray-500 underline disabled:opacity-50"
+              >
+                Tanpa batas
+              </button>
+            )}
+          </div>
+          <p className="w-full text-xs text-suka-gray-500">
+            {!data.tampil_sampai
+              ? 'Tampil terus sampai dimatikan.'
+              : sampaiLewat
+                ? `Sudah berakhir ${waktuLengkap(data.tampil_sampai)} WIB, tidak tampil lagi di Beranda.`
+                : `Hilang otomatis dari Beranda ${waktuLengkap(data.tampil_sampai)} WIB.`}
+          </p>
           {galatAtur && (
             <p role="alert" className="w-full text-xs font-semibold text-red-700">
               {galatAtur}

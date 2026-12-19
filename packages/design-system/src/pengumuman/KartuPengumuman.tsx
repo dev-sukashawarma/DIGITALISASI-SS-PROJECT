@@ -97,44 +97,64 @@ export function KartuPengumuman({
     saring === 'semua' ? true : saring === 'sudah' ? p.sudah_dibaca : !p.sudah_dibaca,
   )
 
+  const status =
+    data.tampil_beranda === undefined
+      ? null
+      : !data.tampil_beranda
+        ? { label: 'Disembunyikan', kelas: 'bg-suka-gray-100 text-suka-gray-600' }
+        : sampaiLewat
+          ? { label: 'Berakhir', kelas: 'bg-suka-gray-100 text-suka-gray-600' }
+          : data.tampil_sampai
+            ? { label: 'Berjadwal', kelas: 'bg-amber-50 text-amber-800' }
+            : { label: 'Tampil di Beranda', kelas: 'bg-emerald-50 text-emerald-800' }
+
   return (
-    <article className="rounded-2xl border border-suka-gray-200 bg-white shadow-sm">
-      <button type="button" onClick={balik} aria-expanded={buka} className="flex w-full items-start gap-3 p-4 text-left">
+    <article className="overflow-hidden rounded-3xl border border-suka-gray-200 bg-white shadow-sm transition-shadow hover:shadow-md">
+      <button type="button" onClick={balik} aria-expanded={buka} className="flex w-full items-start gap-4 p-5 text-left">
         <div className="min-w-0 flex-1">
-          <h3 className="font-extrabold text-suka-brown break-words">{data.judul}</h3>
-          <p className="mt-0.5 text-xs text-suka-gray-500">
+          <div className="flex flex-wrap items-center gap-2">
+            {status && <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${status.kelas}`}>{status.label}</span>}
+            <span className="rounded-full bg-suka-cream px-2.5 py-0.5 text-[11px] font-bold text-suka-brown">
+              Untuk: {ringkasTarget(data.target_jenis, data.target_nilai ?? [], data.target_label ?? [])}
+            </span>
+          </div>
+          <h3 className="mt-2 text-lg font-extrabold leading-snug text-suka-ink break-words">{data.judul}</h3>
+          {!buka && <p className="mt-1 line-clamp-2 break-words text-sm text-suka-gray-500">{data.isi}</p>}
+          <p className="mt-2 text-xs text-suka-gray-400">
             {[data.pembuat_nama, waktuLengkap(data.diterbitkan_at)].filter(Boolean).join(' · ')}
           </p>
-          <p className="mt-1 text-xs font-bold text-suka-gray-500">
-            Untuk: {ringkasTarget(data.target_jenis, data.target_nilai ?? [], data.target_label ?? [])}
-          </p>
         </div>
-        <ChevronDown size={18} className={`shrink-0 text-suka-gray-400 transition-transform ${buka ? 'rotate-180' : ''}`} />
+        <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-suka-gray-50">
+          <ChevronDown size={18} className={`text-suka-gray-500 transition-transform ${buka ? 'rotate-180' : ''}`} />
+        </span>
       </button>
 
       {data.tampil_beranda !== undefined && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-suka-gray-100 px-4 py-2.5">
-          <span id={`beranda-${data.id}`} className="text-xs font-bold text-suka-gray-500">
-            Tampil di Beranda SuperApp
-          </span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={data.tampil_beranda}
-            aria-labelledby={`beranda-${data.id}`}
-            disabled={mengatur}
-            onClick={() => void aturBeranda()}
-            className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
-              data.tampil_beranda ? 'bg-suka-orange' : 'bg-suka-gray-200'
-            }`}
-          >
-            <span
-              className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                data.tampil_beranda ? 'translate-x-5' : ''
+        <div className="grid gap-3 border-t border-suka-gray-100 bg-suka-gray-50/60 px-5 py-3.5 md:grid-cols-[auto_1fr] md:items-center">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={data.tampil_beranda}
+              aria-labelledby={`beranda-${data.id}`}
+              disabled={mengatur}
+              onClick={() => void aturBeranda()}
+              className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
+                data.tampil_beranda ? 'bg-suka-orange' : 'bg-suka-gray-300'
               }`}
-            />
-          </button>
-          <div className="flex w-full flex-wrap items-center gap-2">
+            >
+              <span
+                className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                  data.tampil_beranda ? 'translate-x-5' : ''
+                }`}
+              />
+            </button>
+            <span id={`beranda-${data.id}`} className="text-xs font-bold text-suka-ink">
+              Tampil di Beranda SuperApp
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 md:justify-end">
             <label htmlFor={`sampai-${data.id}`} className="text-xs font-bold text-suka-gray-500">
               Tampil sampai (WIB)
             </label>
@@ -147,14 +167,14 @@ export function KartuPengumuman({
                 setDraftSampai(e.target.value)
                 setGalatAtur(null)
               }}
-              className="rounded-lg border border-suka-gray-200 px-2 py-1 text-xs outline-none focus:border-suka-orange"
+              className="rounded-xl border border-suka-gray-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-suka-orange"
             />
             {draftBerubah && (
               <button
                 type="button"
                 disabled={mengatur}
                 onClick={() => void simpanJadwal(draftSampai)}
-                className="rounded-lg bg-suka-brown px-3 py-1 text-xs font-bold text-white disabled:opacity-50"
+                className="rounded-xl bg-suka-ink px-3 py-1.5 text-xs font-bold text-suka-cream disabled:opacity-50"
               >
                 Simpan
               </button>
@@ -164,13 +184,14 @@ export function KartuPengumuman({
                 type="button"
                 disabled={mengatur}
                 onClick={() => void simpanJadwal('')}
-                className="text-xs font-bold text-suka-gray-500 underline disabled:opacity-50"
+                className="rounded-xl border border-suka-gray-200 bg-white px-3 py-1.5 text-xs font-bold text-suka-gray-600 disabled:opacity-50"
               >
-                Tanpa batas
+                Hapus batas waktu
               </button>
             )}
           </div>
-          <p className="w-full text-xs text-suka-gray-500">
+
+          <p className="text-xs text-suka-gray-500 md:col-span-2">
             {!data.tampil_sampai
               ? 'Tampil terus sampai dimatikan.'
               : sampaiLewat
@@ -178,7 +199,7 @@ export function KartuPengumuman({
                 : `Hilang otomatis dari Beranda ${waktuLengkap(data.tampil_sampai)} WIB.`}
           </p>
           {galatAtur && (
-            <p role="alert" className="w-full text-xs font-semibold text-red-700">
+            <p role="alert" className="text-xs font-semibold text-red-700 md:col-span-2">
               {galatAtur}
             </p>
           )}
@@ -186,21 +207,27 @@ export function KartuPengumuman({
       )}
 
       {buka && (
-        <div className="space-y-4 border-t border-suka-gray-100 p-4">
-          <p className="whitespace-pre-wrap break-words text-sm">{data.isi}</p>
+        <div className="grid gap-5 border-t border-suka-gray-100 p-5 lg:grid-cols-2">
+          <div className="space-y-4">
+            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-suka-gray-800">{data.isi}</p>
+            {data.gambar_path &&
+              (urlGambar ? (
+                <img src={urlGambar} alt="Lampiran pengumuman" className="max-h-96 rounded-2xl border border-suka-gray-200" />
+              ) : (
+                <p className="text-xs text-suka-gray-500">{galatGambar ? 'Gambar gagal dimuat.' : 'Memuat gambar…'}</p>
+              ))}
+          </div>
 
-          {data.gambar_path &&
-            (urlGambar ? (
-              <img src={urlGambar} alt="Lampiran pengumuman" className="max-h-96 rounded-xl border border-suka-gray-200" />
-            ) : (
-              <p className="text-xs text-suka-gray-500">{galatGambar ? 'Gambar gagal dimuat.' : 'Memuat gambar…'}</p>
-            ))}
-
-          <div className="space-y-2 rounded-xl bg-suka-gray-50 p-3">
+          <div className="space-y-3 rounded-2xl bg-suka-gray-50 p-4">
             <p className="flex items-center gap-2 text-sm font-bold text-suka-brown">
               <Users size={15} />
               {pembaca ? `Dibaca ${sudah} dari ${pembaca.length} penerima` : 'Pembaca'}
             </p>
+            {pembaca && pembaca.length > 0 && (
+              <div className="h-2 overflow-hidden rounded-full bg-suka-gray-200" aria-hidden="true">
+                <div className="h-full rounded-full bg-emerald-600" style={{ width: `${Math.round((sudah * 100) / pembaca.length)}%` }} />
+              </div>
+            )}
 
             {galatPembaca ? (
               <p className="text-sm text-red-700">
@@ -228,7 +255,7 @@ export function KartuPengumuman({
                       onClick={() => setSaring(nilai)}
                       className={`rounded-full border px-3 py-1 text-xs font-bold ${
                         saring === nilai
-                          ? 'border-suka-orange bg-suka-orange text-white'
+                          ? 'border-suka-ink bg-suka-ink text-suka-cream'
                           : 'border-suka-gray-200 bg-white text-suka-gray-500'
                       }`}
                     >
@@ -236,7 +263,7 @@ export function KartuPengumuman({
                     </button>
                   ))}
                 </div>
-                <ul className="max-h-72 divide-y divide-suka-gray-100 overflow-y-auto rounded-lg bg-white">
+                <ul className="max-h-72 divide-y divide-suka-gray-100 overflow-y-auto rounded-xl bg-white">
                   {tampil.map((p) => (
                     <li key={p.staff_id} className="flex items-center justify-between gap-3 px-3 py-2">
                       <div className="min-w-0">

@@ -279,7 +279,7 @@ describe('HalamanPengumuman', () => {
     expect(await screen.findByText(/Hilang otomatis dari Beranda/)).toBeInTheDocument()
     const input = screen.getByLabelText('Tampil sampai (WIB)')
     expect(input).toHaveValue('2099-01-01T08:00')
-    fireEvent.click(screen.getByRole('button', { name: 'Tanpa batas' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Hapus batas waktu' }))
     await screen.findByText('Tampil terus sampai dimatikan.')
     fireEvent.change(input, { target: { value: '2099-02-01T09:30' } })
     fireEvent.click(screen.getByRole('button', { name: 'Simpan' }))
@@ -288,5 +288,30 @@ describe('HalamanPengumuman', () => {
       { p_id: 'p1', p_sampai: null },
       { p_id: 'p1', p_sampai: '2099-02-01T02:30:00.000Z' },
     ])
+  })
+
+  it('pilihan cepat lama tampil mengisi jadwal dan saringan daftar menghitung status', async () => {
+    const klien = klienTiruan(
+      {
+        pengumuman_daftar: {
+          data: [
+            { ...satuPengumuman.pengumuman_daftar.data[0], id: 'a', judul: 'Tampil' },
+            { ...satuPengumuman.pengumuman_daftar.data[0], id: 'b', judul: 'Disembunyikan' },
+          ],
+          error: null,
+        },
+      },
+      [
+        { id: 'a', tampil_beranda: true },
+        { id: 'b', tampil_beranda: false },
+      ],
+    )
+    render(<HalamanPengumuman supabase={klien} role="admin_hr" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Besok' }))
+    expect((screen.getByLabelText(/Tampil di Beranda sampai/) as HTMLInputElement).value).toMatch(/T23:59$/)
+    await screen.findByRole('heading', { name: 'Tampil' })
+    fireEvent.click(screen.getByRole('button', { name: /^Tersembunyi/ }))
+    expect(screen.queryByRole('heading', { name: 'Tampil' })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Disembunyikan' })).toBeInTheDocument()
   })
 })

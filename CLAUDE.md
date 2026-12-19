@@ -488,6 +488,7 @@ Sebelum mengubah area yang pernah disentuh, baca berkas sesinya — banyak keput
 - [2026-12-17: Inbound/Outbound hanya perpindahan antar lokasi — SJ & mutasi, void keluar (DB + apps/stok)](docs/sesi/2026-12-17-inbound-outbound-hanya-antar-lokasi-db-stok.md)
 - [2026-12-18: Pembatalan wajib memilih sebab, waste void ditelusuri & dirapikan (DB + POS native v1.3.45 + apps/stok + apps/manager)](docs/sesi/2026-12-18-pembatalan-sebab-waste-void-db-pos-native-stok.md)
 - [2026-12-18: Pencairan gaji & bonus dua termin — gaji tgl 1, bonus tgl 3 (DB + HR + finance)](docs/sesi/2026-12-18-pencairan-gaji-bonus-dua-termin-db-hr-finance.md)
+- [2026-12-19: Pengumuman dibuat dari web (HR + admin-dashboard)](docs/sesi/2026-12-19-pengumuman-web-hr-admin-dashboard.md)
 
 ---
 

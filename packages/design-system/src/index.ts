@@ -9,4 +9,6 @@ export {
   postToNative,
 } from './utils/webview'
 export type { NativeBridgeMessage } from './utils/webview'
+export { HalamanPengumuman } from './pengumuman/HalamanPengumuman'
+export { bolehBuatPengumuman } from './pengumuman/aturan'
 export type * from './types'

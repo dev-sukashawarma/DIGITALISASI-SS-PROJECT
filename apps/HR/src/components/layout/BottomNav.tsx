@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useState } from 'react'
 import { Menu, X, LogOut } from 'lucide-react'
 import { useAuth } from '@suka/auth'
+import { bolehBuatPengumuman } from '@suka/design-system'
 import { NAV_GROUPS, ALL_NAV_ITEMS, isItemActive, resolvePortalUrl, saringNavGroups } from './navConfig'
 import { useRole } from './RoleContext'
 import { useLeaveNotifications } from '@/hooks/useLeaveNotifications'
@@ -20,7 +21,7 @@ export const BottomNav = () => {
   // Primary 4 items on bottom bar
   const inline = ALL_NAV_ITEMS.slice(0, 4)
   const resolvedPortalUrl = resolvePortalUrl()
-  const { signOut } = useAuth()
+  const { outletStaff, signOut } = useAuth()
 
   const handleLogout = async () => {
     await signOut()
@@ -126,7 +127,7 @@ export const BottomNav = () => {
             </div>
 
             <div className="px-5 py-5 space-y-6">
-              {saringNavGroups(NAV_GROUPS, bolehLihatGaji).map((group) => (
+              {saringNavGroups(NAV_GROUPS, bolehLihatGaji, bolehBuatPengumuman(outletStaff?.role)).map((group) => (
                 <div key={group.title}>
                   {group.pemisahSebelum && (
                     <div role="separator" className="mx-2 mb-6 border-t border-suka-gray-200" />

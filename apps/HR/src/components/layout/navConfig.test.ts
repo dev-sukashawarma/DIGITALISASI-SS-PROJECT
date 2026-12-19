@@ -43,3 +43,13 @@ describe('posisi grup PT', () => {
     expect(NAV_GROUPS.filter((g) => g.pemisahSebelum).length).toBe(1)
   })
 })
+
+describe('menu Pengumuman', () => {
+  const href = (boleh: boolean) =>
+    saringNavGroups(NAV_GROUPS, false, boleh).flatMap((g) => g.items.map((i) => i.href))
+
+  it('hanya tampil untuk pembuat pengumuman', () => {
+    expect(href(true)).toContain('/pengumuman')
+    expect(href(false)).not.toContain('/pengumuman')
+  })
+})

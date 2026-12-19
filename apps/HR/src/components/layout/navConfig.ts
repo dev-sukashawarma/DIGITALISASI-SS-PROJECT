@@ -20,6 +20,7 @@ import {
   PieChart,
   Building2,
   ShoppingBag,
+  Megaphone,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -30,6 +31,8 @@ export type NavItem = {
   icon: LucideIcon
   /** Halaman berisi data gaji: hanya tampil bila `bolehLihatGaji`. */
   butuhIzinGaji?: true
+  /** Hanya untuk HR, Admin, dan Developer (Owner tidak bisa membuat pengumuman). */
+  butuhPembuatPengumuman?: true
 }
 
 export type NavGroup = {
@@ -55,6 +58,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: '/staff', label: 'Database Karyawan Suka Shawarma', shortLabel: 'Karyawan', icon: Users },
       { href: '/onboarding', label: 'Onboarding & Training', shortLabel: 'Training', icon: GraduationCap },
       { href: '/contracts', label: 'Monitoring Kontrak', shortLabel: 'Kontrak', icon: FileText },
+      { href: '/pengumuman', label: 'Pengumuman', icon: Megaphone, butuhPembuatPengumuman: true },
     ],
   },
   {
@@ -128,10 +132,20 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ]
 
-/** Membuang item yang butuh izin gaji bila pengguna tidak punya izin, lalu grup yang kosong. */
-export function saringNavGroups(groups: NavGroup[], bolehLihatGaji: boolean): NavGroup[] {
+/** Membuang item yang tidak boleh dilihat pengguna (izin gaji, pembuat pengumuman), lalu grup yang kosong. */
+export function saringNavGroups(
+  groups: NavGroup[],
+  bolehLihatGaji: boolean,
+  bolehBuatPengumuman = false
+): NavGroup[] {
   return groups
-    .map((g) => ({ ...g, items: g.items.filter((item) => bolehLihatGaji || !item.butuhIzinGaji) }))
+    .map((g) => ({
+      ...g,
+      items: g.items.filter(
+        (item) =>
+          (bolehLihatGaji || !item.butuhIzinGaji) && (bolehBuatPengumuman || !item.butuhPembuatPengumuman)
+      ),
+    }))
     .filter((g) => g.items.length > 0)
 }
 

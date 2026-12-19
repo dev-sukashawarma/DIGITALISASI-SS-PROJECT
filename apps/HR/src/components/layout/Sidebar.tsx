@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { ChevronDown, LogOut } from 'lucide-react'
 import { useAuth } from '@suka/auth'
+import { bolehBuatPengumuman } from '@suka/design-system'
 import { NAV_GROUPS, isItemActive, resolvePortalUrl, saringNavGroups } from './navConfig'
 import { useRole } from './RoleContext'
 import { useLeaveNotifications } from '@/hooks/useLeaveNotifications'
@@ -25,7 +26,7 @@ export const Sidebar = () => {
 
   const isDeveloper = outletStaff?.role?.toLowerCase() === 'developer'
   const { bolehLihatGaji } = useRole()
-  const filteredNavGroups = saringNavGroups(NAV_GROUPS, bolehLihatGaji).map((g) => ({
+  const filteredNavGroups = saringNavGroups(NAV_GROUPS, bolehLihatGaji, bolehBuatPengumuman(outletStaff?.role)).map((g) => ({
     ...g,
     items: g.items.filter((item) => {
       if (item.href === '/eom-closing' && !isDeveloper) {

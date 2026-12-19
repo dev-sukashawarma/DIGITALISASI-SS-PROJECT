@@ -12,7 +12,7 @@ function klienTiruan(rpcLain: Record<string, any> = {}) {
   }
   const unggah = vi.fn(async () => ({ error: null }))
   return {
-    rpc: vi.fn(async (nama: string) => jawaban[nama]),
+    rpc: vi.fn(async (nama: string, _argumen?: Record<string, unknown>) => jawaban[nama]),
     from: vi.fn(() => ({
       select: () => ({
         eq: () => ({

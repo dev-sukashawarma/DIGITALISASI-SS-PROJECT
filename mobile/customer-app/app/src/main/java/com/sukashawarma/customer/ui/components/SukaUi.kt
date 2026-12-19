@@ -66,7 +66,10 @@ import com.sukashawarma.customer.R
 import com.sukashawarma.customer.data.api.MenuItemDto
 import com.sukashawarma.customer.ui.format.rupiah
 import com.sukashawarma.customer.ui.theme.LilitaOne
+import com.sukashawarma.customer.ui.theme.PlusJakartaSans
+import com.sukashawarma.customer.ui.theme.SukaAbuLembut
 import com.sukashawarma.customer.ui.theme.SukaBrown
+import com.sukashawarma.customer.ui.theme.SukaGaris
 import com.sukashawarma.customer.ui.theme.SukaInk
 import com.sukashawarma.customer.ui.theme.SukaMuted
 import com.sukashawarma.customer.ui.theme.SukaOrange
@@ -87,9 +90,28 @@ fun Modifier.bayanganHangat(
     elevation = elevasi,
     shape = bentuk,
     clip = false,
-    ambientColor = SukaBrown.copy(alpha = 0.10f),
-    spotColor = SukaBrown.copy(alpha = 0.16f)
+    // Dipertegas 18 Des 2026 (dulu 0,10/0,16): bayangan nyaris tak terlihat
+    // di layar HP sehingga kartu terasa menempel di latar.
+    ambientColor = SukaBrown.copy(alpha = 0.16f),
+    spotColor = SukaBrown.copy(alpha = 0.30f)
 )
+
+/**
+ * Permukaan putih standar (18 Des 2026): bayangan halus + garis tepi tipis
+ * [SukaGaris]. Latar kini nyaris putih, jadi garis tepilah yang memisahkan
+ * kartu/tombol dari latar -- bayangan saja membuatnya tampak menyatu.
+ */
+fun Modifier.permukaanPutih(
+    bentuk: Shape = RoundedCornerShape(20.dp),
+    elevasi: Dp = 4.dp
+): Modifier = this
+    .bayanganHangat(elevasi = elevasi, bentuk = bentuk)
+    .clip(bentuk)
+    .background(Color.White)
+    .border(1.dp, SukaGaris, bentuk)
+
+/** Bentuk tombol ikon header & tombol saring: kotak bersudut bundar. */
+val BENTUK_TOMBOL_IKON = RoundedCornerShape(14.dp)
 
 /** Lencana angka kecil (keranjang, notifikasi). Kosong bila [jumlah] <= 0. */
 @Composable
@@ -115,8 +137,9 @@ fun LencanaAngka(jumlah: Int, modifier: Modifier = Modifier) {
 }
 
 /**
- * Tombol ikon bundar putih ber-bayangan hangat. Area sentuh 48dp; lingkaran
- * yang terlihat [ukuran].
+ * Tombol ikon putih kotak-bundar ([BENTUK_TOMBOL_IKON]) bergaris tipis. Area
+ * sentuh 48dp; kotak yang terlihat [ukuran]. Nama tetap "Bundar" agar
+ * pemanggil di semua layar tak perlu diubah.
  */
 @Composable
 fun TombolIkonBundar(
@@ -139,9 +162,7 @@ fun TombolIkonBundar(
         Box(
             modifier = Modifier
                 .size(ukuran)
-                .bayanganHangat(elevasi = 6.dp, bentuk = CircleShape)
-                .clip(CircleShape)
-                .background(Color.White),
+                .permukaanPutih(BENTUK_TOMBOL_IKON, elevasi = 3.dp),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -175,13 +196,15 @@ fun JudulSeksi(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Huruf biasa tebal (18 Des 2026, mengikuti acuan desain owner):
+        // Lilita One kini hanya untuk harga & judul besar.
         Text(
             text = judul,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontWeight = FontWeight.ExtraBold,
-                color = SukaInk,
-                fontSize = 18.sp
-            ),
+            fontFamily = PlusJakartaSans,
+            fontWeight = FontWeight.Bold,
+            fontSize = 18.sp,
+            lineHeight = 22.sp,
+            color = SukaInk,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
@@ -216,8 +239,9 @@ fun JudulSeksi(
 }
 
 /**
- * Kolom cari palsu di Beranda: mengetuknya membuka tab Menu (yang punya kolom
- * cari sungguhan). Tombol filter di kanannya membuka tempat yang sama.
+ * Kolom cari palsu di Beranda + tombol saring; keduanya membuka tab Menu
+ * (kolom cari sungguhan & daftar per kategori). Fitur saring belum ada --
+ * tombolnya dipasang lagi 18 Des 2026 atas permintaan owner (acuan desain).
  */
 @Composable
 fun KolomCariBeranda(
@@ -235,9 +259,7 @@ fun KolomCariBeranda(
             modifier = Modifier
                 .weight(1f)
                 .height(52.dp)
-                .bayanganHangat(elevasi = 6.dp, bentuk = CircleShape)
-                .clip(CircleShape)
-                .background(Color.White)
+                .permukaanPutih(CircleShape, elevasi = 3.dp)
                 .bounceClick(scaleDown = 0.98f, onClick = onKetuk)
                 .padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -259,9 +281,7 @@ fun KolomCariBeranda(
         Box(
             modifier = Modifier
                 .size(52.dp)
-                .bayanganHangat(elevasi = 6.dp, bentuk = CircleShape)
-                .clip(CircleShape)
-                .background(Color.White)
+                .permukaanPutih(RoundedCornerShape(16.dp), elevasi = 3.dp)
                 .bounceClick(scaleDown = 0.92f, onClick = onKetuk)
                 .semantics { contentDescription = "Saring menu" },
             contentAlignment = Alignment.Center
@@ -299,15 +319,14 @@ fun KategoriBulat(
         Box(
             modifier = Modifier
                 .size(66.dp)
-                .bayanganHangat(elevasi = 5.dp, bentuk = CircleShape)
                 .clip(CircleShape)
-                .background(Color.White)
+                .background(SukaAbuLembut)
                 .border(
                     width = if (terpilih) 2.dp else 0.dp,
                     color = if (terpilih) SukaBrown else Color.Transparent,
                     shape = CircleShape
                 )
-                .padding(if (terpilih) 4.dp else 2.dp),
+                .padding(if (terpilih) 4.dp else 3.dp),
             contentAlignment = Alignment.Center
         ) {
             when {
@@ -315,10 +334,13 @@ fun KategoriBulat(
                     painter = painterResource(id = R.drawable.logo_suka),
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
+                    // logo_suka.png menyisakan margin ~20% tiap sisi; diperbesar
+                    // supaya lencana logo mengisi lingkaran.
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(8.dp)
                         .clip(CircleShape)
+                        .background(Color.White)
+                        .skala(1.5f)
                 )
                 !gambarUrl.isNullOrBlank() -> AsyncImage(
                     model = gambarUrl,
@@ -353,9 +375,10 @@ fun KategoriBulat(
                 lineHeight = 15.sp
             ),
             textAlign = TextAlign.Center,
-            // Nama kategori outlet panjang ("Original Shawarma Ayam"): dua
-            // baris, tinggi tetap supaya lingkaran tetap sejajar.
-            minLines = 2,
+            // Label kini singkat ("Sapi", lihat labelKategoriSingkat), jadi
+            // tidak memesan baris kedua kosong; nama panjang tetap boleh dua
+            // baris. Lingkaran tetap sejajar karena baris rata atas.
+            minLines = 1,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
@@ -432,8 +455,9 @@ fun FotoMenu(
 }
 
 /**
- * Kartu menu tegak (Beranda): foto di atas, nama, deskripsi 2 baris, harga
- * dan tombol "+". [lencana] mis. "TERLARIS"; null = tanpa lencana.
+ * Kartu menu tegak (Beranda): foto, nama (2 baris), deskripsi singkat
+ * (2 baris), harga dan tombol "+". [lencana] mis. "TERLARIS"; null = tanpa.
+ * Nama & deskripsi selalu memesan 2 baris supaya kartu sebaris sama tinggi.
  *
  * Rating & tombol favorit sengaja tidak ada: aplikasi belum punya ulasan
  * maupun daftar favorit, dan angka/ikon karangan menyesatkan pelanggan.
@@ -443,15 +467,16 @@ fun KartuMenuTegak(
     item: MenuItemDto,
     onKlik: (MenuItemDto) -> Unit,
     modifier: Modifier = Modifier,
-    lencana: String? = null
+    lencana: String? = null,
+    // "+" menambah 1 porsi langsung (lihat tambahCepat di AppNavigation);
+    // ketukan kartu tetap membuka detail untuk topping & catatan.
+    onTambah: (MenuItemDto) -> Unit = onKlik
 ) {
     val tersedia = item.isAvailable
     val interaksi = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
-            .bayanganHangat(elevasi = 8.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color.White)
+            .permukaanPutih(RoundedCornerShape(16.dp))
             .bounceClick(
                 scaleDown = 0.97f,
                 interactionSource = interaksi,
@@ -467,6 +492,8 @@ fun KartuMenuTegak(
             FotoMenu(
                 url = item.imageUrl,
                 keterangan = item.name,
+                // 10 ~ radius kartu 16 - padding 8: sudut foto sejajar kartu.
+                bentuk = RoundedCornerShape(10.dp),
                 modifier = Modifier
                     .fillMaxSize()
                     .alpha(if (tersedia) 1f else 0.45f)
@@ -475,15 +502,16 @@ fun KartuMenuTegak(
             if (teksLencana != null) {
                 Box(
                     modifier = Modifier
-                        .padding(8.dp)
+                        .padding(6.dp)
                         .clip(CircleShape)
-                        .background(if (tersedia) SukaBrown else SukaInk.copy(alpha = 0.8f))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                        // Oranye = aksen; oranye selalu membawa teks SukaInk.
+                        .background(if (tersedia) SukaOrange else SukaInk.copy(alpha = 0.8f))
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
                 ) {
                     Text(
                         text = teksLencana,
-                        color = Color.White,
-                        fontSize = 10.sp,
+                        color = if (tersedia) SukaInk else Color.White,
+                        fontSize = 9.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 0.4.sp
                     )
@@ -492,28 +520,28 @@ fun KartuMenuTegak(
         }
 
         Column(
-            modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(
                 text = item.name,
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontWeight = FontWeight.ExtraBold,
                     color = SukaInk,
-                    fontSize = 14.sp,
-                    lineHeight = 18.sp
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp
                 ),
-                maxLines = 1,
+                minLines = 2,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = item.description.orEmpty(),
+                text = item.description?.trim().orEmpty(),
                 style = MaterialTheme.typography.bodySmall.copy(
                     color = SukaMuted,
                     fontSize = 11.sp,
-                    lineHeight = 15.sp
+                    lineHeight = 14.sp
                 ),
-                // Selalu 2 baris supaya kartu bersebelahan sama tinggi.
                 minLines = 2,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -522,21 +550,22 @@ fun KartuMenuTegak(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 6.dp),
+                .padding(start = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = rupiah(item.price),
                 fontFamily = LilitaOne,
-                fontSize = 17.sp,
+                fontSize = 16.sp,
                 color = SukaInk,
                 maxLines = 1
             )
             if (tersedia) {
                 TombolTambahBundar(
-                    keterangan = "Tambah ${item.name}",
-                    onClick = { onKlik(item) }
+                    keterangan = "Tambah ${item.name} ke keranjang",
+                    onClick = { onTambah(item) },
+                    ukuran = 30.dp
                 )
             } else {
                 Spacer(modifier = Modifier.height(48.dp))
@@ -578,7 +607,7 @@ fun Modifier.skala(s: Float): Modifier = this.graphicsLayer { scaleX = s; scaleY
 
 /* ---------- Redesign v2 tahap 2: Keranjang, Checkout, Profil ---------- */
 
-/** Kartu putih standar: sudut 20dp, bayangan hangat, tanpa garis tepi. */
+/** Kartu putih standar: sudut 20dp, bayangan halus, garis tepi tipis. */
 @Composable
 fun KartuPutih(
     modifier: Modifier = Modifier,
@@ -588,9 +617,7 @@ fun KartuPutih(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .bayanganHangat(elevasi = 6.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color.White)
+            .permukaanPutih()
             .padding(padding),
         content = konten
     )

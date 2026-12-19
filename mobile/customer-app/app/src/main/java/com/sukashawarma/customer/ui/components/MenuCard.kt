@@ -44,6 +44,7 @@ import com.sukashawarma.customer.data.api.MenuItemDto
 import com.sukashawarma.customer.ui.format.rupiah
 import com.sukashawarma.customer.ui.theme.SukaBorder
 import com.sukashawarma.customer.ui.theme.SukaBrown
+import com.sukashawarma.customer.ui.theme.SukaGaris
 import com.sukashawarma.customer.ui.theme.SukaGreen
 import com.sukashawarma.customer.ui.theme.SukaInk
 import com.sukashawarma.customer.ui.theme.SukaMuted
@@ -57,7 +58,9 @@ import com.sukashawarma.customer.ui.theme.SukaTint
 fun MenuCard(
     item: MenuItemDto,
     onKlik: (MenuItemDto) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // "+" menambah 1 porsi langsung; ketukan kartu tetap membuka detail.
+    onTambah: (MenuItemDto) -> Unit = onKlik
 ) {
     val tersedia = item.isAvailable
 
@@ -66,10 +69,12 @@ fun MenuCard(
         enabled = tersedia,
         modifier = modifier
             .fillMaxWidth()
-            .bayanganHangat(elevasi = 6.dp)
+            .bayanganHangat(elevasi = 4.dp)
             .bounceClick(scaleDown = 0.97f),
         shape = RoundedCornerShape(20.dp),
-        color = Color.White
+        color = Color.White,
+        // Garis tipis: latar kini nyaris putih (lihat permukaanPutih).
+        border = BorderStroke(1.dp, SukaGaris)
     ) {
         Row(
             modifier = Modifier
@@ -167,8 +172,8 @@ fun MenuCard(
 
                     if (tersedia) {
                         TombolTambahBundar(
-                            keterangan = "Tambah ${item.name}",
-                            onClick = { onKlik(item) }
+                            keterangan = "Tambah ${item.name} ke keranjang",
+                            onClick = { onTambah(item) }
                         )
                     }
                 }

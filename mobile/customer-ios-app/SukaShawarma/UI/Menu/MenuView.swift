@@ -9,6 +9,8 @@ struct MenuView: View {
     let onGantiOutlet: () -> Void
     let onBukaProfil: () -> Void
     let onPilihItem: (MenuItemDto) -> Void
+    /// Tombol "+" kartu: tambah cepat 1 porsi. nil = sama dengan `onPilihItem`.
+    var onTambahItem: ((MenuItemDto) -> Void)? = nil
 
     /// Id baris teratas yang terlihat (judul kategori "h:<kunci>" atau menu "m:<id>").
     @State private var posisiGulir: String?
@@ -85,7 +87,7 @@ struct MenuView: View {
                         .id("h:\(k.kunci)")
 
                         ForEach(k.items) { m in
-                            MenuCard(item: m, onKlik: onPilihItem)
+                            MenuCard(item: m, onKlik: onPilihItem, onTambah: onTambahItem)
                                 .padding(.horizontal, 16)
                                 .id("m:\(k.kunci):\(m.id)")
                         }

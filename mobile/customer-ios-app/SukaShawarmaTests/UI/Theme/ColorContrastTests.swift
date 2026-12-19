@@ -20,7 +20,7 @@ func kontras(_ a: UInt32, _ b: UInt32) -> Double {
 /// mengubah `SukaColors.swift`, uji ini memaksanya memeriksa ulang kontras.
 struct ColorContrastTests {
     let brown: UInt32 = 0x701604, orange: UInt32 = 0xF29744, ink: UInt32 = 0x400A07
-    let putih: UInt32 = 0xFFFFFF, cream: UInt32 = 0xFFF7ED, tint: UInt32 = 0xFDF0E2
+    let putih: UInt32 = 0xFFFFFF, cream: UInt32 = 0xF6F5F3, tint: UInt32 = 0xFDF0E2
     let muted: UInt32 = 0x826754, body: UInt32 = 0x6B5548, green: UInt32 = 0x0A7D2C
     let orangeTeks: UInt32 = 0xA8560B, merah: UInt32 = 0xD32222
 
@@ -33,7 +33,7 @@ struct ColorContrastTests {
         #expect(kontras(orange, putih) < 4.5)
     }
     @Test func inkDiAtasKremAAA() { #expect(kontras(cream, ink) >= 7) }
-
+    @Test func hijauStatusDiAtasKremAA() { #expect(kontras(cream, green) >= 4.5) }
     // — Tambahan iOS: semua teks kecil harus ≥ 4,5:1 (WCAG AA) —
     @Test func teksSekunderLulusAADiSemuaLatarTerang() {
         for latar in [putih, cream, tint] {

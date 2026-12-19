@@ -55,6 +55,7 @@ import com.sukashawarma.customer.data.api.MenuItemDto
 import com.sukashawarma.customer.data.api.OutletDto
 import com.sukashawarma.customer.ui.components.BannerCarousel
 import com.sukashawarma.customer.ui.components.EmptyState
+import com.sukashawarma.customer.ui.components.RASIO_BANNER
 import com.sukashawarma.customer.ui.components.ErrorState
 import com.sukashawarma.customer.ui.components.FotoMenu
 import com.sukashawarma.customer.ui.components.HomeBrandHeader
@@ -74,12 +75,19 @@ import com.sukashawarma.customer.ui.menu.CatalogViewModel
 import com.sukashawarma.customer.ui.menu.KategoriMenu
 import com.sukashawarma.customer.ui.menu.kelompokkanPerKategori
 import com.sukashawarma.customer.ui.theme.LilitaOne
+import com.sukashawarma.customer.ui.theme.PlusJakartaSans
 import com.sukashawarma.customer.ui.theme.SukaBorder
 import com.sukashawarma.customer.ui.theme.SukaBrown
 import com.sukashawarma.customer.ui.theme.SukaCream
 import com.sukashawarma.customer.ui.theme.SukaInk
 import com.sukashawarma.customer.ui.theme.SukaOrange
 import com.sukashawarma.customer.ui.theme.SukaTint
+
+/**
+ * Jarak TAMBAHAN di atas judul seksi (di luar jarak 16dp antar-item), supaya
+ * judul menempel ke kartunya sendiri, bukan melayang di antara dua seksi.
+ */
+private val JARAK_ATAS_SEKSI = 12.dp
 
 /** Jumlah rel kategori di bawah Menu Terlaris; sisanya ada di tab Menu. */
 private const val JUMLAH_REL_KATEGORI = 3
@@ -94,6 +102,7 @@ fun HomeScreen(
     onBukaMenu: () -> Unit,
     onBukaKategori: (kunciKategori: String) -> Unit,
     onPilihItem: (MenuItemDto) -> Unit,
+    onTambahItem: (MenuItemDto) -> Unit = onPilihItem,
     onBukaNotifikasi: () -> Unit = {},
     onBukaVoucher: () -> Unit = {},
     unreadCount: Int = 0,
@@ -208,6 +217,7 @@ fun HomeScreen(
                         onBukaMenu = onBukaMenu,
                         onBukaKategori = onBukaKategori,
                         onPilihItem = onPilihItem,
+                        onTambahItem = onTambahItem,
                         onKetukBanner = { banner -> bukaTujuan(tujuanBanner(banner.aksi, banner.targetMenuItemId)) },
                         onBukaNotifikasi = onBukaNotifikasi,
                         onBukaVoucher = onBukaVoucher,
@@ -255,6 +265,7 @@ private fun HomeContentList(
     onBukaMenu: () -> Unit,
     onBukaKategori: (String) -> Unit,
     onPilihItem: (MenuItemDto) -> Unit,
+    onTambahItem: (MenuItemDto) -> Unit,
     onKetukBanner: (BannerDto) -> Unit,
     onBukaNotifikasi: () -> Unit,
     onBukaVoucher: () -> Unit,
@@ -330,6 +341,8 @@ private fun HomeContentList(
                         KategoriBulat(
                             nama = "Semua",
                             gambarUrl = null,
+                            // Ditandai terpilih mengikuti acuan desain owner
+                            // (18 Des 2026): "Semua" = seluruh katalog outlet.
                             terpilih = true,
                             pakaiLogo = true,
                             onClick = onBukaMenu
@@ -337,7 +350,7 @@ private fun HomeContentList(
                     }
                     items(kategori, key = { "kat-${it.kunci}" }) { kat ->
                         KategoriBulat(
-                            nama = kat.nama,
+                            nama = labelKategoriSingkat(kat.nama),
                             gambarUrl = kat.items.firstOrNull { !it.imageUrl.isNullOrBlank() }?.imageUrl,
                             terpilih = false,
                             onClick = { onBukaKategori(kat.kunci) }
@@ -349,18 +362,21 @@ private fun HomeContentList(
 
         if (bestSellerItems.isNotEmpty()) {
             item(key = "home-best-sellers") {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Tanpa JARAK_ATAS_SEKSI: tepat di bawah lingkaran kategori,
+                // jarak tambahan membuatnya terlepas dari bagian atas.
+                Column {
                     JudulSeksi(judul = "Menu Terlaris", onAksi = onBukaMenu)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
+                            .padding(start = 16.dp, end = 16.dp, top = 2.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         bestSellerItems.forEachIndexed { indeks, item ->
                             KartuMenuTegak(
                                 item = item,
                                 onKlik = onPilihItem,
+                                onTambah = onTambahItem,
                                 lencana = "TERLARIS",
                                 modifier = Modifier
                                     .weight(1f)
@@ -383,17 +399,20 @@ private fun HomeContentList(
         // bukan ajakan kosong ke tab Menu.
         kategori.take(JUMLAH_REL_KATEGORI).forEach { kat ->
             item(key = "home-rail-${kat.kunci}") {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(modifier = Modifier.padding(top = JARAK_ATAS_SEKSI)) {
                     JudulSeksi(judul = kat.nama, onAksi = { onBukaKategori(kat.kunci) })
                     LazyRow(
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(kat.items.take(KARTU_PER_REL), key = { it.id }) { menu ->
                             KartuMenuTegak(
                                 item = menu,
                                 onKlik = onPilihItem,
-                                modifier = Modifier.width(164.dp)
+                                onTambah = onTambahItem,
+                                // ~2,3 kartu terlihat: potongan kartu ketiga
+                                // memberi tanda rel ini bisa digeser.
+                                modifier = Modifier.width(152.dp)
                             )
                         }
                     }
@@ -465,7 +484,7 @@ private fun HeroMerek(
         modifier = modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
-            .aspectRatio(1.75f)
+            .aspectRatio(RASIO_BANNER)
             .bayanganHangat(elevasi = 10.dp, bentuk = RoundedCornerShape(24.dp))
             .clip(RoundedCornerShape(24.dp))
             .background(SukaBrown)
@@ -557,10 +576,8 @@ private fun KartuPromoVoucher(onBukaVoucher: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .bayanganHangat(elevasi = 6.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(SukaTint)
-            .border(1.dp, SukaOrange.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
             .bounceClick(scaleDown = 0.98f, onClick = onBukaVoucher)
             .padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 16.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -570,10 +587,18 @@ private fun KartuPromoVoucher(onBukaVoucher: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
+                text = "PROMO APLIKASI",
+                color = SukaBrown,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.6.sp
+            )
+            Text(
                 text = "Voucher untukmu",
-                fontFamily = LilitaOne,
-                fontSize = 20.sp,
-                lineHeight = 24.sp,
+                fontFamily = PlusJakartaSans,
+                fontWeight = FontWeight.Bold,
+                fontSize = 19.sp,
+                lineHeight = 23.sp,
                 color = SukaInk
             )
             Text(

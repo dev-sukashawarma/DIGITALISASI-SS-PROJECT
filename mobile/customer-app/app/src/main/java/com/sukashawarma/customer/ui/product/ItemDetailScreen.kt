@@ -324,7 +324,7 @@ private fun SeksiInfo(
             Row(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(SukaBrown)
+                    .background(SukaOrange)
                     .padding(horizontal = 12.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -332,12 +332,12 @@ private fun SeksiInfo(
                 Icon(
                     Icons.Filled.LocalFireDepartment,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = SukaInk,
                     modifier = Modifier.size(14.dp)
                 )
                 Text(
                     text = "Terlaris",
-                    color = Color.White,
+                    color = SukaInk,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 12.sp
                 )

@@ -129,9 +129,9 @@ struct ItemDetailView: View {
                     Image(systemName: "flame.fill").font(.system(size: 11, weight: .bold))
                     Text("Terlaris").font(SukaFont.jakarta(12, weight: .bold))
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.sukaInk)
                 .padding(.horizontal, 12).padding(.vertical, 5)
-                .background(Color.sukaBrown, in: Capsule())
+                .background(Color.sukaOrange, in: Capsule())
                 .accessibilityElement(children: .combine)
             }
             if let d = item.description, !d.trimmingCharacters(in: .whitespaces).isEmpty {

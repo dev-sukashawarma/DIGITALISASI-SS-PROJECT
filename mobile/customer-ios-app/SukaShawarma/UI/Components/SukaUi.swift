@@ -15,10 +15,23 @@ extension View {
     /// mengikuti siluet kartu, bukan tiap teks di dalamnya. Elevasi 0 = tanpa bayangan.
     func bayanganHangat(_ elevasi: CGFloat = 10) -> some View {
         compositingGroup()
-            .shadow(color: Color.sukaBrown.opacity(elevasi > 0 ? 0.06 : 0), radius: elevasi * 0.3, x: 0, y: elevasi * 0.1)
-            .shadow(color: Color.sukaBrown.opacity(elevasi > 0 ? 0.12 : 0), radius: elevasi * 0.8, x: 0, y: elevasi * 0.4)
+            .shadow(color: Color.sukaBrown.opacity(elevasi > 0 ? 0.09 : 0), radius: elevasi * 0.3, x: 0, y: elevasi * 0.1)
+            // Dipertegas 18 Des 2026 (dulu 0,06/0,12) seperti Android: kartu terasa menempel.
+            .shadow(color: Color.sukaBrown.opacity(elevasi > 0 ? 0.20 : 0), radius: elevasi * 0.8, x: 0, y: elevasi * 0.4)
+    }
+
+    /// Padanan `Modifier.permukaanPutih`: latar putih + garis tepi tipis
+    /// `sukaGaris` + bayangan halus. Latar kini nyaris putih, jadi garis tepilah
+    /// yang memisahkan kartu/tombol dari latar.
+    func permukaanPutih<S: InsettableShape>(_ bentuk: S, elevasi: CGFloat = 4) -> some View {
+        background(Color.white, in: bentuk)
+            .overlay(bentuk.strokeBorder(Color.sukaGaris, lineWidth: 1))
+            .bayanganHangat(elevasi)
     }
 }
+
+/// Bentuk tombol ikon kepala & tombol saring: kotak bersudut bundar.
+let bentukTombolIkon = RoundedRectangle(cornerRadius: 14)
 
 /// Lencana angka kecil (keranjang, notifikasi). Kosong bila `jumlah` <= 0.
 /// Angkanya sudah dibacakan oleh tombol induknya, jadi disembunyikan dari VoiceOver.
@@ -42,9 +55,10 @@ struct LencanaAngka: View {
     }
 }
 
-/// Lingkaran ikon putih berbayangan hangat (tampilan `TombolIkonBundar`).
-/// Area sentuh minimal 48pt; lingkaran yang terlihat `ukuran`. Dipakai
-/// langsung sebagai label `ShareLink` (bagikan menu).
+/// Ikon putih kotak-bundar bergaris tipis (tampilan `TombolIkonBundar`).
+/// Area sentuh minimal 48pt; kotak yang terlihat `ukuran`. Dipakai langsung
+/// sebagai label `ShareLink` (bagikan menu). Nama tetap "Bundar" agar
+/// pemanggil tak perlu diubah.
 struct IkonBundar: View {
     /// Nama SF Symbol.
     let ikon: String
@@ -56,13 +70,12 @@ struct IkonBundar: View {
             .font(.system(size: 17, weight: .semibold))
             .foregroundStyle(Color.sukaInk)
             .frame(width: ukuran, height: ukuran)
-            .background(Color.white, in: Circle())
-            .bayanganHangat(6)
+            .permukaanPutih(bentukTombolIkon, elevasi: 3)
             .frame(width: max(48, ukuran), height: max(48, ukuran))
             .overlay(alignment: .topTrailing) {
                 LencanaAngka(jumlah: lencana).offset(x: -2, y: 2)
             }
-            .contentShape(Circle())
+            .contentShape(Rectangle())
     }
 }
 
@@ -93,8 +106,10 @@ struct JudulSeksi: View {
 
     var body: some View {
         HStack(spacing: 0) {
+            // Huruf biasa tebal (18 Des 2026, mengikuti acuan desain owner):
+            // Lilita One kini hanya untuk harga & judul besar.
             Text(judul)
-                .font(SukaFont.jakarta(18, weight: .bold, relativeTo: .title3))
+                .font(SukaFont.jakarta(18, weight: .bold))
                 .foregroundStyle(Color.sukaInk)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -117,8 +132,9 @@ struct JudulSeksi: View {
     }
 }
 
-/// Kolom cari palsu di Beranda: mengetuknya membuka tab Menu (yang punya kolom
-/// cari sungguhan). Tombol saring di kanannya membuka tempat yang sama.
+/// Kolom cari palsu di Beranda + tombol saring; keduanya membuka tab Menu
+/// (kolom cari sungguhan & daftar per kategori). Fitur saring belum ada —
+/// tombolnya dipasang lagi 18 Des 2026 atas permintaan owner (acuan desain).
 struct KolomCariBeranda: View {
     let onKetuk: () -> Void
 
@@ -137,8 +153,7 @@ struct KolomCariBeranda: View {
                 }
                 .padding(.horizontal, 18)
                 .frame(minHeight: 52)
-                .background(Color.white, in: Capsule())
-                .bayanganHangat(6)
+                .permukaanPutih(Capsule(), elevasi: 3)
             }
             .buttonStyle(.mentul(0.98))
             .accessibilityLabel("Cari menu")
@@ -149,11 +164,11 @@ struct KolomCariBeranda: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Color.sukaInk)
                     .frame(width: 52, height: 52)
-                    .background(Color.white, in: Circle())
-                    .bayanganHangat(6)
+                    .permukaanPutih(RoundedRectangle(cornerRadius: 16), elevasi: 3)
             }
             .buttonStyle(.mentul(0.92))
             .accessibilityLabel("Saring menu")
+            .accessibilityHint("Membuka tab Menu")
         }
         .padding(.horizontal, 16)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -175,16 +190,17 @@ struct KategoriBulat: View {
         Button(action: aksi) {
             VStack(spacing: 8) {
                 isiLingkaran
-                    .padding(terpilih ? 4 : 2)
+                    .padding(terpilih ? 4 : 3)
                     .frame(width: 66, height: 66)
-                    .background(Color.white, in: Circle())
-                    .overlay(Circle().stroke(terpilih ? Color.sukaBrown : Color.clear, lineWidth: 2))
-                    .bayanganHangat(5)
+                    .background(Color.sukaAbuLembut, in: Circle())
+                    .overlay(Circle().strokeBorder(terpilih ? Color.sukaBrown : Color.clear, lineWidth: 2))
                 Text(nama)
                     .font(SukaFont.jakarta(12, weight: terpilih ? .bold : .medium))
                     .foregroundStyle(terpilih ? Color.sukaBrown : Color.sukaInk)
                     .multilineTextAlignment(.center)
-                    .lineLimit(2, reservesSpace: true)
+                    // Label kini singkat ("Sapi", lihat labelKategoriSingkat): tak
+                    // memesan baris kedua kosong; baris rata atas menjaga lingkaran sejajar.
+                    .lineLimit(2)
                     .lineSpacing(1)
             }
             .frame(width: 84)
@@ -196,9 +212,12 @@ struct KategoriBulat: View {
 
     @ViewBuilder private var isiLingkaran: some View {
         if pakaiLogo {
+            // LogoSuka menyisakan margin ~20% tiap sisi; diperbesar supaya
+            // lencana logo mengisi lingkaran.
             Image("LogoSuka")
                 .resizable().scaledToFit()
-                .padding(8)
+                .scaleEffect(1.5)
+                .background(Color.white)
                 .clipShape(Circle())
         } else if let gambarUrl, !gambarUrl.trimmingCharacters(in: .whitespaces).isEmpty {
             GambarJarak(url: gambarUrl)
@@ -214,10 +233,9 @@ struct KategoriBulat: View {
     }
 }
 
-/// Lingkaran "+" SukaBrown dengan ikon putih, area 48pt. Di iOS ia selalu
-/// berada di dalam kartu yang seluruhnya tombol (aksinya sama: buka detail),
-/// jadi ia hanya tampilan — padanan `interactionSource` yang dibagi dengan
-/// kartu induk di Android: keduanya membal bersama.
+/// Lingkaran "+" SukaBrown dengan ikon putih, area 48pt. Hanya tampilan:
+/// kartu menaruhnya di dalam `Button` tersendiri (tambah cepat ke keranjang),
+/// terpisah dari tombol kartu (buka detail).
 struct TombolTambahBundar: View {
     var ukuran: CGFloat = 34
 
@@ -233,8 +251,9 @@ struct TombolTambahBundar: View {
     }
 }
 
-/// Kartu menu tegak (Beranda): foto di atas, nama, deskripsi tepat 2 baris,
-/// harga dan tombol "+". `lencana` mis. "TERLARIS"; nil = tanpa lencana.
+/// Kartu menu tegak (Beranda): foto, nama (2 baris), deskripsi singkat
+/// (2 baris), harga dan tombol "+". `lencana` mis. "TERLARIS"; nil = tanpa.
+/// Nama & deskripsi selalu memesan 2 baris supaya kartu sebaris sama tinggi.
 /// Menu habis: lencana "HABIS", foto diredupkan, kartu tak bisa diketuk.
 ///
 /// Rating & tombol favorit sengaja tidak ada: aplikasi belum punya ulasan
@@ -243,6 +262,8 @@ struct KartuMenuTegak: View {
     let item: MenuItemDto
     var lencana: String?
     let onKlik: (MenuItemDto) -> Void
+    /// Aksi tombol "+": tambah cepat 1 porsi. nil = sama dengan `onKlik`.
+    var onTambah: ((MenuItemDto) -> Void)? = nil
 
     var body: some View {
         let tersedia = item.isAvailable
@@ -256,59 +277,65 @@ struct KartuMenuTegak: View {
                         GambarJarak(url: item.imageUrl, ikonCadangan: "fork.knife")
                             .opacity(tersedia ? 1 : 0.45)
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    // 10 ~ sudut kartu (16) dikurangi padding (8): lengkung sejajar.
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay(alignment: .topLeading) {
                         if let teks = tersedia ? lencana : "HABIS" {
                             Text(teks)
-                                .font(SukaFont.jakarta(10, weight: .bold))
+                                .font(SukaFont.jakarta(9, weight: .bold))
                                 .tracking(0.4)
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 10).padding(.vertical, 4)
-                                .background(tersedia ? Color.sukaBrown : Color.sukaInk.opacity(0.8), in: Capsule())
-                                .padding(8)
+                                // Oranye = aksen; oranye selalu membawa teks sukaInk.
+                                .foregroundStyle(tersedia ? Color.sukaInk : Color.white)
+                                .padding(.horizontal, 8).padding(.vertical, 3)
+                                .background(tersedia ? Color.sukaOrange : Color.sukaInk.opacity(0.8), in: Capsule())
+                                .padding(6)
                         }
                     }
 
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(item.name)
-                        .font(SukaFont.jakarta(14, weight: .bold))
+                        .font(SukaFont.jakarta(13, weight: .bold))
                         .foregroundStyle(Color.sukaInk)
-                        .lineLimit(1)
-                    // Selalu 2 baris supaya kartu bersebelahan sama tinggi.
-                    Text(item.description ?? "")
+                        .lineLimit(2, reservesSpace: true)
+                    Text(item.description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
                         .font(SukaFont.jakarta(11))
                         .foregroundStyle(Color.sukaMuted)
                         .lineLimit(2, reservesSpace: true)
                 }
                 .multilineTextAlignment(.leading)
-                .padding(.horizontal, 6).padding(.top, 10)
+                .padding(.horizontal, 4).padding(.top, 8)
 
                 HStack(spacing: 4) {
                     Text(rupiah(item.price))
-                        .font(SukaFont.lilita(17))
+                        .font(SukaFont.lilita(16))
                         .foregroundStyle(Color.sukaInk)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     Spacer(minLength: 0)
-                    if tersedia {
-                        TombolTambahBundar()
-                    } else {
-                        Color.clear.frame(width: 1, height: 48)
-                    }
+                    // Tempat "+" — tombolnya sendiri ada di overlay di bawah
+                    // (Button tak boleh bersarang di label Button lain).
+                    Color.clear.frame(width: tersedia ? 48 : 1, height: 48)
                 }
-                .padding(.leading, 6)
+                .padding(.leading, 4)
             }
             .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: 20))
-            .bayanganHangat(8)
+            .permukaanPutih(RoundedRectangle(cornerRadius: 16))
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
         .buttonStyle(.mentul(0.97))
         .disabled(!tersedia)
         .accessibilityLabel(labelAksesibilitas)
-        .accessibilityHint(tersedia ? "Buka detail untuk menambah ke keranjang" : "")
+        .accessibilityHint(tersedia ? "Buka detail menu" : "")
         .accessibilityIdentifier("kartu-menu-beranda")
+        .overlay(alignment: .bottomTrailing) {
+            if tersedia {
+                Button { (onTambah ?? onKlik)(item) } label: { TombolTambahBundar(ukuran: 30) }
+                    .buttonStyle(.mentul(0.9))
+                    .accessibilityLabel("Tambah \(item.name) ke keranjang")
+                    .padding(8)
+            }
+        }
     }
 
     private var labelAksesibilitas: String {
@@ -336,8 +363,7 @@ struct KartuPutih<Isi: View>: View {
         VStack(alignment: .leading, spacing: jarak) { isi() }
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: 20))
-            .bayanganHangat(6)
+            .permukaanPutih(RoundedRectangle(cornerRadius: 20))
     }
 }
 

@@ -74,3 +74,20 @@ struct MenuTerlarisTests {
         #expect(pilihMenuTerlaris([]).isEmpty)
     }
 }
+
+/// Porting `LabelKategoriTest.kt` (2/2).
+struct LabelKategoriTests {
+    @Test func awalanOriginalShawarmaDibuang() {
+        #expect(labelKategoriSingkat("Original Shawarma Sapi") == "Sapi")
+        #expect(labelKategoriSingkat("Original Shawarma Ayam") == "Ayam")
+        #expect(labelKategoriSingkat("  original shawarma  mix ") == "Mix")
+        #expect(labelKategoriSingkat("ORIGINAL SHAWARMA AYAM") == "AYAM")
+    }
+
+    @Test func namaTanpaAwalanDipakaiUtuh() {
+        #expect(labelKategoriSingkat("Suka Suka") == "Suka Suka")
+        #expect(labelKategoriSingkat(" Chick N Chips ") == "Chick N Chips")
+        #expect(labelKategoriSingkat("Original Shawarma") == "Original Shawarma")
+        #expect(labelKategoriSingkat("Shawarma Original Sapi") == "Shawarma Original Sapi")
+    }
+}

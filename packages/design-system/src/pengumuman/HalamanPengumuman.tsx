@@ -37,7 +37,21 @@ export function HalamanPengumuman({ supabase, role }: { supabase: KlienPengumuma
         setGalat(pesanGalat(error, 'Daftar pengumuman gagal dimuat.'))
         return
       }
-      const baris = (data ?? []) as Pengumuman[]
+      let baris = (data ?? []) as Pengumuman[]
+
+      // Status kartu Beranda diambil terpisah: RPC daftar dipakai juga oleh app.
+      if (baris.length) {
+        const { data: status } = await supabase
+          .from('pengumuman')
+          .select('id, tampil_beranda')
+          .in('id', baris.map((p) => p.id))
+        if (nomor !== urutan.current) return
+        const peta = new Map(
+          ((status ?? []) as { id: string; tampil_beranda: boolean }[]).map((s) => [s.id, s.tampil_beranda]),
+        )
+        baris = baris.map((p) => ({ ...p, tampil_beranda: peta.get(p.id) }))
+      }
+
       setAdaLagi(baris.length === PER_HALAMAN)
       setDaftar((lama) => {
         if (mulai === 0 || !lama) return baris
@@ -101,7 +115,16 @@ export function HalamanPengumuman({ supabase, role }: { supabase: KlienPengumuma
             Belum ada pengumuman.
           </p>
         ) : (
-          daftar.map((p) => <KartuPengumuman key={p.id} supabase={supabase} data={p} />)
+          daftar.map((p) => (
+            <KartuPengumuman
+              key={p.id}
+              supabase={supabase}
+              data={p}
+              onTampilBeranda={(tampil) =>
+                setDaftar((lama) => lama?.map((x) => (x.id === p.id ? { ...x, tampil_beranda: tampil } : x)) ?? lama)
+              }
+            />
+          ))
         )}
 
         {adaLagi && daftar && (

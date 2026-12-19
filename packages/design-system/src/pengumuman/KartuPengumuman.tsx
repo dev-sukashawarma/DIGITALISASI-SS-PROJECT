@@ -7,8 +7,18 @@ import type { KlienPengumuman, Pembaca, Pengumuman } from './klien'
 
 type Saring = 'semua' | 'sudah' | 'belum'
 
-export function KartuPengumuman({ supabase, data }: { supabase: KlienPengumuman; data: Pengumuman }) {
+export function KartuPengumuman({
+  supabase,
+  data,
+  onTampilBeranda,
+}: {
+  supabase: KlienPengumuman
+  data: Pengumuman
+  onTampilBeranda: (tampil: boolean) => void
+}) {
   const [buka, setBuka] = useState(false)
+  const [mengatur, setMengatur] = useState(false)
+  const [galatAtur, setGalatAtur] = useState<string | null>(null)
   const [urlGambar, setUrlGambar] = useState<string | null>(null)
   const [galatGambar, setGalatGambar] = useState(false)
   const [pembaca, setPembaca] = useState<Pembaca[] | null>(null)
@@ -40,6 +50,16 @@ export function KartuPengumuman({ supabase, data }: { supabase: KlienPengumuman;
     setBuka(!buka)
   }
 
+  const aturBeranda = async () => {
+    const tampil = !data.tampil_beranda
+    setMengatur(true)
+    setGalatAtur(null)
+    const { error } = await supabase.rpc('atur_pengumuman_beranda', { p_id: data.id, p_tampil: tampil })
+    setMengatur(false)
+    if (error) setGalatAtur(pesanGalat(error, 'Pengaturan kartu gagal disimpan.'))
+    else onTampilBeranda(tampil)
+  }
+
   const sudah = (pembaca ?? []).filter((p) => p.sudah_dibaca).length
   const tampil = (pembaca ?? []).filter((p) =>
     saring === 'semua' ? true : saring === 'sudah' ? p.sudah_dibaca : !p.sudah_dibaca,
@@ -59,6 +79,36 @@ export function KartuPengumuman({ supabase, data }: { supabase: KlienPengumuman;
         </div>
         <ChevronDown size={18} className={`shrink-0 text-suka-gray-400 transition-transform ${buka ? 'rotate-180' : ''}`} />
       </button>
+
+      {data.tampil_beranda !== undefined && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-suka-gray-100 px-4 py-2.5">
+          <span id={`beranda-${data.id}`} className="text-xs font-bold text-suka-gray-500">
+            Tampil di Beranda SuperApp
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={data.tampil_beranda}
+            aria-labelledby={`beranda-${data.id}`}
+            disabled={mengatur}
+            onClick={() => void aturBeranda()}
+            className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
+              data.tampil_beranda ? 'bg-suka-orange' : 'bg-suka-gray-200'
+            }`}
+          >
+            <span
+              className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                data.tampil_beranda ? 'translate-x-5' : ''
+              }`}
+            />
+          </button>
+          {galatAtur && (
+            <p role="alert" className="w-full text-xs font-semibold text-red-700">
+              {galatAtur}
+            </p>
+          )}
+        </div>
+      )}
 
       {buka && (
         <div className="space-y-4 border-t border-suka-gray-100 p-4">

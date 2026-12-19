@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { HalamanPengumuman } from '../../../../../../packages/design-system/src/pengumuman/HalamanPengumuman'
 
 // Klien Supabase tiruan: tidak ada permintaan yang keluar ke database.
-function klienTiruan(rpcLain: Record<string, any> = {}) {
+function klienTiruan(rpcLain: Record<string, any> = {}, status: { id: string; tampil_beranda: boolean }[] = []) {
   const jawaban: Record<string, any> = {
     pengumuman_daftar: { data: [], error: null },
     buat_pengumuman: { data: 'id-baru', error: null },
@@ -15,6 +15,7 @@ function klienTiruan(rpcLain: Record<string, any> = {}) {
     rpc: vi.fn(async (nama: string, _argumen?: Record<string, unknown>) => jawaban[nama]),
     from: vi.fn(() => ({
       select: () => ({
+        in: async () => ({ data: status, error: null }),
         eq: () => ({
           order: async () => ({
             data: [
@@ -197,5 +198,51 @@ describe('HalamanPengumuman', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Belum baca' }))
     expect(screen.getByText('Budi')).toBeInTheDocument()
     expect(screen.queryByText('Ani')).toBeNull()
+  })
+
+  const satuPengumuman = {
+    pengumuman_daftar: {
+      data: [
+        {
+          id: 'p1',
+          judul: 'Seragam baru',
+          isi: 'Pakai mulai Senin.',
+          gambar_path: null,
+          target_jenis: 'semua',
+          target_nilai: [],
+          target_label: [],
+          pembuat_nama: 'Indra',
+          diterbitkan_at: '2026-12-19T03:30:00+00:00',
+        },
+      ],
+      error: null,
+    },
+  }
+
+  it('sakelar Beranda menyimpan pilihan dan berubah sesudah server menerima', async () => {
+    const klien = klienTiruan(
+      { ...satuPengumuman, atur_pengumuman_beranda: { data: null, error: null } },
+      [{ id: 'p1', tampil_beranda: true }],
+    )
+    render(<HalamanPengumuman supabase={klien} role="admin_hr" />)
+    const sakelar = await screen.findByRole('switch', { name: 'Tampil di Beranda SuperApp' })
+    expect(sakelar).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(sakelar)
+    await waitFor(() => expect(sakelar).toHaveAttribute('aria-checked', 'false'))
+    expect(panggilan(klien, 'atur_pengumuman_beranda')).toEqual([
+      ['atur_pengumuman_beranda', { p_id: 'p1', p_tampil: false }],
+    ])
+  })
+
+  it('sakelar Beranda tidak berubah bila server menolak', async () => {
+    const klien = klienTiruan(
+      { ...satuPengumuman, atur_pengumuman_beranda: { data: null, error: { code: 'P0001', message: 'Ditolak.' } } },
+      [{ id: 'p1', tampil_beranda: true }],
+    )
+    render(<HalamanPengumuman supabase={klien} role="admin" />)
+    const sakelar = await screen.findByRole('switch')
+    fireEvent.click(sakelar)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ditolak.')
+    expect(sakelar).toHaveAttribute('aria-checked', 'true')
   })
 })

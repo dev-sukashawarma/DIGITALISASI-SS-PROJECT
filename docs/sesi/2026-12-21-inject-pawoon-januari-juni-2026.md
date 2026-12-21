@@ -72,5 +72,6 @@ Tidak ada. Semua lewat skrip (service role dari `.env.local`) dan SQL langsung.
 ## Sisa pekerjaan
 
 - Perbaikan timeout halaman Rangkuman: turunkan paralel ke 4–6 + coba ulang sekali bila kode `57014` (branch `fix/` terpisah).
-- Opsional: samakan `sales_source` order Food Apps Pawoon Juli (`grabfood`) menjadi `pos` seperti Jan–Jun.
-  Sekarang tidak berpengaruh ke laporan yang resolve `channel` lebih dulu.
+- **Data Juli jangan diganggu lagi** (keputusan user 21 Des). Itu termasuk `sales_source` Food Apps Pawoon Juli yang tetap
+  `grabfood` dan dugaan tumpang-tindih POS vs Pawoon di akhir Juli. 525 order GrabFood Juli dari POS kita (`source='manual'`)
+  memang GrabFood asli.

@@ -9,7 +9,7 @@ import { getDistribusiFactor } from '@/lib/format/compositeUnit';
 
 /**
  * Badge per jenis arus barang: surat jalan gudang↔outlet, mutasi outlet↔outlet,
- * dan penerimaan PO vendor di Gudang Pusat.
+ * penerimaan PO vendor di Gudang Pusat, dan barang langsung dari vendor ke outlet.
  */
 const SOURCE_BADGE: Record<InboundOutboundSumber, {
   label: string;
@@ -39,6 +39,11 @@ const SOURCE_BADGE: Record<InboundOutboundSumber, {
   vendor_po: {
     label: 'Dari vendor (PO)',
     className: 'bg-blue-50 text-blue-700 border-blue-200',
+    Icon: Truck,
+  },
+  vendor_langsung: {
+    label: 'Langsung dari vendor',
+    className: 'bg-sky-50 text-sky-700 border-sky-200',
     Icon: Truck,
   },
 };

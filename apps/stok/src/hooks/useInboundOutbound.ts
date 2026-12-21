@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase';
-import { InboundOutbound } from '@/types/stok';
+import { InboundOutbound, InboundOutboundSumber } from '@/types/stok';
 import { rentangHalaman } from '@/lib/stok/halamanRentang';
 
 /**
@@ -14,7 +14,7 @@ interface FeedRow {
   outlet_id: string;
   bahan_baku_id: string;
   tipe: 'IN' | 'OUT';
-  sumber: 'kirim_outlet' | 'terima_gudang' | 'mutasi_keluar' | 'mutasi_masuk';
+  sumber: InboundOutboundSumber;
   kategori: string;
   qty: number;
   harga_satuan: number | null;

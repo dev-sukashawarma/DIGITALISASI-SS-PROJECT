@@ -90,6 +90,21 @@
       "system_id": "7927819d-b70b-4651-adf5-71a96e999425",
       "system_name": "PAKET SUKAcita Raya",
       "arsip_pawoon": true
+    },
+    "SUKA PILDUN": {
+      "system_id": "950897a2-4902-456f-bbbd-81bdc4e4261b",
+      "system_name": "SUKA PILDUN",
+      "arsip_pawoon": true
+    },
+    "PAKET JUARA": {
+      "system_id": "aa9760f2-2735-4fdb-91e5-65e3d4faba85",
+      "system_name": "PAKET JUARA",
+      "arsip_pawoon": true
+    },
+    "PAKET NOBAR": {
+      "system_id": "b5f8af6e-efd1-4598-8ab7-2de7f9501c49",
+      "system_name": "PAKET NOBAR",
+      "arsip_pawoon": true
     }
   }
 }

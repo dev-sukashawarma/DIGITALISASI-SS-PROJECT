@@ -30,6 +30,9 @@ const MENU = [
   ['PAKET SUKAcita Fitri', 75000],
   ['PAKET SUKAcita Lebaran', 140000],
   ['PAKET SUKAcita Raya', 178000],
+  ['SUKA PILDUN', 83200],
+  ['PAKET JUARA', 83000],
+  ['PAKET NOBAR', 84000],
 ];
 
 function muatEnv(p) {

@@ -64,17 +64,17 @@ function ringkas(baris, peta) {
       x.baris++; outletBelum.set(b.outletKode, x);
       continue;
     }
-    const s = struk.get(b.struk) || {
+    const s = struk.get(b.outletKode + "|" + b.struk) || {
       struk: b.struk, outletKode: b.outletKode, tanggal: b.tanggal, void: false,
       total: 0, channels: new Set(), item: [],
     };
-    if (s.outletKode !== b.outletKode || s.tanggal !== b.tanggal) {
-      throw new Error(`Struk ${b.struk} muncul di outlet/tanggal berbeda`);
+    if (s.tanggal !== b.tanggal) {
+      throw new Error(`Struk ${b.struk} muncul di tanggal berbeda (outlet ${b.outletKode})`);
     }
     const st = b.status.toLowerCase();
     if (st === 'void' || st === 'refund') s.void = true;
     if (b.total !== null) s.total += b.total;
-    struk.set(b.struk, s);
+    struk.set(b.outletKode + "|" + b.struk, s);
 
     const kep = putuskanBaris(b.produk, b.harga, b.qty);
     if (kep.aksi === 'lewati') continue;

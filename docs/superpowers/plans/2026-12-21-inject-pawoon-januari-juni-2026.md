@@ -202,3 +202,42 @@ Per outlet × bulan lewat penanda `external_order_id LIKE 'PAWOON-RINGKAS-%'` (h
 - Maret: 1.055 order + 6.952 item, 11 outlet; completed Rp981.990.000 − void Rp5.059.000 = NET Rp976.931.000 = Grand Total.
 - April: 1.014 order + 6.312 item, 12 outlet; completed Rp842.886.000 − void Rp4.475.000 = NET Rp838.411.000 = Grand Total.
 - Keduanya: 0 item tanpa menu, 0 baris ledger_stok, order_number terisi semua.
+
+### Mei & Juni 2026 — applied 21 Des 2026
+- 3 menu arsip baru (Juni, event Piala Dunia): SUKA PILDUN 83.200 (950897a2…, kategori Pawoon SUKA SUKA EVENT), PAKET JUARA 83.000 (aa9760f2…) & PAKET NOBAR 84.000 (b5f8af6e…), keduanya kategori "SS TIKTOK GO" → channel TikTok Go. Total menu arsip: 19.
+- Mei: 1.086 order + 6.837 item, 12 outlet; NET Rp872.639.000 = Grand Total.
+- Juni: 1.104 order + 6.511 item, 12 outlet; NET Rp821.125.800 = Grand Total.
+
+### Rekap akun internal Jan–Jun 2026 (semua cocok Grand Total; 0 item tanpa menu; 0 ledger_stok)
+| Bulan | Order | Item | NET |
+|---|---|---|---|
+| Jan | 1.068 | 7.102 | Rp993.782.000 |
+| Feb | 963 | 6.260 | Rp781.071.000 |
+| Mar | 1.055 | 6.952 | Rp976.931.000 |
+| Apr | 1.014 | 6.312 | Rp838.411.000 |
+| Mei | 1.086 | 6.837 | Rp872.639.000 |
+| Jun | 1.104 | 6.511 | Rp821.125.800 |
+| **Total** | **6.290** | **39.974** | **Rp5.283.959.800** |
+
+Sisa: outlet mitra (akun Pawoon PARTNERSHIP).
+
+### Akun PARTNERSHIP (outlet mitra) — Januari & Februari 2026, applied 21 Des 2026
+- Mapping 7 outlet (nama Pawoon "SUKA SHAWARMA X" → "MITRA X"): OT-371103 Batu Ampar, OT-369226 Cibinong, OT-372689 Kalisari, OT-370917 Ciseeng, OT-370130 Citayam, OT-371612 Pekayon, OT-370729 Tebet. Batu Ampar/Ciseeng/Citayam/Tebet kini `inactive` — tetap diterima (yang ditolak hanya pending/test).
+- **Gotcha:** ID struk Pawoon TIDAK unik lintas outlet — QD86FLKYG4NK4 (8 Feb) dipakai Citayam (Rp53.000) dan Tebet (Rp60.000). `ringkas.js` kini mengunci struk per `kodeOutlet|ID struk`; pengaman "struk beda tanggal" tetap. Hasil file internal tidak berubah (dicek ulang Feb: 963 order sama).
+- Jan: 670 order + 3.562 item, NET Rp398.213.000 = Grand Total. Feb: 603 order + 3.091 item, NET Rp299.886.000 = Grand Total. 0 item tanpa menu, 0 ledger_stok.
+- Sisa: file PARTNERSHIP Maret–Juni.
+- PARTNERSHIP Mar: 651 order + 3.485 item, NET Rp384.917.000 = Grand Total. Apr: 548 order + 2.791 item, NET Rp292.949.000 = Grand Total (Batu Ampar hanya 92 struk di April). 0 item tanpa menu, 0 ledger_stok. Sisa: PARTNERSHIP Mei–Juni.
+- PARTNERSHIP Mei: 515 order + 2.755 item, 6 outlet (Batu Ampar sudah tidak ada), NET Rp275.344.500 = Grand Total. Jun: 518 order + 2.830 item, 7 outlet, NET Rp312.789.400 = Grand Total.
+- Outlet baru Juni: OT-378779 "SUKA SHAWARMA KOTA WISATA" → MITRA CIBUBUR (mengikuti mapping impor Juli, commit 01f7a38aa). Juni = bulan buka Cibubur (order DB pertama sebelumnya 1 Jul).
+
+### REKAP AKHIR — inject Pawoon Jan–Jun 2026 SELESAI (21 Des 2026)
+| Akun | Order | NET |
+|---|---|---|
+| Internal (12 outlet, termasuk Paledang) | 6.290 | Rp5.283.959.800 |
+| PARTNERSHIP (8 outlet mitra) | 3.505 | Rp1.964.098.900 |
+| **Total** | **9.795** (58.488 item) | **Rp7.248.058.700** |
+Semua bulan × akun = Grand Total Excel; 0 item tanpa menu; 0 baris ledger_stok; order_number terisi semua. Catatan: Σ subtotal item bisa sedikit > total_amount (diskon tingkat struk, mis. internal Feb +Rp104.000) — total_amount yang benar.
+
+### Label Food Apps Juli — diperbaiki 21 Des 2026 (permintaan user)
+- 1.377 order Pawoon Juli (`channel` NULL + `sales_source='grabfood'`; 1.372 completed Rp106.863.000 + 5 void) → `channel='food_apps'`. Dalam satu blok DO dengan asersi: tepat 1.377 baris, ledger_stok terkait tidak berubah. Food Apps Pawoon Juli kini 7.613 order, Rp611.254.000. `sales_source` tetap `grabfood` (laporan resolve `channel` dulu).
+- Percobaan pertama dibatalkan otomatis oleh pengaman yang menghitung SELURUH ledger_stok (+11 dari penjualan live) → pengaman diganti hitung baris terkait saja.

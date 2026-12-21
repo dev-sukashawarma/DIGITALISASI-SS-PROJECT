@@ -4,12 +4,12 @@ import React, { useMemo } from 'react';
 import { InboundOutbound, InboundOutboundSumber } from '@/types/stok';
 import { format, isToday, isYesterday } from 'date-fns';
 import { id } from 'date-fns/locale';
-import { Calendar, ArrowDownCircle, ArrowUpCircle, PackageOpen, Store, FileCheck2, ArrowRightLeft } from 'lucide-react';
+import { Calendar, ArrowDownCircle, ArrowUpCircle, PackageOpen, Store, FileCheck2, ArrowRightLeft, Truck } from 'lucide-react';
 import { getDistribusiFactor } from '@/lib/format/compositeUnit';
 
 /**
- * Badge per jenis perpindahan barang antar lokasi (surat jalan gudang↔outlet
- * dan mutasi outlet↔outlet).
+ * Badge per jenis arus barang: surat jalan gudang↔outlet, mutasi outlet↔outlet,
+ * dan penerimaan PO vendor di Gudang Pusat.
  */
 const SOURCE_BADGE: Record<InboundOutboundSumber, {
   label: string;
@@ -35,6 +35,11 @@ const SOURCE_BADGE: Record<InboundOutboundSumber, {
     label: 'Mutasi masuk',
     className: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     Icon: ArrowRightLeft,
+  },
+  vendor_po: {
+    label: 'Dari vendor (PO)',
+    className: 'bg-blue-50 text-blue-700 border-blue-200',
+    Icon: Truck,
   },
 };
 

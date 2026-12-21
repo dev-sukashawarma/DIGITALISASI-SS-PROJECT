@@ -3,6 +3,7 @@
 Catatan per sesi kerja: apa yang diubah, migration, gotcha, dan sisa pekerjaan.
 Dipindah dari `CLAUDE.md` pada 2026-12-09. Log per commit ada di [CHANGELOG.md](../../CHANGELOG.md).
 
+- [2026-12-21: Inbound menampilkan barang dari vendor & PO tak lagi tertahan pembulatan (DB + apps/stok)](2026-12-21-inbound-vendor-po-toleransi-pembulatan-db-stok.md)
 - [2026-12-19: Pengumuman dibuat dari web (HR + admin-dashboard)](2026-12-19-pengumuman-web-hr-admin-dashboard.md)
 - [2026-12-18: Pencairan gaji & bonus dua termin — gaji tgl 1, bonus tgl 3 (DB + HR + finance)](2026-12-18-pencairan-gaji-bonus-dua-termin-db-hr-finance.md)
 - [2026-12-18: Pembatalan wajib memilih sebab, waste void ditelusuri & dirapikan (DB + POS native v1.3.45 + apps/stok + apps/manager)](2026-12-18-pembatalan-sebab-waste-void-db-pos-native-stok.md)

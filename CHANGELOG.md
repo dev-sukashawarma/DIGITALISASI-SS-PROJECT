@@ -7,12 +7,14 @@ tangan — jalankan ulang `python scripts/changelog/bangkitkan_changelog.py`.
 Konteks & keputusan di balik perubahan besar ada di [docs/sesi/](docs/sesi/README.md),
 desain di `docs/superpowers/specs/`, keputusan arsitektur di `docs/adr/`.
 
-Total 4385 perubahan.
+Total 4399 perubahan.
 
-## Desember 2026 (210)
+## Desember 2026 (224)
 
 ### admin-dashboard
 
+- 19 · **Perbaikan** — tipe klien tiruan di tes Pengumuman agar type-check CI lolos (`737fa377c`)
+- 19 · **Baru** — halaman Pengumuman di pintu Karyawan (`2ccfdf82b`)
 - 17 · **Baru** — cari outlet & sort di tab Modal & Progres BEP Kelola Mitra (`55e106715`)
 - 17 · **Baru** — kolom Fee Mgmt per outlet menampilkan tarif 3%/5% (`76f01abf4`)
 - 17 · **Perbaikan** — baris "Margin Pasokan Bahan Mitra" jadi Overhead Pusat dari HPP Mitra, persen ikut periode (`c6f1ed849`)
@@ -83,6 +85,7 @@ Total 4385 perubahan.
 
 ### db
 
+- 21 · **Performa** — retensi system_health_log 14 hari + cron harian (`a6030a33d`)
 - 18 · **Perbaikan** — verifikasi payroll dua termin pakai tiga staf berbeda; catat migration applied (`8986d1e92`)
 - 18 · **Baru** — pencairan gaji & bonus dua termin (gaji tgl 1, bonus tgl 3) (`2b9e5eb4a`)
 - 18 · **Perbaikan** — process_void_request mencatat "[Diubah AM: ...]" saat penyetuju mengubah pilihan kasir (`9b0a05513`)
@@ -110,6 +113,9 @@ Total 4385 perubahan.
 
 ### stok
 
+- 21 · **Perbaikan** — PO tak lagi tertahan karena pembulatan & progress penerimaan jujur (`adf3021d9`)
+- 21 · **Baru** — Inbound outlet menampilkan sayur langsung dari vendor (`5dfec4af5`)
+- 21 · **Baru** — Inbound Gudang Pusat menampilkan penerimaan PO vendor (`f5d918050`)
 - 18 · **Perbaikan** — jumlah waste terserap opname tampil, nama outlet di catatan mutasi, kolom Inbound/Outbound sejajar (`392049890`)
 - 17 · **Perbaikan** — Inbound/Outbound hanya perpindahan antar lokasi (SJ & mutasi), void keluar (`f4aed3d03`)
 - 16 · **Perbaikan** — atasi timeout/503/CORS inbound_outbound_feed lewat optimasi view dan RPC ringkasan (`b94b95b38`)
@@ -135,6 +141,8 @@ Total 4385 perubahan.
 
 ### HR
 
+- 19 · **Perbaikan** — buang impor React tak terpakai agar type-check design-system lolos (`05bda211f`)
+- 19 · **Baru** — halaman Pengumuman untuk membuat dan memantau pengumuman SuperApp (`ebd038b51`)
 - 18 · **Baru** — modal konfirmasi finalisasi per slip (gaji & bonus) gantikan confirm() browser (`c1dd65466`)
 - 18 · **Baru** — modal finalisasi gaji & bonus menampilkan nominal per termin (`f692bf5f2`)
 - 18 · **Baru** — tombol pintas Finalisasi Gaji + Bonus sekaligus; uji urutan finalisasi bonus (`9f0858757`)
@@ -165,6 +173,7 @@ Total 4385 perubahan.
 - 18 · **Baru** — sumber dana gaji selalu Rekening Utama, saldo boleh minus (`d75d323f5`)
 - 18 · **Baru** — batch pencairan gaji langsung dibayar + batalkan batch salah catat (`30ff08e9d`)
 - 18 · **Baru** — tanda finalisasi HR per slip & per termin di Pencairan Gaji (`5ad43b9aa`)
+- 18 · **Baru** — tanda finalisasi HR per slip & per termin di Pencairan Gaji (`28f28ce45`)
 - 18 · **Baru** — redesign halaman Pencairan Gaji — kartu termin, pilih per bank, panel batch & konfirmasi (`5f0a3102b`)
 - 18 · **Baru** — pencairan gaji per termin (gaji tgl 1, bonus tgl 3) dengan batch payroll bank (`a2f9fb24f`)
 - 17 · **Perbaikan** — salin rincian Admin Fee dari admin-dashboard (perbaiki CI paritas Laba Rugi) (`87f85c3f9`)
@@ -221,6 +230,12 @@ Total 4385 perubahan.
 - 04 · **Perbaikan** — samakan potongan/admin fee & laba kotor dengan Dashboard + dukung SS Online (`08b484c08`)
 - 04 · **Perbaikan** — perbaiki keamanan OAuth 2.1, grace refresh, bridge Marcom, skema Zod & akurasi data alat MCP (`81424b0d2`)
 
+### customer-app
+
+- 19 · **Baru** — Beranda bergaya kartu putih — sapaan, filter, tambah cepat, banner 1,65:1 (`03f22ac84`)
+- 18 · **Baru** — Redesign v2 tahap 3 — semua layar sisa (`dbdbfdebf`)
+- 17 · **Baru** — Redesign v2 tampilan aplikasi pelanggan (`3660f2577`)
+
 ### marcom
 
 - 15 · **Performa** — bonus harian payroll lewat 1 RPC multi + memo bulan yang sudah lewat (`e0f89361b`)
@@ -232,6 +247,12 @@ Total 4385 perubahan.
 - 02 · **Baru** — rekonsiliasi 100% kru lintas cabang, timeline harian manajer, filter bonus kru, & auto reward absensi (`c7e2fd13a`)
 - 02 · **Baru** — dukung alokasi PT terpisah untuk bonus dan reward absensi (`32d19b390`)
 - 01 · **Baru** — dukung alokasi PT terpisah untuk uang makan dan potongan kasbon (`a3ad1621d`)
+
+### pengumuman
+
+- 19 · **Baru** — rombak tampilan halaman Pengumuman dashboard (full width) (`3e09b3b19`)
+- 19 · **Baru** — jadwal Tampil di Beranda sampai di formulir dan kartu (`85a610180`)
+- 19 · **Baru** — sakelar Tampil di Beranda di halaman pengumuman (`06c67ce66`)
 
 ### petty-cash
 
@@ -263,10 +284,6 @@ Total 4385 perubahan.
 
 - 16 · **Perbaikan** — perbarui email footer ke sukaprofitberkah@sukashawarma.com (`9ef8ebbcb`)
 - 16 · **Perbaikan** — perbarui nomor telepon ke 0251 8579146 (`e3212668d`)
-
-### customer-app
-
-- 17 · **Baru** — Redesign v2 tampilan aplikasi pelanggan (`3660f2577`)
 
 ### mcp-connector
 

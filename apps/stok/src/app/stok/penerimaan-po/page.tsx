@@ -12,6 +12,9 @@ import { createSupabaseBrowserClient } from '@suka/auth'
 import { useQuery } from '@tanstack/react-query'
 import { KitchenVerifikasiModal } from '@/components/monitoring/KitchenVerifikasiModal'
 import { ambilPoTerbuka } from '@/lib/stok/poTerbuka'
+import { progressPerPo, type ItemPoProgress } from '@/lib/stok/progressPo'
+
+const fmtQty = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 2 })
 
 const supabase = createSupabaseBrowserClient()
 
@@ -34,6 +37,23 @@ export default function PenerimaanPOStokPage() {
   const { data: inboundPos = [], isLoading, error } = useQuery<InboundPO[]>({
     queryKey: ['stok-inbound-pos'],
     queryFn: () => ambilPoTerbuka<InboundPO>(supabase),
+  })
+
+  // Item PO terbuka untuk progress yang jujur: item dihitung lengkap hanya bila
+  // diterima + ditolak >= dipesan (bukan sekadar pernah diterima sebagian).
+  // Kunci diawali 'stok-inbound-pos' agar ikut di-invalidate modal Terima Barang.
+  const poIds = inboundPos.map((p) => p.id)
+  const { data: progress } = useQuery({
+    queryKey: ['stok-inbound-pos', 'progress', poIds],
+    enabled: poIds.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('purchase_order_item')
+        .select('purchase_order_id, qty_pesan, qty_terima, qty_ditolak, satuan_ad_hoc, item_description, bahan_baku(nama, satuan, satuan_tengah, faktor_tengah)')
+        .in('purchase_order_id', poIds)
+      if (error) throw error
+      return progressPerPo((data ?? []) as ItemPoProgress[])
+    },
   })
 
   const filtered = search
@@ -132,11 +152,31 @@ export default function PenerimaanPOStokPage() {
                       </div>
                     </div>
 
+                    {(() => {
+                      const pr = progress?.get(po.id)
+                      if (!pr || pr.kurang.length === 0) return null
+                      const tampil = pr.kurang.slice(0, 3)
+                      return (
+                        <ul className="space-y-0.5">
+                          {tampil.map((k, i) => (
+                            <li key={i} className="text-[11px] font-semibold text-amber-700 truncate">
+                              {k.nama}: {k.belumTiba ? 'belum tiba' : 'kurang'} {fmtQty(k.sisa)} {k.satuan}
+                            </li>
+                          ))}
+                          {pr.kurang.length > tampil.length && (
+                            <li className="text-[11px] text-suka-text-muted">
+                              +{pr.kurang.length - tampil.length} item lain belum lengkap
+                            </li>
+                          )}
+                        </ul>
+                      )
+                    })()}
+
                     <div className="pt-2 border-t border-suka-border/50 flex items-center justify-between gap-2">
                       <div className="text-[11px] font-semibold text-suka-text-muted">
-                        Progress:{' '}
+                        Item lengkap:{' '}
                         <span className="text-suka-brown font-extrabold tabular-nums">
-                          {po.jumlah_item_terima ?? 0}/{po.jumlah_item}
+                          {progress?.get(po.id)?.lengkap ?? '…'}/{po.jumlah_item}
                         </span>
                       </div>
                       <button

@@ -1,0 +1,110 @@
+{
+  "_catatan": "Tambahan di atas apps/admin-dashboard/src/data/pawoon_item_map.json (mapping Juli). system_id = menu arsip '<nama> (Arsip Pawoon)' (is_available=false, is_hidden_pos=true, tidak dijual online) dibuat 21 Des 2026 atas persetujuan user lewat scripts/pawoon/buat_menu_arsip.js. Termasuk 3 menu Shawarmie yang dulu dihapus dari menu_items. menu_item_name di order_items tetap nama dasar (tanpa akhiran).",
+  "mapping": {
+    "BEST SELLER - ORI AYAM JUMBO": {
+      "system_id": "4f50c077-92bd-4401-a5c8-5917fbf855a9",
+      "system_name": "BEST SELLER - ORI AYAM JUMBO",
+      "arsip_pawoon": true
+    },
+    "PAKET SHARING RAMADAN": {
+      "system_id": "5014fb49-c6c2-43ec-ad06-38b52321fe27",
+      "system_name": "PAKET SHARING RAMADAN",
+      "arsip_pawoon": true
+    },
+    "PAKET RAMADAN EXTRA 1": {
+      "system_id": "27722b97-dd94-4b05-803a-fb25165e3de3",
+      "system_name": "PAKET RAMADAN EXTRA 1",
+      "arsip_pawoon": true
+    },
+    "PAKET RAMADAN EXTRA 2": {
+      "system_id": "2c722d93-f3fc-4241-a9ab-267f7dfcb2a2",
+      "system_name": "PAKET RAMADAN EXTRA 2",
+      "arsip_pawoon": true
+    },
+    "PAKET RAMADAN COMBO": {
+      "system_id": "b6d69371-a2ca-4c69-aeab-d5cb89bfccc0",
+      "system_name": "PAKET RAMADAN COMBO",
+      "arsip_pawoon": true
+    },
+    "PAKET RAMADAN KOMPLIT 1": {
+      "system_id": "96d82cd7-5ebe-450c-a63e-a85d3a99b382",
+      "system_name": "PAKET RAMADAN KOMPLIT 1",
+      "arsip_pawoon": true
+    },
+    "PAKET RAMADAN KOMPLIT 2": {
+      "system_id": "480f9c9e-91db-4f89-adec-41f2c31e0f25",
+      "system_name": "PAKET RAMADAN KOMPLIT 2",
+      "arsip_pawoon": true
+    },
+    "SS PACK MIX ORI": {
+      "system_id": "6bc4762f-cb8e-4fc7-b347-d668ac266ec5",
+      "system_name": "SS PACK MIX ORI",
+      "arsip_pawoon": true
+    },
+    "SS PACK SAPI ORI": {
+      "system_id": "5f079d7a-4a69-488d-bbf1-f3f47f95d819",
+      "system_name": "SS PACK SAPI ORI",
+      "arsip_pawoon": true
+    },
+    "SS PACK AYAM ORI": {
+      "system_id": "59f44720-55b9-46ba-9ea6-94b223a1c593",
+      "system_name": "SS PACK AYAM ORI",
+      "arsip_pawoon": true
+    },
+    "AYAM SHAWARMIE": {
+      "system_id": "59a4f618-266f-4131-88d0-7c02cdcceb6d",
+      "name": "Shawarmie Ayam",
+      "arsip_pawoon": true
+    },
+    "FOOD APPS SHAWARMIE AYAM": {
+      "system_id": "59a4f618-266f-4131-88d0-7c02cdcceb6d",
+      "name": "Shawarmie Ayam",
+      "arsip_pawoon": true
+    },
+    "SAPI SHAWARMIE": {
+      "system_id": "6eea2d72-ef9d-404b-b849-501bfbe037a7",
+      "name": "Shawarmie Sapi",
+      "arsip_pawoon": true
+    },
+    "FOOD APPS SHAWARMIE SAPI": {
+      "system_id": "6eea2d72-ef9d-404b-b849-501bfbe037a7",
+      "name": "Shawarmie Sapi",
+      "arsip_pawoon": true
+    },
+    "SHAWARMIE DUO VARIAN": {
+      "system_id": "9c317e4a-16a3-449d-8868-65110e588fcf",
+      "system_name": "SHAWARMIE DUO VARIAN",
+      "arsip_pawoon": true
+    },
+    "PAKET SUKAcita Fitri": {
+      "system_id": "1fe17985-7e86-4e71-bb9c-bbd9e22edb9e",
+      "system_name": "PAKET SUKAcita Fitri",
+      "arsip_pawoon": true
+    },
+    "PAKET SUKAcita Lebaran": {
+      "system_id": "a9ce9a10-eecc-4264-bf06-99251d18987a",
+      "system_name": "PAKET SUKAcita Lebaran",
+      "arsip_pawoon": true
+    },
+    "PAKET SUKAcita Raya": {
+      "system_id": "7927819d-b70b-4651-adf5-71a96e999425",
+      "system_name": "PAKET SUKAcita Raya",
+      "arsip_pawoon": true
+    },
+    "SUKA PILDUN": {
+      "system_id": "950897a2-4902-456f-bbbd-81bdc4e4261b",
+      "system_name": "SUKA PILDUN",
+      "arsip_pawoon": true
+    },
+    "PAKET JUARA": {
+      "system_id": "aa9760f2-2735-4fdb-91e5-65e3d4faba85",
+      "system_name": "PAKET JUARA",
+      "arsip_pawoon": true
+    },
+    "PAKET NOBAR": {
+      "system_id": "b5f8af6e-efd1-4598-8ab7-2de7f9501c49",
+      "system_name": "PAKET NOBAR",
+      "arsip_pawoon": true
+    }
+  }
+}

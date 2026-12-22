@@ -1,3 +1,78 @@
+export interface MetricValues {
+  views: number
+  likes: number
+  comments: number
+  shares: number
+  saves: number
+}
+
+export interface MergedMetricsResult {
+  values: MetricValues
+  keptHigherFields: Array<keyof MetricValues>
+}
+
+const METRIC_KEYS: Array<keyof MetricValues> = ['views', 'likes', 'comments', 'shares', 'saves']
+
+/**
+ * Merges newly scraped metrics into existing values without downgrading
+ * already-recorded higher numbers from stale third-party API caches or
+ * estimated view counts.
+ */
+export function mergeScrapedMetrics(
+  current: MetricValues,
+  scraped: Partial<MetricValues> & { isEstimatedViews?: boolean },
+  preserveHigherValues: boolean = true
+): MergedMetricsResult {
+  if (!preserveHigherValues) {
+    return {
+      values: {
+        views: typeof scraped.views === 'number' ? scraped.views : 0,
+        likes: typeof scraped.likes === 'number' ? scraped.likes : 0,
+        comments: typeof scraped.comments === 'number' ? scraped.comments : 0,
+        shares: typeof scraped.shares === 'number' ? scraped.shares : 0,
+        saves: typeof scraped.saves === 'number' ? scraped.saves : 0,
+      },
+      keptHigherFields: [],
+    }
+  }
+
+  const next: MetricValues = { ...current }
+  const keptHigherFields: Array<keyof MetricValues> = []
+
+  for (const key of METRIC_KEYS) {
+    const curVal = Number.isFinite(current[key]) ? Math.max(0, current[key]) : 0
+    const rawScraped = scraped[key]
+
+    if (typeof rawScraped !== 'number' || !Number.isFinite(rawScraped)) {
+      next[key] = curVal
+      continue
+    }
+
+    const scrapedVal = Math.max(0, rawScraped)
+
+    // Never overwrite real recorded views with a rough likes*15 estimate
+    if (key === 'views' && scraped.isEstimatedViews && curVal > 0) {
+      next.views = curVal
+      if (scrapedVal < curVal) {
+        keptHigherFields.push('views')
+      }
+      continue
+    }
+
+    if (scrapedVal < curVal) {
+      next[key] = curVal
+      // Only flag non-zero API values (or estimated views) as stale/lower so missing saves=0 on SSSTik doesn't mislead
+      if (scrapedVal > 0) {
+        keptHigherFields.push(key)
+      }
+    } else {
+      next[key] = scrapedVal
+    }
+  }
+
+  return { values: next, keptHigherFields }
+}
+
 export interface ScrapedMetrics {
   success: boolean
   platform: 'TIKTOK' | 'IG_REELS' | 'YOUTUBE_SHORTS' | 'FACEBOOK' | 'THREADS' | 'UNKNOWN'
@@ -164,9 +239,13 @@ async function scrapeTikTok(url: string): Promise<ScrapedMetrics> {
       tikwmEndpoints.push(`https://www.tikwm.com/api/?url=${encodeURIComponent(url)}`)
     }
 
-    for (const endpoint of tikwmEndpoints) {
+    for (let epIdx = 0; epIdx < tikwmEndpoints.length; epIdx++) {
+      const endpoint = tikwmEndpoints[epIdx]
+      if (epIdx > 0) {
+        await new Promise((resolve) => setTimeout(resolve, 1100))
+      }
       let attempts = 0
-      while (attempts < 2) {
+      while (attempts < 3) {
         attempts++
         try {
           const res = await fetch(endpoint, {
@@ -198,9 +277,9 @@ async function scrapeTikTok(url: string): Promise<ScrapedMetrics> {
             }
           }
 
-          // Rate limit hit: wait 1.3s and retry once
+          // Rate limit hit: wait 1.5s and retry before falling back to backup scrapers
           if (data.code === -1 && typeof data.msg === 'string' && data.msg.includes('Free Api Limit')) {
-            await new Promise((resolve) => setTimeout(resolve, 1300))
+            await new Promise((resolve) => setTimeout(resolve, 1500))
             continue
           }
 

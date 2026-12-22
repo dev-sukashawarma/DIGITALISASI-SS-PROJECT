@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
-import { scrapeVideoMetrics, ScrapedMetrics } from '@/lib/scraper'
+import { scrapeVideoMetrics, mergeScrapedMetrics, ScrapedMetrics } from '@/lib/scraper'
 import { syncAllHistoricalMarcomToOpex } from '@/lib/sync-finance-opex'
 
 export type AutoFetchResult = {
@@ -126,16 +126,27 @@ export async function syncSingleContentVideo(id: string): Promise<{ success: boo
       return { success: false, error: metrics.error || 'Gagal mengambil metrik video' }
     }
 
-    // Update with scraped metrics
+    // Update with scraped metrics without downgrading fresher/manual higher counts
+    const { values: merged } = mergeScrapedMetrics(
+      {
+        views: content.views,
+        likes: content.likes,
+        comments: content.comments,
+        shares: content.shares,
+        saves: content.saves,
+      },
+      metrics
+    )
+
     await prisma.internalContent.update({
       where: { id: content.id },
       data: {
-        views: typeof metrics.views === 'number' ? metrics.views : content.views,
-        likes: typeof metrics.likes === 'number' ? metrics.likes : content.likes,
-        comments: typeof metrics.comments === 'number' ? metrics.comments : content.comments,
-        shares: typeof metrics.shares === 'number' ? metrics.shares : content.shares,
-        saves: typeof metrics.saves === 'number' ? metrics.saves : content.saves,
-        reach: typeof metrics.views === 'number' && metrics.views > 0 && content.reach === 0 ? Math.round(metrics.views * 0.9) : content.reach,
+        views: merged.views,
+        likes: merged.likes,
+        comments: merged.comments,
+        shares: merged.shares,
+        saves: merged.saves,
+        reach: merged.views > 0 && content.reach === 0 ? Math.round(merged.views * 0.9) : content.reach,
       },
     })
 
@@ -195,21 +206,33 @@ export async function syncSingleEndorsementVideo(id: string): Promise<{ success:
         if (metrics.success) {
           anyScraped = true
           lastMetrics = metrics
-          const views = typeof metrics.views === 'number' ? metrics.views : p.views
-          const likes = typeof metrics.likes === 'number' ? metrics.likes : p.likes
-          const comments = typeof metrics.comments === 'number' ? metrics.comments : p.comments
-          const shares = typeof metrics.shares === 'number' ? metrics.shares : p.shares
-          const saves = typeof metrics.saves === 'number' ? metrics.saves : p.saves
+          const { values: merged } = mergeScrapedMetrics(
+            {
+              views: p.views || 0,
+              likes: p.likes || 0,
+              comments: p.comments || 0,
+              shares: p.shares || 0,
+              saves: p.saves || 0,
+            },
+            metrics
+          )
 
-          totalViews += views
-          totalLikes += likes
-          totalComments += comments
-          totalShares += shares
-          totalSaves += saves
+          totalViews += merged.views
+          totalLikes += merged.likes
+          totalComments += merged.comments
+          totalShares += merged.shares
+          totalSaves += merged.saves
 
           await prisma.endorsementPost.update({
             where: { id: p.id },
-            data: { views, likes, comments, shares, saves, status: 'POSTED' },
+            data: {
+              views: merged.views,
+              likes: merged.likes,
+              comments: merged.comments,
+              shares: merged.shares,
+              saves: merged.saves,
+              status: 'POSTED',
+            },
           })
         } else {
           totalViews += p.views || 0
@@ -269,14 +292,25 @@ export async function syncSingleEndorsementVideo(id: string): Promise<{ success:
       return { success: false, error: metrics.error || 'Gagal mengambil metrik video' }
     }
 
+    const { values: mergedEndorsement } = mergeScrapedMetrics(
+      {
+        views: endorsement.finalViews || 0,
+        likes: endorsement.likes || 0,
+        comments: endorsement.comments || 0,
+        shares: endorsement.shares || 0,
+        saves: endorsement.saves || 0,
+      },
+      metrics
+    )
+
     await prisma.endorsement.update({
       where: { id: endorsement.id },
       data: {
-        finalViews: typeof metrics.views === 'number' ? metrics.views : endorsement.finalViews,
-        likes: typeof metrics.likes === 'number' ? metrics.likes : endorsement.likes,
-        comments: typeof metrics.comments === 'number' ? metrics.comments : endorsement.comments,
-        shares: typeof metrics.shares === 'number' ? metrics.shares : endorsement.shares,
-        saves: typeof metrics.saves === 'number' ? metrics.saves : endorsement.saves,
+        finalViews: mergedEndorsement.views,
+        likes: mergedEndorsement.likes,
+        comments: mergedEndorsement.comments,
+        shares: mergedEndorsement.shares,
+        saves: mergedEndorsement.saves,
         postStatus: 'ON',
       },
     })
@@ -367,15 +401,25 @@ export async function syncAllActiveVideos(isCron: boolean = false): Promise<Sync
       try {
         const metrics = await scrapeVideoMetrics(item.postUrl)
         if (metrics.success) {
+          const { values: merged } = mergeScrapedMetrics(
+            {
+              views: item.views,
+              likes: item.likes,
+              comments: item.comments,
+              shares: item.shares,
+              saves: item.saves,
+            },
+            metrics
+          )
           await prisma.internalContent.update({
             where: { id: item.id },
             data: {
-              views: typeof metrics.views === 'number' ? metrics.views : item.views,
-              likes: typeof metrics.likes === 'number' ? metrics.likes : item.likes,
-              comments: typeof metrics.comments === 'number' ? metrics.comments : item.comments,
-              shares: typeof metrics.shares === 'number' ? metrics.shares : item.shares,
-              saves: typeof metrics.saves === 'number' ? metrics.saves : item.saves,
-              reach: typeof metrics.views === 'number' && metrics.views > 0 && item.reach === 0 ? Math.round(metrics.views * 0.9) : item.reach,
+              views: merged.views,
+              likes: merged.likes,
+              comments: merged.comments,
+              shares: merged.shares,
+              saves: merged.saves,
+              reach: merged.views > 0 && item.reach === 0 ? Math.round(merged.views * 0.9) : item.reach,
             },
           })
           try {
@@ -391,7 +435,7 @@ export async function syncAllActiveVideos(isCron: boolean = false): Promise<Sync
             title: item.title,
             platform: metrics.platform,
             status: 'synced',
-            views: metrics.views,
+            views: merged.views,
           })
         } else {
           failedCount++
@@ -442,21 +486,33 @@ export async function syncAllActiveVideos(isCron: boolean = false): Promise<Sync
               if (metrics.success) {
                 anySuccess = true
                 lastPlatform = metrics.platform
-                const views = typeof metrics.views === 'number' ? metrics.views : p.views
-                const likes = typeof metrics.likes === 'number' ? metrics.likes : p.likes
-                const comments = typeof metrics.comments === 'number' ? metrics.comments : p.comments
-                const shares = typeof metrics.shares === 'number' ? metrics.shares : p.shares
-                const saves = typeof metrics.saves === 'number' ? metrics.saves : p.saves
+                const { values: merged } = mergeScrapedMetrics(
+                  {
+                    views: p.views || 0,
+                    likes: p.likes || 0,
+                    comments: p.comments || 0,
+                    shares: p.shares || 0,
+                    saves: p.saves || 0,
+                  },
+                  metrics
+                )
 
-                totalViews += views
-                totalLikes += likes
-                totalComments += comments
-                totalShares += shares
-                totalSaves += saves
+                totalViews += merged.views
+                totalLikes += merged.likes
+                totalComments += merged.comments
+                totalShares += merged.shares
+                totalSaves += merged.saves
 
                 await prisma.endorsementPost.update({
                   where: { id: p.id },
-                  data: { views, likes, comments, shares, saves, status: 'POSTED' },
+                  data: {
+                    views: merged.views,
+                    likes: merged.likes,
+                    comments: merged.comments,
+                    shares: merged.shares,
+                    saves: merged.saves,
+                    status: 'POSTED',
+                  },
                 })
               } else {
                 totalViews += p.views || 0
@@ -514,14 +570,24 @@ export async function syncAllActiveVideos(isCron: boolean = false): Promise<Sync
         } else if (item.postUrl) {
           const metrics = await scrapeVideoMetrics(item.postUrl)
           if (metrics.success) {
+            const { values: merged } = mergeScrapedMetrics(
+              {
+                views: item.finalViews || 0,
+                likes: item.likes || 0,
+                comments: item.comments || 0,
+                shares: item.shares || 0,
+                saves: item.saves || 0,
+              },
+              metrics
+            )
             await prisma.endorsement.update({
               where: { id: item.id },
               data: {
-                finalViews: typeof metrics.views === 'number' ? metrics.views : item.finalViews,
-                likes: typeof metrics.likes === 'number' ? metrics.likes : item.likes,
-                comments: typeof metrics.comments === 'number' ? metrics.comments : item.comments,
-                shares: typeof metrics.shares === 'number' ? metrics.shares : item.shares,
-                saves: typeof metrics.saves === 'number' ? metrics.saves : item.saves,
+                finalViews: merged.views,
+                likes: merged.likes,
+                comments: merged.comments,
+                shares: merged.shares,
+                saves: merged.saves,
                 postStatus: 'ON',
               },
             })
@@ -538,7 +604,7 @@ export async function syncAllActiveVideos(isCron: boolean = false): Promise<Sync
               title: `${item.kol.name} (${item.outlet.name})`,
               platform: metrics.platform,
               status: 'synced',
-              views: metrics.views,
+              views: merged.views,
             })
           } else {
             failedCount++

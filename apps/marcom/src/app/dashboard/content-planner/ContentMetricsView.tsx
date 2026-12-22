@@ -57,6 +57,7 @@ import {
   syncAllActiveVideos,
 } from '@/app/actions/sync'
 import { formatLastUpdate, formatFullDateTime } from '@/lib/format-date'
+import { mergeScrapedMetrics, normalizePostUrl } from '@/lib/scraper'
 
 export interface SerializedInternalContent {
   id: string
@@ -541,12 +542,12 @@ export default function ContentMetricsView({
   const [createShares, setCreateShares] = useState(0)
   const [createSaves, setCreateSaves] = useState(0)
   const [isFetchingCreate, setIsFetchingCreate] = useState(false)
-  const [fetchCreateNotice, setFetchCreateNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
+  const [fetchCreateNotice, setFetchCreateNotice] = useState<{ type: 'success' | 'warning' | 'error'; message: string } | null>(null)
 
   // Metric modal auto-fetch state
   const [metricUrl, setMetricUrl] = useState('')
   const [isFetchingMetric, setIsFetchingMetric] = useState(false)
-  const [fetchMetricNotice, setFetchMetricNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
+  const [fetchMetricNotice, setFetchMetricNotice] = useState<{ type: 'success' | 'warning' | 'error'; message: string } | null>(null)
 
   // Handlers for toggling ads status
   const handleToggleAds = async (id: string, currentIsAds: boolean) => {
@@ -1068,8 +1069,10 @@ export default function ContentMetricsView({
           setCreateTitle(res.data.title)
         }
         setFetchCreateNotice({
-          type: 'success',
-          message: `✅ Berhasil! Ditemukan ${(res.data.views || 0).toLocaleString('id-ID')} views, ${(res.data.likes || 0).toLocaleString('id-ID')} likes!`,
+          type: res.data.warning ? 'warning' : 'success',
+          message:
+            res.data.warning ||
+            `✅ Berhasil! Ditemukan ${(res.data.views || 0).toLocaleString('id-ID')} views, ${(res.data.likes || 0).toLocaleString('id-ID')} likes!`,
         })
       } else {
         setFetchCreateNotice({
@@ -1102,15 +1105,43 @@ export default function ContentMetricsView({
     try {
       const res = await autoFetchVideoMetrics(metricUrl)
       if (res.success && res.data) {
-        if (res.data.views !== undefined && res.data.views > 0) setMetricViews(res.data.views)
-        if (res.data.likes !== undefined && res.data.likes > 0) setMetricLikes(res.data.likes)
-        if (res.data.comments !== undefined && res.data.comments > 0) setMetricComments(res.data.comments)
-        if (res.data.shares !== undefined && res.data.shares > 0) setMetricShares(res.data.shares)
-        if (res.data.saves !== undefined && res.data.saves > 0) setMetricSaves(res.data.saves)
-        setFetchMetricNotice({
-          type: 'success',
-          message: `✅ Metrik ditarik: ${(res.data.views || 0).toLocaleString('id-ID')} views, ${(res.data.likes || 0).toLocaleString('id-ID')} likes!`,
-        })
+        const isSameVideo = Boolean(
+          metricTarget?.postUrl && normalizePostUrl(metricUrl) === normalizePostUrl(metricTarget.postUrl)
+        )
+        const { values: merged, keptHigherFields } = mergeScrapedMetrics(
+          {
+            views: metricViews,
+            likes: metricLikes,
+            comments: metricComments,
+            shares: metricShares,
+            saves: metricSaves,
+          },
+          res.data,
+          isSameVideo
+        )
+
+        setMetricViews(merged.views)
+        setMetricLikes(merged.likes)
+        setMetricComments(merged.comments)
+        setMetricShares(merged.shares)
+        setMetricSaves(merged.saves)
+
+        if (res.data.warning) {
+          setFetchMetricNotice({
+            type: 'warning',
+            message: res.data.warning,
+          })
+        } else if (keptHigherFields.length > 0) {
+          setFetchMetricNotice({
+            type: 'warning',
+            message: `⚠️ Cache API publik mengembalikan ${(res.data.views || 0).toLocaleString('id-ID')} views & ${(res.data.likes || 0).toLocaleString('id-ID')} likes (lebih kecil dari data tersimpan). Angka yang lebih tinggi tetap dipertahankan.`,
+          })
+        } else {
+          setFetchMetricNotice({
+            type: 'success',
+            message: `✅ Metrik ditarik: ${(merged.views || 0).toLocaleString('id-ID')} views, ${(merged.likes || 0).toLocaleString('id-ID')} likes!`,
+          })
+        }
       } else {
         setFetchMetricNotice({
           type: 'error',
@@ -2908,7 +2939,9 @@ export default function ContentMetricsView({
                     className={`text-xs p-2 rounded-lg ${
                       fetchMetricNotice.type === 'success'
                         ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                        : 'bg-red-50 text-red-800 border border-red-200'
+                        : fetchMetricNotice.type === 'warning'
+                          ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                          : 'bg-red-50 text-red-800 border border-red-200'
                     }`}
                   >
                     {fetchMetricNotice.message}
@@ -2919,9 +2952,21 @@ export default function ContentMetricsView({
               {/* Reach & Views */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-[#1A1715] mb-1">
-                    Jangkauan (Reach)
-                  </label>
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <label className="block text-xs font-bold text-[#1A1715]">
+                      Jangkauan (Reach)
+                    </label>
+                    {metricViews > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setMetricReach(Math.round(metricViews * 0.9))}
+                        className="text-[10px] font-semibold text-[#D9480F] hover:underline cursor-pointer"
+                        title="Estimasi Reach sebesar 90% dari Total Views (jika belum cek TikTok Studio)"
+                      >
+                        Est. 90% Views
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="number"
                     name="reach"
@@ -2929,6 +2974,9 @@ export default function ContentMetricsView({
                     onChange={(e) => setMetricReach(parseInt(e.target.value, 10) || 0)}
                     className="w-full px-3 py-2 text-xs rounded-xl border border-[#EFE8DE] bg-[#FAF8F5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D9480F]/20 focus:border-[#D9480F]"
                   />
+                  <p className="text-[10px] text-stone-400 mt-1">
+                    Tidak ditarik otomatis; cek TikTok Studio untuk angka pasti.
+                  </p>
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-[#1A1715] mb-1">
@@ -3187,7 +3235,9 @@ export default function ContentMetricsView({
                     className={`text-xs p-2 rounded-lg mt-1 ${
                       fetchCreateNotice.type === 'success'
                         ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                        : 'bg-red-50 text-red-800 border border-red-200'
+                        : fetchCreateNotice.type === 'warning'
+                          ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                          : 'bg-red-50 text-red-800 border border-red-200'
                     }`}
                   >
                     {fetchCreateNotice.message}

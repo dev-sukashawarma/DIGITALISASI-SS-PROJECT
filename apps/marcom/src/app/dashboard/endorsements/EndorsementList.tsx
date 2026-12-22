@@ -54,6 +54,7 @@ import {
   syncSingleEndorsementVideo,
   syncAllActiveVideos,
 } from '@/app/actions/sync'
+import { mergeScrapedMetrics, normalizePostUrl } from '@/lib/scraper'
 import EndorsementFinanceView from './EndorsementFinanceView'
 import ImportExcelModal from '@/components/dashboard/ImportExcelModal'
 import { createClient } from '@/lib/supabase/client'
@@ -1648,17 +1649,31 @@ export default function EndorsementList({
     try {
       const res = await autoFetchVideoMetrics(endorsementUrl)
       if (res.success && res.data) {
-        const v = res.data.views !== undefined && res.data.views > 0 ? res.data.views : 0
-        const l = res.data.likes !== undefined && res.data.likes > 0 ? res.data.likes : 0
-        const c = res.data.comments !== undefined && res.data.comments > 0 ? res.data.comments : 0
-        const sh = res.data.shares !== undefined && res.data.shares > 0 ? res.data.shares : 0
-        const sa = res.data.saves !== undefined && res.data.saves > 0 ? res.data.saves : 0
+        const originalPostUrl =
+          activeMetricTabPostId && activeMetricTabPostId !== 'legacy'
+            ? videoMetricsTarget?.posts?.find((p) => p.id === activeMetricTabPostId)?.postUrl
+            : videoMetricsTarget?.postUrl
+        const isSameVideo = Boolean(
+          originalPostUrl && normalizePostUrl(endorsementUrl) === normalizePostUrl(originalPostUrl)
+        )
 
-        if (v > 0) setMetricViews(v)
-        if (l > 0) setMetricLikes(l)
-        if (c > 0) setMetricComments(c)
-        if (sh > 0) setMetricShares(sh)
-        if (sa > 0) setMetricSaves(sa)
+        const { values: merged, keptHigherFields } = mergeScrapedMetrics(
+          {
+            views: metricViews,
+            likes: metricLikes,
+            comments: metricComments,
+            shares: metricShares,
+            saves: metricSaves,
+          },
+          res.data,
+          isSameVideo
+        )
+
+        setMetricViews(merged.views)
+        setMetricLikes(merged.likes)
+        setMetricComments(merged.comments)
+        setMetricShares(merged.shares)
+        setMetricSaves(merged.saves)
 
         if (activeMetricTabPostId) {
           setTargetPostMetrics((prev) =>
@@ -1666,20 +1681,32 @@ export default function EndorsementList({
               if (p.id !== activeMetricTabPostId) return p
               return {
                 ...p,
-                views: v > 0 ? v : p.views,
-                likes: l > 0 ? l : p.likes,
-                comments: c > 0 ? c : p.comments,
-                shares: sh > 0 ? sh : p.shares,
-                saves: sa > 0 ? sa : p.saves,
+                views: merged.views,
+                likes: merged.likes,
+                comments: merged.comments,
+                shares: merged.shares,
+                saves: merged.saves,
               }
             })
           )
         }
 
-        setFetchEndorsementNotice({
-          type: (res.data as any).warning ? 'warning' : 'success',
-          message: (res.data as any).warning || `✅ Metrik ditarik: ${(res.data.views || 0).toLocaleString('id-ID')} views, ${(res.data.likes || 0).toLocaleString('id-ID')} likes!`,
-        })
+        if (res.data.warning) {
+          setFetchEndorsementNotice({
+            type: 'warning',
+            message: res.data.warning,
+          })
+        } else if (keptHigherFields.length > 0) {
+          setFetchEndorsementNotice({
+            type: 'warning',
+            message: `Cache API publik mengembalikan ${(res.data.views || 0).toLocaleString('id-ID')} views & ${(res.data.likes || 0).toLocaleString('id-ID')} likes (lebih kecil dari data tersimpan). Angka yang lebih tinggi tetap dipertahankan.`,
+          })
+        } else {
+          setFetchEndorsementNotice({
+            type: 'success',
+            message: `✅ Metrik ditarik: ${(merged.views || 0).toLocaleString('id-ID')} views, ${(merged.likes || 0).toLocaleString('id-ID')} likes!`,
+          })
+        }
       } else {
         setFetchEndorsementNotice({
           type: 'error',

@@ -64,10 +64,29 @@ export function clearPosReportTodayMemo() {
 const ORDER_SELECT = 'id, order_number, status, payment_method, total_amount, discount_amount, promo_subsidy, created_at, outlet_id, channel, sales_source, customer_name, cashier_name, external_order_id, is_endorse, order_type, notes, customer_receipt_print_count, kitchen_receipt_print_count, customer_receipt_skipped, kitchen_receipt_skipped, order_items(id, menu_item_id, menu_item_name, quantity, unit_price, subtotal, is_promo_reward, promo_id, promo_name, promo_buy_quantity, promo_get_quantity, original_unit_price, package_choices)'
 const ECOMMERCE_SELECT = 'id, order_id, channel_id, total_amount, order_date, raw_data, ecommerce_sale_items(id, menu_id, quantity, price, subtotal, menu_items:menu_id(id, name, hpp_override, channel_hpp, is_package, package_items:menu_packages!package_id(quantity, component:menu_items!menu_item_id(id, hpp_override, channel_hpp))))'
 
-async function fetchAllPages(buildQuery: () => any, label: string) {
+// Timeout statement (Postgres 57014) di halaman Rangkuman hampir selalu karena
+// DB sedang penuh (banyak hari dimuat bersamaan / dashboard lain berat), bukan
+// karena satu hari lambat — rata-rata ±0,7 dtk vs batas 8 dtk role authenticated.
+// Coba ulang halaman itu saja, dengan jeda, sebelum menyerah.
+const TIMEOUT_RETRY_DELAYS_MS = [700, 2000]
+
+export function isStatementTimeout(error: any): boolean {
+  if (!error) return false
+  return error.code === '57014' || /statement timeout/i.test(String(error.message || ''))
+}
+
+const tunggu = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+// Sengaja TIDAK disentuh oleh DAY_CACHE_FINGERPRINT (hanya fetchRangeRaw yang
+// di-fingerprint): mengubah fungsi ini tidak mengosongkan cache hari.
+export async function fetchAllPages(buildQuery: () => any, label: string, retryDelaysMs = TIMEOUT_RETRY_DELAYS_MS) {
   const all: any[] = []
   for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await buildQuery().range(offset, offset + PAGE_SIZE - 1)
+    let { data, error } = await buildQuery().range(offset, offset + PAGE_SIZE - 1)
+    for (let attempt = 0; error && isStatementTimeout(error) && attempt < retryDelaysMs.length; attempt++) {
+      await tunggu(retryDelaysMs[attempt] + Math.floor(Math.random() * 300))
+      ;({ data, error } = await buildQuery().range(offset, offset + PAGE_SIZE - 1))
+    }
     if (error) throw new Error(`${label}: ${error.message}`)
     const page = data ?? []
     all.push(...page)
@@ -147,7 +166,10 @@ export function encodeRange(raw: { pos: any[]; ecommerce: any[] }) {
   return { pos: encodeDay(raw.pos), ecommerce: encodeDay(raw.ecommerce), fetchedAt: new Date().toISOString() }
 }
 
-const PAST_FETCH_CONCURRENCY = Math.max(DAY_FETCH_CONCURRENCY, 12)
+// Tiap hari = 2 query paralel (orders + ecommerce), jadi 6 hari = 12 query
+// serentak. Dulu 12 hari (24 query) → hari sibuk antre lalu tembus statement
+// timeout 8 dtk di DB compute kecil (log Postgres 21 Des 2026).
+const PAST_FETCH_CONCURRENCY = DAY_FETCH_CONCURRENCY
 
 /**
  * Semua order (POS + SS Online) di rentang tanggal WIB [from, to], diambil

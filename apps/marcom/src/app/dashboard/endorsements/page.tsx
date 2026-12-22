@@ -131,6 +131,7 @@ export default async function EndorsementsPage() {
       paymentReceiptUrl: item.paymentReceiptUrl || null,
       bankAccountCustom: item.bankAccountCustom || null,
       createdAt: item.createdAt.toISOString(),
+      lastSyncedAt: item.lastSyncedAt ? item.lastSyncedAt.toISOString() : null,
       posts: (item.posts || []).map((p: any) => ({
         id: p.id.toString(),
         endorsementId: p.endorsementId.toString(),

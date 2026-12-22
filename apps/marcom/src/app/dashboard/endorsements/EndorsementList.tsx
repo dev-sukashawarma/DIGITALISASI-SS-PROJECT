@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition, useMemo, useEffect } from 'react'
+import { useState, useTransition, useMemo, useEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { bisaDipakaiMarcom, statusOutletMarcom, type MarcomOutletStatus } from '@/lib/outletAktif'
 import {
@@ -52,8 +52,10 @@ import {
 import {
   autoFetchVideoMetrics,
   syncSingleEndorsementVideo,
-  syncAllActiveVideos,
+  getSyncQueue,
+  syncVideoBatchChunk,
 } from '@/app/actions/sync'
+import SyncProgressBanner, { SyncProgressState } from '@/components/dashboard/SyncProgressBanner'
 import { mergeScrapedMetrics, normalizePostUrl } from '@/lib/scraper'
 import EndorsementFinanceView from './EndorsementFinanceView'
 import ImportExcelModal from '@/components/dashboard/ImportExcelModal'
@@ -136,6 +138,7 @@ export interface SerializedEndorsement {
   paymentReceiptUrl?: string | null
   bankAccountCustom?: string | null
   createdAt: string
+  lastSyncedAt?: string | null
   posts?: SerializedEndorsementPost[]
   kol: {
     id: string
@@ -992,6 +995,8 @@ export default function EndorsementList({
   const [isSyncingAll, setIsSyncingAll] = useState(false)
   const [syncingId, setSyncingId] = useState<string | null>(null)
   const [syncBanner, setSyncBanner] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
+  const [syncProgress, setSyncProgress] = useState<SyncProgressState | null>(null)
+  const syncCancelRef = useRef(false)
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(initialLastSyncedAt || null)
   const [, setTick] = useState(0)
 
@@ -1552,18 +1557,83 @@ export default function EndorsementList({
     setIsSyncingAll(true)
     setSyncBanner(null)
     setErrorMessage('')
-    startTransition(async () => {
-      try {
-        const res = await syncAllActiveVideos()
-        if (res.success) {
-          const nowIso = res.lastSyncedAt || new Date().toISOString()
-          setLastSyncTime(nowIso)
+    syncCancelRef.current = false
+    setSyncProgress({
+      isRunning: true,
+      total: 0,
+      processed: 0,
+      updated: 0,
+      failed: 0,
+      currentTitle: 'Menyiapkan daftar endorsement...',
+      failedItems: [],
+    })
+
+    try {
+      const queueRes = await getSyncQueue('ENDORSEMENT')
+      if (!queueRes.success) {
+        setSyncProgress(null)
+        setSyncBanner({
+          type: 'error',
+          message: queueRes.error || 'Gagal menyiapkan daftar endorsement.',
+        })
+        return
+      }
+
+      const items = queueRes.items
+      if (items.length === 0) {
+        setSyncProgress(null)
+        setSyncBanner({
+          type: 'success',
+          message: 'Tidak ada video endorsement dengan Link URL untuk disinkronkan.',
+        })
+        return
+      }
+
+      const CHUNK_SIZE = 4
+      let processed = 0
+      let updated = 0
+      let failed = 0
+      const failedItems: SyncProgressState['failedItems'] = []
+      let latestSyncIso: string | undefined
+
+      setSyncProgress({
+        isRunning: true,
+        total: items.length,
+        processed: 0,
+        updated: 0,
+        failed: 0,
+        currentTitle: items[0]?.title,
+        failedItems: [],
+      })
+
+      for (let i = 0; i < items.length; i += CHUNK_SIZE) {
+        if (syncCancelRef.current) break
+
+        const chunk = items.slice(i, i + CHUNK_SIZE)
+        setSyncProgress({
+          isRunning: true,
+          total: items.length,
+          processed,
+          updated,
+          failed,
+          currentTitle: chunk[0]?.title,
+          failedItems: [...failedItems],
+        })
+
+        const res = await syncVideoBatchChunk(chunk.map((c) => ({ type: c.type, id: c.id })))
+        processed += chunk.length
+        updated += res.updatedCount
+        failed += res.failedCount
+
+        const chunkIso = res.lastSyncedAt || new Date().toISOString()
+        const syncedIds = res.details.filter((d) => d.status === 'synced').map((d) => d.id)
+        if (syncedIds.length > 0) {
+          latestSyncIso = chunkIso
+          setLastSyncTime(chunkIso)
           setRowSyncTimes((prev) => {
             const next = { ...prev }
-            initialEndorsements.forEach((e) => {
-              if (e.postUrl || (e.posts && e.posts.length > 0)) {
-                next[e.id] = nowIso
-              }
+            syncedIds.forEach((id) => {
+              next[id] = chunkIso
             })
             try {
               localStorage.setItem('marcom_endorsement_row_sync_map', JSON.stringify(next))
@@ -1571,28 +1641,54 @@ export default function EndorsementList({
             return next
           })
           try {
-            localStorage.setItem('marcom_last_video_sync', nowIso)
+            localStorage.setItem('marcom_last_video_sync', chunkIso)
           } catch {}
-          router.refresh()
-          setSyncBanner({
-            type: 'success',
-            message: res.message || `${res.updatedCount} video endorsement berhasil disinkronkan.`,
-          })
-        } else {
-          setSyncBanner({
-            type: 'error',
-            message: res.message || 'Gagal menyinkronkan video endorsement.',
-          })
         }
-      } catch (err: any) {
-        setSyncBanner({
-          type: 'error',
-          message: err?.message || 'Terjadi kesalahan sistem saat sync.',
+
+        for (const d of res.details) {
+          if (d.status === 'failed') {
+            failedItems.push({ id: d.id, title: d.title, error: d.error })
+          }
+        }
+
+        setSyncProgress({
+          isRunning: true,
+          total: items.length,
+          processed,
+          updated,
+          failed,
+          currentTitle: items[i + CHUNK_SIZE]?.title,
+          failedItems: [...failedItems],
         })
-      } finally {
-        setIsSyncingAll(false)
+
+        if (processed % 12 === 0 || processed >= items.length) {
+          router.refresh()
+        }
       }
-    })
+
+      const cancelled = syncCancelRef.current
+      setSyncProgress({
+        isRunning: false,
+        isCancelled: cancelled,
+        total: items.length,
+        processed,
+        updated,
+        failed,
+        failedItems,
+      })
+
+      if (latestSyncIso) {
+        router.refresh()
+      }
+    } catch (err: any) {
+      setSyncProgress(null)
+      setSyncBanner({
+        type: 'error',
+        message: err?.message || 'Terjadi kesalahan sistem saat sync.',
+      })
+    } finally {
+      setIsSyncingAll(false)
+    }
   }
 
   const handleSyncSingleEndorsement = async (id: string) => {
@@ -1804,6 +1900,17 @@ export default function EndorsementList({
           </button>
         </div>
       </div>
+
+      {/* Live Progress Bar Banner */}
+      {syncProgress && (
+        <SyncProgressBanner
+          progress={syncProgress}
+          onCancel={() => {
+            syncCancelRef.current = true
+          }}
+          onDismiss={() => setSyncProgress(null)}
+        />
+      )}
 
       {/* Sync Status Banner */}
       {syncBanner && (
@@ -3287,22 +3394,16 @@ export default function EndorsementList({
                             <div
                               className="inline-flex items-center gap-1 text-[10px] text-stone-400 font-medium select-none"
                               title={formatFullDateTime(
-                                rowSyncTimes[item.id] ||
-                                  (item.finalViews || item.totalEngagement > 0
-                                    ? lastSyncTime
-                                    : null)
+                                rowSyncTimes[item.id] || item.lastSyncedAt || null
                               )}
                             >
                               <Clock className="w-2.5 h-2.5 text-stone-400 shrink-0" />
                               <span>
                                 Last sync:{' '}
                                 <strong className="font-semibold text-stone-600">
-                                  {formatLastUpdate(
-                                    rowSyncTimes[item.id] ||
-                                      (item.finalViews || item.totalEngagement > 0
-                                        ? lastSyncTime
-                                        : null)
-                                  )}
+                                  {rowSyncTimes[item.id] || item.lastSyncedAt
+                                    ? formatLastUpdate(rowSyncTimes[item.id] || item.lastSyncedAt || null)
+                                    : 'Belum pernah'}
                                 </strong>
                               </span>
                             </div>

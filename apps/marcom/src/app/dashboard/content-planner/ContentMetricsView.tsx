@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useTransition, useMemo, useEffect } from 'react'
+import { useState, useTransition, useMemo, useEffect, useRef } from 'react'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
   Clapperboard,
@@ -54,8 +55,10 @@ import {
 import {
   autoFetchVideoMetrics,
   syncSingleContentVideo,
-  syncAllActiveVideos,
+  getSyncQueue,
+  syncVideoBatchChunk,
 } from '@/app/actions/sync'
+import SyncProgressBanner, { SyncProgressState } from '@/components/dashboard/SyncProgressBanner'
 import { formatLastUpdate, formatFullDateTime } from '@/lib/format-date'
 import { mergeScrapedMetrics, normalizePostUrl } from '@/lib/scraper'
 
@@ -90,6 +93,7 @@ export interface SerializedInternalContent {
   followersBaseline: number | null
   groupId?: string | null
   createdAt: string
+  lastSyncedAt?: string | null
 }
 
 interface ContentMetricsViewProps {
@@ -420,6 +424,7 @@ export default function ContentMetricsView({
   initialContentTypes,
   initialLastSyncedAt,
 }: ContentMetricsViewProps) {
+  const router = useRouter()
   const contentTypesList = useMemo(() => {
     return initialContentTypes && initialContentTypes.length > 0 ? initialContentTypes : CONTENT_TYPES
   }, [initialContentTypes])
@@ -496,6 +501,8 @@ export default function ContentMetricsView({
   const [isSyncingAll, setIsSyncingAll] = useState(false)
   const [syncingId, setSyncingId] = useState<string | null>(null)
   const [syncBanner, setSyncBanner] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
+  const [syncProgress, setSyncProgress] = useState<SyncProgressState | null>(null)
+  const syncCancelRef = useRef(false)
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(initialLastSyncedAt || null)
   const [, setTick] = useState(0)
 
@@ -987,25 +994,120 @@ export default function ContentMetricsView({
   const handleSyncAll = async () => {
     setIsSyncingAll(true)
     setSyncBanner(null)
+    syncCancelRef.current = false
+    setSyncProgress({
+      isRunning: true,
+      total: 0,
+      processed: 0,
+      updated: 0,
+      failed: 0,
+      currentTitle: 'Menyiapkan daftar video...',
+      failedItems: [],
+    })
+
     try {
-      const res = await syncAllActiveVideos()
-      if (res.success) {
-        const nowIso = res.lastSyncedAt || new Date().toISOString()
-        setLastSyncTime(nowIso)
-        try {
-          localStorage.setItem('marcom_last_video_sync', nowIso)
-        } catch {}
-        setSyncBanner({
-          type: 'success',
-          message: res.message || `Berhasil menyinkronkan ${res.updatedCount} video!`,
-        })
-      } else {
+      const queueRes = await getSyncQueue('CONTENT')
+      if (!queueRes.success) {
+        setSyncProgress(null)
         setSyncBanner({
           type: 'error',
-          message: res.message || 'Gagal menyinkronkan video secara otomatis.',
+          message: queueRes.error || 'Gagal menyiapkan daftar video untuk sync.',
         })
+        return
+      }
+
+      const items = queueRes.items
+      if (items.length === 0) {
+        setSyncProgress(null)
+        setSyncBanner({
+          type: 'success',
+          message: 'Tidak ada video konten dengan Link URL untuk disinkronkan.',
+        })
+        return
+      }
+
+      const CHUNK_SIZE = 5
+      let processed = 0
+      let updated = 0
+      let failed = 0
+      const failedItems: SyncProgressState['failedItems'] = []
+      let latestSyncIso: string | undefined
+
+      setSyncProgress({
+        isRunning: true,
+        total: items.length,
+        processed: 0,
+        updated: 0,
+        failed: 0,
+        currentTitle: items[0]?.title,
+        failedItems: [],
+      })
+
+      for (let i = 0; i < items.length; i += CHUNK_SIZE) {
+        if (syncCancelRef.current) break
+
+        const chunk = items.slice(i, i + CHUNK_SIZE)
+        setSyncProgress({
+          isRunning: true,
+          total: items.length,
+          processed,
+          updated,
+          failed,
+          currentTitle: chunk[0]?.title,
+          failedItems: [...failedItems],
+        })
+
+        const res = await syncVideoBatchChunk(chunk.map((c) => ({ type: c.type, id: c.id })))
+        processed += chunk.length
+        updated += res.updatedCount
+        failed += res.failedCount
+
+        if (res.lastSyncedAt) {
+          latestSyncIso = res.lastSyncedAt
+          setLastSyncTime(res.lastSyncedAt)
+          try {
+            localStorage.setItem('marcom_last_video_sync', res.lastSyncedAt)
+          } catch {}
+        }
+
+        for (const d of res.details) {
+          if (d.status === 'failed') {
+            failedItems.push({ id: d.id, title: d.title, error: d.error })
+          }
+        }
+
+        setSyncProgress({
+          isRunning: true,
+          total: items.length,
+          processed,
+          updated,
+          failed,
+          currentTitle: items[i + CHUNK_SIZE]?.title,
+          failedItems: [...failedItems],
+        })
+
+        // Refresh server props periodically so new numbers show up live in the table
+        if (processed % 15 === 0 || processed >= items.length) {
+          router.refresh()
+        }
+      }
+
+      const cancelled = syncCancelRef.current
+      setSyncProgress({
+        isRunning: false,
+        isCancelled: cancelled,
+        total: items.length,
+        processed,
+        updated,
+        failed,
+        failedItems,
+      })
+
+      if (latestSyncIso) {
+        router.refresh()
       }
     } catch (err: any) {
+      setSyncProgress(null)
       setSyncBanner({
         type: 'error',
         message: err?.message || 'Terjadi kesalahan sistem saat proses sync.',
@@ -1030,6 +1132,7 @@ export default function ContentMetricsView({
           type: 'success',
           message: `Metrik video berhasil diupdate otomatis (${(res.metrics?.views || 0).toLocaleString('id-ID')} views)!`,
         })
+        router.refresh()
       } else {
         setSyncBanner({
           type: 'error',
@@ -1361,6 +1464,17 @@ export default function ContentMetricsView({
           </button>
         </div>
       </div>
+
+      {/* Live Progress Bar Banner */}
+      {syncProgress && (
+        <SyncProgressBanner
+          progress={syncProgress}
+          onCancel={() => {
+            syncCancelRef.current = true
+          }}
+          onDismiss={() => setSyncProgress(null)}
+        />
+      )}
 
       {/* Sync Status Banner */}
       {syncBanner && (
@@ -2891,10 +3005,10 @@ export default function ContentMetricsView({
                   </span>
                   <span
                     className="inline-flex items-center gap-1 text-[10px] font-medium text-stone-500 bg-stone-100 px-1.5 py-0.5 rounded border border-stone-200/60 select-none"
-                    title={formatFullDateTime(lastSyncTime)}
+                    title={formatFullDateTime(metricTarget.lastSyncedAt || null)}
                   >
                     <Clock className="w-2.5 h-2.5 text-stone-400 shrink-0" />
-                    <span>Last update: {formatLastUpdate(lastSyncTime)}</span>
+                    <span>Last sync: {metricTarget.lastSyncedAt ? formatLastUpdate(metricTarget.lastSyncedAt) : 'Belum pernah'}</span>
                   </span>
                 </div>
                 <h2 className="text-lg font-extrabold text-[#1A1715] truncate max-w-sm mt-0.5">

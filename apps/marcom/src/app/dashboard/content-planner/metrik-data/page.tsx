@@ -67,6 +67,7 @@ export default async function ContentMetricsPage() {
     followersBaseline: item.followersBaseline || null,
     groupId: item.groupId || null,
     createdAt: item.createdAt.toISOString(),
+    lastSyncedAt: item.lastSyncedAt ? item.lastSyncedAt.toISOString() : null,
   }))
 
   const serializedOutlets = outlets

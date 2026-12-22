@@ -1,10 +1,12 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
   mergeScrapedMetrics,
   normalizePostUrl,
   extractTikTokVideoId,
   parseTikTokMobileHtml,
   combineTikTokMetrics,
+  isValidSocialUrl,
+  scrapeVideoMetrics,
 } from './scraper'
 
 describe('normalizePostUrl', () => {
@@ -212,5 +214,78 @@ describe('combineTikTokMetrics', () => {
       shares: 1164,
       saves: 2794,
     })
+  })
+})
+
+describe('isValidSocialUrl', () => {
+  it('rejects empty strings and non-URL literals like "tiktoknya"', () => {
+    expect(isValidSocialUrl('')).toBe(false)
+    expect(isValidSocialUrl('tiktoknya')).toBe(false)
+    expect(isValidSocialUrl('https://vt.tiktok.com/ZSGPcBrK8/')).toBe(true)
+    expect(isValidSocialUrl('https://www.threads.com/share/abc')).toBe(true)
+  })
+})
+
+describe('scrapeVideoMetrics I/O paths', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('marks non-URL literals as unavailable immediately without calling fetch', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const res = await scrapeVideoMetrics('tiktoknya')
+    expect(res.success).toBe(false)
+    expect(res.unavailable).toBe(true)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('aborts TikWM immediately when TikTok Mobile SSR reports unavailable statusCode', async () => {
+    const deadPayload = JSON.stringify({
+      __DEFAULT_SCOPE__: {
+        'webapp.reflow.video.detail': { statusCode: 10222 },
+      },
+    })
+    let tikwmAborted = false
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const target = String(input)
+      if (target.includes('m.tiktok.com/v/')) {
+        return new Response(
+          `<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__">${deadPayload}</script>`,
+          { status: 200 }
+        )
+      }
+      if (target.includes('tikwm.com')) {
+        return await new Promise<Response>((_, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            tikwmAborted = true
+            reject(new DOMException('Aborted', 'AbortError'))
+          })
+        })
+      }
+      return new Response('', { status: 404 })
+    })
+
+    const res = await scrapeVideoMetrics('https://www.tiktok.com/@x/video/7714152402370284806')
+    expect(res.success).toBe(false)
+    expect(res.unavailable).toBe(true)
+    expect(tikwmAborted).toBe(true)
+  })
+
+  it('routes threads.com URLs to the Threads scraper instead of returning UNKNOWN', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const target = String(input)
+      if (target.includes('oembed')) return new Response('{}', { status: 404 })
+      return new Response(
+        '<meta property="og:title" content="Suka Shawarma"><meta property="og:description" content="120 likes, 15 replies">',
+        { status: 200 }
+      )
+    })
+
+    const res = await scrapeVideoMetrics('https://www.threads.com/share/abc123')
+    expect(res.platform).toBe('THREADS')
+    expect(res.success).toBe(true)
+    expect(res.likes).toBe(120)
+    expect(res.comments).toBe(15)
   })
 })

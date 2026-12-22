@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
 import * as XLSX from 'xlsx'
 import { syncAllHistoricalMarcomToOpex } from '@/lib/sync-finance-opex'
+import { isValidSocialUrl } from '@/lib/scraper'
 
 export interface ImportResult {
   success: boolean
@@ -401,8 +402,8 @@ export async function importExcelSpreadsheet(formData: FormData): Promise<Import
           if (postTt && postTt.toLowerCase() !== 'none') {
             const urls = postTt.split(/\s+/)
             for (const u of urls) {
-              if (u.includes('http') || u.includes('tiktok')) {
-                const cleanUrl = u.replace('Link Tiktok: ', '').trim()
+              const cleanUrl = u.replace('Link Tiktok: ', '').trim()
+              if (isValidSocialUrl(cleanUrl)) {
                 const exists = await prisma.endorsementPost.findFirst({
                   where: { endorsementId: endorsement.id, postUrl: cleanUrl },
                 })
@@ -425,8 +426,8 @@ export async function importExcelSpreadsheet(formData: FormData): Promise<Import
           if (postIg && postIg.toLowerCase() !== 'none' && !postIg.toLowerCase().includes('done')) {
             const urls = postIg.split(/\s+/)
             for (const u of urls) {
-              if (u.includes('http') || u.includes('instagram')) {
-                const cleanUrl = u.trim()
+              const cleanUrl = u.trim()
+              if (isValidSocialUrl(cleanUrl)) {
                 const exists = await prisma.endorsementPost.findFirst({
                   where: { endorsementId: endorsement.id, postUrl: cleanUrl },
                 })
@@ -524,12 +525,12 @@ export async function importExcelSpreadsheet(formData: FormData): Promise<Import
           })
           endorsementsImported++
 
-          if (postTt && postTt.toLowerCase() !== 'none') {
+          if (postTt && isValidSocialUrl(postTt)) {
             await prisma.endorsementPost.create({
               data: {
                 endorsementId: endorsement.id,
                 platform: 'TIKTOK',
-                postUrl: postTt,
+                postUrl: postTt.trim(),
                 status: 'POSTED',
                 postedAt: schedDate,
               },
@@ -537,12 +538,12 @@ export async function importExcelSpreadsheet(formData: FormData): Promise<Import
             postsCreated++
           }
 
-          if (postIg && postIg.toLowerCase() !== 'none') {
+          if (postIg && isValidSocialUrl(postIg)) {
             await prisma.endorsementPost.create({
               data: {
                 endorsementId: endorsement.id,
                 platform: 'IG_REEL',
-                postUrl: postIg,
+                postUrl: postIg.trim(),
                 status: 'POSTED',
                 postedAt: schedDate,
               },

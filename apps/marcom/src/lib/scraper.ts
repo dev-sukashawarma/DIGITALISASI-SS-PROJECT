@@ -85,6 +85,7 @@ export interface ScrapedMetrics {
   error?: string
   warning?: string
   isEstimatedViews?: boolean
+  unavailable?: boolean
 }
 
 /**
@@ -157,6 +158,37 @@ export function normalizePostUrl(rawUrl: string): string {
   }
 }
 
+function sleepWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
+  if (!signal) return new Promise((resolve) => setTimeout(resolve, ms))
+  if (signal.aborted) return Promise.resolve()
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    const onAbort = () => {
+      clearTimeout(timer)
+      resolve()
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+/**
+ * Checks whether a string looks like a plausible HTTP(S) URL with a dot in hostname.
+ */
+export function isValidSocialUrl(rawUrl?: string | null): boolean {
+  const trimmed = rawUrl?.trim() || ''
+  if (!trimmed) return false
+  try {
+    const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+    const parsed = new URL(candidate)
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.hostname.includes('.')
+  } catch {
+    return false
+  }
+}
+
 /**
  * Scrapes publicly accessible engagement metrics (views, likes, comments, shares, saves)
  * from TikTok, Instagram Reels, YouTube Shorts/Videos, Facebook, and Threads.
@@ -164,7 +196,15 @@ export function normalizePostUrl(rawUrl: string): string {
 export async function scrapeVideoMetrics(rawUrl: string): Promise<ScrapedMetrics> {
   const cleanUrl = normalizePostUrl(rawUrl)
   if (!cleanUrl) {
-    return { success: false, platform: 'UNKNOWN', error: 'URL video tidak boleh kosong' }
+    return { success: false, platform: 'UNKNOWN', unavailable: true, error: 'URL video tidak boleh kosong' }
+  }
+  if (!isValidSocialUrl(cleanUrl)) {
+    return {
+      success: false,
+      platform: 'UNKNOWN',
+      unavailable: true,
+      error: `URL tidak valid: "${rawUrl.trim().slice(0, 60)}"`,
+    }
   }
 
   const lowerUrl = cleanUrl.toLowerCase()
@@ -174,7 +214,7 @@ export async function scrapeVideoMetrics(rawUrl: string): Promise<ScrapedMetrics
     return await scrapeTikTok(cleanUrl)
   }
 
-  if (lowerUrl.includes('instagram.com')) {
+  if (lowerUrl.includes('instagram.com') || lowerUrl.includes('instagr.am')) {
     return await scrapeInstagram(cleanUrl)
   }
 
@@ -191,13 +231,14 @@ export async function scrapeVideoMetrics(rawUrl: string): Promise<ScrapedMetrics
     return await scrapeFacebook(cleanUrl)
   }
 
-  if (lowerUrl.includes('threads.net')) {
+  if (lowerUrl.includes('threads.net') || lowerUrl.includes('threads.com')) {
     return await scrapeThreads(cleanUrl)
   }
 
   return {
     success: false,
     platform: 'UNKNOWN',
+    unavailable: true,
     error: 'Platform URL tidak dikenali. Harap masukkan link TikTok, Instagram, YouTube, Facebook, atau Threads.',
   }
 }
@@ -338,7 +379,11 @@ async function scrapeTikTokMobileSSR(videoId: string): Promise<{
 /**
  * Query TikWM API for exact unrounded TikTok stats with rate-limit retry.
  */
-async function scrapeTikTokViaTikWM(url: string, targetUrl: string): Promise<ScrapedMetrics | null> {
+async function scrapeTikTokViaTikWM(
+  url: string,
+  targetUrl: string,
+  abortSignal?: AbortSignal
+): Promise<ScrapedMetrics | null> {
   const tikwmEndpoints = [
     `https://www.tikwm.com/api/?url=${encodeURIComponent(targetUrl)}`,
     `https://tikwm.com/api/?url=${encodeURIComponent(targetUrl)}`,
@@ -350,20 +395,28 @@ async function scrapeTikTokViaTikWM(url: string, targetUrl: string): Promise<Scr
   }
 
   for (let epIdx = 0; epIdx < tikwmEndpoints.length; epIdx++) {
+    if (abortSignal?.aborted) return null
     const endpoint = tikwmEndpoints[epIdx]
     if (epIdx > 0) {
-      await new Promise((resolve) => setTimeout(resolve, 1100))
+      await sleepWithSignal(1100, abortSignal)
+      if (abortSignal?.aborted) return null
     }
     let attempts = 0
     while (attempts < 3) {
+      if (abortSignal?.aborted) return null
       attempts++
       try {
+        const timeoutSignal = AbortSignal.timeout(6000)
+        const signal = abortSignal
+          ? AbortSignal.any([timeoutSignal, abortSignal])
+          : timeoutSignal
+
         const res = await fetch(endpoint, {
           headers: {
             'User-Agent': 'Mozilla/5.0 (compatible; MARCOM/1.0)',
             Accept: 'application/json',
           },
-          signal: AbortSignal.timeout(10000),
+          signal,
         })
 
         if (!res.ok) {
@@ -389,12 +442,16 @@ async function scrapeTikTokViaTikWM(url: string, targetUrl: string): Promise<Scr
 
         // Rate limit hit: wait 1.5s and retry before falling back to backup scrapers
         if (data.code === -1 && typeof data.msg === 'string' && data.msg.includes('Free Api Limit')) {
-          await new Promise((resolve) => setTimeout(resolve, 1500))
+          await sleepWithSignal(1500, abortSignal)
           continue
         }
 
         break
-      } catch {
+      } catch (err: any) {
+        // Stop trying alternate TikWM hostnames if the backend already timed out or was aborted
+        if (abortSignal?.aborted || err?.name === 'TimeoutError' || err?.name === 'AbortError') {
+          return null
+        }
         break
       }
     }
@@ -406,8 +463,9 @@ async function scrapeTikTokViaTikWM(url: string, targetUrl: string): Promise<Scr
 /**
  * Scraper implementation for TikTok videos.
  * Queries TikWM (exact unrounded counts) and TikTok Mobile SSR (direct from TikTok,
- * no rate limit) in parallel so stale TikWM caches are caught and rate limits fall back
- * cleanly to real TikTok metrics instead of rough likes*15 estimates.
+ * no rate limit) in parallel so stale TikWM caches are caught, rate limits fall back
+ * cleanly to real TikTok metrics instead of rough likes*15 estimates, and unavailable
+ * videos abort TikWM immediately instead of hanging ~21s on timeouts.
  */
 async function scrapeTikTok(url: string): Promise<ScrapedMetrics> {
   try {
@@ -433,10 +491,26 @@ async function scrapeTikTok(url: string): Promise<ScrapedMetrics> {
     const videoId = extractTikTokVideoId(targetUrl)
 
     // Tier 1 (parallel): TikWM (exact counts) + TikTok Mobile SSR (direct from TikTok)
-    const [tikwmResult, mobileResult] = await Promise.all([
-      scrapeTikTokViaTikWM(url, targetUrl),
-      videoId ? scrapeTikTokMobileSSR(videoId) : Promise.resolve({} as { unavailable?: boolean; metrics?: ScrapedMetrics }),
-    ])
+    const tikwmAbort = new AbortController()
+    const tikwmPromise = scrapeTikTokViaTikWM(url, targetUrl, tikwmAbort.signal).catch(() => null)
+    const mobilePromise = videoId
+      ? scrapeTikTokMobileSSR(videoId)
+      : Promise.resolve({} as { unavailable?: boolean; metrics?: ScrapedMetrics })
+
+    const mobileResult = await mobilePromise
+
+    // Fast-fail: if TikTok itself reports the video is deleted/private, abort TikWM immediately
+    if (mobileResult.unavailable) {
+      tikwmAbort.abort()
+      return {
+        success: false,
+        platform: 'TIKTOK',
+        unavailable: true,
+        error: 'Video TikTok tidak tersedia (video disetel privat, di-archive, atau telah dihapus oleh pemilik akun di TikTok).',
+      }
+    }
+
+    const tikwmResult = await tikwmPromise
 
     if (tikwmResult && mobileResult.metrics) {
       return combineTikTokMetrics(tikwmResult, mobileResult.metrics)
@@ -448,14 +522,6 @@ async function scrapeTikTok(url: string): Promise<ScrapedMetrics> {
 
     if (mobileResult.metrics) {
       return mobileResult.metrics
-    }
-
-    if (mobileResult.unavailable) {
-      return {
-        success: false,
-        platform: 'TIKTOK',
-        error: 'Video TikTok tidak tersedia (video disetel privat, di-archive, atau telah dihapus oleh pemilik akun di TikTok).',
-      }
     }
 
     // Tier 2: Check SSSTik backup scraper (recovers likes, comments, shares and detects unavailable videos)
@@ -528,6 +594,7 @@ async function scrapeSsstikBackup(targetUrl: string): Promise<ScrapedMetrics | n
       return {
         success: false,
         platform: 'TIKTOK',
+        unavailable: true,
         error: 'Video TikTok tidak tersedia (video disetel privat, di-archive, atau telah dihapus oleh pemilik akun di TikTok).',
       }
     }
@@ -611,6 +678,7 @@ async function fallbackTikTokOEmbed(url: string): Promise<ScrapedMetrics> {
   return {
     success: false,
     platform: 'TIKTOK',
+    unavailable: true,
     error: 'Video TikTok tidak ditemukan atau tidak tersedia (video privat, telah dihapus oleh pemilik akun, atau tautan kadaluarsa).',
   }
 }
@@ -650,6 +718,7 @@ async function scrapeYouTube(url: string): Promise<ScrapedMetrics> {
           'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
           'Accept-Language': 'id,en-US;q=0.9,en;q=0.8',
         },
+        signal: AbortSignal.timeout(8000),
       })
 
       if (pageRes.ok) {
@@ -725,6 +794,7 @@ async function scrapeInstagram(url: string): Promise<ScrapedMetrics> {
           'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)',
         },
+        signal: AbortSignal.timeout(6000),
       })
       if (oembedRes.ok) {
         const text = await oembedRes.text()
@@ -744,6 +814,7 @@ async function scrapeInstagram(url: string): Promise<ScrapedMetrics> {
         Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
       },
+      signal: AbortSignal.timeout(8000),
     })
 
     if (pageRes.ok) {
@@ -854,7 +925,11 @@ async function scrapeFacebook(url: string): Promise<ScrapedMetrics> {
     // Follow redirects for fb.watch or share links
     if (url.includes('fb.watch') || url.includes('/share/')) {
       try {
-        const headRes = await fetch(url, { method: 'HEAD', redirect: 'follow' })
+        const headRes = await fetch(url, {
+          method: 'HEAD',
+          redirect: 'follow',
+          signal: AbortSignal.timeout(6000),
+        })
         if (headRes.url) targetUrl = headRes.url
       } catch {
         // Fallback to original url
@@ -867,6 +942,7 @@ async function scrapeFacebook(url: string): Promise<ScrapedMetrics> {
         Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
       },
+      signal: AbortSignal.timeout(8000),
     })
 
     let title: string | undefined = undefined
@@ -962,15 +1038,33 @@ async function scrapeFacebook(url: string): Promise<ScrapedMetrics> {
  */
 async function scrapeThreads(url: string): Promise<ScrapedMetrics> {
   try {
+    let targetUrl = url
+    if (url.includes('/share/')) {
+      try {
+        const redirectRes = await fetch(url, {
+          method: 'GET',
+          redirect: 'follow',
+          headers: {
+            'User-Agent': 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+          },
+          signal: AbortSignal.timeout(6000),
+        })
+        if (redirectRes.url) targetUrl = redirectRes.url
+      } catch {
+        // Fallback to original url
+      }
+    }
+
     let title: string | undefined = undefined
 
     // 1. Official Threads oEmbed API
     try {
-      const oembedUrl = `https://www.threads.net/oembed?url=${encodeURIComponent(url)}`
+      const oembedUrl = `https://www.threads.net/oembed?url=${encodeURIComponent(targetUrl)}`
       const oembedRes = await fetch(oembedUrl, {
         headers: {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
         },
+        signal: AbortSignal.timeout(6000),
       })
       if (oembedRes.ok) {
         const data = await oembedRes.json()
@@ -981,12 +1075,13 @@ async function scrapeThreads(url: string): Promise<ScrapedMetrics> {
     }
 
     // 2. Fetch with social crawler headers
-    const pageRes = await fetch(url, {
+    const pageRes = await fetch(targetUrl, {
       headers: {
         'User-Agent': 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
         Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
       },
+      signal: AbortSignal.timeout(8000),
     })
 
     let likes = 0

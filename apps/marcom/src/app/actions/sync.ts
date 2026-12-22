@@ -168,6 +168,13 @@ async function syncInternalContentRecord(
   )
 
   const now = new Date()
+  const nextReach =
+    typeof metrics.reach === 'number' && metrics.reach > 0
+      ? Math.max(content.reach || 0, metrics.reach)
+      : merged.views > 0 && content.reach === 0
+        ? Math.round(merged.views * 0.9)
+        : content.reach
+
   await prisma.internalContent.update({
     where: { id: content.id },
     data: {
@@ -176,7 +183,7 @@ async function syncInternalContentRecord(
       comments: merged.comments,
       shares: merged.shares,
       saves: merged.saves,
-      reach: merged.views > 0 && content.reach === 0 ? Math.round(merged.views * 0.9) : content.reach,
+      reach: nextReach,
       lastSyncedAt: now,
     },
   })

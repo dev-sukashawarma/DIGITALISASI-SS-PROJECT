@@ -1,3 +1,5 @@
+import { fetchInstagramMediaInsights } from './instagram-graph'
+
 export interface MetricValues {
   views: number
   likes: number
@@ -77,6 +79,7 @@ export interface ScrapedMetrics {
   success: boolean
   platform: 'TIKTOK' | 'IG_REELS' | 'YOUTUBE_SHORTS' | 'FACEBOOK' | 'THREADS' | 'UNKNOWN'
   title?: string
+  reach?: number
   views?: number
   likes?: number
   comments?: number
@@ -86,6 +89,7 @@ export interface ScrapedMetrics {
   warning?: string
   isEstimatedViews?: boolean
   unavailable?: boolean
+  source?: string
 }
 
 /**
@@ -782,6 +786,12 @@ async function scrapeInstagram(url: string): Promise<ScrapedMetrics> {
       }
     } catch {
       // ignore
+    }
+
+    // 0. Tier 0: Official Meta Instagram Graph API (exact views, reach, shares, saves for owned accounts)
+    const graphResult = await fetchInstagramMediaInsights(cleanUrl)
+    if (graphResult) {
+      return graphResult
     }
 
     let title: string | undefined = undefined

@@ -1228,6 +1228,9 @@ export default function ContentMetricsView({
         setMetricComments(merged.comments)
         setMetricShares(merged.shares)
         setMetricSaves(merged.saves)
+        if (typeof res.data.reach === 'number' && res.data.reach > 0) {
+          setMetricReach(isSameVideo ? Math.max(metricReach, res.data.reach) : res.data.reach)
+        }
 
         if (res.data.warning) {
           setFetchMetricNotice({

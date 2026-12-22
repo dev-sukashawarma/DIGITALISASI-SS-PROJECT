@@ -4,6 +4,7 @@ import {
   clearInstagramMediaCache,
   fetchInstagramMediaInsights,
   isInstagramGraphConfigured,
+  diagnoseInstagramGraph,
 } from './instagram-graph'
 
 describe('instagram-graph', () => {
@@ -147,5 +148,59 @@ describe('instagram-graph', () => {
     expect(res?.reach).toBe(1500)
     expect(res?.saves).toBe(11)
     expect(res?.shares).toBe(4)
+  })
+
+  it('supports IG... Unified Login tokens via graph.instagram.com', async () => {
+    process.env.META_GRAPH_ACCESS_TOKEN = 'IGAA_test_unified_token'
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.startsWith('https://graph.instagram.com/v21.0/me?')) {
+        return new Response(JSON.stringify({ id: 'ig-me-1', username: 'sukashawarmaofficial' }), { status: 200 })
+      }
+      if (url.startsWith('https://graph.instagram.com/v21.0/me/media')) {
+        return new Response(
+          JSON.stringify({
+            data: [{ id: 'm-ig-1', shortcode: 'DeQ72H1BcuZ', like_count: 481, comments_count: 60 }],
+          }),
+          { status: 200 }
+        )
+      }
+      if (url.startsWith('https://graph.instagram.com/v21.0/m-ig-1/insights')) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              { name: 'views', values: [{ value: 9100 }] },
+              { name: 'reach', values: [{ value: 7400 }] },
+              { name: 'saved', values: [{ value: 85 }] },
+              { name: 'shares', values: [{ value: 33 }] },
+            ],
+          }),
+          { status: 200 }
+        )
+      }
+      return new Response('{}', { status: 404 })
+    })
+
+    const diag = await diagnoseInstagramGraph('https://www.instagram.com/reel/DeQ72H1BcuZ/')
+    expect(diag.tokenType).toBe('IG')
+    expect(diag.apiHost).toBe('graph.instagram.com')
+    expect(diag.accounts).toEqual([{ id: 'ig-me-1', username: 'sukashawarmaofficial' }])
+    expect(diag.testResult?.views).toBe(9100)
+    expect(diag.testResult?.reach).toBe(7400)
+  })
+
+  it('reports clear diagnostic error when EAA token returns zero IG accounts', async () => {
+    process.env.META_GRAPH_ACCESS_TOKEN = 'EAA_test_empty_token'
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ data: [] }), { status: 200 })
+    )
+
+    const diag = await diagnoseInstagramGraph()
+    expect(diag.configured).toBe(true)
+    expect(diag.tokenType).toBe('EAA')
+    expect(diag.accounts).toEqual([])
+    expect(diag.lastError).toContain('/me/accounts')
   })
 })

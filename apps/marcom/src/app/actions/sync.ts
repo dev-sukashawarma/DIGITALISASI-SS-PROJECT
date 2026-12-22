@@ -629,12 +629,38 @@ export async function syncSingleEndorsementVideo(
   }
 }
 
+export type SyncQueueOptions = {
+  dateFrom?: string
+  dateTo?: string
+}
+
+function buildDateRangeFilter(options?: SyncQueueOptions): { gte?: Date; lte?: Date } | undefined {
+  const fromRaw = options?.dateFrom?.trim()
+  const toRaw = options?.dateTo?.trim()
+  const filter: { gte?: Date; lte?: Date } = {}
+
+  if (fromRaw && /^\d{4}-\d{2}-\d{2}$/.test(fromRaw)) {
+    const d = new Date(`${fromRaw}T00:00:00.000Z`)
+    if (!Number.isNaN(d.getTime())) filter.gte = d
+  }
+  if (toRaw && /^\d{4}-\d{2}-\d{2}$/.test(toRaw)) {
+    const d = new Date(`${toRaw}T23:59:59.999Z`)
+    if (!Number.isNaN(d.getTime())) filter.lte = d
+  }
+
+  return filter.gte || filter.lte ? filter : undefined
+}
+
 /**
  * Returns the full ordered queue of eligible video IDs so the client can sync ALL
  * items in short timeout-safe chunks with a live progress bar.
+ * Supports optional date range filtering (`dateFrom`/`dateTo` in YYYY-MM-DD).
  * Priority: never-synced (newest first), then oldest-synced first.
  */
-export async function getSyncQueue(scope: SyncScope = 'ALL'): Promise<SyncQueueResult> {
+export async function getSyncQueue(
+  scope: SyncScope = 'ALL',
+  options?: SyncQueueOptions
+): Promise<SyncQueueResult> {
   const user = await getCurrentUser()
   if (!user) {
     return { success: false, items: [], totalCount: 0, error: 'Unauthorized: Harap login terlebih dahulu' }
@@ -642,12 +668,14 @@ export async function getSyncQueue(scope: SyncScope = 'ALL'): Promise<SyncQueueR
 
   try {
     const items: SyncQueueItem[] = []
+    const dateFilter = buildDateRangeFilter(options)
 
     if (scope === 'CONTENT' || scope === 'ALL') {
       const contents = await prisma.internalContent.findMany({
         where: {
           postUrl: { not: null },
           NOT: { postUrl: '' },
+          ...(dateFilter ? { postDate: dateFilter } : {}),
         },
         orderBy: [
           { lastSyncedAt: { sort: 'asc', nulls: 'first' } },
@@ -673,6 +701,7 @@ export async function getSyncQueue(scope: SyncScope = 'ALL'): Promise<SyncQueueR
             { AND: [{ postUrl: { not: null } }, { NOT: { postUrl: '' } }] },
             { posts: { some: { NOT: { postUrl: '' } } } },
           ],
+          ...(dateFilter ? { scheduleDate: dateFilter } : {}),
         },
         orderBy: [
           { lastSyncedAt: { sort: 'asc', nulls: 'first' } },

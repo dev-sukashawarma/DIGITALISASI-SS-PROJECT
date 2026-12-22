@@ -1,4 +1,8 @@
-import { fetchInstagramMediaInsights } from './instagram-graph'
+import {
+  fetchInstagramMediaInsights,
+  getLastInstagramGraphError,
+  isInstagramGraphConfigured,
+} from './instagram-graph'
 
 export interface MetricValues {
   views: number
@@ -905,6 +909,7 @@ async function scrapeInstagram(url: string): Promise<ScrapedMetrics> {
       }
     }
 
+    const graphErr = isInstagramGraphConfigured() ? getLastInstagramGraphError() : null
     return {
       success: !!title,
       platform: 'IG_REELS',
@@ -914,7 +919,9 @@ async function scrapeInstagram(url: string): Promise<ScrapedMetrics> {
       comments: 0,
       shares: 0,
       saves: 0,
-      error: 'Instagram memerlukan verifikasi login untuk postingan ini atau postingan bersifat privat. Silakan input metrik secara manual.',
+      error: graphErr
+        ? `Instagram Graph API gagal (${graphErr}) dan fallback publik terkena login-wall.`
+        : 'Instagram memerlukan verifikasi login untuk postingan ini atau postingan bersifat privat. Silakan input metrik secara manual.',
     }
   } catch (err: any) {
     return {

@@ -135,6 +135,29 @@ describe('sync server actions', () => {
     expect(prismaMock.endorsement.findMany).not.toHaveBeenCalled()
   })
 
+  it('getSyncQueue applies dateFrom and dateTo filter to postDate', async () => {
+    prismaMock.internalContent.findMany.mockResolvedValueOnce([
+      { id: 10n, title: 'Video Des', platform: 'TIKTOK' },
+    ])
+
+    const res = await getSyncQueue('CONTENT', {
+      dateFrom: '2026-12-01',
+      dateTo: '2026-12-10',
+    })
+
+    expect(res.totalCount).toBe(1)
+    expect(prismaMock.internalContent.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          postDate: {
+            gte: new Date('2026-12-01T00:00:00.000Z'),
+            lte: new Date('2026-12-10T23:59:59.999Z'),
+          },
+        }),
+      })
+    )
+  })
+
   it('syncVideoBatchChunk returns synced and failed details cleanly', async () => {
     prismaMock.internalContent.findMany.mockResolvedValueOnce([
       {

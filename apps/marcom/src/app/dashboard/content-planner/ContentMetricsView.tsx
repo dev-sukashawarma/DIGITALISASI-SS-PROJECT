@@ -59,6 +59,11 @@ import {
   syncVideoBatchChunk,
 } from '@/app/actions/sync'
 import SyncProgressBanner, { SyncProgressState } from '@/components/dashboard/SyncProgressBanner'
+import SyncPeriodControl, {
+  SyncPeriodPreset,
+  resolveSyncDateRange,
+  getSyncPeriodLabel,
+} from '@/components/dashboard/SyncPeriodControl'
 import { formatLastUpdate, formatFullDateTime } from '@/lib/format-date'
 import { mergeScrapedMetrics, normalizePostUrl } from '@/lib/scraper'
 
@@ -502,6 +507,9 @@ export default function ContentMetricsView({
   const [syncingId, setSyncingId] = useState<string | null>(null)
   const [syncBanner, setSyncBanner] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
   const [syncProgress, setSyncProgress] = useState<SyncProgressState | null>(null)
+  const [syncPeriod, setSyncPeriod] = useState<SyncPeriodPreset>('30D')
+  const [syncCustomFrom, setSyncCustomFrom] = useState('')
+  const [syncCustomTo, setSyncCustomTo] = useState('')
   const syncCancelRef = useRef(false)
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(initialLastSyncedAt || null)
   const [, setTick] = useState(0)
@@ -1006,7 +1014,8 @@ export default function ContentMetricsView({
     })
 
     try {
-      const queueRes = await getSyncQueue('CONTENT')
+      const dateRange = resolveSyncDateRange(syncPeriod, syncCustomFrom, syncCustomTo)
+      const queueRes = await getSyncQueue('CONTENT', dateRange)
       if (!queueRes.success) {
         setSyncProgress(null)
         setSyncBanner({
@@ -1018,10 +1027,11 @@ export default function ContentMetricsView({
 
       const items = queueRes.items
       if (items.length === 0) {
+        const periodLabel = getSyncPeriodLabel(syncPeriod, syncCustomFrom, syncCustomTo)
         setSyncProgress(null)
         setSyncBanner({
           type: 'success',
-          message: 'Tidak ada video konten dengan Link URL untuk disinkronkan.',
+          message: `Tidak ada video konten dengan Link URL pada periode ${periodLabel}.`,
         })
         return
       }
@@ -1283,15 +1293,26 @@ export default function ContentMetricsView({
 
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
           <div className="flex flex-col items-start sm:items-end">
-            <button
-              onClick={handleSyncAll}
-              disabled={isSyncingAll}
-              className="inline-flex items-center justify-center space-x-2 px-3.5 py-2 bg-white hover:bg-[#FAF8F5] text-stone-700 border border-[#EFE8DE] rounded-xl text-xs sm:text-sm font-bold shadow-2xs hover:border-[#D9480F]/40 transition-all cursor-pointer disabled:opacity-50 w-full sm:w-auto"
-              title="Update metrik seluruh video TikTok, IG Reels, dan YouTube Shorts secara otomatis"
-            >
-              <RefreshCw className={`w-4 h-4 text-[#D9480F] ${isSyncingAll ? 'animate-spin' : ''}`} />
-              <span>{isSyncingAll ? 'Menyinkronkan...' : 'Sync Semua Video'}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-start sm:justify-end">
+              <SyncPeriodControl
+                preset={syncPeriod}
+                customFrom={syncCustomFrom}
+                customTo={syncCustomTo}
+                disabled={isSyncingAll}
+                onPresetChange={setSyncPeriod}
+                onCustomFromChange={setSyncCustomFrom}
+                onCustomToChange={setSyncCustomTo}
+              />
+              <button
+                onClick={handleSyncAll}
+                disabled={isSyncingAll}
+                className="inline-flex items-center justify-center space-x-2 px-3.5 py-2 bg-white hover:bg-[#FAF8F5] text-stone-700 border border-[#EFE8DE] rounded-xl text-xs sm:text-sm font-bold shadow-2xs hover:border-[#D9480F]/40 transition-all cursor-pointer disabled:opacity-50 w-full sm:w-auto"
+                title="Update metrik video TikTok, IG Reels, dan YouTube Shorts sesuai rentang waktu terpilih"
+              >
+                <RefreshCw className={`w-4 h-4 text-[#D9480F] ${isSyncingAll ? 'animate-spin' : ''}`} />
+                <span>{isSyncingAll ? 'Menyinkronkan...' : 'Sync Semua Video'}</span>
+              </button>
+            </div>
             <div
               className="flex items-center gap-1.5 mt-1 text-[11px] text-stone-500 font-medium select-none"
               title={formatFullDateTime(lastSyncTime)}

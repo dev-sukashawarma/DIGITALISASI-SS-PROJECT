@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { mergeScrapedMetrics, normalizePostUrl } from './scraper'
+import {
+  mergeScrapedMetrics,
+  normalizePostUrl,
+  extractTikTokVideoId,
+  parseTikTokMobileHtml,
+  combineTikTokMetrics,
+} from './scraper'
 
 describe('normalizePostUrl', () => {
   it('strips TikTok tracking query params while preserving username and video ID', () => {
@@ -75,5 +81,136 @@ describe('mergeScrapedMetrics', () => {
       saves: 20,
     })
     expect(result.keptHigherFields).toEqual([])
+  })
+})
+
+describe('extractTikTokVideoId', () => {
+  it('extracts video ID from standard and mobile URLs', () => {
+    expect(
+      extractTikTokVideoId('https://www.tiktok.com/@sukashawarmaofficial/video/7706436083625643285')
+    ).toBe('7706436083625643285')
+    expect(extractTikTokVideoId('https://m.tiktok.com/v/7717585969016229172.html')).toBe(
+      '7717585969016229172'
+    )
+    expect(extractTikTokVideoId('https://vt.tiktok.com/ZSGL6wQJ7')).toBeNull()
+  })
+})
+
+describe('parseTikTokMobileHtml', () => {
+  it('extracts metrics from webapp.reflow.video.detail SSR payload', () => {
+    const payload = {
+      __DEFAULT_SCOPE__: {
+        'webapp.reflow.video.detail': {
+          statusCode: 0,
+          itemInfo: {
+            itemStruct: {
+              desc: 'Kenapa ya ?',
+              stats: {
+                playCount: 747800,
+                diggCount: 18900,
+                commentCount: 321,
+                shareCount: 1164,
+                collectCount: 2794,
+              },
+            },
+          },
+        },
+      },
+    }
+    const html = `<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__">${JSON.stringify(payload)}</script>`
+    expect(parseTikTokMobileHtml(html)).toEqual({
+      statusCode: 0,
+      metrics: {
+        success: true,
+        platform: 'TIKTOK',
+        title: 'Kenapa ya ?',
+        views: 747800,
+        likes: 18900,
+        comments: 321,
+        shares: 1164,
+        saves: 2794,
+      },
+    })
+  })
+
+  it('returns statusCode when video is unavailable', () => {
+    const payload = {
+      __DEFAULT_SCOPE__: {
+        'webapp.reflow.video.detail': { statusCode: 10222 },
+      },
+    }
+    const html = `<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__">${JSON.stringify(payload)}</script>`
+    expect(parseTikTokMobileHtml(html)).toEqual({ statusCode: 10222 })
+  })
+})
+
+describe('combineTikTokMetrics', () => {
+  it('keeps exact TikWM counts when Mobile SSR only differs by rounding', () => {
+    const combined = combineTikTokMetrics(
+      {
+        success: true,
+        platform: 'TIKTOK',
+        title: 'SHAWARMA',
+        views: 747787,
+        likes: 18912,
+        comments: 322,
+        shares: 1164,
+        saves: 2794,
+      },
+      {
+        success: true,
+        platform: 'TIKTOK',
+        views: 747800,
+        likes: 18900,
+        comments: 321,
+        shares: 1164,
+        saves: 2794,
+      }
+    )
+
+    expect(combined).toEqual({
+      success: true,
+      platform: 'TIKTOK',
+      title: 'SHAWARMA',
+      views: 747787,
+      likes: 18912,
+      comments: 322,
+      shares: 1164,
+      saves: 2794,
+    })
+  })
+
+  it('prefers fresher Mobile SSR counts when TikWM cache is stale', () => {
+    const combined = combineTikTokMetrics(
+      {
+        success: true,
+        platform: 'TIKTOK',
+        views: 700000,
+        likes: 17000,
+        comments: 300,
+        shares: 1000,
+        saves: 2500,
+      },
+      {
+        success: true,
+        platform: 'TIKTOK',
+        views: 747800,
+        likes: 18900,
+        comments: 322,
+        shares: 1164,
+        saves: 2794,
+      }
+    )
+
+    expect(combined).toEqual({
+      success: true,
+      platform: 'TIKTOK',
+      title: undefined,
+      views: 747800,
+      likes: 18900,
+      comments: 322,
+      shares: 1164,
+      saves: 2794,
+    })
   })
 })

@@ -202,8 +202,212 @@ export async function scrapeVideoMetrics(rawUrl: string): Promise<ScrapedMetrics
   }
 }
 
+const TIKTOK_MOBILE_UA =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+
 /**
- * Scraper implementation for TikTok videos
+ * Extracts numeric TikTok video ID from a full TikTok URL.
+ */
+export function extractTikTokVideoId(url: string): string | null {
+  const match = url.match(/\/(?:video|v)\/(\d+)/)
+  return match ? match[1] : null
+}
+
+/**
+ * Parses stats and status from TikTok mobile reflow SSR HTML (m.tiktok.com/v/{id}.html).
+ * Note: TikTok mobile SSR rounds counts >= 10,000, so TikWM is preferred when both agree
+ * within rounding tolerance; mobile SSR serves as a direct, rate-limit-free fallback and
+ * stale-cache detector.
+ */
+export function parseTikTokMobileHtml(html: string): {
+  statusCode?: number
+  metrics?: ScrapedMetrics
+} {
+  const universalMatch = html.match(
+    /<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/
+  )
+  if (!universalMatch) return {}
+
+  try {
+    const jsonData = JSON.parse(universalMatch[1])
+    const detail = jsonData?.['__DEFAULT_SCOPE__']?.['webapp.reflow.video.detail']
+    const statusCode = typeof detail?.statusCode === 'number' ? detail.statusCode : undefined
+    const item = detail?.itemInfo?.itemStruct
+
+    if (!item || !item.stats) {
+      return { statusCode }
+    }
+
+    const stats = item.stats
+    const toInt = (v: unknown) => (typeof v === 'number' ? v : parseInt(String(v || '0'), 10) || 0)
+
+    return {
+      statusCode,
+      metrics: {
+        success: true,
+        platform: 'TIKTOK',
+        title: item.desc || undefined,
+        views: toInt(stats.playCount),
+        likes: toInt(stats.diggCount),
+        comments: toInt(stats.commentCount),
+        shares: toInt(stats.shareCount),
+        saves: toInt(stats.collectCount),
+      },
+    }
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * Combines TikWM (exact unrounded counts, can be cached) with TikTok Mobile SSR
+ * (direct from TikTok, rounds counts >= 10,000).
+ * Keeps TikWM's exact value unless Mobile SSR is meaningfully higher (indicating stale TikWM cache).
+ */
+export function combineTikTokMetrics(tikwm: ScrapedMetrics, mobile: ScrapedMetrics): ScrapedMetrics {
+  const pick = (key: keyof MetricValues): number => {
+    const tVal = typeof tikwm[key] === 'number' ? tikwm[key]! : 0
+    const mVal = typeof mobile[key] === 'number' ? mobile[key]! : 0
+
+    if (tVal <= 0) return mVal
+    if (mVal <= 0) return tVal
+
+    // Below 10,000, Mobile SSR returns exact integers -> always take fresher higher value
+    if (mVal < 10000 && tVal < 10000) {
+      return Math.max(tVal, mVal)
+    }
+
+    // At/above 10,000, Mobile SSR rounds counts. Only override TikWM if Mobile SSR is
+    // meaningfully higher than rounding tolerance (stale TikWM cache).
+    const tolerance = Math.max(100, Math.round(tVal * 0.01))
+    if (mVal - tVal > tolerance) {
+      return mVal
+    }
+    return tVal
+  }
+
+  return {
+    success: true,
+    platform: 'TIKTOK',
+    title: tikwm.title || mobile.title,
+    views: pick('views'),
+    likes: pick('likes'),
+    comments: pick('comments'),
+    shares: pick('shares'),
+    saves: pick('saves'),
+  }
+}
+
+/**
+ * Direct scraper via TikTok mobile reflow SSR (no third-party API, no Cloudflare).
+ */
+async function scrapeTikTokMobileSSR(videoId: string): Promise<{
+  unavailable?: boolean
+  metrics?: ScrapedMetrics
+}> {
+  try {
+    const res = await fetch(`https://m.tiktok.com/v/${videoId}.html`, {
+      headers: {
+        'User-Agent': TIKTOK_MOBILE_UA,
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
+      },
+      signal: AbortSignal.timeout(10000),
+    })
+
+    if (!res.ok) return {}
+
+    const html = await res.text()
+    const { statusCode, metrics } = parseTikTokMobileHtml(html)
+
+    if (metrics) {
+      return { metrics }
+    }
+
+    // Known TikTok status codes for deleted / private / region-locked / unavailable videos
+    if (statusCode === 10204 || statusCode === 10221 || statusCode === 10222 || statusCode === 10231) {
+      return { unavailable: true }
+    }
+
+    return {}
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * Query TikWM API for exact unrounded TikTok stats with rate-limit retry.
+ */
+async function scrapeTikTokViaTikWM(url: string, targetUrl: string): Promise<ScrapedMetrics | null> {
+  const tikwmEndpoints = [
+    `https://www.tikwm.com/api/?url=${encodeURIComponent(targetUrl)}`,
+    `https://tikwm.com/api/?url=${encodeURIComponent(targetUrl)}`,
+  ]
+
+  // If targetUrl differs from original url, also try original url as backup
+  if (targetUrl !== url) {
+    tikwmEndpoints.push(`https://www.tikwm.com/api/?url=${encodeURIComponent(url)}`)
+  }
+
+  for (let epIdx = 0; epIdx < tikwmEndpoints.length; epIdx++) {
+    const endpoint = tikwmEndpoints[epIdx]
+    if (epIdx > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 1100))
+    }
+    let attempts = 0
+    while (attempts < 3) {
+      attempts++
+      try {
+        const res = await fetch(endpoint, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (compatible; MARCOM/1.0)',
+            Accept: 'application/json',
+          },
+          signal: AbortSignal.timeout(10000),
+        })
+
+        if (!res.ok) {
+          break
+        }
+
+        const data = await res.json()
+
+        // Handle successful response
+        if (data.code === 0 && data.data) {
+          const item = data.data
+          return {
+            success: true,
+            platform: 'TIKTOK',
+            title: item.title || undefined,
+            views: typeof item.play_count === 'number' ? item.play_count : 0,
+            likes: typeof item.digg_count === 'number' ? item.digg_count : 0,
+            comments: typeof item.comment_count === 'number' ? item.comment_count : 0,
+            shares: typeof item.share_count === 'number' ? item.share_count : 0,
+            saves: typeof item.collect_count === 'number' ? item.collect_count : 0,
+          }
+        }
+
+        // Rate limit hit: wait 1.5s and retry before falling back to backup scrapers
+        if (data.code === -1 && typeof data.msg === 'string' && data.msg.includes('Free Api Limit')) {
+          await new Promise((resolve) => setTimeout(resolve, 1500))
+          continue
+        }
+
+        break
+      } catch {
+        break
+      }
+    }
+  }
+
+  return null
+}
+
+/**
+ * Scraper implementation for TikTok videos.
+ * Queries TikWM (exact unrounded counts) and TikTok Mobile SSR (direct from TikTok,
+ * no rate limit) in parallel so stale TikWM caches are caught and rate limits fall back
+ * cleanly to real TikTok metrics instead of rough likes*15 estimates.
  */
 async function scrapeTikTok(url: string): Promise<ScrapedMetrics> {
   try {
@@ -212,81 +416,45 @@ async function scrapeTikTok(url: string): Promise<ScrapedMetrics> {
     // Follow redirects for vt.tiktok.com / vm.tiktok.com short links
     if (url.includes('vt.tiktok.com') || url.includes('vm.tiktok.com')) {
       try {
-        const headRes = await fetch(url, {
-          method: 'HEAD',
+        const res = await fetch(url, {
+          method: 'GET',
           redirect: 'follow',
-          headers: {
-            'User-Agent':
-              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-          },
+          headers: { 'User-Agent': TIKTOK_MOBILE_UA },
+          signal: AbortSignal.timeout(8000),
         })
-        if (headRes.url && !headRes.url.includes('vt.tiktok.com') && !headRes.url.includes('vm.tiktok.com')) {
-          targetUrl = normalizePostUrl(headRes.url)
+        if (res.url && !res.url.includes('vt.tiktok.com') && !res.url.includes('vm.tiktok.com')) {
+          targetUrl = normalizePostUrl(res.url)
         }
       } catch {
         // Fallback to original url
       }
     }
 
-    // Tier 1: Query TikWM API (Supports full URLs, short URLs, and video IDs)
-    const tikwmEndpoints = [
-      `https://www.tikwm.com/api/?url=${encodeURIComponent(targetUrl)}`,
-      `https://tikwm.com/api/?url=${encodeURIComponent(targetUrl)}`,
-    ]
+    const videoId = extractTikTokVideoId(targetUrl)
 
-    // If targetUrl differs from original url, also try original url as backup
-    if (targetUrl !== url) {
-      tikwmEndpoints.push(`https://www.tikwm.com/api/?url=${encodeURIComponent(url)}`)
+    // Tier 1 (parallel): TikWM (exact counts) + TikTok Mobile SSR (direct from TikTok)
+    const [tikwmResult, mobileResult] = await Promise.all([
+      scrapeTikTokViaTikWM(url, targetUrl),
+      videoId ? scrapeTikTokMobileSSR(videoId) : Promise.resolve({} as { unavailable?: boolean; metrics?: ScrapedMetrics }),
+    ])
+
+    if (tikwmResult && mobileResult.metrics) {
+      return combineTikTokMetrics(tikwmResult, mobileResult.metrics)
     }
 
-    for (let epIdx = 0; epIdx < tikwmEndpoints.length; epIdx++) {
-      const endpoint = tikwmEndpoints[epIdx]
-      if (epIdx > 0) {
-        await new Promise((resolve) => setTimeout(resolve, 1100))
-      }
-      let attempts = 0
-      while (attempts < 3) {
-        attempts++
-        try {
-          const res = await fetch(endpoint, {
-            headers: {
-              'User-Agent': 'Mozilla/5.0 (compatible; MARCOM/1.0)',
-              Accept: 'application/json',
-            },
-            signal: AbortSignal.timeout(10000),
-          })
+    if (tikwmResult) {
+      return tikwmResult
+    }
 
-          if (!res.ok) {
-            break
-          }
+    if (mobileResult.metrics) {
+      return mobileResult.metrics
+    }
 
-          const data = await res.json()
-
-          // Handle successful response
-          if (data.code === 0 && data.data) {
-            const item = data.data
-            return {
-              success: true,
-              platform: 'TIKTOK',
-              title: item.title || undefined,
-              views: typeof item.play_count === 'number' ? item.play_count : 0,
-              likes: typeof item.digg_count === 'number' ? item.digg_count : 0,
-              comments: typeof item.comment_count === 'number' ? item.comment_count : 0,
-              shares: typeof item.share_count === 'number' ? item.share_count : 0,
-              saves: typeof item.collect_count === 'number' ? item.collect_count : 0,
-            }
-          }
-
-          // Rate limit hit: wait 1.5s and retry before falling back to backup scrapers
-          if (data.code === -1 && typeof data.msg === 'string' && data.msg.includes('Free Api Limit')) {
-            await new Promise((resolve) => setTimeout(resolve, 1500))
-            continue
-          }
-
-          break
-        } catch {
-          break
-        }
+    if (mobileResult.unavailable) {
+      return {
+        success: false,
+        platform: 'TIKTOK',
+        error: 'Video TikTok tidak tersedia (video disetel privat, di-archive, atau telah dihapus oleh pemilik akun di TikTok).',
       }
     }
 

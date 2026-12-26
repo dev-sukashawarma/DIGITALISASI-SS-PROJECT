@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import {
   GATE_COOKIE,
+  LOGIN_MAX_IDENTIFIER_FAILS,
+  LOGIN_RATE_LIMIT_WINDOW_MIN,
   LONG_LIVED_COOKIE_MAX_AGE_SEC,
   SESSION_COOKIE_MAX_AGE_SEC,
   checkAuthRateLimit,
@@ -123,7 +125,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         ok: false,
-        error: `Terlalu banyak percobaan gagal. Silakan tunggu sekitar ${waitMinutes} menit lalu coba kembali.`,
+        error: `Terlalu banyak percobaan gagal (maks. ${LOGIN_MAX_IDENTIFIER_FAILS}× dalam ${LOGIN_RATE_LIMIT_WINDOW_MIN} menit). Silakan tunggu sekitar ${waitMinutes} menit lalu coba kembali.`,
       },
       {
         status: 429,
@@ -148,9 +150,29 @@ export async function POST(request: NextRequest) {
 
   if (verifyRes.error || !verifyRes.data?.user || verifyRes.data.user.id !== authUser.id) {
     await recordAuthAttempt(clientIp, rateKey, false, serviceClient)
+    const afterStatus = await checkAuthRateLimit(clientIp, rateKey, serviceClient)
     await enforceMinimumAuthDelay(startedAt)
+    if (!afterStatus.allowed) {
+      const waitMinutes = Math.max(1, Math.ceil(afterStatus.retryAfterSec / 60))
+      return NextResponse.json(
+        {
+          ok: false,
+          error: `Terlalu banyak percobaan gagal (maks. ${LOGIN_MAX_IDENTIFIER_FAILS}× dalam ${LOGIN_RATE_LIMIT_WINDOW_MIN} menit). Silakan tunggu sekitar ${waitMinutes} menit lalu coba kembali.`,
+        },
+        {
+          status: 429,
+          headers: {
+            'Cache-Control': 'no-store',
+            'Retry-After': String(afterStatus.retryAfterSec),
+          },
+        }
+      )
+    }
     return NextResponse.json(
-      { ok: false, error: 'Kata sandi lama tidak sesuai.' },
+      {
+        ok: false,
+        error: `Kata sandi lama tidak sesuai. (Sisa percobaan: ${afterStatus.remainingAttempts}× sebelum terkunci ${LOGIN_RATE_LIMIT_WINDOW_MIN} menit.)`,
+      },
       { status: 401, headers: { 'Cache-Control': 'no-store' } }
     )
   }

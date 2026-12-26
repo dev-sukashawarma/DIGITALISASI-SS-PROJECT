@@ -1,8 +1,12 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
-const WINDOW_MS = 10 * 60 * 1000
-const MAX_IDENTIFIER_FAILS = 8
-const MAX_IP_FAILS = 20
+export const LOGIN_RATE_LIMIT_WINDOW_MIN = 15
+export const LOGIN_MAX_IDENTIFIER_FAILS = 5
+export const LOGIN_MAX_IP_FAILS = 10
+
+const WINDOW_MS = LOGIN_RATE_LIMIT_WINDOW_MIN * 60 * 1000
+const MAX_IDENTIFIER_FAILS = LOGIN_MAX_IDENTIFIER_FAILS
+const MAX_IP_FAILS = LOGIN_MAX_IP_FAILS
 const MAX_TRACKED_KEYS = 4096
 
 type Bucket = { fails: number[] }
@@ -100,6 +104,7 @@ export function isTrustedAuthOrigin(originHeader: string | null, requestOrigin: 
 export type RateLimitStatus = {
   allowed: boolean
   retryAfterSec: number
+  remainingAttempts: number
 }
 
 /**
@@ -119,15 +124,18 @@ export async function checkAuthRateLimit(
   const identFails = getActiveFails(identBuckets, normIdent, nowMs)
   if (identFails.length >= MAX_IDENTIFIER_FAILS) {
     const retrySec = Math.max(60, Math.ceil((identFails[0] + WINDOW_MS - nowMs) / 1000))
-    return { allowed: false, retryAfterSec: Math.min(600, retrySec) }
+    return { allowed: false, retryAfterSec: Math.min(900, retrySec), remainingAttempts: 0 }
   }
+
+  let remaining = Math.max(0, MAX_IDENTIFIER_FAILS - identFails.length)
 
   if (normIp !== 'unknown') {
     const ipFails = getActiveFails(ipBuckets, normIp, nowMs)
     if (ipFails.length >= MAX_IP_FAILS) {
       const retrySec = Math.max(60, Math.ceil((ipFails[0] + WINDOW_MS - nowMs) / 1000))
-      return { allowed: false, retryAfterSec: Math.min(600, retrySec) }
+      return { allowed: false, retryAfterSec: Math.min(900, retrySec), remainingAttempts: 0 }
     }
+    remaining = Math.min(remaining, Math.max(0, MAX_IP_FAILS - ipFails.length))
   }
 
   if (serviceClient) {
@@ -137,12 +145,23 @@ export async function checkAuthRateLimit(
         p_identifier: normIdent,
       })
       if (!error && data && typeof data === 'object') {
-        const res = data as { allowed?: boolean; retry_after_sec?: number }
+        const res = data as {
+          allowed?: boolean
+          retry_after_sec?: number
+          remaining_attempts?: number
+        }
         if (res.allowed === false) {
           return {
             allowed: false,
-            retryAfterSec: typeof res.retry_after_sec === 'number' && res.retry_after_sec > 0 ? res.retry_after_sec : 300,
+            retryAfterSec:
+              typeof res.retry_after_sec === 'number' && res.retry_after_sec > 0
+                ? res.retry_after_sec
+                : 900,
+            remainingAttempts: 0,
           }
+        }
+        if (typeof res.remaining_attempts === 'number' && res.remaining_attempts >= 0) {
+          remaining = Math.min(remaining, res.remaining_attempts)
         }
       }
     } catch {
@@ -150,7 +169,7 @@ export async function checkAuthRateLimit(
     }
   }
 
-  return { allowed: true, retryAfterSec: 0 }
+  return { allowed: true, retryAfterSec: 0, remainingAttempts: remaining }
 }
 
 /** Catat hasil percobaan login ke memori & tabel audit rate-limit DB. */

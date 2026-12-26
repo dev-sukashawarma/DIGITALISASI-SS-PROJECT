@@ -29,22 +29,25 @@ describe('login-guard security controls', () => {
     expect(isTrustedAuthOrigin('https://attacker.example', 'https://sso.sukashawarma.com')).toBe(false)
   })
 
-  it('locks identifier after 8 failed login attempts within 10 minutes and resets on success', async () => {
+  it('locks identifier after 5 failed login attempts within 15 minutes and resets on success', async () => {
     const now = 1_700_000_000_000
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 4; i++) {
       await recordAuthAttempt('198.51.100.10', 'admindev@gmail.com', false, null, now + i * 1000)
     }
-    const seventh = await checkAuthRateLimit('198.51.100.10', 'admindev@gmail.com', null, now + 8000)
-    expect(seventh.allowed).toBe(true)
+    const fourth = await checkAuthRateLimit('198.51.100.10', 'admindev@gmail.com', null, now + 5000)
+    expect(fourth.allowed).toBe(true)
+    expect(fourth.remainingAttempts).toBe(1)
 
-    await recordAuthAttempt('198.51.100.10', 'admindev@gmail.com', false, null, now + 9000)
-    const eighth = await checkAuthRateLimit('198.51.100.10', 'admindev@gmail.com', null, now + 10_000)
-    expect(eighth.allowed).toBe(false)
-    expect(eighth.retryAfterSec).toBeGreaterThanOrEqual(60)
+    await recordAuthAttempt('198.51.100.10', 'admindev@gmail.com', false, null, now + 6000)
+    const fifth = await checkAuthRateLimit('198.51.100.10', 'admindev@gmail.com', null, now + 7000)
+    expect(fifth.allowed).toBe(false)
+    expect(fifth.remainingAttempts).toBe(0)
+    expect(fifth.retryAfterSec).toBeGreaterThanOrEqual(60)
 
-    // Window expires after 10 minutes + 1s
-    const afterExpiry = await checkAuthRateLimit('198.51.100.10', 'admindev@gmail.com', null, now + 11 * 60_000)
+    // Window expires after 15 minutes + 1s
+    const afterExpiry = await checkAuthRateLimit('198.51.100.10', 'admindev@gmail.com', null, now + 16 * 60_000)
     expect(afterExpiry.allowed).toBe(true)
+    expect(afterExpiry.remainingAttempts).toBe(5)
   })
 
   it('resolves email and username login candidates deterministically', async () => {

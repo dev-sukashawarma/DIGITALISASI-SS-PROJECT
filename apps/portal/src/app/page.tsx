@@ -265,6 +265,11 @@ function LoginForm() {
                   </>
                 )}
               </Button>
+
+              <p className="text-[11px] text-center text-suka-gray-500 font-medium leading-relaxed">
+                Demi keamanan, akun terkunci sementara <strong>15 menit</strong> setelah{' '}
+                <strong>5× gagal masuk</strong>.
+              </p>
             </form>
 
             <div className="relative flex items-center py-2">

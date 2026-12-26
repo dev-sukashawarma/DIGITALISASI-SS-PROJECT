@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import {
+  LOGIN_MAX_IDENTIFIER_FAILS,
+  LOGIN_RATE_LIMIT_WINDOW_MIN,
   LONG_LIVED_COOKIE_MAX_AGE_SEC,
   SESSION_COOKIE_MAX_AGE_SEC,
   checkAuthRateLimit,
@@ -76,7 +78,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         ok: false,
-        error: `Terlalu banyak percobaan gagal. Demi keamanan akun, silakan tunggu sekitar ${waitMinutes} menit lalu coba kembali.`,
+        error: `Terlalu banyak percobaan gagal (maks. ${LOGIN_MAX_IDENTIFIER_FAILS}× dalam ${LOGIN_RATE_LIMIT_WINDOW_MIN} menit). Demi keamanan, silakan tunggu sekitar ${waitMinutes} menit lalu coba kembali.`,
       },
       {
         status: 429,
@@ -117,12 +119,32 @@ export async function POST(request: NextRequest) {
 
   if (!authUser) {
     await recordAuthAttempt(clientIp, cleanId, false, serviceClient)
+    const afterStatus = await checkAuthRateLimit(clientIp, cleanId, serviceClient)
     await enforceMinimumAuthDelay(startedAt)
+
+    if (!afterStatus.allowed) {
+      const waitMinutes = Math.max(1, Math.ceil(afterStatus.retryAfterSec / 60))
+      return NextResponse.json(
+        {
+          ok: false,
+          error: `Terlalu banyak percobaan gagal (maks. ${LOGIN_MAX_IDENTIFIER_FAILS}× dalam ${LOGIN_RATE_LIMIT_WINDOW_MIN} menit). Akun terkunci sementara, silakan tunggu sekitar ${waitMinutes} menit lalu coba kembali.`,
+        },
+        {
+          status: 429,
+          headers: {
+            'Cache-Control': 'no-store',
+            'Retry-After': String(afterStatus.retryAfterSec),
+          },
+        }
+      )
+    }
+
     const hint = !cleanId.includes('@')
       ? ' Jika Anda admin/owner/leader/regional manager, gunakan email lengkap.'
       : ''
+    const remainNote = ` (Sisa percobaan: ${afterStatus.remainingAttempts}× sebelum terkunci ${LOGIN_RATE_LIMIT_WINDOW_MIN} menit.)`
     return NextResponse.json(
-      { ok: false, error: `Email atau kata sandi salah.${hint}` },
+      { ok: false, error: `Email atau kata sandi salah.${hint}${remainNote}` },
       { status: 401, headers: { 'Cache-Control': 'no-store' } }
     )
   }

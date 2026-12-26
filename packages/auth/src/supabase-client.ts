@@ -1,4 +1,5 @@
 import { createBrowserClient } from '@supabase/ssr'
+import { SESSION_COOKIE_MAX_AGE_SEC } from './password-policy'
 import { decodeJwtExpSeconds, extractSessionTokensFromCookies } from './jwt'
 
 /** Domain cookie sesi; kosong di lokal (per-port), '.sukashawarma.com' di prod. */
@@ -95,7 +96,7 @@ export function createSupabaseBrowserClient() {
         path: '/',
         sameSite: 'lax',
         secure: process.env.NODE_ENV === 'production',
-        maxAge: 31536000,
+        maxAge: SESSION_COOKIE_MAX_AGE_SEC,
       },
     }
   )

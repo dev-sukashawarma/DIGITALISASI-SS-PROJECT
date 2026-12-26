@@ -75,7 +75,7 @@ export async function middleware(request: NextRequest) {
         path: '/',
         sameSite: 'lax',
         secure: process.env.NODE_ENV === 'production',
-        maxAge: 31536000,
+        maxAge: 43200, // 12 jam
       },
       cookies: {
         getAll() {
@@ -117,6 +117,39 @@ export async function middleware(request: NextRequest) {
   // Proteksi semua rute dashboard untuk pengguna yang belum login
   if (pathname.startsWith('/dashboard') && !authUser) {
     return getRedirect(portalUrl)
+  }
+
+  // Wajib ganti password (kecuali kiosk & system_bot) sebelum membuka dashboard marcom
+  if (authUser && pathname.startsWith('/dashboard')) {
+    const { data: staff } = await supabase
+      .from('outlet_staff')
+      .select('role, status, account_category, must_change_password')
+      .eq('id', authUser.id)
+      .maybeSingle()
+
+    if (!staff || staff.status !== 'active') {
+      return getRedirect(portalUrl)
+    }
+
+    const isExempt =
+      staff.role === 'kiosk' ||
+      staff.account_category === 'kiosk' ||
+      staff.account_category === 'system_bot'
+
+    if (!isExempt && staff.must_change_password === true) {
+      const changeUrl = new URL('/ganti-password', portalUrl)
+      if (request.method === 'GET') {
+        const proto =
+          request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() ||
+          request.nextUrl.protocol.replace(':', '')
+        const host =
+          request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() ||
+          request.headers.get('host') ||
+          request.nextUrl.host
+        changeUrl.searchParams.set('next', `${proto}://${host}${request.nextUrl.pathname}${request.nextUrl.search}`)
+      }
+      return getRedirect(changeUrl)
+    }
   }
 
   // Role separation guards untuk Melani & Putri Hambali

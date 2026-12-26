@@ -49,6 +49,8 @@ export type OutletStaffProfile = {
   training_start_date?: string | null
   status: StaffStatus
   account_category?: AccountCategory
+  must_change_password?: boolean
+  password_changed_at?: string | null
   username: string | null
   ref_photo_url: string | null
   outlets: { name: string } | null

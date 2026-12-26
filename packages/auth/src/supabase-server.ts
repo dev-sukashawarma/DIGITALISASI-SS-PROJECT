@@ -1,4 +1,5 @@
 import { createServerClient } from '@supabase/ssr'
+import { SESSION_COOKIE_MAX_AGE_SEC } from './password-policy'
 
 const cookieDomain = process.env.NEXT_PUBLIC_COOKIE_DOMAIN || undefined
 
@@ -8,10 +9,13 @@ type CookieToSet = { name: string; value: string; options?: Record<string, unkno
  * Buat server client untuk middleware / RSC.
  * `getAll`/`setAll` di-inject oleh pemanggil (next/headers cookies, atau request/response middleware).
  */
-export function createSupabaseServerClient(cookieAdapter: {
-  getAll: () => { name: string; value: string }[]
-  setAll: (cookies: CookieToSet[]) => void
-}) {
+export function createSupabaseServerClient(
+  cookieAdapter: {
+    getAll: () => { name: string; value: string }[]
+    setAll: (cookies: CookieToSet[]) => void
+  },
+  options?: { maxAge?: number }
+) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://khpkoreaaucvyqfhynfq.supabase.co'
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
 
@@ -24,7 +28,7 @@ export function createSupabaseServerClient(cookieAdapter: {
         path: '/',
         sameSite: 'lax',
         secure: process.env.NODE_ENV === 'production',
-        maxAge: 31536000,
+        maxAge: options?.maxAge ?? SESSION_COOKIE_MAX_AGE_SEC,
       },
       cookies: {
         getAll: cookieAdapter.getAll,

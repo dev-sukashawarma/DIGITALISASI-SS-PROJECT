@@ -9,6 +9,7 @@ const SECRET = 'middleware-test-secret-key-minimum-32-chars'
 let mockSetAllCookies: Array<{ name: string; value: string; options?: Record<string, unknown> }> = []
 let mockSessionToken: string | null = null
 let getSessionMock = vi.fn()
+let mockStaffOverride: Record<string, unknown> = {}
 
 vi.mock('./supabase-server', () => ({
   createSupabaseServerClient: vi.fn((adapter: { setAll: (c: any[]) => void }) => ({
@@ -41,6 +42,7 @@ vi.mock('./staff', () => ({
       username: 'finance1',
       allow_manual_button: false,
       outlets: null,
+      ...mockStaffOverride,
     },
     error: null,
   })),
@@ -72,6 +74,7 @@ describe('enforceAppAccess anti-bounce-to-login', () => {
     vi.stubEnv('NEXT_PUBLIC_PORTAL_URL', 'https://sso.sukashawarma.com')
     mockSetAllCookies = []
     mockSessionToken = null
+    mockStaffOverride = {}
     getSessionMock = vi.fn()
     resetRefreshSingleflightCacheForTests()
   })
@@ -178,5 +181,45 @@ describe('enforceAppAccess anti-bounce-to-login', () => {
     expect(setCookieHeader).toContain('sb-khpkoreaaucvyqfhynfq-auth-token=; Path=/; Max-Age=0')
     expect(setCookieHeader).toContain('sb-khpkoreaaucvyqfhynfq-auth-token.0=')
     expect(setCookieHeader).toContain('sb-khpkoreaaucvyqfhynfq-auth-token.1=')
+  })
+
+  it('mengarahkan akun dengan must_change_password=true ke /ganti-password?next=... pada sub-app', async () => {
+    const valid = await signTestJwt(1800)
+    const cookieVal = encodeCookieVal(valid, 'rt-pwd-change-1')
+    mockStaffOverride = {
+      account_category: 'employee',
+      must_change_password: true,
+    }
+    const req = new NextRequest('https://finance.sukashawarma.com/approval', {
+      headers: {
+        host: 'finance.sukashawarma.com',
+        'x-forwarded-proto': 'https',
+        cookie: `sb-khpkoreaaucvyqfhynfq-auth-token=${cookieVal}`,
+      },
+    })
+
+    const res = await enforceAppAccess(req, 'finance')
+    expect(res.status).toBe(307)
+    expect(res.headers.get('location')).toBe(
+      'https://sso.sukashawarma.com/ganti-password?next=https%3A%2F%2Ffinance.sukashawarma.com%2Fapproval'
+    )
+  })
+
+  it('mengecualikan akun system_bot dari redirect wajib ganti kata sandi', async () => {
+    const valid = await signTestJwt(1800)
+    const cookieVal = encodeCookieVal(valid, 'rt-bot-exempt-1')
+    mockStaffOverride = {
+      account_category: 'system_bot',
+      must_change_password: true,
+    }
+    const req = new NextRequest('https://finance.sukashawarma.com/approval', {
+      headers: {
+        host: 'finance.sukashawarma.com',
+        cookie: `sb-khpkoreaaucvyqfhynfq-auth-token=${cookieVal}`,
+      },
+    })
+
+    const res = await enforceAppAccess(req, 'finance')
+    expect(res.status).toBe(200)
   })
 })

@@ -8,6 +8,7 @@ import {
   type CapturedCookieItem,
 } from './jwt'
 import { STAFF_HEADER, serializeStaffHeader } from './staff-header'
+import { requiresPasswordChange } from './password-policy'
 import {
   GATE_COOKIE,
   gateCookieOptions,
@@ -168,6 +169,28 @@ export async function enforceAppAccess(
       })
     }
     return getRedirect(buildPortalLoginRedirectUrl(request, false))
+  }
+
+  // Wajib ganti password (kecuali kiosk & system_bot) sebelum membuka sub-app
+  if (requiresPasswordChange(staff)) {
+    if (prefetch) {
+      return new NextResponse(null, {
+        status: 403,
+        headers: { 'Cache-Control': 'no-store' },
+      })
+    }
+    const changeUrl = new URL('/ganti-password', getPortalUrl(request))
+    if (request.method === 'GET') {
+      const proto =
+        request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() ||
+        request.nextUrl.protocol.replace(':', '')
+      const host =
+        request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() ||
+        request.headers.get('host') ||
+        request.nextUrl.host
+      changeUrl.searchParams.set('next', `${proto}://${host}${request.nextUrl.pathname}${request.nextUrl.search}`)
+    }
+    return getRedirect(changeUrl)
   }
 
   requestHeaders.set(STAFF_HEADER, serializeStaffHeader(staff))

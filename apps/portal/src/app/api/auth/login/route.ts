@@ -1,13 +1,17 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import {
+  LONG_LIVED_COOKIE_MAX_AGE_SEC,
+  SESSION_COOKIE_MAX_AGE_SEC,
   checkAuthRateLimit,
   createSupabaseServerClient,
   createSupabaseServiceClient,
   enforceMinimumAuthDelay,
   extractClientIp,
   getOutletStaff,
+  isExemptFromPasswordChange,
   isTrustedAuthOrigin,
   recordAuthAttempt,
+  requiresPasswordChange,
   resolveLoginCandidates,
 } from '@suka/auth'
 
@@ -146,8 +150,13 @@ export async function POST(request: NextRequest) {
 
   await recordAuthAttempt(clientIp, cleanId, true, serviceClient)
 
+  const mustChangePassword = requiresPasswordChange(staff)
+  const targetMaxAge = isExemptFromPasswordChange(staff)
+    ? LONG_LIVED_COOKIE_MAX_AGE_SEC
+    : SESSION_COOKIE_MAX_AGE_SEC
+
   const response = NextResponse.json(
-    { ok: true, role: staff.role },
+    { ok: true, role: staff.role, mustChangePassword },
     { status: 200, headers: { 'Cache-Control': 'no-store' } }
   )
 
@@ -184,7 +193,10 @@ export async function POST(request: NextRequest) {
 
   for (const { name, value, options } of pendingCookies) {
     if (!activeNames.has(name)) continue
-    response.cookies.set(name, value, options as Parameters<typeof response.cookies.set>[2])
+    response.cookies.set(name, value, {
+      ...(options as Parameters<typeof response.cookies.set>[2]),
+      maxAge: targetMaxAge,
+    })
   }
 
   // Append penghapusan host-only PALING AKHIR setelah seluruh response.cookies.set selesai

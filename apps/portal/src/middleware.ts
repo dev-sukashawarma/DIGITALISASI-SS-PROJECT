@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import {
   createSupabaseServerClient,
   hasActiveSessionCookieWrite,
+  requiresPasswordChange,
   resolveUserId,
   safeTrustedReturnUrl,
 } from '@suka/auth'
@@ -41,28 +42,45 @@ export async function middleware(request: NextRequest) {
     return response
   }
 
-  // Already logged in → check staff status and redirect to ?next= (jika sah) atau /launcher
-  if (userId && pathname === '/') {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) {
-      const domain = process.env.NEXT_PUBLIC_COOKIE_DOMAIN || undefined
-      for (const { name } of request.cookies.getAll()) {
-        if (!name.startsWith('sb-') && name !== '_suka_gate') continue
-        response.headers.append('Set-Cookie', `${name}=; Max-Age=0; Path=/`)
-        if (domain) response.headers.append('Set-Cookie', `${name}=; Max-Age=0; Path=/; Domain=${domain}`)
-      }
-      return response
-    }
-
+  // Sudah login → cek status aktif & kewajiban ganti kata sandi
+  if (userId) {
     const { data: staff } = await supabase
       .from('outlet_staff')
-      .select('status')
+      .select('status, role, account_category, must_change_password')
       .eq('id', userId)
       .maybeSingle()
 
-    if (staff && staff.status === 'active') {
-      const safeNext = safeTrustedReturnUrl(request.nextUrl.searchParams.get('next'), isLocal)
-      return getRedirect(safeNext || '/launcher')
+    const safeNext = safeTrustedReturnUrl(request.nextUrl.searchParams.get('next'), isLocal)
+
+    if (pathname === '/') {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) {
+        const domain = process.env.NEXT_PUBLIC_COOKIE_DOMAIN || undefined
+        for (const { name } of request.cookies.getAll()) {
+          if (!name.startsWith('sb-') && name !== '_suka_gate') continue
+          response.headers.append('Set-Cookie', `${name}=; Max-Age=0; Path=/`)
+          if (domain) response.headers.append('Set-Cookie', `${name}=; Max-Age=0; Path=/; Domain=${domain}`)
+        }
+        return response
+      }
+
+      if (staff && staff.status === 'active') {
+        if (requiresPasswordChange(staff)) {
+          const changeUrl = new URL('/ganti-password', request.url)
+          if (safeNext) changeUrl.searchParams.set('next', safeNext)
+          return getRedirect(changeUrl)
+        }
+        return getRedirect(safeNext || '/launcher')
+      }
+    } else if (staff && staff.status === 'active') {
+      if (requiresPasswordChange(staff) && pathname !== '/ganti-password') {
+        const changeUrl = new URL('/ganti-password', request.url)
+        if (safeNext) changeUrl.searchParams.set('next', safeNext)
+        return getRedirect(changeUrl)
+      }
+      if (!requiresPasswordChange(staff) && pathname === '/ganti-password') {
+        return getRedirect(safeNext || '/launcher')
+      }
     }
   }
 

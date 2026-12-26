@@ -45,12 +45,24 @@ function LoginForm() {
       const payload = (await res.json().catch(() => ({}))) as {
         ok?: boolean
         role?: string
+        mustChangePassword?: boolean
         error?: string
       }
 
       if (!res.ok || !payload.ok) {
         setLoading(false)
         setError(payload.error || 'Email atau kata sandi salah.')
+        return
+      }
+
+      if (payload.mustChangePassword) {
+        const host = typeof window !== 'undefined' ? window.location.hostname : ''
+        const isLocal = host.includes('localhost') || host.includes('127.0.0.1')
+        const rawNext = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('next') : null
+        const safeNext = safeTrustedReturnUrl(rawNext, isLocal)
+        const target = safeNext ? `/ganti-password?next=${encodeURIComponent(safeNext)}` : '/ganti-password'
+        router.push(target)
+        router.refresh()
         return
       }
 

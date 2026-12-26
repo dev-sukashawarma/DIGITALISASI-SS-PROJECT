@@ -1,7 +1,7 @@
 import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { createSupabaseServerClient, getOutletStaff, getVerifiedUserId } from '@suka/auth'
+import { createSupabaseServerClient, getOutletStaff, getVerifiedUserId, requiresPasswordChange } from '@suka/auth'
 import HalamanAsisten from '@/components/sukaBot/HalamanAsisten'
 
 export default async function AsistenPage() {
@@ -11,6 +11,7 @@ export default async function AsistenPage() {
   if (!userId) redirect('/')
   const { staff } = await getOutletStaff(supabase, userId)
   if (!staff || staff.status !== 'active' || !['admin', 'owner', 'developer'].includes(staff.role)) redirect('/launcher')
+  if (requiresPasswordChange(staff)) redirect('/ganti-password')
 
   const host = (await headers()).get('host') || ''
   const lokal = host.includes('localhost') || host.includes('127.0.0.1')

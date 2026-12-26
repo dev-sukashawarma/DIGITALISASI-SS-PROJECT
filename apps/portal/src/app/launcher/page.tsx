@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { createSupabaseServerClient, getOutletStaff, accessibleApps, getVerifiedUserId } from '@suka/auth'
+import { createSupabaseServerClient, getOutletStaff, accessibleApps, getVerifiedUserId, requiresPasswordChange } from '@suka/auth'
 import type { AppName } from '@suka/auth'
 import LogoutButton from '@/components/LogoutButton'
 import AppGrid, { type PortalAppItem } from '@/components/AppGrid'
@@ -66,6 +66,10 @@ export default async function LauncherPage() {
     // Inactive or on_leave staff cannot access apps
     await supabase.auth.signOut()
     redirect('/')
+  }
+
+  if (requiresPasswordChange(staff)) {
+    redirect('/ganti-password')
   }
 
   const { data: brandData } = await supabase

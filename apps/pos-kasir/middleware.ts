@@ -7,6 +7,7 @@ import {
   isGateEntryUsable,
   isPrefetchRequest,
   readGateCookie,
+  requiresPasswordChange,
   resolveUserId,
   signGateCookie,
 } from '@suka/auth'
@@ -15,7 +16,13 @@ import { NextResponse, type NextRequest } from 'next/server'
 /** Cookie cache lama TANPA tanda tangan (bisa dipalsukan) — hanya dihapus, tak pernah dibaca. */
 const LEGACY_STAFF_CACHE_COOKIE = '_suka_staff_cache'
 
-type PosGate = { role: string | null; outlet_id: string | null; status: string | null }
+type PosGate = {
+  role: string | null
+  outlet_id: string | null
+  status: string | null
+  account_category?: string | null
+  must_change_password?: boolean | null
+}
 
 export async function middleware(request: NextRequest) {
   const isLocal = request.nextUrl.hostname === 'localhost' || request.nextUrl.hostname === '127.0.0.1' || process.env.NODE_ENV === 'development'
@@ -78,12 +85,18 @@ export async function middleware(request: NextRequest) {
     } else {
       const { data: profile, error } = await supabase
         .from('outlet_staff')
-        .select('role, outlet_id, status')
+        .select('role, outlet_id, status, account_category, must_change_password')
         .eq('id', userId)
         .maybeSingle()
 
       if (profile) {
-        gate = { role: profile.role, outlet_id: profile.outlet_id, status: profile.status }
+        gate = {
+          role: profile.role,
+          outlet_id: profile.outlet_id,
+          status: profile.status,
+          account_category: profile.account_category ?? null,
+          must_change_password: profile.must_change_password ?? false,
+        }
         if (gateSecret) {
           response.cookies.set(
             GATE_COOKIE,
@@ -108,6 +121,12 @@ export async function middleware(request: NextRequest) {
     role = gate.role
     outlet_id = gate.outlet_id
     status = gate.status
+
+    // Wajib ganti password (kecuali kiosk & system_bot) sebelum membuka kasir/admin POS
+    if (status === 'active' && requiresPasswordChange(gate)) {
+      const changeUrl = new URL('/ganti-password', PORTAL_URL)
+      return getRedirect(changeUrl)
+    }
   }
 
   // Proteksi Route Admin

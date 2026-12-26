@@ -15,7 +15,7 @@ export async function getOutletStaff(
       // Disambiguate the embed to the DIRECT FK (outlet_staff.outlet_id → outlets.id).
       // staff_outlets (many-to-many) adds a second outlet_staff↔outlets relationship,
       // so a bare `outlets(name)` errors: "more than one relationship was found".
-      .select('id, outlet_id, name, role, status, ref_photo_url, username, allow_manual_button, outlets!outlet_staff_outlet_id_fkey(name)')
+      .select('id, outlet_id, name, role, status, account_category, must_change_password, password_changed_at, ref_photo_url, username, allow_manual_button, outlets!outlet_staff_outlet_id_fkey(name)')
       .eq('id', userId)
       .maybeSingle(),
     // Override outlet_id berdasarkan lokasi absen hari ini (jika karyawan BKO/mutasi harian).
@@ -43,6 +43,9 @@ export async function getOutletStaff(
     name: data.name,
     role: data.role,
     status: data.status,
+    account_category: data.account_category,
+    must_change_password: data.must_change_password ?? false,
+    password_changed_at: data.password_changed_at ?? null,
     ref_photo_url: data.ref_photo_url,
     username: data.username,
     allow_manual_button: data.allow_manual_button ?? false,

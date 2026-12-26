@@ -205,9 +205,9 @@ describe('enforceAppAccess anti-bounce-to-login', () => {
     )
   })
 
-  it('mengecualikan akun system_bot dari redirect wajib ganti kata sandi', async () => {
+  it('tetap mewajibkan ganti kata sandi untuk akun admin bertag system_bot bila flag DB true', async () => {
     const valid = await signTestJwt(1800)
-    const cookieVal = encodeCookieVal(valid, 'rt-bot-exempt-1')
+    const cookieVal = encodeCookieVal(valid, 'rt-admin-bot-1')
     mockStaffOverride = {
       account_category: 'system_bot',
       must_change_password: true,
@@ -215,11 +215,15 @@ describe('enforceAppAccess anti-bounce-to-login', () => {
     const req = new NextRequest('https://finance.sukashawarma.com/approval', {
       headers: {
         host: 'finance.sukashawarma.com',
+        'x-forwarded-proto': 'https',
         cookie: `sb-khpkoreaaucvyqfhynfq-auth-token=${cookieVal}`,
       },
     })
 
     const res = await enforceAppAccess(req, 'finance')
-    expect(res.status).toBe(200)
+    expect(res.status).toBe(307)
+    expect(res.headers.get('location')).toBe(
+      'https://sso.sukashawarma.com/ganti-password?next=https%3A%2F%2Ffinance.sukashawarma.com%2Fapproval'
+    )
   })
 })

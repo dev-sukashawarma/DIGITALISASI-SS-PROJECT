@@ -91,8 +91,7 @@ export function isExemptFromPasswordChange(
   staff: { role?: string | null; account_category?: string | null } | null | undefined
 ): boolean {
   if (!staff) return false
-  if (staff.role === 'kiosk') return true
-  if (staff.account_category === 'kiosk' || staff.account_category === 'system_bot') return true
+  if (staff.role === 'kiosk' || staff.account_category === 'kiosk') return true
   return false
 }
 

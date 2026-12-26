@@ -42,14 +42,15 @@ describe('password-policy', () => {
     expect(validatePasswordStrength('Admin!2026', { email: 'admin@sukashawarma.com' }).valid).toBe(false)
   })
 
-  it('exempts kiosk and system_bot from forced password change', () => {
+  it('exempts kiosk and uses DB flag for system_bot admin accounts', () => {
     expect(isExemptFromPasswordChange({ role: 'kiosk', account_category: 'employee' })).toBe(true)
     expect(isExemptFromPasswordChange({ role: 'crew', account_category: 'kiosk' })).toBe(true)
-    expect(isExemptFromPasswordChange({ role: 'admin', account_category: 'system_bot' })).toBe(true)
+    expect(isExemptFromPasswordChange({ role: 'admin', account_category: 'system_bot' })).toBe(false)
     expect(isExemptFromPasswordChange({ role: 'admin', account_category: 'employee' })).toBe(false)
 
     expect(requiresPasswordChange({ role: 'kiosk', must_change_password: true })).toBe(false)
-    expect(requiresPasswordChange({ role: 'crew', account_category: 'system_bot', must_change_password: true })).toBe(false)
+    expect(requiresPasswordChange({ role: 'admin', account_category: 'system_bot', must_change_password: true })).toBe(true)
+    expect(requiresPasswordChange({ role: 'leader', account_category: 'system_bot', must_change_password: false })).toBe(false)
     expect(requiresPasswordChange({ role: 'admin', account_category: 'employee', must_change_password: true })).toBe(true)
     expect(requiresPasswordChange({ role: 'admin', account_category: 'employee', must_change_password: false })).toBe(false)
   })

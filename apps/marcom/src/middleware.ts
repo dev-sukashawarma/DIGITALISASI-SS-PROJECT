@@ -133,8 +133,7 @@ export async function middleware(request: NextRequest) {
 
     const isExempt =
       staff.role === 'kiosk' ||
-      staff.account_category === 'kiosk' ||
-      staff.account_category === 'system_bot'
+      staff.account_category === 'kiosk'
 
     if (!isExempt && staff.must_change_password === true) {
       const changeUrl = new URL('/ganti-password', portalUrl)

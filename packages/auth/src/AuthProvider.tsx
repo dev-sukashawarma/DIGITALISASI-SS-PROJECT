@@ -34,7 +34,7 @@ function resolvePortalLoginUrlWithNext(): string {
     (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
   const base = isLocal
     ? 'http://localhost:3010'
-    : process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com'
+    : process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com'
   if (typeof window === 'undefined') return base
   const target = window.location.href
   return `${base.replace(/\/+$/, '')}/?next=${encodeURIComponent(target)}`
@@ -218,7 +218,7 @@ export const AuthProvider: React.FC<{
     setOutletStaff(null)
     setStaffError(null)
 
-    window.location.href = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com'
+    window.location.href = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com'
   }
 
   return (

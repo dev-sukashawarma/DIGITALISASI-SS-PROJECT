@@ -125,7 +125,7 @@ export default function DashboardShell({ user, children }: DashboardShellProps) 
                   typeof window !== 'undefined' &&
                   (window.location.hostname.includes('localhost') || window.location.hostname.includes('127.0.0.1'))
                     ? 'http://localhost:3010'
-                    : (process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com')
+                    : (process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com')
                 }
                 className="inline-flex items-center space-x-1.5 text-amber-300 hover:text-amber-200 transition-colors"
                 title="Buka Portal Aplikasi Suka Shawarma"

@@ -69,7 +69,7 @@ function encodeCookieVal(accessToken: string, refreshToken: string): string {
 describe('enforceAppAccess anti-bounce-to-login', () => {
   beforeEach(() => {
     vi.stubEnv('SUPABASE_JWT_SECRET', SECRET)
-    vi.stubEnv('NEXT_PUBLIC_PORTAL_URL', 'https://app.sukashawarma.com')
+    vi.stubEnv('NEXT_PUBLIC_PORTAL_URL', 'https://sso.sukashawarma.com')
     mockSetAllCookies = []
     mockSessionToken = null
     getSessionMock = vi.fn()
@@ -118,7 +118,7 @@ describe('enforceAppAccess anti-bounce-to-login', () => {
     const res = await enforceAppAccess(req, 'finance')
     expect(res.status).toBe(307)
     expect(res.headers.get('location')).toBe(
-      'https://app.sukashawarma.com/?next=https%3A%2F%2Ffinance.sukashawarma.com%2Fapproval'
+      'https://sso.sukashawarma.com/?next=https%3A%2F%2Ffinance.sukashawarma.com%2Fapproval'
     )
     // Cookie sesi baru di browser TIDAK BOLEH ditimpa Max-Age=0!
     expect(res.headers.get('set-cookie') ?? '').not.toContain('Max-Age=0')

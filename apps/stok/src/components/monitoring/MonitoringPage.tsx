@@ -26,7 +26,7 @@ export function MonitoringPage() {
   }
 
   if (!outletStaff) {
-    const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com'
+    const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com'
     return (
       <div className="min-h-[60vh] flex items-center justify-center p-4">
         <div className="bg-suka-surface border border-suka-border/60 rounded-2xl p-6 max-w-md w-full text-center space-y-4 shadow-[var(--shadow-card)]">

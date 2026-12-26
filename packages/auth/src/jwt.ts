@@ -469,7 +469,14 @@ export function safeTrustedReturnUrl(
       (parsed.port === '' || parsed.port === '443') &&
       (host === 'sukashawarma.com' || host.endsWith('.sukashawarma.com'))
     ) {
-      if (host === 'app.sukashawarma.com' && (parsed.pathname === '/' || parsed.pathname === '')) {
+      const portalHost = (() => {
+        try {
+          return new URL(process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com').hostname.toLowerCase()
+        } catch {
+          return 'sso.sukashawarma.com'
+        }
+      })()
+      if ((host === portalHost || host === 'sso.sukashawarma.com') && (parsed.pathname === '/' || parsed.pathname === '')) {
         return null
       }
       return parsed.toString()

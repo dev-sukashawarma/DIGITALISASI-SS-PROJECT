@@ -26,10 +26,10 @@ SERVER_IP="103.77.106.237"
 
 ALL_APPS="portal absensi stok distribusi owner-dashboard admin-dashboard pos-kasir finance manager"
 
-# --- Map app -> subdomain (portal pakai app.sukashawarma.com) ---
+# --- Map app -> subdomain (portal pakai sso.sukashawarma.com) ---
 subdomain_for() {
   case "$1" in
-    portal)          echo "app.sukashawarma.com" ;;
+    portal)          echo "sso.sukashawarma.com" ;;
     absensi)         echo "absensi.sukashawarma.com" ;;
     stok)            echo "stok.sukashawarma.com" ;;
     distribusi)      echo "distribusi.sukashawarma.com" ;;

@@ -266,7 +266,7 @@ function generateHtmlMsg(title: string, message: string, isSuccess: boolean) {
       ${icon}
       <h1>${title}</h1>
       <p>${message}</p>
-      <a href="https://app.sukashawarma.com" class="btn">Tutup Halaman</a>
+      <a href="https://sso.sukashawarma.com" class="btn">Tutup Halaman</a>
     </div>
   </body>
   </html>

@@ -44,7 +44,7 @@ export default function BlockedOverlay({
   async function handleLogout() {
     await supabase.auth.signOut()
     queryClient.removeQueries({ queryKey: ['my-outlet'] })
-    let portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com'
+    let portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com'
     if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
       portalUrl = 'http://localhost:3010'
     }

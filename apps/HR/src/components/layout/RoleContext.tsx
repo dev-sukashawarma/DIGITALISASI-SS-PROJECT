@@ -9,7 +9,7 @@ type Role = 'ADMIN_HR' | 'OWNER' | 'ADMIN' | 'DEVELOPER'
 const PERAN_HR: Role[] = ['OWNER', 'ADMIN', 'ADMIN_HR', 'DEVELOPER']
 
 function keLaluPortal() {
-  const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com'
+  const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com'
   let url = portalUrl
   if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
     url = 'http://localhost:3010'

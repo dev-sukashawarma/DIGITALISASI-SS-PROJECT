@@ -18,7 +18,7 @@ harapan. Riwayat migration terstempel.
    `node -e "fetch(process.env.AI_BASE_URL + '/models', {headers:{Authorization:'Bearer '+process.env.AI_API_KEY}}).then(r=>console.log(r.status))"`
    → harus `200`. Endpoint 9Router tidak boleh terbuka ke internet tanpa API key.
 3. Panel Coolify app admin-dashboard → tambahkan env: `AI_BASE_URL` (mis. `http://<host-9router>:20128/v1`),
-   `AI_API_KEY`, `AI_MODEL`, `SUKA_BOT_ALLOWED_ORIGINS` (`https://app.sukashawarma.com`),
+   `AI_API_KEY`, `AI_MODEL`, `SUKA_BOT_ALLOWED_ORIGINS` (`https://sso.sukashawarma.com`),
    `SUKA_BOT_BATAS_HARIAN` (`100`). Dockerfile sudah meneruskannya ke stage runner.
 4. Batas kredit bulanan di akun penyedia API.
 

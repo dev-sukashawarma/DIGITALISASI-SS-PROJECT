@@ -283,7 +283,7 @@ export function ManagerLayout({ children, headerRight }: ManagerLayoutProps) {
                     )}
                     <div className="py-1">
                       <Link 
-                        href={process.env.NEXT_PUBLIC_PORTAL_URL || "https://app.sukashawarma.com"} 
+                        href={process.env.NEXT_PUBLIC_PORTAL_URL || "https://sso.sukashawarma.com"} 
                         onClick={() => setIsUserMenuOpen(false)}
                         className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-bold text-suka-brown hover:bg-suka-orange/10 hover:text-suka-orange transition-colors"
                       >
@@ -464,7 +464,7 @@ export function ManagerLayout({ children, headerRight }: ManagerLayoutProps) {
                 {/* Quick Portal & Logout Actions */}
                 <div className="pt-2 border-t border-suka-brown/5 space-y-2">
                   <Link
-                    href={process.env.NEXT_PUBLIC_PORTAL_URL || "https://app.sukashawarma.com"}
+                    href={process.env.NEXT_PUBLIC_PORTAL_URL || "https://sso.sukashawarma.com"}
                     onClick={() => setIsMenuSheetOpen(false)}
                     className="w-full flex items-center justify-center gap-2 px-3 py-3 rounded-2xl font-bold text-xs text-suka-brown bg-suka-cream/80 hover:bg-suka-cream border border-suka-brown/10 active:scale-95 transition-all"
                   >

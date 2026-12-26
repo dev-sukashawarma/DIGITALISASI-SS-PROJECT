@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { safeInternalPath, searchTanpaToken } from './urlAman'
 
-const PORTAL_URL = process.env.NEXT_PUBLIC_PORTAL_URL ?? 'https://app.sukashawarma.com'
+const PORTAL_URL = process.env.NEXT_PUBLIC_PORTAL_URL ?? 'https://sso.sukashawarma.com'
 
 type HandoffResponse = {
   ok?: boolean

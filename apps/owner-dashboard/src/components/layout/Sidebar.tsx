@@ -13,7 +13,7 @@ const MENU_ITEMS = [
 
 export const Sidebar = () => {
   const pathname = usePathname()
-  const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL ?? 'https://app.sukashawarma.com'
+  const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL ?? 'https://sso.sukashawarma.com'
   let resolvedPortalUrl = portalUrl
   if (process.env.NODE_ENV === 'development') {
     resolvedPortalUrl = 'http://localhost:3010'

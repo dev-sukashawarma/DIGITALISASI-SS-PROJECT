@@ -180,7 +180,7 @@ export function labelForPath(pathname: string): string {
 }
 
 export function resolvePortalUrl(): string {
-  const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com'
+  const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com'
   if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
     return 'http://localhost:3010'
   }

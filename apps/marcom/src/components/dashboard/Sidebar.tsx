@@ -385,7 +385,7 @@ export default function Sidebar({
     typeof window !== 'undefined' &&
     (window.location.hostname.includes('localhost') || window.location.hostname.includes('127.0.0.1'))
       ? 'http://localhost:3010'
-      : (process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com')
+      : (process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com')
 
   return (
     <>

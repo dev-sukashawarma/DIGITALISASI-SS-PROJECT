@@ -32,7 +32,7 @@ Sumber jobdesk: [../ROLE-JOBDESK.md](../ROLE-JOBDESK.md).
 ### URL
 | App | URL |
 |-----|-----|
-| Portal | https://app.sukashawarma.com |
+| Portal | https://sso.sukashawarma.com |
 | Admin Dashboard | https://admin.sukashawarma.com |
 | Stok | https://stok.sukashawarma.com |
 | Absensi | https://absensi.sukashawarma.com |

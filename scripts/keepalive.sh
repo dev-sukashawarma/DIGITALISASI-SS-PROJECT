@@ -7,7 +7,7 @@ set -u
 
 IP="103.77.106.237"
 DOMAINS=(
-  "app.sukashawarma.com"
+  "sso.sukashawarma.com"
   "stok.sukashawarma.com"
   "distribusi.sukashawarma.com"
   "absensi.sukashawarma.com"

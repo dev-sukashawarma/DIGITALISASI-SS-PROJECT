@@ -34,7 +34,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
         setOutletId(outletStaff.outlet_id ?? null)
       } else {
         // Redirect to Portal if the role is not allowed in admin-dashboard (e.g. crew)
-        const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com'
+        const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com'
         let url = portalUrl
         if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
           url = 'http://localhost:3010'
@@ -43,7 +43,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
       }
     } else if (outletStaff === null) {
       // Redirect to Portal if no staff profile is found
-      const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com'
+      const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com'
       let url = portalUrl
       if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
         url = 'http://localhost:3010'

@@ -14,7 +14,7 @@ Suite digital **operasional outlet** Sukashawarma (19 outlet Jabodetabek). Siste
 
 | App | Purpose | Users | URL |
 |-----|---------|-------|-----|
-| **Portal** | SSO login + app launcher | All roles | `app.sukashawarma.com` |
+| **Portal** | SSO login + app launcher | All roles | `sso.sukashawarma.com` |
 | **Absensi** | Employee attendance + checklists | All roles | `absensi.sukashawarma.com` |
 | **Stok** | Stock monitoring & ledger | SPV, Kepala, Admin | `stok.sukashawarma.com` |
 | **Distribusi** | Shipment management & signatures | SPV, Kepala, Admin | `distribusi.sukashawarma.com` |

@@ -94,6 +94,6 @@ export async function signOut() {
   await supabase.auth.signOut()
   revalidatePath('/', 'layout')
 
-  const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com'
+  const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com'
   redirect(portalUrl)
 }

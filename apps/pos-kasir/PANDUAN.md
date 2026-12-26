@@ -100,7 +100,7 @@ Edit file `.env.local`:
 NEXT_PUBLIC_SUPABASE_URL=https://XXXXX.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
-NEXT_PUBLIC_PORTAL_URL=https://app.sukashawarma.com
+NEXT_PUBLIC_PORTAL_URL=https://sso.sukashawarma.com
 ```
 
 Jalankan Development:

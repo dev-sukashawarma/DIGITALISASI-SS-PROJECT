@@ -86,7 +86,7 @@ export default function DashboardPage() {
     }
   }, [showDropdown])
 
-  const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com'
+  const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com'
   let resolvedPortalUrl = portalUrl
   if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
     resolvedPortalUrl = 'http://localhost:3010'

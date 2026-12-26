@@ -4,13 +4,13 @@ import { useEffect, useState } from 'react'
 import { Flame, ArrowRight, ShieldCheck, Loader2 } from 'lucide-react'
 
 export default function LoginPage() {
-  const [portalUrl, setPortalUrl] = useState('https://app.sukashawarma.com')
+  const [portalUrl, setPortalUrl] = useState('https://sso.sukashawarma.com')
 
   useEffect(() => {
     const isLocal = window.location.hostname.includes('localhost') || window.location.hostname.includes('127.0.0.1')
     const targetUrl = isLocal
       ? 'http://localhost:3010'
-      : (process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com')
+      : (process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com')
     
     setPortalUrl(targetUrl)
 
@@ -64,7 +64,7 @@ export default function LoginPage() {
 
         <div className="pt-2">
           <span className="text-[11px] text-stone-400">
-            Akses otomatis tersambung jika Anda sudah login di app.sukashawarma.com.
+            Akses otomatis tersambung jika Anda sudah login di sso.sukashawarma.com.
           </span>
         </div>
       </div>

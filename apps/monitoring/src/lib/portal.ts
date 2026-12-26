@@ -1,4 +1,4 @@
-const PORTAL_FALLBACK = 'https://app.sukashawarma.com'
+const PORTAL_FALLBACK = 'https://sso.sukashawarma.com'
 
 /** localhost, 127.x, 192.168.x, 10.x, 172.16-31.x */
 const PRIVATE_HOST = /^(localhost$|127\.|0\.0\.0\.0$|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/

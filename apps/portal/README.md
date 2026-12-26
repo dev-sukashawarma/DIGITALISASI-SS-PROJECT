@@ -13,7 +13,7 @@ yarn dev   # http://localhost:3010
 
 ## Deploy (cPanel)
 
-1. Buat subdomain `app.sukashawarma.com` → docroot otomatis
+1. Buat subdomain `sso.sukashawarma.com` → docroot otomatis
 2. Setup Node.js App: root = subdomain folder, startup = `server.cjs`
 3. Upload `.env.local` (berisi service key — jangan echo di terminal)
 4. Install + build dari monorepo root:

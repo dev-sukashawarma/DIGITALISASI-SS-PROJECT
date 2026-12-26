@@ -12,7 +12,7 @@ import { PERAN_PENGATUR_AKSES } from "./akses-absen/peran";
 import { staffDiKantorPusat } from "@/lib/attendance/kantorPusat";
 
 const getPortalUrl = () => {
-  const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com';
+  const portalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com';
   if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
     return 'http://localhost:3010';
   }

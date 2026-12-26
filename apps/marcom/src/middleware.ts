@@ -10,7 +10,7 @@ function getPortalUrl(request: NextRequest): string {
   if (isLocal) {
     return 'http://localhost:3010'
   }
-  return process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com'
+  return process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com'
 }
 
 const expectedIssuer = `${(process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/+$/, '')}/auth/v1`

@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 
-const PORTAL_URL = process.env.NEXT_PUBLIC_PORTAL_URL ?? 'https://app.sukashawarma.com'
+const PORTAL_URL = process.env.NEXT_PUBLIC_PORTAL_URL ?? 'https://sso.sukashawarma.com'
 
 export default function LoginPage() {
   useEffect(() => {

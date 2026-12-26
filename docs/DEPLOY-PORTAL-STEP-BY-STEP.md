@@ -1,8 +1,8 @@
 # Deploy Portal — Step-by-Step Guide
 
-**Target:** `app.sukashawarma.com`  
+**Target:** `sso.sukashawarma.com`  
 **Server:** connectindo (grace), IP `103.77.106.237`  
-**Subdomain docroot:** `/home/sukashaw/app.sukashawarma.com`
+**Subdomain docroot:** `/home/sukashaw/sso.sukashawarma.com`
 
 ---
 
@@ -15,7 +15,7 @@
 3. Create new subdomain:
    - **Subdomain:** `portal`
    - **Domain:** `sukashawarma.com`
-   - **Docroot:** Auto-creates `/home/sukashaw/app.sukashawarma.com`
+   - **Docroot:** Auto-creates `/home/sukashaw/sso.sukashawarma.com`
 
 4. Click **Add Domain**
 
@@ -75,7 +75,7 @@ Jika berhasil, folder `.next` akan terbuat di `apps/portal/.next`
 
 ## Step 4: Create server.cjs di Subdomain Docroot
 
-**File:** `/home/sukashaw/app.sukashawarma.com/server.cjs`
+**File:** `/home/sukashaw/sso.sukashawarma.com/server.cjs`
 
 **Content:**
 
@@ -93,7 +93,7 @@ app.prepare().then(() => {
 
 **Cara buat (via FileZilla atau cPanel File Manager):**
 
-1. Create new file di `/home/sukashaw/app.sukashawarma.com/`
+1. Create new file di `/home/sukashaw/sso.sukashawarma.com/`
 2. Name: `server.cjs`
 3. Paste content di atas
 4. Save
@@ -113,9 +113,9 @@ app.prepare().then(() => {
 5. Fill form:
    - **Node.js Version:** `24.15.0`
    - **App Mode:** `Production` (auto set NODE_ENV)
-   - **App root:** `/home/sukashaw/app.sukashawarma.com` (docroot path)
+   - **App root:** `/home/sukashaw/sso.sukashawarma.com` (docroot path)
    - **Startup file:** `server.cjs`
-   - **Application URL:** `https://app.sukashawarma.com/`
+   - **Application URL:** `https://sso.sukashawarma.com/`
 
 6. **Environment variables** (click to add):
    ```
@@ -137,10 +137,10 @@ app.prepare().then(() => {
 
 ```bash
 # Test via IP publik (JANGAN loopback 127.0.0.1)
-curl -sk --resolve app.sukashawarma.com:443:103.77.106.237 https://app.sukashawarma.com/
+curl -sk --resolve sso.sukashawarma.com:443:103.77.106.237 https://sso.sukashawarma.com/
 
 # Atau
-curl -sk https://app.sukashawarma.com/ -H "Host: app.sukashawarma.com"
+curl -sk https://sso.sukashawarma.com/ -H "Host: sso.sukashawarma.com"
 ```
 
 **Expected:**
@@ -161,7 +161,7 @@ Jika error, check:
 ## Step 7: Test di Browser
 
 1. Open browser
-2. Go to: `https://app.sukashawarma.com`
+2. Go to: `https://sso.sukashawarma.com`
 3. Ignore certificate warning (self-signed, normal untuk dev)
 4. Expected: Login page atau dashboard muncul
 5. Check console (F12 → Console) — ada JavaScript errors?
@@ -171,7 +171,7 @@ Jika error, check:
 ## Step 8: Verify Subdomain DNS (Optional)
 
 ```bash
-dig +short app.sukashawarma.com @dns1.connectindo.net
+dig +short sso.sukashawarma.com @dns1.connectindo.net
 # Expected: 103.77.106.237 (atau IP server connectindo)
 ```
 

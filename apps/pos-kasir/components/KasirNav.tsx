@@ -46,7 +46,7 @@ export default function KasirNav() {
   const { outletId } = useMyOutlet()
   const { showAlert } = useDialogStore()
 
-  let resolvedPortalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com'
+  let resolvedPortalUrl = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com'
   if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
     resolvedPortalUrl = 'http://localhost:3010'
   }

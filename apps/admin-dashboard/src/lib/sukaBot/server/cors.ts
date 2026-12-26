@@ -1,4 +1,4 @@
-const DEFAULT_ORIGINS = ['https://app.sukashawarma.com', 'http://localhost:3010']
+const DEFAULT_ORIGINS = ['https://sso.sukashawarma.com', 'http://localhost:3010']
 
 function daftar(env: string | undefined): string[] {
   return env ? env.split(',').map((s) => s.trim()).filter(Boolean) : DEFAULT_ORIGINS

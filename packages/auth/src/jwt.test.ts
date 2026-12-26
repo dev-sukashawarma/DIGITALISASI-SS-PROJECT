@@ -292,7 +292,7 @@ describe('safeTrustedReturnUrl', () => {
     expect(safeTrustedReturnUrl('https://finance.sukashawarma.com/approval')).toBe(
       'https://finance.sukashawarma.com/approval'
     )
-    expect(safeTrustedReturnUrl('https://app.sukashawarma.com/')).toBeNull()
+    expect(safeTrustedReturnUrl('https://sso.sukashawarma.com/')).toBeNull()
     expect(safeTrustedReturnUrl('https://evil.com/approval')).toBeNull()
     expect(safeTrustedReturnUrl('http://finance.sukashawarma.com/approval')).toBeNull()
     expect(safeTrustedReturnUrl('http://localhost:3020/approval', true)).toBe(

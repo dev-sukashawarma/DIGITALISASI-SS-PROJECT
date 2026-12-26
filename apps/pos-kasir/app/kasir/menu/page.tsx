@@ -20,7 +20,7 @@ export default async function KasirMenuServerPage() {
     const isLocal = host.includes('localhost') || host.includes('127.0.0.1')
     
     // Portal berjalan di 3010
-    const portalUrl = isLocal ? 'http://localhost:3010' : (process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com')
+    const portalUrl = isLocal ? 'http://localhost:3010' : (process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com')
     redirect(portalUrl)
   }
 

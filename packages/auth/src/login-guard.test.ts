@@ -22,11 +22,11 @@ describe('login-guard security controls', () => {
   })
 
   it('enforces same-origin / sukashawarma.com origin validation against CSRF', () => {
-    expect(isTrustedAuthOrigin('https://app.sukashawarma.com', 'https://app.sukashawarma.com')).toBe(true)
-    expect(isTrustedAuthOrigin('https://pos.sukashawarma.com', 'https://app.sukashawarma.com')).toBe(true)
+    expect(isTrustedAuthOrigin('https://sso.sukashawarma.com', 'https://sso.sukashawarma.com')).toBe(true)
+    expect(isTrustedAuthOrigin('https://pos.sukashawarma.com', 'https://sso.sukashawarma.com')).toBe(true)
     expect(isTrustedAuthOrigin('http://localhost:3010', 'http://localhost:3010')).toBe(true)
-    expect(isTrustedAuthOrigin('https://evil-sukashawarma.com', 'https://app.sukashawarma.com')).toBe(false)
-    expect(isTrustedAuthOrigin('https://attacker.example', 'https://app.sukashawarma.com')).toBe(false)
+    expect(isTrustedAuthOrigin('https://evil-sukashawarma.com', 'https://sso.sukashawarma.com')).toBe(false)
+    expect(isTrustedAuthOrigin('https://attacker.example', 'https://sso.sukashawarma.com')).toBe(false)
   })
 
   it('locks identifier after 8 failed login attempts within 10 minutes and resets on success', async () => {

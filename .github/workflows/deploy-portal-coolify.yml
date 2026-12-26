@@ -58,7 +58,7 @@ jobs:
           cache-to: type=gha,mode=max
           build-args: |
             NEXT_PUBLIC_COOKIE_DOMAIN=${{ secrets.NEXT_PUBLIC_COOKIE_DOMAIN || '.sukashawarma.com' }}
-            NEXT_PUBLIC_PORTAL_URL=${{ secrets.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com' }}
+            NEXT_PUBLIC_PORTAL_URL=${{ secrets.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com' }}
             NEXT_PUBLIC_SUPABASE_URL=${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://khpkoreaaucvyqfhynfq.supabase.co' }}
             NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtocGtvcmVhYXVjdnlxZmh5bmZxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NjMyOTIsImV4cCI6MjA5NjUzOTI5Mn0.RdsvP6OKs6aiRnqqd02BYiv5gzbh4uGqO88dapo0Gso' }}
             NEXT_PUBLIC_APP_URL_MARCOM=${{ secrets.NEXT_PUBLIC_APP_URL_MARCOM || 'https://marcom.sukashawarma.com' }}
@@ -75,7 +75,7 @@ jobs:
               --request GET "https://coolify.sukashawarma.tech/api/v1/applications" \
               --header "Authorization: Bearer $COOLIFY_TOKEN" || true)
 
-            PORTAL_UUID=$(echo "$APPS_JSON" | jq -r 'if type=="array" then (.[] | select((.fqdn // "") | contains("app.sukashawarma.com")) | .uuid) else empty end' 2>/dev/null | head -n 1)
+            PORTAL_UUID=$(echo "$APPS_JSON" | jq -r 'if type=="array" then (.[] | select((.fqdn // "") | contains("sso.sukashawarma.com")) | .uuid) else empty end' 2>/dev/null | head -n 1)
 
             if [ -z "$PORTAL_UUID" ] || [ "$PORTAL_UUID" = "null" ]; then
               PORTAL_UUID=$(echo "$APPS_JSON" | jq -r 'if type=="array" then (.[] | select((.name // "") | test("portal"; "i")) | .uuid) else empty end' 2>/dev/null | head -n 1)
@@ -101,7 +101,7 @@ jobs:
         run: |
           echo "Waiting 15s for Coolify container restart..."
           sleep 15
-          APP_URL="https://app.sukashawarma.com"
+          APP_URL="https://sso.sukashawarma.com"
           echo "Probing $APP_URL..."
           for i in {1..8}; do
             STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$APP_URL" || true)

@@ -10,7 +10,7 @@ export default async function Halaman() {
   const portalUrl =
     host.includes('localhost') || host.includes('127.0.0.1')
       ? 'http://localhost:3010'
-      : process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com'
+      : process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com'
 
   const g = await ambilSesi()
   if (!g.ok && g.status === 401) redirect(portalUrl)

@@ -13,7 +13,7 @@ const entries = [
 
 export function AdminInventoryNavigation({ active }: { active: Section }) {
   const { signOut } = useAuth()
-  const handleLogout = async () => { await signOut(); window.location.href = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com' }
+  const handleLogout = async () => { await signOut(); window.location.href = process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com' }
   return <>
     <aside className="hidden h-screen w-[260px] shrink-0 bg-[#4A1713] text-white lg:sticky lg:top-0 lg:flex lg:flex-col">
       <div className="flex flex-col items-center justify-center p-6 pb-3 text-center"><div className="mb-2 grid h-14 w-14 place-items-center rounded-full border border-white/10 bg-white/5 text-[#f29744] shadow-inner"><ClipboardCheck size={27} /></div><div className="text-lg font-extrabold tracking-tight">Suka<span className="text-[#f29744]">Admin</span></div><div className="mt-1 text-[9px] font-black uppercase tracking-[0.2em] text-[#f29744]/80">Inventori Hub</div></div>

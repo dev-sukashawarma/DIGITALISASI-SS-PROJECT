@@ -17,7 +17,7 @@ const loginMessages: Record<string, string> = {
 
 export default async function HalamanTelegram({ searchParams }: { searchParams: Promise<{ login?: string }> }) {
   const identity = await ambilIdentitasTelegram()
-  if (!identity) redirect(process.env.NEXT_PUBLIC_PORTAL_URL || 'https://app.sukashawarma.com')
+  if (!identity) redirect(process.env.NEXT_PUBLIC_PORTAL_URL || 'https://sso.sukashawarma.com')
   const isAdmin = ['owner', 'admin'].includes(identity.role)
   const loginStatus = (await searchParams).login
   const allowed = await stafBolehPakaiBotApaPun(identity.userId)

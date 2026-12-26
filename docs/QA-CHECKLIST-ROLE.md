@@ -33,7 +33,7 @@ di `packages/auth/src/access.ts`. Kalau hasil tes beda dari matriks → itu temu
 
 | App | URL |
 |-----|-----|
-| Portal | https://app.sukashawarma.com |
+| Portal | https://sso.sukashawarma.com |
 | Admin Dashboard | https://admin.sukashawarma.com |
 | Stok | https://stok.sukashawarma.com |
 | Absensi | https://absensi.sukashawarma.com |
